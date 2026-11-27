@@ -12,7 +12,7 @@ asked for, and the **contributors** who will take the project through the
 subsequent design, implementation and testing steps. Every requirement below
 traces back to a sentence of the owner's rough requirements (quoted verbatim in
 the *Owner's rough requirements* section and cited per requirement as
-"Source: O1…O6"). Anything the owner's text does not support is either absent or
+"Source: O1…O7"). Anything the owner's text does not support is either absent or
 listed under *Open questions* — never smuggled in as a requirement.
 
 This document says **what** the software must do and **why**. How it is built —
@@ -30,6 +30,9 @@ turn the acceptance criteria here into executable tests.
    each. (Source: O1 + O2)
 5. The project is linted and its verification gate reports **zero errors and
    zero warnings**. (Source: O5)
+6. MarkdownViewer can become the user's default Markdown viewer: a Markdown
+   file opened from the OS — double-click or right-click → Open — launches it
+   and renders fast. (Source: O7)
 
 ## Users
 
@@ -52,6 +55,10 @@ The complete input for this specification, quoted exactly:
 
 ("als cross platform" repeats O1 and adds nothing new.)
 
+- **O7** (owner amendment, 2026-11-27) — "what is important, this should become
+  my default Markdown viewer, e.g. right clicking and fast opening and
+  rendering."
+
 **Scope.** MarkdownViewer is a *viewer*: open a file, render it. It is not an
 editor and not a synchronization/collaboration service — see constraint C-003.
 
@@ -69,6 +76,10 @@ editor and not a synchronization/collaboration service — see constraint C-003.
 - **US-004:** As a user on Windows, Linux, or macOS, I want the same viewer on my
   platform, so that my group can read the same documents regardless of OS.
   (Source: O1 + O2)
+- **US-005:** As a desktop user, I want a Markdown file I double-click (or open
+  via right-click → Open) to appear rendered in MarkdownViewer — my default
+  Markdown viewer — with no intermediate dialog, so that reading a document
+  takes no extra steps. (Source: O7)
 
 ## Functional Requirements
 
@@ -86,7 +97,7 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
 - **FR-002 (switch documents).** WHEN the user opens a different file while a
   document is displayed, the MarkdownViewer SHALL replace the current view with
   the newly opened document.
-  - Source: O1 — a viewer lets the user open a file (repeatedly).
+  - Source: O1 — a viewer lets the user open a file.
   - Oracle: open file A, then file B; the view shows B's content and none of A's.
 
 - **FR-003 (mermaid diagrams).** WHEN the opened document contains a fenced code
@@ -116,7 +127,8 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   (missing, unreadable, or not a text file), THEN the MarkdownViewer SHALL
   display a visible error message and SHALL remain open and responsive so the
   user can attempt another file open.
-  - Source: O5 — "no errors and warnings" (a viewer must not die on a bad file).
+  - Source: O1 — "a markdown viewer" (the viewer's open path must report a file
+    it cannot read instead of failing).
   - Oracle: attempt to open an unreadable file; an error message is shown, the
     window stays responsive, and opening a valid file afterwards succeeds.
 
@@ -151,10 +163,50 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   - Oracle: build on each platform and check the named artifact exists there and
     starts a windowed application when run.
 
+- **FR-010 (default Markdown handler).** WHERE MarkdownViewer is installed on
+  a target platform, the deliverable SHALL register MarkdownViewer as an
+  operating-system handler for Markdown files (`.md`) on Windows, Linux and
+  macOS, and the user SHALL be able to make MarkdownViewer the **default**
+  handler for those files, so that opening a Markdown file from the file
+  manager launches MarkdownViewer. The per-platform mechanism class may be
+  named as options — Windows shell/registry association, Linux `.desktop`
+  entry with a Markdown MimeType set as default via `xdg-mime`, macOS
+  `Info.plist` document type registered with Launch Services — while the
+  exact mechanics are decided at system/architecture stage. Registration
+  support is what makes a packaging story required (see Q-005); installer
+  formats, distribution channels and auto-update remain deferred.
+  - Source: O7 — "this should become my default Markdown viewer".
+  - Oracle: on each platform, after installation the OS lists MarkdownViewer
+    among the handlers for `.md` files, and after the user designates it the
+    default handler, double-clicking a `.md` file in the file manager launches
+    MarkdownViewer — both states observable through that platform's own
+    handler query or file-manager "Open with" UI.
+
+- **FR-011 (launch with file path).** WHEN the operating system launches
+  MarkdownViewer with a Markdown file path (double-click, right-click → Open,
+  or any equivalent association-triggered launch), the application SHALL open
+  a window showing that file's rendered content, with **no intervening
+  open-file dialog**. This is the association-entry counterpart of FR-001: it
+  lands in the same rendered state the in-app open produces, while FR-002
+  (switching documents inside a running instance) and FR-006 (a file that
+  cannot be read) continue to apply unchanged. This launch path is measured
+  against the existing envelopes — NFR-PERF-003 (window shown and interactive
+  within 1.5 s of cold launch) and NFR-PERF-001 (first fully rendered frame
+  within 2.0 s) — and introduces no new numbers.
+  - Source: O7 — "right clicking and fast opening and rendering" (path in,
+    rendered window out, no dialog, within the existing speed budgets).
+  - Oracle: with MarkdownViewer associated, double-click a fixture `.md` file
+    in the file manager; a window opens showing the file rendered and no
+    open-file dialog appears, and a cold-start launch meets NFR-PERF-003 and
+    NFR-PERF-001 as stated there.
+
 ## Non-Functional Requirements
 
 Only the qualities the owner named matter here: speed (dominant), cross-platform
-feasibility (covered by FR-008/FR-009), and a clean lint gate. Thresholds marked
+feasibility (covered by FR-008/FR-009), and a clean lint gate.
+Association-triggered launches (FR-011) are measured against these same
+envelopes — NFR-PERF-003 for the window, NFR-PERF-001 for the first rendered
+frame — and introduce no new budgets. Thresholds marked
 *to be confirmed at system stage* depend on the technology stack, which is
 deliberately not chosen yet (C-002); the numbers below are the requirements-stage
 proposals, each defensible from the constraints stated alongside it.
@@ -246,8 +298,9 @@ proposals, each defensible from the constraints stated alongside it.
     every interaction in the acceptance criteria works read-only.
 - **C-004 (desktop, three platforms).** Targets are desktop Windows, Linux and
   macOS; mobile and web deployment are out of scope.
-  - Source: O1. Oracle: the per-platform deliverables of FR-009 are the only
-    shipped artifacts.
+  - Source: O1. Oracle: the per-platform deliverables of FR-009 — together
+    with the FR-010 registration material that ships as part of them — are the
+    only shipped artifacts.
 
 Assumptions (reasonable defaults taken from the owner's text; challenged in
 *Open questions* where they matter):
@@ -260,8 +313,12 @@ Assumptions (reasonable defaults taken from the owner's text; challenged in
 
 ## Acceptance Criteria
 
-Given/When/Then scenarios, one per requirement; these are what the
-verification stage at the end of the pipeline executes.
+Given/When/Then scenarios, one per functional and non-functional requirement
+(AC-001…AC-016 below, mapping 1:1 onto FR-001…FR-011 and the five NFRs).
+Constraints and assumptions are checked via the Oracles stated alongside
+them rather than by separate scenarios; together, those scenarios and
+Oracles are what the verification stage at the end of the pipeline
+executes.
 
 - **AC-001 (FR-001):** Given the fixture `basic.md` starting with `# Title`,
   When the user opens it in MarkdownViewer, Then a formatted heading "Title" is
@@ -308,6 +365,16 @@ verification stage at the end of the pipeline executes.
 - **AC-014 (NFR-QA-001):** Given a clean tree, When the project's verification
   gate (defined at system/architecture stage) runs, Then it exits 0 and its
   output contains zero error-severity and zero warning-severity diagnostics.
+- **AC-015 (FR-010):** Given MarkdownViewer installed on a target platform,
+  When the user makes it the default handler for `.md` files (by that
+  platform's means), Then the OS lists it as a handler for Markdown files and
+  double-clicking a `.md` file in the file manager launches MarkdownViewer —
+  demonstrated on Windows, Linux and macOS.
+- **AC-016 (FR-011):** Given a `.md` file in the file manager, When the user
+  double-clicks it (or uses right-click → Open), Then a MarkdownViewer window
+  opens with that file rendered and no open-file dialog appears; a cold-start
+  launch additionally stays within the NFR-PERF-003 and NFR-PERF-001
+  envelopes (AC-012, AC-010).
 
 ## Open Questions
 
@@ -325,9 +392,14 @@ Not requirements — undecidable at this stage or deliberately left for the owne
 - **Q-004:** Which Markdown dialect/fidelity is expected (plain CommonMark vs
   GitHub-flavoured with task lists, strikethrough, footnotes)? The owner did not
   specify; it determines the test fixtures.
-- **Q-005:** Is anything beyond the bare per-platform deliverables of FR-009
-  wanted — installers, package-manager packages, auto-update? Not required by
-  the owner's text today.
+- **Q-005 (re-disposed by O7):** association registration (FR-010) now makes a
+  packaging story that supports the association **required**: each platform's
+  deliverable must carry whatever creates the `.md` association — a
+  bundle-declared document type, a registration step, or an installer step;
+  the form is a system/architecture decision. Still open and deliberately
+  deferred to system/architecture: installer formats and distribution
+  channels, package-manager packaging and auto-update — the owner has asked
+  for nothing beyond association support.
 - **Q-006:** Nice-to-haves the owner may want to request explicitly: dark theme,
   table-of-contents sidebar, export to PDF, recent-files list. None of these are
   requirements in this document.
