@@ -44,6 +44,41 @@ const evaluate = async (expression) => {
   return response.result.value;
 };
 
+// T-023 extension (disclosed on the ticket): `node tools/_diag-sendkeys.mjs keydown`
+// watches REAL keydown delivery into the page instead of the find-bar state.
+// Capture-only - the listener lives in this throwaway CDP session, never in the
+// shipped frontend (design keeps the page free of any Ctrl+O handler).
+if (process.argv[2] === "keydown") {
+  const installed = await evaluate(`(() => {
+    window.__mvKeyProbe = [];
+    window.addEventListener("keydown", (event) => {
+      window.__mvKeyProbe.push({ key: event.key, ctrl: event.ctrlKey, alt: event.altKey });
+    }, true);
+    return true;
+  })()`);
+  console.log(`keydown listener installed (ok=${installed}) at ${new Date().toISOString()}; polling 20 s - chords arrive from the PS side`);
+  let last = "";
+  for (let i = 0; i < 200; i++) {
+    // Self-healing read: if the page context was replaced after install
+    // (navigation during startup), re-install before reading, so the poll
+    // always reports the CURRENT context's keydowns.
+    const events = await evaluate(`(() => {
+      if (!window.__mvKeyProbe) {
+        window.__mvKeyProbe = [];
+        window.addEventListener("keydown", (event) => {
+          window.__mvKeyProbe.push({ key: event.key, ctrl: event.ctrlKey, alt: event.altKey });
+        }, true);
+      }
+      return JSON.stringify(window.__mvKeyProbe);
+    })()`);
+    if (events !== last) { console.log(`t=+${i * 100}ms at=${new Date().toISOString()} keydowns=${events}`); last = events; }
+    await delay(100);
+  }
+  console.log(`keydown probe done; final=${last}`);
+  ws.close();
+  process.exit(0);
+}
+
 console.log(`attached at +0; polling find-hidden for 8 s (Ctrl+F arrives from the PS side around t+0..2s)`);
 for (let i = 0; i < 80; i++) {
   const hidden = await evaluate("document.getElementById('mv-find').hidden");
