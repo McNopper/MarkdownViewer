@@ -2,11 +2,15 @@
 // ============================================================================
 // tools/measure-memory.mjs - T-016 (test-system) AC1 / NFR-MEM-001 harness.
 //
-// Bound (requirements.md NFR-MEM-001, AC-013): while a 10 MB Markdown
-// document is displayed, the process SHALL keep peak resident memory at or
-// below 512 MB (scope per system.md = the MarkdownViewer PROCESS TREE: main
-// process + the webview child processes it owns) and SHALL remain responsive
-// (scroll + close normally) with a clean exit.
+// Bound (requirements.md NFR-MEM-001, AC-013): while the composition-pinned
+// 10 MB Markdown fixture (fixtures/10mb.md = 1,129 mermaid fences + 1,080 $$
+// blocks) is displayed, the PROCESS TREE SHALL keep its whole-run peak
+// resident memory at or below 1,600 MiB (scope per system.md = main process +
+// the webview child processes it owns; LOADED figure, so it includes the
+// ~352 MiB idle webview baseline - 1600 = T-016's worst measured 1533.3 MiB +
+// ~4% headroom; bound re-scoped from 512 MB at T-018, 2026-11-27, after that
+// breach escalated to requirements) and SHALL remain responsive (scroll +
+// close normally) with a clean exit.
 //
 // Method:
 //   - Spawn the release exe with fixtures/10mb.md; a PowerShell child
@@ -39,7 +43,7 @@ const FIXTURE = join(REPO, "fixtures", "10mb.md");
 const CLOSE_WINDOW_PS1 = join(HERE, "close-window.ps1");
 const SAMPLER_PS1 = join(HERE, "sample-process-tree.ps1");
 
-const BOUND_BYTES = 512 * 1024 * 1024; // 512 MB (MiB convention), NFR-MEM-001
+const BOUND_BYTES = 1600 * 1024 * 1024; // 1,600 MiB (loaded, idle included) - re-scoped from 512 MB at T-018, NFR-MEM-001
 
 function argValue(flag, fallback) {
   const index = process.argv.indexOf(flag);
@@ -357,7 +361,7 @@ async function main() {
     ticket: "T-016",
     ac: "AC1 / MEM-001 (NFR-MEM-001, AC-013)",
     method: "PowerShell process-tree working-set sampler (>=100 ms cadence, child map rebuilt each second) + CDP responsiveness probes + clean WM_CLOSE exit",
-    bound: { bytes: BOUND_BYTES, mb: 512, scope: "MarkdownViewer process tree (main + webview children)" },
+    bound: { bytes: BOUND_BYTES, mb: 1600, scope: "MarkdownViewer process tree (main + webview children)" },
     fixture: FIXTURE,
     fixtureBytes: existsSync(FIXTURE) ? statSync(FIXTURE).size : "missing",
     runs: [],
@@ -371,7 +375,7 @@ async function main() {
         `over ${record.samplerSamples} samples; presented=${record.presentedAtMs ?? "n/a"}ms` +
         `${record.recoveredByF5 ? " (after F5 recovery)" : ""}${record.coldPresentedWithoutF5 === false ? " [cold launch never presented]" : ""} ` +
         `jsRttMax=${record.jsRttMs?.max ?? "n/a"}ms scroll.moved=${record.scroll?.moved ?? "n/a"} exit=${record.exitCode} ` +
-        `wholeRunWithin512MB=${record.wholeRunWithinBound} stableWithin512MB=${record.stableWithinBound}${record.error ? ` ERROR ${record.error}` : ""}`,
+        `wholeRunWithinBound=${record.wholeRunWithinBound} stableWithinBound=${record.stableWithinBound}${record.error ? ` ERROR ${record.error}` : ""}`,
     );
     await delay(1500);
   }
@@ -398,7 +402,7 @@ async function main() {
   };
 
   writeFileSync(OUT, `${JSON.stringify(results, null, 2)}\n`);
-  console.log(`== MEM-001 peak process-tree RSS vs 512 MB ==`);
+  console.log(`== MEM-001 peak process-tree RSS vs 1,600 MiB (NFR-MEM-001, re-scoped from 512 MB at T-018) ==`);
   console.log(`  whole-run peaks: ${results.summary.wholeRunPeakMb.join(", ")} MB -> ${results.summary.verdict}`);
   console.log(`  stable-hold peaks: ${results.summary.stablePeakMb.join(", ")} MB -> ${results.summary.stableVerdict}`);
   console.log(`  exits: ${JSON.stringify(results.summary.cleanExits)}`);

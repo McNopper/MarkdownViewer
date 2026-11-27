@@ -153,9 +153,14 @@ one home):** Intel Core Ultra 7 265F (20C/20T), 32 GiB RAM, Windows 11 Pro
 build 26300, WebView2 Evergreen 158.0.4370.33, Node v24.22.1 / npm 11.19.1 /
 PowerShell 7.x, Rust stable (toolchain installed 2026-11-27: rustc 1.100.0).
 The four thresholds (1.5 s cold start, 2.0 s first render of 1 MB, 300 ms
-re-render of 100 KB, 512 MB process-tree peak RSS on 10 MB) are confirmed
-there and measured only there; a breach escalates to requirements, never to a
-structural fudge.
+re-render of 100 KB, 1,600 MiB process-tree peak RSS on the 10 MB fixture) are
+confirmed there and measured only there; a breach escalates to requirements,
+never to a structural fudge. That memory bound's premise and history live in
+`docs/requirements.md` → NFR-MEM-001: the fixture is composition-pinned (1,129
+mermaid fences + 1,080 `$$` blocks, not "10 MB of text"), the number is a
+whole-run process-tree peak in MiB over the reference machine including the
+≈ 352 MiB idle baseline, and it was re-scoped 512 MB → 1,600 MiB at T-018
+(2026-11-27) through exactly that escalation rule — never a silent adjust.
 
 ## What "done" means
 

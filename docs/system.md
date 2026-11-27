@@ -335,10 +335,18 @@ perf *numbers* have exactly one home, here.
 | **NFR-PERF-003** startup responsiveness | 1.5 s | **CONFIRMED** | Shell window + system webview init 0.2–0.6 s [estimate] for an empty viewer — roughly 3× headroom; anything above it would indicate a heavy runtime, which is exactly what this selection filtered out. Also governs FR-011 cold launches. |
 | **NFR-MEM-001** 10 MB doc | 512 MB → **1,600 MiB** (re-scoped by requirements at T-018, 2026-11-27) | **CONFIRMED — with measurement scope pinned; BOUND RE-SCOPED AT T-018 after the T-016 breach (escalation rule kept)** | **Scope (this stage's clarification, applied to the oracle):** peak RSS summed over the **MarkdownViewer process tree** (main process + the webview child processes it owns) — measuring only the main process would game the metric, since the renderer is where a 10 MB document's DOM lives. **Escalation record (2026-11-27):** the breach this note anticipated HAPPENED — T-016 measured whole-run process-tree peaks of 1494.7 / 1533.3 / 1523.6 MiB (stable 1381–1401) against the then-512 MB number, and the reviewer's probes pinned the split: idle tree ≈ 352 MiB with no document open, so the ≈ 1.0–1.15 GB above it is doc-driven, not a leak (`fixtures/10mb.md` carries 1,129 mermaid fences + 1,080 `$$` blocks — the honest cost of 1,129 rendered SVGs). It escalated to requirements exactly as ruled — never a silent adjust — and requirements re-scoped MEM-001 at T-018: the bound is now **1,600 MiB** process-tree peak, with the idle baseline (≈ 352 MiB) and the doc-driven delta stated and the premise corrected; **docs/requirements.md → NFR-MEM-001 is the single source for the current number** (the former "stays 512 MB" stood until this escalation). **This remains the tightest of the four budgets for a webview stack**, and the rule itself is unchanged: the test stage measures it honestly and any breach escalates to requirements, not to a silent adjust. |
 
-No threshold was adjusted; the owner's "speed is key" was the tiebreaker in
-every CONFIRMED judgment above.
+No threshold was adjusted by this stage's amendments; the owner's "speed is
+key" was the tiebreaker in every CONFIRMED judgment above. Dated scope
+(2026-11-27): ONE threshold has since moved — NFR-MEM-001, 512 MB → 1,600 MiB
+at T-018 — and it moved **through the escalation path this document itself
+prescribes** (T-016's breach escalated to requirements, which re-scoped the
+bound on the measured facts), which is the rule working as written, not a
+silent adjust; the other three thresholds stand unchanged.
 
-### Amendment impact (O8) — the four thresholds do not move
+### Amendment impact (O8) — the four thresholds do not move *by amendment*
+*(dated scope, 2026-11-27: the one later move — NFR-MEM-001, 512 MB → 1,600
+MiB at T-018 — went through the escalation path instead, see the
+threshold-dispositions row above; the rule itself stands)*
 
 FR-012/FR-013/FR-014 introduce **no new numbers** (requirements says so
 explicitly) and move **no confirmed threshold**, for a structurally statable
