@@ -222,10 +222,29 @@ default `.md` handler. Examined against that requirement:
   VBScript optional Windows feature **[known]**; NSIS has neither constraint
   and cross-builds **[known]**.
 - **Uninstall cleanup is built in** — see the ownership statement below.
-- **One format, one upgrade path.** Building both formats produces two
-  installers with separate registration histories that do not recognize each
-  other **[known: public reports of MSI/NSIS upgrade conflicts]**; shipping
-  one removes that failure class entirely.
+- **One format, one upgrade path.** Each format's uninstall/upgrade history
+  stays on its own root — the NSIS installer's ARP (Add/Remove Programs)
+  entry is written through `SHCTX` to
+  `Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCTNAME}`,
+  HKCU in Tauri's default `currentUser` mode **[known: tauri-bundler
+  `installer.nsi`]**, while perMachine MSI's ARP entry sits under HKLM
+  **[known: tauri-bundler `main.wxs`]** — with **no coordinated upgrade
+  story** between them **[known: `installer.nsi` + `main.wxs`]**.
+  Cross-format detection runs *both* ways: `installer.nsi` finds a prior
+  WiX/MSI install (`Var WixUninstallKey`, `FindWixInstall`, the reinstall
+  page and its downgrade check) and `main.wxs` searches the NSIS default key
+  first (`RegistrySearch Root="HKCU"`, commented *this is how the nsis
+  installer stores the path*; the `INSTALLDIR` NOTE: *NSIS default-key
+  search first*) **[known: both templates re-fetched in this pass]** — but
+  neither template runs the other's upgrade; each only takes the other's
+  prior install into account (NSIS to migrate away from it, MSI to reuse its
+  directory). What each format keeps to its own root is that uninstall/upgrade
+  *record*, not every key: perMachine MSI also writes HKCU — the
+  `InstallDir` value and the shortcut keypaths under the same
+  `Software\Manufacturer\ProductName` key NSIS writes **[known: `main.wxs` +
+  `installer.nsi`]**. Shipping one format (NSIS, the decision above) leaves
+  exactly one registration history and one upgrade path — the
+  dual-registration concern is why both are never built.
 
 **Trade-off accepted:** MSI suits enterprise/Group-Policy deployment, which
 the owner never asked for — Q-005's deferral list (distribution channels,
@@ -352,9 +371,12 @@ mechanism — and honestly, which part stays review-enforced:
 
 | Rule | Mechanism | Where it runs |
 |---|---|---|
-| **D2 — mdcore has no Tauri (or filesystem/dialog) dependency** | **Cargo-enforced:** mdcore's `Cargo.toml` declares only pulldown-cmark and std; an undeclared `use tauri…` fails to compile **[known: Rust resolution]**. The declared-dependency list itself is small and read during review — a manifest-lint *step* beyond the six commands would be new scope, so the manifest check is review-enforced on purpose. | gate commands 3 and 4 (the build is the import lint) |
+| **D2 — mdcore has no Tauri (or filesystem/dialog) dependency** | **Two halves, two mechanisms.** *Tauri half — Cargo-enforced:* mdcore's `Cargo.toml` declares only pulldown-cmark and std; an undeclared `use tauri…` or dialog API (the `tauri`/`rfd` crate APIs) fails to compile **[known: Rust resolution]**, while a *declared* crate of that class passes compile and is caught by the manifest read. The declared-dependency list itself is small and read during review — a manifest-lint *step* beyond the six commands would be new scope, so the manifest check is review-enforced on purpose. *Filesystem half — review/test-enforced:* `std::fs` needs no manifest entry, so **no command ever fails** on filesystem use in mdcore — that absolute is scoped to std alone; what covers this half is the review source read of mdcore (the boundary the test stages verify against this document), backed by command 4 exercising mdcore purely through `&str` inputs. Dialog APIs are **not** part of that exception: they are `tauri`/`rfd` crate APIs and fold into the Tauri half (declared → manifest review; undeclared → compile failure on commands 3/4). | commands 3 and 4 (Tauri half, dialog APIs included); review + test stages (filesystem half, std only) |
 | **D1 — nothing imports shell; shell is the only Tauri importer (Rust side)** | Cargo-enforced: shell is a binary crate, not importable; Tauri appears only in its manifest — same manifest-review as above. | commands 3, 4 |
+| **D3 — watcher depends on notify-class + std only; no mdcore, no Tauri** | **Split, like D2.** *Tauri half — Cargo-enforced:* an undeclared `use tauri…` in the watcher crate fails to compile **[known: Rust resolution]**. *The rest — no `mdcore` entry, no other crate — review-enforced:* an added manifest entry compiles, so **no command enforces this per-component list** — command 6 could still fail *incidentally* on such an added dep (a git source, a non-allow-listed license or a duplicate version trips cargo-deny's sources/licenses/bans checks), but it never checks "notify + std only"; std needs no entry at all, and the watcher's manifest and source are read at review. | commands 3, 4 (Tauri half); review (manifest/source; command 6 incidental only, never this list) |
 | **D4/D5 — frontend: no Tauri import outside bridge; bridge is sole importer** | **ESLint-enforced:** the flat config carries `no-restricted-imports` rules blocking `@tauri-apps/*` for every path except `bridge/` (and the bridge's own surface rules). This is configuration *of gate command 5*, exactly like the existing declared path scopes — not a seventh command. | command 5 |
+| **D6 — ipc-contract depends on serde only; no behavior on either side** | **Review-enforced.** Adding a dependency to the contract crate compiles, so **no command checks the serde-only claim** — command 6 may fail *incidentally* on such an added dep (git source, non-allow-listed license, duplicate version), but it never enforces a per-component crate list; "no business logic" is a design property that no lint in the six commands asserts. The nearest command check is the C4 round-trip below — it fails on *type drift*, not on added behavior. The contract crate's manifest and source are read at review. | review (command 4 covers drift only, not this rule; command 6 incidental only) |
+| **D7 — bundle-config and gate-tooling live on the build plane, never imported by runtime code** | **Review-enforced.** These are configuration and scripts, not linkable modules; nothing in the six commands watches who reads or writes them (ESLint restricts only `@tauri-apps/*`, per D4/D5), so no command fails on a violation. The separation is a design property — held by review, and structurally supported by keeping runtime code out of the build plane's directories. | review |
 | **C4 — ipc-contract stays one contract** | Round-trip unit test: the same sample payloads deserialize on the Rust side and parse against the TypeScript mirror; drift fails the test. | command 4 |
 | **C1/C2/C3 behavior (parse containment, debounce, argv intake, open pipeline)** | Component test split: mdcore owns the bulk (fixture-level units for FR-001…FR-007 at the parse level), watcher owns debounce-timing units, shell owns argv/open-path units — all headless Rust inside command 4. | command 4 |
 | **C5/C6 webview behavior (badges, replacement, presentation)** | Honest limit: the six-command gate has no JavaScript unit-test runner — the frontend fast lane is lint (command 5) plus this architecture's *thin-webview* rule; behavior over real fixtures (mermaid/math badges, replacement) is exercised by the fixture-driven packaging and performance gates and the test stages. Keeping logic in Rust (QA-003) is what keeps this gap small. | commands 5, packaging gate, test stages |
