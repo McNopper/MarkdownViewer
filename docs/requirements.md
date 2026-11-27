@@ -12,7 +12,7 @@ asked for, and the **contributors** who will take the project through the
 subsequent design, implementation and testing steps. Every requirement below
 traces back to a sentence of the owner's rough requirements (quoted verbatim in
 the *Owner's rough requirements* section and cited per requirement as
-"Source: O1…O7"). Anything the owner's text does not support is either absent or
+"Source: O1…O9"). Anything the owner's text does not support is either absent or
 listed under *Open questions* — never smuggled in as a requirement.
 
 This document says **what** the software must do and **why**. How it is built —
@@ -33,6 +33,9 @@ turn the acceptance criteria here into executable tests.
 6. MarkdownViewer can become the user's default Markdown viewer: a Markdown
    file opened from the OS — double-click or right-click → Open — launches it
    and renders fast. (Source: O7)
+7. A reader can find text inside the open document, take content out of it
+   (copy a passage, a rendered diagram, or a formula), and read in a dark,
+   bright, or system-following appearance. (Source: O8)
 
 ## Users
 
@@ -58,9 +61,17 @@ The complete input for this specification, quoted exactly:
 - **O7** (owner amendment, 2026-11-27) — "what is important, this should become
   my default Markdown viewer, e.g. right clicking and fast opening and
   rendering."
+- **O8** (owner amendment 2, 2026-11-27) — "another feature: text search and
+  copy function e.g. text or the rendered mermaid or math content. also, dark,
+  bright and system skin."
+- **O9** (owner amendment 3, 2026-11-27) — "and of course, requirements, free
+  and only open source components."
 
 **Scope.** MarkdownViewer is a *viewer*: open a file, render it. It is not an
 editor and not a synchronization/collaboration service — see constraint C-003.
+The amendment-round features are reading affordances and change nothing here:
+search reads the displayed document, copy writes only to the system clipboard
+(no file is ever modified — C-003 stands), and skins change presentation only.
 
 ## User Stories
 
@@ -80,6 +91,14 @@ editor and not a synchronization/collaboration service — see constraint C-003.
   via right-click → Open) to appear rendered in MarkdownViewer — my default
   Markdown viewer — with no intermediate dialog, so that reading a document
   takes no extra steps. (Source: O7)
+- **US-006:** As a reader of a long document, I want to search for text inside
+  it and copy content out of it — a passage, a rendered mermaid diagram, or a
+  formula — so that I can find and reuse what I need without leaving the
+  viewer. (Source: O8)
+- **US-007:** As a reader who works in different lighting (and whose operating
+  system switches between day and night themes), I want to choose a dark,
+  bright, or system-following appearance, so that the document is comfortable
+  to read at any time. (Source: O8)
 
 ## Functional Requirements
 
@@ -200,13 +219,129 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     open-file dialog appears, and a cold-start launch meets NFR-PERF-003 and
     NFR-PERF-001 as stated there.
 
+- **FR-012 (in-document text search).** WHEN the user opens the in-document
+  find bar — invoked with the platform-standard find shortcut (Ctrl+F on
+  Windows and Linux, Cmd+F on macOS) — and enters a query, the
+  MarkdownViewer SHALL find every occurrence of that query in the document's
+  displayed text, indicate each occurrence in the view (with the occurrence
+  being navigated to distinguishable from the others), display the total
+  match count — including zero with a no-match indication when nothing
+  matches — and, on next/previous, move the indication through the matches in
+  document order, wrapping from the last match to the first and from the
+  first to the last. Those four elements — query input, match indication,
+  match count, next/previous navigation — are the chosen floor because they
+  are the minimum at which "text search" (O8) is actually usable: a query box
+  with no indication of where the hits are, no count, and no way to step
+  through them would not let the reader locate anything. Matching is plain,
+  case-insensitive literal text: no
+  regular expressions, wildcards, fuzzy matching, a case toggle, or a
+  replace function (replace would be editing — C-003; the rest exceeds what
+  O8 asks for). What is searched is the text as displayed — a rendered
+  mermaid diagram is an image and contributes no searchable text, which
+  stays consistent with FR-003 keeping its source out of view. Search
+  introduces no new time budget: with the find feature present,
+  NFR-PERF-001 (first fully rendered frame of the 1 MB document ≤ 2.0 s) and
+  NFR-PERF-002 (re-render ≤ 300 ms) SHALL still hold as stated — the feature
+  must not push these existing envelopes out of range.
+  - Source: O8 — "text search" (the envelope non-regression: O4 — "Load and
+    rendering speed is key").
+  - Oracle: open a fixture containing a planted term with a known match
+    count N; invoke find and enter the term — all N occurrences are
+    indicated, the count reads N, and repeated next (then previous) visits
+    every occurrence in document order with wrap-around; enter an absent
+    term — the count reads zero with a no-match indication. Then run the
+    NFR-PERF-001 and NFR-PERF-002 tests unchanged: both pass with the find
+    feature present (no new numbers introduced).
+
+- **FR-013 (copy content).** The MarkdownViewer SHALL let the user copy each
+  of the three content forms O8 names, each putting a precisely defined
+  payload on the system clipboard:
+  (i) **selected document text** — WHEN the user selects text in the rendered
+  document and invokes the platform-standard copy command (Ctrl/Cmd+C or the
+  context menu's Copy), the MarkdownViewer SHALL place exactly the selected
+  text, as displayed, on the clipboard as plain text. No new control is
+  needed: the rendered document is already selectable text, so the
+  requirement is that selection-copy works and reaches the clipboard.
+  (ii) **the rendered mermaid content** — WHEN the user activates the copy
+  control on a rendered diagram, the MarkdownViewer SHALL place image data of
+  that rendered diagram on the clipboard, and SHALL NOT place the mermaid
+  source there. Reasoning, because FR-003's oracle says the mermaid source
+  text is not shown after rendering: selection-copy cannot reach the source
+  (there is no source text in the view to select), and the owner asked for
+  "the rendered mermaid" — what is rendered is the diagram, so the payload is
+  the diagram as an image. A source-copy affordance is deliberately not
+  provided: it would go beyond O8's wording; if the owner later wants mermaid
+  source on request, that is a new requirement (parked as Q-007).
+  (iii) **math content** — WHEN the user activates the copy control on a
+  rendered formula, the MarkdownViewer SHALL place that formula's original
+  markup exactly as written in the document, `$…$` / `$$…$$` delimiters
+  included (e.g. `$$\int_0^1 x\,dx$$`), on the clipboard as plain text.
+  Reasoning: the rendered glyphs do not survive a plain-text selection
+  faithfully (layout, super-/subscripts and ordering are lost), while the
+  markup is reachable from the original file — it exists there even though
+  FR-004/FR-005 keep it out of view — and pastes back into any Markdown
+  document unchanged. That asymmetry with (ii) is deliberate: mermaid's
+  source is unreachable after rendering (FR-003), so the diagram travels as
+  an image, while a formula's original markup is itself the reusable payload
+  — it pastes back into any Markdown document unchanged — and an image of
+  the rendered expression would be neither searchable nor reusable, so image
+  copy is deliberately not offered for formulas.
+  The block-level copy control (one per rendered diagram and one per rendered
+  formula) is the minimal affordance for (ii) and (iii); its placement and
+  appearance belong to the design stage. In every case copying writes only to
+  the system clipboard — no document or file is modified — so copy is not
+  editing and C-003 stands untouched.
+  - Source: O8 — "copy function e.g. text or the rendered mermaid or math
+    content."
+  - Oracle: (i) select a known phrase in a rendered paragraph, copy, and read
+    the clipboard — it holds exactly that phrase as plain text; (ii)
+    activate the copy control on the fixture's rendered flowchart — the
+    clipboard contains image data depicting that diagram and contains no
+    mermaid source text; (iii) activate the copy control on the fixture's
+    `$$\int_0^1 x\,dx$$` block — the clipboard text is exactly
+    `$$\int_0^1 x\,dx$$`. In all three cases no file on disk changes
+    (checksum before/after identical), so C-003 holds.
+
+- **FR-014 (display skins).** The MarkdownViewer SHALL provide exactly three
+  skins — **dark**, **bright** (the light skin), and **system** — and SHALL
+  apply the selected skin at runtime to the whole window: title bar/chrome,
+  document background, text, and controls. **system** follows the operating
+  system's color preference (`prefers-color-scheme` or the platform's
+  equivalent), including a preference changed while the application is
+  running. WHEN the user selects a different skin, the MarkdownViewer SHALL
+  switch the appearance immediately while the current document stays
+  displayed — no reload and no file re-open. WHEN the application starts it
+  SHALL default to **system**, and the previous session's selection SHALL NOT
+  be remembered: every launch begins in system mode. This no-memory behavior
+  is a deliberate requirement, not an omission — O8 asks for the three skins
+  but says nothing about remembering a choice, and keeping the choice
+  session-only preserves the system-stage decision SW-007 (no persisted
+  application state); making it stick would be a new requirement. The skin
+  covers the viewer's own surface only: pixels inside rendered diagrams and
+  formulas are document content and are not re-themed — no diagram- or
+  formula-skin requirement is introduced here.
+  - Source: O8 — "dark, bright and system skin."
+  - Oracle: with the OS color preference emulated as dark, start the
+    application — the document surface shows a dark background with light
+    text (system = dark); select **bright** — background and text switch to
+    a light surface with dark text while the document remains displayed;
+    select **dark** — dark surface with light text; select **system** — the
+    appearance again matches the OS preference, and flipping the emulated OS
+    preference while running updates the window without a restart; then
+    select **dark**, quit, and relaunch — the application starts in
+    **system** (matching the OS), proving the choice was not remembered.
+    Each skin state is observable from the computed background/text colors
+    of the document surface.
+
 ## Non-Functional Requirements
 
 Only the qualities the owner named matter here: speed (dominant), cross-platform
 feasibility (covered by FR-008/FR-009), and a clean lint gate.
 Association-triggered launches (FR-011) are measured against these same
 envelopes — NFR-PERF-003 for the window, NFR-PERF-001 for the first rendered
-frame — and introduce no new budgets. Thresholds marked
+frame — and introduce no new budgets. In-document search (FR-012) is in the
+same position: it introduces no new numbers and must not push NFR-PERF-001 or
+NFR-PERF-002 out of range with the feature present. Thresholds marked
 *to be confirmed at system stage* depend on the technology stack, which is
 deliberately not chosen yet (C-002); the numbers below are the requirements-stage
 proposals, each defensible from the constraints stated alongside it.
@@ -301,6 +436,66 @@ proposals, each defensible from the constraints stated alongside it.
   - Source: O1. Oracle: the per-platform deliverables of FR-009 — together
     with the FR-010 registration material that ships as part of them — are the
     only shipped artifacts.
+- **C-005 (free and open-source components only).** Every component the
+  project depends on, bundles or ships SHALL be free and open source. This is
+  O9 read as a licensing constraint on the whole component set: it applies to
+  all three per-platform deliverables of FR-009 equally — every build is
+  FOSS-component-only — and it narrows no other rule (C-001…C-004 stand as
+  written).
+  **Boundary — this document's interpretation of O9, which the owner may
+  overturn:** platform-provided material — the operating system's runtime,
+  including the OS's own system webview — is not a component this project
+  selects, builds with, bundles or ships, so it sits outside the constraint;
+  the constraint governs what we *select, build with, bundle and deliver*,
+  not what the platform we run on is made of. That reading is chosen on
+  practicality, not as the sole option: the OS-provided webview is not ours
+  to select or ship, the platform itself is not ours to choose, and the
+  widening guard that follows pins the boundary in place. The stricter
+  project-scoped variant is acknowledged here rather than dismissed —
+  exclude the platform itself, hold every runtime dependency of ours to the
+  constraint, and bundle a FOSS webview (a CEF- or QtWebEngine-class
+  engine) instead of the OS-provided one. That variant satisfies O1 just as
+  well, at the cost of a webview we bundle and ship ourselves; it is a real
+  alternative the owner may prefer, and taking it would simply be this
+  interpretation overturned. One consequence is
+  stated so the boundary cannot quietly widen: if installing MarkdownViewer
+  ever requires *us* to redistribute a platform runtime (a webview
+  bootstrapper, for instance), that redistributed piece becomes a component
+  we ship and falls under this constraint. Stated outright, because this is
+  where it bites: under today's packaging, redistributing WebView2's
+  bootstrapper would put an off-FOSS component in our shipped set and fail
+  C-005.
+  - Source: O9 — "and of course, requirements, free and only open source
+    components."
+  - Oracle: a third-party component inventory lists every component the
+    project depends on, bundles or ships, together with its license, for
+    **both** dependency trees — the Cargo (Rust) tree **and** the npm/JS
+    tree — and the check asserts that every listed license is on the
+    project's approved free/open-source list. The check is **enforced by
+    the project's verification gate** (the gate NFR-QA-001 governs): it
+    fails when any component is missing from the inventory or any listed
+    license is not on that approved list. License coverage must reach both
+    trees — the gate's license command covers the Cargo side today, and
+    closing the npm/JS side is a system-stage action; this oracle states
+    the requirement, the system stage makes it concrete. The two trees
+    named follow the project as it stands — C-002 fixes no language, so a
+    different stack brings its own dependency trees under this same rule.
+    This document
+    deliberately defines **no** license policy: which licenses count
+    (copyleft versus permissive handling, any exceptions) is an approved
+    list the system stage defines and records, like the stack choice
+    (C-002) — what is fixed here is only that such a list exists, that
+    every shipped component's license is on it, and that the gate enforces
+    it.
+  - Interactions checked: NFR-QA-001's gate carries this enforcement — an
+    uninventoried component or an off-list license fails the gate (an
+    error), leaving the zero-error/zero-warnings outcome itself unchanged;
+    C-001…C-004 remain true (this adds a component-sourcing rule, not a
+    new location, stack, scope or platform rule); FR-008 and FR-009 are
+    unaffected — one source tree and the three named per-platform
+    deliverables still build exactly as written, now with the added
+    requirement that everything they depend on, bundle or ship be free and
+    open source.
 
 Assumptions (reasonable defaults taken from the owner's text; challenged in
 *Open questions* where they matter):
@@ -314,7 +509,7 @@ Assumptions (reasonable defaults taken from the owner's text; challenged in
 ## Acceptance Criteria
 
 Given/When/Then scenarios, one per functional and non-functional requirement
-(AC-001…AC-016 below, mapping 1:1 onto FR-001…FR-011 and the five NFRs).
+(AC-001…AC-019 below, mapping 1:1 onto FR-001…FR-014 and the five NFRs).
 Constraints and assumptions are checked via the Oracles stated alongside
 them rather than by separate scenarios; together, those scenarios and
 Oracles are what the verification stage at the end of the pipeline
@@ -375,6 +570,29 @@ executes.
   opens with that file rendered and no open-file dialog appears; a cold-start
   launch additionally stays within the NFR-PERF-003 and NFR-PERF-001
   envelopes (AC-012, AC-010).
+- **AC-017 (FR-012):** Given the 1 MB fixture containing a planted term whose
+  match count N is known, When the user presses Ctrl+F (Cmd+F on macOS) and
+  enters the term, Then every occurrence is indicated in the view, the count
+  reads N, and next/previous walks all N matches in document order with
+  wrap-around; When the user enters a term absent from the document, Then the
+  count reads zero with a no-match indication; And the NFR-PERF-001 and
+  NFR-PERF-002 tests still pass with search present (AC-010, AC-011 — no new
+  numbers).
+- **AC-018 (FR-013):** Given the rendered fixture document, When the user
+  selects a known phrase and copies it (Ctrl/Cmd+C), Then the clipboard holds
+  exactly that phrase as plain text; When the user activates the copy control
+  on the rendered mermaid diagram, Then the clipboard holds image data of the
+  diagram and no mermaid source text; When the user activates the copy control
+  on the `$$\int_0^1 x\,dx$$` block, Then the clipboard holds exactly
+  `$$\int_0^1 x\,dx$$`; And a checksum of the file on disk is unchanged
+  before and after all three copies.
+- **AC-019 (FR-014):** Given the OS color preference set to dark, When
+  MarkdownViewer launches, Then the document surface is dark with light text;
+  When the user selects bright at runtime, Then it becomes light with dark
+  text while the document stays displayed; When the user selects dark, Then
+  dark again; When the user selects system, Then the appearance matches the OS
+  preference again; And Given dark was selected, When the app is quit and
+  relaunched, Then it starts in system mode — the choice was not remembered.
 
 ## Open Questions
 
@@ -400,6 +618,14 @@ Not requirements — undecidable at this stage or deliberately left for the owne
   deferred to system/architecture: installer formats and distribution
   channels, package-manager packaging and auto-update — the owner has asked
   for nothing beyond association support.
-- **Q-006:** Nice-to-haves the owner may want to request explicitly: dark theme,
-  table-of-contents sidebar, export to PDF, recent-files list. None of these are
-  requirements in this document.
+- **Q-006 (re-disposed by O8):** the dark-theme item formerly listed here is
+  now **required** — O8 asks for dark, bright and system skins, derived as
+  FR-014 (so it is no longer a nice-to-have and no longer out of scope). The
+  remaining extras the owner may still want to request explicitly —
+  table-of-contents sidebar, export to PDF, recent-files list — stay out of
+  this document as before: none of them is a requirement here.
+- **Q-007 (stated, not in O8):** mermaid **source** copy on request. FR-013(ii)
+  offers only the rendered diagram as an image, because O8 names "the
+  rendered mermaid" and FR-003 keeps the source out of the view; an explicit
+  source-copy affordance would go beyond the owner's words, so it is parked
+  here for the owner to request if wanted.

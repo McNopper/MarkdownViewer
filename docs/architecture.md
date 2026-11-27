@@ -4,22 +4,25 @@
 
 This is the **architecture-stage definition** for MarkdownViewer: it decomposes
 the chosen Tauri 2 application (SW-001) into named components with explicit
-responsibilities, interfaces and dependency rules, decides the two questions
-the system stage deferred to this stage (the installer format behind Q-005 and
-the single-instance launch policy behind FR-011), and states how the boundary
-rules themselves are verified.
+responsibilities, interfaces and dependency rules, decides the questions
+deferred to this stage (the installer format behind Q-005, the single-instance
+launch policy behind FR-011, and — in the O8/O9 post-verdict round — the
+FR-013 copy mechanism, the FR-012/FR-014 component boundaries and the C-005
+licensing surface), and states how the boundary rules themselves are verified.
 
 - **Kind:** architecture definition (V-pipeline stage 3), artifact of ticket
   **T-003** (basis: T-002, system DONE).
 - **Read by:** the **design** and **implementation** stages (they place code
   inside these boundaries, they do not redraw them), the **test** stages (they
   verify the dependency rules and the envelope against this document), and the
-  **owner** (two owner-visible decisions live here: which installer format
-  Windows ships and what a second Open does).
-- **Input:** `docs/system.md` (stack verdict SW-001…SW-010, six parts P1…P6,
+  **owner** (the owner-visible decisions live here: which installer format
+  Windows ships, what a second Open does, and — since O8 — the copy
+  mechanism behind FR-013).
+- **Input:** `docs/system.md` (stack verdict SW-001…SW-012, six parts P1…P6,
   the confirmed envelope, the six-command gate) and `docs/requirements.md`
-  (16 ACs / 11 FRs, in its post-amendment state including O7 / FR-010 /
-  FR-011). Neither is restated here as its own; requirement ids (`FR-…`,
+  (19 ACs / 14 FRs, in its post-amendment state including O7 / FR-010 /
+  FR-011 and O8 / FR-012 / FR-013 / FR-014). Neither is restated here as its
+  own; requirement ids (`FR-…`,
   `NFR-…`, `AC-…`, `SW-…`, `Q-…`) are citations back to those files, which
   remain authoritative for *what* and *why*.
 - **Related:** `docs/system.md` (upstream), software-design stage (downstream),
@@ -71,12 +74,47 @@ is not the decomposition.
 |---|---|---|---|---|
 | C1 | **mdcore** (Rust library crate) | Parse a document: GFM + footnotes + `$…$`/`$$…$$` math via pulldown-cmark into a self-contained HTML payload with mermaid/math placeholders; contain malformed fragments (FR-007) so the rest still renders. Pure functions over `&str` — no files, no windows, no Tauri. | P2 | pulldown-cmark, std only |
 | C2 | **watcher** (Rust library/module) | Watch the *currently open* path with a 100 ms debounce (SW-004), emit change events; handle replace/rename. Knows one path, never opens files. | P4 | notify-class crate, std |
-| C3 | **shell** (Rust binary crate, Tauri app) | Window + lifecycle, argv/path intake at cold start and on instance-forward, native open-file dialog, read-only file read, orchestration: path → mdcore → IPC; process exit. No logic beyond orchestration. The only component allowed to import Tauri APIs. | P1 | C1, C2, C4, Tauri |
-| C4 | **ipc-contract** (Rust module + TypeScript mirror) | The message types crossing the shell ⇄ webview boundary: render payload, refresh trigger, per-block error signals (FR-007). Types only — no behavior. | P1/P3 edge | serde (Rust side) |
-| C5 | **render-surface** (webview frontend) | Display the HTML/CSS; run bundled offline mermaid.js on diagram fences and KaTeX on math placeholders (SW-003); per-block error badges (FR-007); hold the single DOM copy of the document. | P3 | C4 mirror, bundled assets |
-| C6 | **bridge** (webview frontend) | The **only** module in the frontend that may import Tauri APIs (`@tauri-apps/api`); delivers payloads from IPC into render-surface and sends error signals back. | P3 edge | Tauri frontend API, C4, C5 |
+| C3 | **shell** (Rust binary crate, Tauri app) | Window + lifecycle, argv/path intake at cold start and on instance-forward, native open-file dialog, read-only file read, orchestration: path → mdcore → IPC; the clipboard writes of FR-013 through the Tauri clipboard plugin (the only component that touches the system clipboard); process exit. No logic beyond orchestration. The only component allowed to import Tauri APIs. | P1 | C1, C2, C4, Tauri, `tauri-plugin-clipboard-manager` |
+| C4 | **ipc-contract** (Rust module + TypeScript mirror) | The message types crossing the shell ⇄ webview boundary: render payload, refresh trigger, per-block error signals (FR-007), and the write-clipboard payload (FR-013 — O8's **fourth** crossing message, see the copy section). Types only — no behavior. | P1/P3 edge | serde (Rust side) |
+| C5 | **render-surface** (webview frontend) | Display the HTML/CSS; run bundled offline mermaid.js on diagram fences and KaTeX on math placeholders (SW-003); per-block error badges (FR-007); hold the single DOM copy of the document; host the in-document find bar (FR-012), the three skins (FR-014) and the per-block copy controls including the canvas rasterization of a diagram to PNG (FR-013). | P3 | C4 mirror, bundled assets |
+| C6 | **bridge** (webview frontend) | The **only** module in the frontend that may import Tauri APIs (`@tauri-apps/api`); delivers payloads from IPC into render-surface and sends error signals — and the FR-013 write-clipboard message — back. | P3 edge | Tauri frontend API, C4, C5 |
 | C7 | **bundle-config** (build plane) | One declarative `tauri.conf.json` — `bundle.fileAssociations` and per-OS bundle settings (SW-006) — plus the repo-owned registration files for the bare-executable paths (see the association section). Emits, per platform, the deliverable of FR-009 *and* its association material. | P5 | nothing at runtime |
-| C8 | **gate-tooling** (build plane) | The gate driver `tools/verify.mjs` (six steps, counted zero/zero, SW-008), deterministic fixtures via `tools/gen-fixtures.mjs`, and the lint configurations the six commands read. **TO BE CREATED BY THE IMPLEMENTATION STAGE** — the repository is documentation-only today. | P6 | nothing at runtime |
+| C8 | **gate-tooling** (build plane) | The gate driver `tools/verify.mjs` (six steps, counted zero/zero, SW-008), deterministic fixtures via `tools/gen-fixtures.mjs`, and the lint configurations the six commands read. **Exists in the tree since implementation part 1** (T-005's scaffold: both files present, lint configs present, the driver run green) — the "TO BE CREATED / documentation-only" marker this row carried is retired; what part 1 did not deliver is runtime code, see the repository-state note below. | P6 | nothing at runtime |
+
+**Repository state (snapshot at this DOC-STATUS pass, 2026-11-27): implementation
+part 1 has landed — this repository is no longer documentation-only.** The claim
+this document used to carry ("the repository is documentation-only today", in
+the C8 row and the two notes below) was written before T-005's scaffold landed
+and is false now. Checked on disk this pass:
+
+- **Exists today** — implementation part 1 (T-005, done: scaffold + configs +
+  live gate): `mdcore/`, the C1 crate with a real `render_document` over
+  pulldown-cmark and **5 unit tests** (`mdcore/src/lib.rs`); `src-tauri/`, the
+  C3 shell as a compilable Tauri 2 skeleton that opens the window
+  (`src/main.rs`, carrying 2 DS-002 config-pin tests), plus C7's
+  `tauri.conf.json` (with the `bundle.fileAssociations` declaration),
+  `capabilities/default.json` (exactly `core:default`) and the icons;
+  `frontend/` (an `index.html` placeholder for C5/C6); `registration/`, C7's
+  `register.ps1` / `unregister.ps1` pair; `tools/verify.mjs` +
+  `tools/gen-fixtures.mjs` (C8) with the generated `fixtures/` set (basic,
+  mermaid, math, malformed, 100 KB, 1 MB, 10 MB); the build-plane configs
+  (`Cargo.toml` workspace over `mdcore` + `src-tauri`, `package.json`,
+  `eslint.config.js`, `deny.toml`, `.gitignore`); and this repo's `AGENTS.md`.
+  The gate itself runs: the last `gate-logs/summary.json` on disk reads
+  `"ok": true`, `errors: 0`, `warnings: 0` over the six steps.
+- **Still implementation part 2's** (the core-feature division T-005's scope
+  line describes; not landed): the full render pipeline — mdcore's mermaid/math
+  placeholders and contained diagnostics, which its own crate docs state are
+  empty until part 2; the `watcher` (C2) and `ipc-contract` (C4) crates, absent
+  from the workspace `members`; the render-surface/bridge code behind the
+  `frontend/index.html` placeholder; path-launch behavior (the single-instance
+  forward and argv intake of the path-launch section); and the performance /
+  association end-to-end runs.
+
+Sections below describe boundaries and interfaces — that is this stage's job —
+and wherever a file named in them has since landed, its marker now reads
+"exists" instead of "TO BE CREATED"; anything still marked pending names a
+part-2 item and says so.
 
 ## Interfaces
 
@@ -99,32 +137,57 @@ stage's to write; what is fixed here is the shape and the direction.
 - **watcher → shell:** `watch(path) -> WatchHandle`, emitting a debounced
   `Changed` event for that path only; the explicit re-open path stays
   available (SW-004 / Q-002).
-- **ipc-contract messages:** shell → webview `render(payload)` (initial paint
-  and every replacement), webview → shell `block-error(kind, position)` for
-  per-block badge reporting (FR-007), per system.md's external-interface
-  table. Both sides serialize through the same type definitions; the Rust
-  side is the source of truth, the TypeScript mirror is checked against it by
-  a round-trip test (see Conformance).
+- **ipc-contract messages — FOUR, the count fixed by this round:** shell →
+  webview `render(payload)` (initial paint and every replacement); webview →
+  shell `refresh` (explicit re-open), `block-error(kind, position)` (FR-007's
+  badge reporting) and — the O8 copy decision's addition —
+  `write-clipboard(payload)` with a tagged payload `text (string) |
+  image-png (bytes)` (FR-013(iii) and FR-013(ii); FR-013(i) crosses nothing,
+  its native selection copy stays in the webview). Before this round the set
+  was **three** messages (C4 + design's enums); it is **four** now and no
+  other O8/O9 item adds a fifth — design's amendment round amends its enums
+  to exactly these four (the precise type and serde spelling is design's).
+  Both sides serialize through the same type definitions; the Rust side is
+  the source of truth, the TypeScript mirror is checked against it by a
+  round-trip test (see Conformance).
 - **render-surface:** `present(payload)` — replaces the current document's
-  DOM (FR-002 semantics: replace, never merge). It emits no shell calls of its
-  own; everything it needs arrives over IPC through the bridge.
+  DOM (FR-002 semantics: replace, never merge). Its only shell-bound
+  emission is the FR-013 `write-clipboard` message, sent through the bridge;
+  everything else it needs arrives over IPC. Search (FR-012) and skins
+  (FR-014) are internal to it and emit nothing across the boundary (see the
+  search/skins section).
+- **shell → system clipboard:** `write_text` / image write through
+  `tauri-plugin-clipboard-manager`'s Rust API (`ClipboardExt`), triggered
+  only by the `write-clipboard` message — **write-only, never read**.
+  system.md's external-interface table carries this row since its own O8/O9
+  round (*System clipboard*, out — mechanism deliberately deferred here);
+  this document fixes that mechanism: the plugin, invoked from the shell,
+  on user action only.
 - **bundle-config:** the single `bundle.fileAssociations` declaration
   (`.md`, name, description, role) consumed by all three per-OS emitters
-  (SW-006). No second association source exists anywhere in the repository.
+  (SW-006). No second *declarative* source of that association exists anywhere
+  in the repository — the landed `registration/` pair carries only the
+  bare-executable keys this document assigns it (association section below),
+  not a competing declaration.
 - **gate-tooling:** `node tools/verify.mjs` runs the six steps of system.md's
   gate table in order and exits 0 iff every step exited 0 and the counted
   errors and warnings are both zero; `node tools/gen-fixtures.mjs` produces
   the deterministic fixture set (basic, mermaid, math, malformed, 100 KB,
-  1 MB, 10 MB), seeded and size-asserted. Both files **TO BE CREATED BY THE
-  IMPLEMENTATION STAGE** (the repository is documentation-only today).
+  1 MB, 10 MB), seeded and size-asserted. Both files **exist in the tree since
+  implementation part 1 (T-005)** — read on disk this pass: the driver carries
+  exactly the six steps and the counted-zero policy above, and the generated
+  set sits under `fixtures/` at its asserted sizes. The "TO BE CREATED /
+  documentation-only" marker this bullet carried is retired.
 
 ## Dependency rules
 
 **Default-deny: any dependency edge not listed below is forbidden.** The
 allowed edges, with direction:
 
-- **D1 — shell may depend on** mdcore, watcher, ipc-contract, and Tauri
-  APIs. **Nothing may depend on shell** (it is a binary crate; it is not
+- **D1 — shell may depend on** mdcore, watcher, ipc-contract, Tauri APIs, and
+  the Tauri clipboard plugin (`tauri-plugin-clipboard-manager` — FR-013's
+  copy mechanism, called **Rust-side only**, see the copy section).
+  **Nothing may depend on shell** (it is a binary crate; it is not
   importable by construction **[known: Rust crate kinds]**).
 - **D2 — mdcore depends on** pulldown-cmark and the standard library, and
   **knows nothing of Tauri**: no window, no dialog, no filesystem, no IPC
@@ -183,16 +246,17 @@ the stack comparison.
 | 2 | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | same Rust lanes; flags framework misuse (e.g. blocking calls on the shell's async paths) at the component that owns it |
 | 3 | `cargo build --release --workspace` | the workspace as a whole — the integration point where the D1/D2 edges either compile or do not |
 | 4 | `cargo test --workspace` | mdcore's parse/containment units, watcher debounce units, shell argv/open-path units, ipc-contract round-trip units (see Conformance for the split) |
-| 5 | `npx eslint . --max-warnings=0` | render-surface, bridge — and the D4/D5 import rules live in this flat config (Conformance below) |
-| 6 | `cargo deny check licenses bans sources` | the supply chain of every Rust lane (pulldown-cmark, notify, Tauri crates) — component deps as a set, not per component |
+| 5 | `npx eslint . --max-warnings=0` | render-surface, bridge - and the D4/D5 import rules live in this flat config (Conformance below). The O8 frontend code (find, skins, copy controls) rides this same command **with no new command, but not with no config change**: the config extension + `typescript-eslint` parser landed with T-005's gate-gap round - the flat config now matches `**/*.js`, `**/*.mjs`, `**/*.cjs` plus the `.ts`/`.tsx` set with the TS parser bound, so those files are linted, not skipped (system.md's O8 gate-coverage section, re-read at its landed state); CSS itself is review-scoped - system.md's recorded residual, not a new gap here |
+| 6 | `cargo deny check licenses bans sources` | the supply chain of every Rust lane (pulldown-cmark, notify, Tauri crates, the clipboard plugin and its transitives) - component deps as a set, not per component; this is also the command that enforces O9's Cargo-side license list, and whose driver step carries the npm license inventory over `package-lock.json` - same step, no seventh command, landed in T-005's gate-gap round (Licensing below) |
 
 The separate **packaging gate** (per platform, not part of the fast loop):
 `npx tauri build` produces the FR-009 artifact **and** its association
 material from bundle-config; verification asserts the artifact name, launches
 it, and checks the OS handler listing — the handler-listing assert is stated
 in the installer section below. `tools/verify.mjs` and
-`tools/gen-fixtures.mjs`, wherever named, are **TO BE CREATED BY THE
-IMPLEMENTATION STAGE**; this document creates no code.
+`tools/gen-fixtures.mjs`, wherever named, **both exist since implementation
+part 1 (T-005)**; this document describes them and still writes no code of its
+own.
 
 ## Installer format decision (Q-005's deferral landed here)
 
@@ -285,7 +349,7 @@ paths no bundler covers:
 | Platform / path | Registration material | Emitted by (owner) | How the user makes it *default* (FR-010) | Cleanup ownership |
 |---|---|---|---|---|
 | **Windows, installed** | Registry shell verbs + ProgId for `.md`, user scope (HKCU) | **Bundler config**: Tauri's NSIS installer generated from `fileAssociations` **[known]** | OS-owned UI: "Open with → Always" / Default apps (never self-appointed by the app) | **The installer's uninstall step** (bundler-generated `APP_UNASSOCIATE`; a repo-owned NSIS hook, if extra keys like the `Applications\…` Open-with entries are added, removes them in its own uninstall macro) |
-| **Windows, bare executable** (FR-009's `MarkdownViewer.exe`, no install) | HKCU-user-scope registration under `HKCU\Software\Classes` — no admin rights needed (system.md's stated fallback) | **Repo-owned registration files** (an install/uninstall script pair under `registration/`) — **TO BE CREATED BY THE IMPLEMENTATION STAGE** | same OS-owned UI | **Its own unregister counterpart**, run explicitly by the user who ran the registration; the runtime app never writes the registry (runtime write-scope stays as system.md states it) |
+| **Windows, bare executable** (FR-009's `MarkdownViewer.exe`, no install) | HKCU-user-scope registration under `HKCU\Software\Classes` — no admin rights needed (system.md's stated fallback) | **Repo-owned registration files** (the install/uninstall script pair under `registration/`: `register.ps1` + `unregister.ps1`, landed with implementation part 1 — exists on disk, read this pass) | same OS-owned UI | **Its own unregister counterpart**, run explicitly by the user who ran the registration; the runtime app never writes the registry (runtime write-scope stays as system.md states it) |
 | **Linux** | `.desktop` entry carrying `MimeType=text/markdown;text/x-markdown;`, shipped beside the binary for the bare executable and bundled for package targets | **Bundler config** (the desktop entry derives from the same `fileAssociations` declaration **[known]**); the repo owns no second copy | **User action:** `xdg-mime default MarkdownViewer.desktop text/markdown` — Linux grants no application the right to self-appoint, which is exactly FR-010's "the user SHALL be able to make it the default" | Removing the `.desktop` file (and the binary) removes the registration; the OS resyncs its desktop database |
 | **macOS** | `CFBundleDocumentTypes` inside `MarkdownViewer.app`'s `Info.plist` | **Bundler config**, from the same declaration **[known]**; no hand-edited plist (FR-008: platform differences stay in packaging config) | Finder → Get Info → Open with → Change All (Launch Services registers the bundle on first launch) | Removing the `.app` unregisters it with Launch Services (OS-owned rescan) |
 
@@ -364,6 +428,155 @@ hidden behavior.
    From here the **watcher** may attach to the new path (SW-004), and the
    refresh loop covers it like any other opened document.
 
+## Copy mechanism (FR-013) — decided here (O8's amendment)
+
+**Decision: one mechanism for every clipboard write the application performs —
+the Tauri clipboard plugin `tauri-plugin-clipboard-manager`, invoked from the
+shell (C3). FR-013(i)'s selection copy stays the webview engine's own native
+copy, deliberately not intercepted. The pure-webview option and the hybrid are
+rejected; the reasoning follows.**
+
+What FR-013's three payloads need — all three, from one build (FR-008):
+
+- **(i) selected document text → `text/plain`:** the engine's native
+  selection copy (Ctrl/Cmd+C and the context-menu Copy). No API call of ours,
+  no secure context, no capability, **no crossing message**. Interception is
+  not even available: the context-menu Copy path is the webview's own native
+  UI on all three platforms, so routing it through any API would break the
+  affordance the requirement names.
+- **(ii) rendered diagram → `image/png`:** render-surface rasterizes the
+  rendered mermaid SVG through an ordinary canvas (`toBlob('image/png')` —
+  free inside the engine, no new dependency, frontend code command 5 already
+  lints), sends the bytes as the `write-clipboard` message's `image-png`
+  variant; the shell hands them to the plugin's `write_image`. Rasterizing
+  in the webview is the only place the diagram exists; doing it in Rust
+  would mean a new SVG-rasterizer dependency — rejected.
+- **(iii) math markup → `text/plain`:** the exact `$…$` / `$$…$$` string,
+  delimiters included, rides the `write-clipboard` message's `text` variant;
+  the shell calls the plugin's `write_text`.
+
+**Why not the webview Clipboard API — the cross-platform reality, judged for
+image/png and secure context:**
+
+- **Windows/WebView2** is the platform where the API exists most reliably:
+  v2 serves production from `http://tauri.localhost` (migrated from v1's
+  `https://tauri.localhost`) **[known: Tauri v1→v2 migration docs, read this
+  pass]** — a loopback-class origin Chromium treats as a secure context, and
+  the form Tauri's maintainers deliberately kept to preserve secure-context
+  APIs **[known: tauri issue #3007 discussion (witnessed in the O8 round)
+  plus the fixing PR 7645, `feat(core): Allow http origin on Windows,
+  fixes: #3007` (merged) - PR fetched this pass]**.
+- **Linux/WebKitGTK:** `navigator.clipboard` was *undefined* in Tauri windows
+  **even when `window.isSecureContext` was true**, and the async Clipboard
+  API reached WebKitGTK only with upstream WebKit 2.40 (fix merged March
+  2023) **[known: wry issue #719 + WebKit bug 211979, read this pass]** —
+  Q-001's floors (Ubuntu 20.04+, Debian 11+ class) include releases predating
+  that line, and image/png `ClipboardItem` support in WebKitGTK is not
+  established at all.
+- **macOS/WKWebView:** even where the API exists, `navigator.clipboard.write`
+  with an `image/png` `ClipboardItem` fails once anything is awaited before
+  the call (transient activation), while canvas rasterization is inherently
+  async **[known: WebKit bug 222262, read this pass]** — exactly the shape
+  of FR-013(ii).
+- Therefore webview-only **cannot be certified for FR-013(ii) (and not even
+  for a plain `writeText` on the Linux floor) on all three OSes from one
+  build (FR-008)** — that is the deciding fact, not dependency-count
+  preference.
+- **The hybrid (text via webview, image via plugin) is rejected** for the
+  same reason on its text half: `writeText` carries the identical
+  secure-context/version gates above, and the `document.execCommand('copy')`
+  fallback is itself permission-flagged on WebKitGTK **[known: wry #719
+  discussion — `enable_clipboard_access` only unlocks `execCommand`]** — and
+  since the image path needs the plugin on every platform regardless, routing
+  the markup string through that same plugin costs nothing. One mechanism.
+
+**Why the plugin clears the bar:** it is a Rust-side path onto the OS
+clipboard (arboard underneath: `clipboard-win` on Windows, `objc2-app-kit` /
+NSPasteboard on macOS, `x11rb` with an optional `wl-clipboard-rs` on Linux
+**[known: docs.rs arboard 3.7 dependency list, read this pass]**) — no secure
+context, no webview permission, uniform behavior. Every per-OS branch lives
+inside the crate, none in this repository's sources, so **one source tree
+still builds all three platforms (FR-008) unchanged**. The costs are stated
+in full: one new Rust dependency (D1's manifest + command 6's supply-chain
+set) and the contract's fourth message (below).
+
+**Contract impact — the count must never be ambiguous: the crossing messages
+are now FOUR, not three.** The set before this round was three —
+`render`, `refresh`, `block-error` (C4 + design's enums). Copy involves the
+shell, so the contract grows by exactly one: **the fourth message is
+`write-clipboard` (webview → shell), payload tagged `text (string) |
+image-png (bytes)`**. FR-013(i) adds none. No other O8/O9 item adds a
+message; design's amendment round amends its enums to these four (exact
+type/serde spelling is design's to write, per this document's interface
+rule).
+
+**Capability surface: `core:default` stays exactly as design pinned it
+(DS-002) — no new capability.** The fourth message rides the same event
+surface the existing three use, and the plugin is called **Rust-side only**:
+its JS package (`@tauri-apps/plugin-clipboard-manager`) is never imported by
+any frontend module, and its `clipboard-manager:*` permission entries are
+deliberately absent from the capability file **[known: Tauri v2 capabilities
+docs, read this pass — plugin commands need a capability grant; commands the
+app registers itself are allowed by default]**. The rejected wiring — bridge
+importing the plugin's JS API — would have grown both the capability file and
+the D4/D5 import surface; neither changes here.
+
+**Conformance impact of the decision** (this is *not* the webview-only case,
+so there is no "no conformance change" to claim): the truthful updates land
+in the table below — the D1 manifest-review row now names the plugin, the
+six-command map's command 6 enumerates it (cargo-deny covers its licenses
+under O9), and C4's round-trip covers all four messages. **No seventh
+command, no new capability entry, no frontend import rule change.**
+
+## Search and skins (FR-012 / FR-014) — boundaries confirmed (O8)
+
+- **Search stays inside render-surface — confirmed.** Per system.md's fixed
+  mechanism: plain TypeScript find over the presented DOM (query input,
+  indication, count, next/previous), owned by C5. **No search library, no
+  Rust, no contract message, no capability, no new component**; C6 is not
+  involved. It runs on demand against the DOM that already exists (a rendered
+  mermaid diagram is an image and contributes no searchable text — FR-012's
+  own reading). System.md's O8 amendment round hands this stage a
+  **three-part structural mandate for FR-012** (its *Amendment impact*
+  section, carried as trade-off 6), accepted here as C5's structural
+  obligations: (1) no find work on the first-frame critical path — the match
+  index over the displayed text is built lazily on first invocation (or
+  cheaply enough to keep PERF-001); (2) a refresh never re-walks the whole
+  1 MB text synchronously inside the 300 ms window — the index is invalidated
+  and rebuilt on demand (or incrementally with the swapped DOM); (3) **one
+  single-copy index**, a small structure over already-counted text that never
+  duplicates the document (the single-DOM mandate behind MEM-001). Command 5
+  lints the code **with no new command, but not with no config change** -
+  the `.ts` tree is covered by the tracked config extension + `typescript-eslint`
+  parser (landed with T-005's gate-gap round; system.md's
+  post-rework O8 gate-coverage section); if a statement fails at test time,
+  the threshold goes back to requirements — never a looser local number.
+- **Theme is CSS-surface-only — confirmed.** Skins are the CSS
+  custom-property set plus a `prefers-color-scheme` listener for **system**
+  (system.md's fixed mechanism), owned by C5: document surface, text,
+  controls, find bar, viewer chrome. **No new dependency, no capability
+  change (`core:default` unchanged), no contract message.** The one honest
+  boundary: the *native* OS title bar is platform chrome CSS cannot reach —
+  `core:window:default` carries only the `theme` **getter**, so a
+  webview-invoked `set_theme` would require `core:window:allow-set-theme`,
+  i.e. capability growth this stage does not authorize **[known: core
+  permissions reference, read this pass]**. AC-019's observable is the
+  document surface's computed colors, which the CSS mechanism owns; where
+  the native title bar follows the OS preference is platform behavior. If
+  design wants the native title bar to track the *session* skin, its two
+  routes are a webview-drawn title bar (`decorations: false`, pure CSS, no
+  capability or contract cost — placement/UX is design's call) or a
+  shell-side theme set (which would re-open the message count above). **Both
+  are recorded as design-stage watch items; capability and contract stay as
+  stated in this document.**
+- **Diagram legibility over the dark surface (T-001's O8 review follow-up 4)
+  — recorded as a DESIGN-STAGE WATCH ITEM, which is where T-001's review
+  already routed it.** FR-014's pixels-fence says diagram/formula pixels are
+  document content and are not re-themed by the skins, so whether mermaid's
+  own colors stay legible on the dark document surface is a presentation
+  question design answers when it places the skins — escalating to
+  requirements only if the fence itself would have to change.
+
 ## Conformance: how the boundary rules are checked (AC4)
 
 The dependency rules above are worth only what verifies them. Per rule, the
@@ -372,22 +585,128 @@ mechanism — and honestly, which part stays review-enforced:
 | Rule | Mechanism | Where it runs |
 |---|---|---|
 | **D2 — mdcore has no Tauri (or filesystem/dialog) dependency** | **Two halves, two mechanisms.** *Tauri half — Cargo-enforced:* mdcore's `Cargo.toml` declares only pulldown-cmark and std; an undeclared `use tauri…` or dialog API (the `tauri`/`rfd` crate APIs) fails to compile **[known: Rust resolution]**, while a *declared* crate of that class passes compile and is caught by the manifest read. The declared-dependency list itself is small and read during review — a manifest-lint *step* beyond the six commands would be new scope, so the manifest check is review-enforced on purpose. *Filesystem half — review/test-enforced:* `std::fs` needs no manifest entry, so **no command ever fails** on filesystem use in mdcore — that absolute is scoped to std alone; what covers this half is the review source read of mdcore (the boundary the test stages verify against this document), backed by command 4 exercising mdcore purely through `&str` inputs. Dialog APIs are **not** part of that exception: they are `tauri`/`rfd` crate APIs and fold into the Tauri half (declared → manifest review; undeclared → compile failure on commands 3/4). | commands 3 and 4 (Tauri half, dialog APIs included); review + test stages (filesystem half, std only) |
-| **D1 — nothing imports shell; shell is the only Tauri importer (Rust side)** | Cargo-enforced: shell is a binary crate, not importable; Tauri appears only in its manifest — same manifest-review as above. | commands 3, 4 |
+| **D1 — nothing imports shell; shell is the only Tauri importer (Rust side)** | Cargo-enforced: shell is a binary crate, not importable; Tauri APIs **and the clipboard plugin** (`tauri-plugin-clipboard-manager`, O8's copy decision) appear only in its manifest — same manifest-review as above: a declared entry is read at review, an undeclared `use` (tauri, rfd, or the plugin crate) fails resolution on commands 3/4 **[known: Rust resolution]**. Command 6 separately checks this manifest's supply chain (licenses/bans/sources) as part of the Rust set — see the six-command map and the Licensing section. | commands 3, 4; review (manifest); command 6 (supply chain as a set) |
 | **D3 — watcher depends on notify-class + std only; no mdcore, no Tauri** | **Split, like D2.** *Tauri half — Cargo-enforced:* an undeclared `use tauri…` in the watcher crate fails to compile **[known: Rust resolution]**. *The rest — no `mdcore` entry, no other crate — review-enforced:* an added manifest entry compiles, so **no command enforces this per-component list** — command 6 could still fail *incidentally* on such an added dep (a git source, a non-allow-listed license or a duplicate version trips cargo-deny's sources/licenses/bans checks), but it never checks "notify + std only"; std needs no entry at all, and the watcher's manifest and source are read at review. | commands 3, 4 (Tauri half); review (manifest/source; command 6 incidental only, never this list) |
-| **D4/D5 — frontend: no Tauri import outside bridge; bridge is sole importer** | **ESLint-enforced:** the flat config carries `no-restricted-imports` rules blocking `@tauri-apps/*` for every path except `bridge/` (and the bridge's own surface rules). This is configuration *of gate command 5*, exactly like the existing declared path scopes — not a seventh command. | command 5 |
+| **D4/D5 — frontend: no Tauri import outside bridge; bridge is sole importer** | **ESLint-enforced:** the flat config carries `no-restricted-imports` rules blocking `@tauri-apps/*` for every path except `bridge/` (and the bridge's own surface rules). This is configuration *of gate command 5*, exactly like the existing declared path scopes — not a seventh command. Unchanged by O8: the clipboard plugin's JS package is never imported anywhere (the plugin is reached Rust-side through the `write-clipboard` message), so the rule still covers every frontend Tauri import. | command 5 |
 | **D6 — ipc-contract depends on serde only; no behavior on either side** | **Review-enforced.** Adding a dependency to the contract crate compiles, so **no command checks the serde-only claim** — command 6 may fail *incidentally* on such an added dep (git source, non-allow-listed license, duplicate version), but it never enforces a per-component crate list; "no business logic" is a design property that no lint in the six commands asserts. The nearest command check is the C4 round-trip below — it fails on *type drift*, not on added behavior. The contract crate's manifest and source are read at review. | review (command 4 covers drift only, not this rule; command 6 incidental only) |
 | **D7 — bundle-config and gate-tooling live on the build plane, never imported by runtime code** | **Review-enforced.** These are configuration and scripts, not linkable modules; nothing in the six commands watches who reads or writes them (ESLint restricts only `@tauri-apps/*`, per D4/D5), so no command fails on a violation. The separation is a design property — held by review, and structurally supported by keeping runtime code out of the build plane's directories. | review |
-| **C4 — ipc-contract stays one contract** | Round-trip unit test: the same sample payloads deserialize on the Rust side and parse against the TypeScript mirror; drift fails the test. | command 4 |
+| **C4 — ipc-contract stays one contract** | Round-trip unit test: the same sample payloads deserialize on the Rust side and parse against the TypeScript mirror; drift fails the test. Since O8 the set it pins is **all four messages** (render, refresh, block-error, write-clipboard). | command 4 |
 | **C1/C2/C3 behavior (parse containment, debounce, argv intake, open pipeline)** | Component test split: mdcore owns the bulk (fixture-level units for FR-001…FR-007 at the parse level), watcher owns debounce-timing units, shell owns argv/open-path units — all headless Rust inside command 4. | command 4 |
-| **C5/C6 webview behavior (badges, replacement, presentation)** | Honest limit: the six-command gate has no JavaScript unit-test runner — the frontend fast lane is lint (command 5) plus this architecture's *thin-webview* rule; behavior over real fixtures (mermaid/math badges, replacement) is exercised by the fixture-driven packaging and performance gates and the test stages. Keeping logic in Rust (QA-003) is what keeps this gap small. | commands 5, packaging gate, test stages |
+| **C5/C6 webview behavior (badges, replacement, presentation — and since O8: find, skins, copy controls)** | Honest limit: the six-command gate has no JavaScript unit-test runner — the frontend fast lane is lint (command 5) plus this architecture's *thin-webview* rule; behavior over real fixtures (mermaid/math badges, replacement, and the FR-012/FR-013/FR-014 behaviors behind AC-017…AC-019) is exercised by the fixture-driven packaging and performance gates and the test stages. Keeping logic in Rust (QA-003) is what keeps this gap small. | commands 5, packaging gate, test stages |
 
-**Storage and external interfaces:** unchanged from system.md — no persisted
-application state, read-only file access, no network capability, and the same
-external-interface table (argv in, dialog in, file read, OS registration
-*out*, shell ⇄ webview IPC). This document introduces **no** new external
-interface and no new scope; the registration scripts named above are
+**Storage and external interfaces:** no persisted application state, read-only
+file access, no network capability — all unchanged from system.md. Two O8
+facts this document pins, on top of system.md's own round (which added the
+*System clipboard* row and left its mechanism to this stage): the clipboard
+output is **write-only, plugin-mediated, and never read**, and the
+shell ⇄ webview IPC row's crossing set becomes **four** messages (render,
+refresh, block-error, write-clipboard) — design's amendment round follows.
+The rest of system.md's table stands as written (argv in, dialog in, file
+read, OS registration out); the registration scripts named above are
 build-plane tooling for mechanisms system.md already declared (the HKCU
 fallback), not runtime features.
+
+## Licensing surface (C-005 / O9) — how this round lands on the gate
+
+1. **The copy decision's Rust dependency sits on the approved free/open list,
+   and command 6 enforces it by construction.** `tauri-plugin-clipboard-manager`
+   is `Apache-2.0 OR MIT`, and its clipboard backend `arboard` is
+   `MIT OR Apache-2.0` **[known: docs.rs crate pages for both, read during
+   this pass]** - both alternatives sit on system.md's recorded fourteen-id
+   approved list (the scaffolded `deny.toml` in the working tree carried the
+   original eleven until T-005's gate-gap sync - bringing it to the fourteen
+   was that scaffold file's own change, routed to T-005's post-verdict AC and
+   landed there; the deny.toml in the tree now carries the same fourteen,
+   mirroring the list the gate section still owns; that same fourteen is
+   what the gate section's `deny.toml` `[licenses] allow` and the driver's
+   npm inventory now hold, the inventory landed in the same T-005 round -
+   both read this pass). Enforcement is **gate command 6,
+   `cargo deny check licenses bans sources`**: the plugin and its transitives
+   enter `Cargo.lock` like every other Rust dependency, and command 6 checks
+   them as part of the tree it checks as a set — no new command. System.md's
+   own inventory anticipated exactly this row (*"tauri-plugin-clipboard-manager-
+   class plugin if architecture picks one … the gate checks the complete
+   trees as sets … gate command 6"*), so nothing there changes either.
+   **Conformance rows that change, truthfully:** the **D1 manifest-review
+   row** (now names the plugin: declared → review, undeclared → commands 3/4)
+   and **command 6's cell in the six-command map** (enumeration now includes
+   the plugin and its transitives, and names O9's license list as its
+   policy). No new row, no seventh command.
+2. **The npm/JS license surface is system's decision, cited not guessed -
+   decision-shape at authoring time, when the inventory was still not code
+   (system.md re-read at its completed rework this pass):** command 6
+   **includes an npm license inventory inside that same driver step -
+   explicitly "no seventh command", counted the same way as any tool
+   diagnostic (a tree entry with a missing, unparseable or off-list license =
+   one counted error)**, holding the **same fourteen SPDX ids** as the
+   approved list over the resolved `package-lock.json` tree (system.md,
+   gate section + SW-008/SW-012). **Implementation status: landed in T-005's
+   gate-gap round** - it now sits in the scaffold's gate driver
+   (`tools/verify.mjs`) as step 6's built-in half, so the driver runs the
+   cargo-deny check and this inventory together. Architecture adds nothing
+   to it: O8's frontend code (find, skins, copy controls) introduces **no npm
+   dependency**, so the inventory's scope is unchanged by this round.
+3. **No other component enters the build under O9.** The repo-owned
+   association/packaging files — the `registration/register.ps1` /
+   `unregister.ps1` PowerShell pair carrying the bare-executable path (read
+   on disk for this check; they landed with implementation part 1's scaffold
+   ticket T-005, now done, which stays their owner — so the TO-BE-CREATED
+   markers that named them above now read "exists", per the repository-state
+   note; only part-2 items would keep a pending marker, and none of the four
+   markers was part-2 scope) — are **plain scripts authored in this
+   repository: no vendored third-party code, no bundled binaries, no
+   downloads**. They are shell scripts; nothing O9 governs enters through
+   them, so they add zero license rows. The NSIS toolchain `tauri build`
+   invokes on Windows (AD-002) is build-time infrastructure like cargo/npm,
+   outside both inventoried trees; for the record it is open source, and its
+   compression modules are licensed per module **[known: nsis-dev/NSIS
+   `COPYING`, read this pass]**: the zlib module is zlib/libpng-licensed
+   (SPDX `Zlib`, on the approved fourteen), while *"The LZMA compression
+   module for NSIS is licensed under the Common Public License version 1.0"*
+   (CPL-1.0, **off** that list - the same `COPYING` grants a linking
+   exception, but that keeps *our* code out of CPL without re-licensing the
+   module files that ship). **The shipped default is LZMA, not zlib:**
+   `NsisCompression` derives `Default` with `#[default]` on `Lzma` - the
+   attribute decides, not variant order **[known: tauri-utils `config.rs`,
+   read this pass]** - and the bundler template says it outright: the
+   comment *"Set the compression algorithm. We default to LZMA."* sitting
+   over `SetCompressor /SOLID "{{compression}}"`
+   **[known: tauri-bundler `installer.nsi`, both read this pass]**; the
+   scaffold's `tauri.conf.json` sets no `nsis.compression` (read this
+   pass), so the installer delivered today embeds the CPL-1.0 LZMA module.
+   **Compliance decision (O9): pin `bundle.windows.nsis.compression` to
+   `zlib`.** *Handoff:* architecture decides here; the config change itself
+   is the IMPLEMENTATION stage's to apply in `tauri.conf.json` (the pin
+   appears in no T-005 AC; T-005's gate-gap round leaves `tauri.conf.json`
+   alone). **Status this pass: genuinely still pending, part-2 scope** —
+   checked on disk: `tauri.conf.json` carries no `nsis.compression` key (mtime
+   unchanged since T-005's original round), and T-005 has since closed **done**
+   without the pin, so the change lands with the next implementation ticket.
+   Under the pin the shipped compression module is the zlib one,
+   `Zlib` - already one of the approved fourteen: **zero new licenses, the
+   approved list unchanged**. The rejected alternative - keep the LZMA
+   default and add CPL-1.0 as an approved-license policy row - would edit
+   the list system owns while its rework is landing the fourteen-id list
+   now, and put a copyleft license into the deliverable, all to buy
+   compression ratio; CPL-1.0 *is* OSI-approved **[known: opensource.org
+   `licenses/CPL-1.0`, read this pass]** and sits in the weak-copyleft
+   class system's MPL-2.0 row already admits - still rejected for those two
+   costs. Cost of the accepted pin: deflate compresses less well than
+   LZMA/SOLID, so the installer is slightly larger **[estimate]**. FR-010
+   is untouched under either choice - **trivially true**: the association
+   emission (`{{#each file_associations}}` inserting `APP_ASSOCIATE`) sits
+   in a different part of the template than the
+   `!if "{{compression}}"` / `SetCompressor` branch **[known:
+   tauri-bundler `installer.nsi`, read this pass]** - the compressor only
+   decides how payload bytes are stored, so `fileAssociations` emit
+   regardless. Never a silent config flip: this pin is the recorded O9
+   decision, and a config diff either way is a review-visible policy
+   change.
+4. **Consistency with the table and the six-command map:** the map still has
+   exactly six commands (system.md says the same from its side — *no seventh
+   command*), the conformance table's rows were updated rather than
+   supplemented, and O8/O9 introduce no lint target, capability entry or
+   interface beyond what the map and table now name.
 
 ## Architecture decisions (AD index)
 
@@ -409,6 +728,19 @@ fallback), not runtime features.
   — current LTS, ships WebKitGTK 4.1 within Q-001's floors, representative
   of the target class; other distros within the floors are supported but not
   gate-pinned.
+- **AD-006** Copy (FR-013) goes through `tauri-plugin-clipboard-manager`,
+  shell-side, with selection copy left to the engine's native copy — one
+  uniform mechanism that holds on all three OSes from one build (webview
+  Clipboard API rejected on cross-platform grounds: secure-context and
+  image/png reality on WebKitGTK/WKWebView); cost: one Rust dependency
+  (D1 manifest + command 6) and the contract's fourth message
+  (`write-clipboard`).
+- **AD-007** Search (FR-012) and skins (FR-014) stay inside render-surface —
+  DOM find with system.md's three-part index mandate; CSS custom properties
+  + `prefers-color-scheme` — no contract message, no capability growth
+  (`core:default` exactly); cost: the native OS title bar only follows the
+  platform preference unless design chooses a webview-drawn chrome (its
+  watch item, together with diagram legibility over the dark surface).
 
 ## Open questions
 

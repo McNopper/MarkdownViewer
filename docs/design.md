@@ -8,24 +8,32 @@ boundary exposes, the data structures that carry the work, the ordered
 workflows connecting them, and the two questions the architecture stage
 explicitly left to this stage: who owns the render payload that crosses the
 IPC boundary (the D2/D6 tension), and how the frontend's import denial stays
-enforceable (the no-global-API pin).
+enforceable (the no-global-API pin). The **O8/O9 post-verdict round** (this
+file's Wave-B pass) adds: the contract's **fourth** crossing message
+(`WriteClipboard`), three workflows (W7 search, W8 copy, W9 theme) with the
+copy-control placement this stage owns, the two watch items architecture
+routed down (diagram legibility over the dark surface, the native title
+bar), and an honest status pass over this file's own file markers.
 
 - **Kind:** design definition (V-pipeline stage 4), artifact for
   **T-004** (basis: T-003, architecture DONE).
 - **Read by:** the **implementation** stage (it writes code to these
-  contracts and creates the files marked *TO BE CREATED BY THE IMPLEMENTATION
-  STAGE*), the **test-design** stage (the component-test split in
-  *Verifiability* is the skeleton it turns into cases — nothing here is a
-  test), and the **owner** (DS-001 and DS-002 are decisions with
-  owner-visible effect: how the payload crosses, and the configuration that
-  keeps the webview walled off).
+  contracts, creates the files this document marks **PENDING**, and finishes
+  what the landed files marked **exists** still lack), the **test-design**
+  stage (the component-test split in *Verifiability* is the skeleton it turns
+  into cases — nothing here is a test), and the **owner** (DS-001, DS-002
+  and — since this round — DS-009…DS-013 are decisions with owner-visible
+  effect: how the payload crosses, the configuration that keeps the webview
+  walled off, where copy/search/theme live inside the surface, and how the
+  two watch items are called).
 - **Input:** `docs/architecture.md` — the boundaries this document must
   **satisfy and never redraw** (components C1–C8, dependency rules D1–D7 with
-  their default-deny direction, the conformance table, AD-001…AD-005);
-  `docs/system.md` (stack verdict SW-001…SW-010, the confirmed envelope, the
+  their default-deny direction, the conformance table, AD-001…AD-007);
+  `docs/system.md` (stack verdict SW-001…SW-012, the confirmed envelope, the
   six-command gate, the external-interface table); `docs/requirements.md`
-  (16 ACs / 11 FRs in its post-amendment state, including FR-010 association
-  and FR-011 path-launch). Requirement ids (`FR-…`, `NFR-…`, `AC-…`), system
+  (19 ACs / 14 FRs in its post-amendment state, including FR-010 association,
+  FR-011 path-launch, O8's FR-012 search / FR-013 copy / FR-014 skins and
+  O9's C-005). Requirement ids (`FR-…`, `NFR-…`, `AC-…`), system
   ids (`SW-…`, `P…`, `Q-…`) and architecture ids (`C…`, `D…`, `AD-…`) are
   citations back to those files, which remain authoritative for *what* and
   *why*.
@@ -44,8 +52,14 @@ documents and carry no label.
 application state (SW-007), no network capability (Q-003), read-only file
 access and no runtime registry writes (system.md's external-interface table;
 architecture's runtime boundary), and no external interface beyond the table
-system.md already fixes. Where a file does not exist yet, it is marked
-**TO BE CREATED BY THE IMPLEMENTATION STAGE**.
+system.md already fixes. The O8/O9 round adds none either: W7–W9 build
+FR-012/FR-013/FR-014 with **no new dependency in either tree** (the frontend
+adds none — find, skins and canvas rasterization are engine built-ins
+[known: HTML canvas, CSS custom properties, DOM]; the one new component
+anywhere is the clipboard plugin, which is architecture's own D1 + command-6
+row), **six commands stay six**, storage stays none-persist and the network
+stays none. File markers in this document read: **exists** = landed in the
+tree (checked on disk this round), **PENDING** = genuinely not created yet.
 
 ## Overview — inherited boundaries, chosen internals
 
@@ -55,7 +69,11 @@ Tauri (D2), the contract still carries serde types only (D6), the bridge
 stays the sole frontend importer of Tauri APIs (D5), and the runtime still
 writes nothing (SW-007). The two tensions are resolved as **DS-001**
 (RenderPayload ownership) and **DS-002** (the `withGlobalTauri` pin); both
-state the D-rules they respect.
+state the D-rules they respect. The O8/O9 round adds five more decisions in
+the same form — **DS-009…DS-013** (the fourth crossing message, the copy
+controls, search, skins plus watch item (a), and watch item (b)) — and none
+of them moves a line either: same D-rules, same capability floor, same six
+commands, same no-persistence and no-network scope.
 
 Physical layout — organization only; components are responsibilities, and
 architecture delegates package layout to this stage:
@@ -72,11 +90,20 @@ MarkdownViewer/
     render-surface/        C5
     bridge/                C6
     …                      entry script, index markup, bundled assets
-  registration/            C7 repo-owned bare-exe scripts (TO BE CREATED)
-  tools/                   C8 (verify.mjs, gen-fixtures.mjs — TO BE CREATED)
+  registration/            C7 repo-owned bare-exe scripts (exists — T-005)
+  tools/                   C8 (verify.mjs, gen-fixtures.mjs — exists — T-005)
   fixtures/                generated test inputs (gitignored)
   docs/
 ```
+
+**Landed vs pending, read on disk this round:** exists — `mdcore/`,
+`src-tauri/` (main.rs with the two DS-002 pin tests, `tauri.conf.json`,
+`capabilities/`, icons), `frontend/index.html`, `registration/`, `tools/`,
+`fixtures/`, plus the build-plane configs (`Cargo.toml` workspace, root
+`eslint.config.js`, `deny.toml`); **PENDING (part 2)** — the `watcher/` and
+`ipc-contract/` crates (absent from the workspace `members`), the
+`frontend/{contract,render-surface,bridge}` sources behind the `index.html`
+placeholder, and the bundler wiring (Files table below).
 
 Crate-per-component where architecture says "module" is a deliberate choice:
 the manifest *is* the dependency declaration, so D2/D3/D6 become checkable
@@ -212,10 +239,11 @@ enum ViewerState {                          // the shell's state machine
 **Dialog and menu.** The native open dialog is shell-owned (architecture C3)
 and is triggered by the app's own **File → Open…** menu item (accelerator
 Ctrl+O / Cmd+O), built by the shell at setup. That is a deliberate choice
-(DS-006): the dialog trigger stays on the Rust side, so the shell ⇄ webview
-boundary carries exactly the three message kinds system.md and architecture
-name (render payload, refresh trigger, block-error) — a webview "Open"
-button would have required a fourth crossing message. The dialog filters
+(DS-006): the dialog trigger stays on the Rust side, so opening a file adds
+**no** crossing message — the set is architecture's four (render payload,
+refresh trigger, block-error, and since O8 the clipboard write), and a
+webview "Open" button would have been a fifth message *and* a dialog
+permission the capability floor already denies (DS-002). The dialog filters
 `*.md` (FR-001); cancelling it changes nothing.
 
 **Presentation gate.** Tauri events are not replayed to late listeners
@@ -230,6 +258,36 @@ Shell-internal state only — no crossing message is added for it.
 `LaunchArgs::parse` on the already-running instance and re-enters the open
 pipeline — never a second window, never a dialog (FR-011).
 
+**Clipboard writes (O8, since this round).** The shell owns the system
+clipboard (architecture C3/AD-006) and is the only component that touches
+it. Its `webview-to-shell` listener gains exactly one arm with an outside
+side effect — `WriteClipboard(ClipboardWrite)` — routed through a one-method
+port so the mapping is testable headlessly instead of only against a live OS
+clipboard:
+
+```text
+trait ClipboardPort { fn write(&self, payload: ClipboardWrite) -> Result<(), ClipboardError>; }
+
+// production impl, Rust-side only (architecture: the plugin's JS package is never imported):
+//   Text(s)         => plugin.write_text(s)
+//   ImagePng(bytes) => tauri::image::Image::from_bytes(&bytes) → plugin.write_image(&[img])
+```
+
+- **Write-only, never read** (architecture's interface rule): this design
+  names no call to `read_text` / `read_image` anywhere, and the command-4
+  unit below asserts the port never observes one.
+- The PNG decode rides tauri's optional **`image-png` feature** — a feature
+  of an already-allowed dependency (D1: "Tauri APIs"), not a new direct
+  dependency, so no manifest grows an edge; the transitive `image`/`png`
+  crates enter `Cargo.lock` like the plugin's own transitives and become
+  command 6's set to check (both dual-licensed MIT/Apache-2.0, on the
+  approved fourteen) **[known: docs.rs tauri 2.12.0 feature list and
+  `tauri::image::Image::from_bytes` gating, plus tauri-plugin-clipboard-manager
+  2.5.0's `write_image(&[Image])`, read this round]**.
+- A `ClipboardError` (clipboard busy, decode failure) ends the copy workflow
+  with a log line and no UI — FR-013 defines no failure oracle, and this
+  design invents no error surface (Q-006 discipline).
+
 ### C4 — ipc-contract
 
 Responsibility (architecture C4): the message types crossing the shell ⇄
@@ -239,7 +297,7 @@ physical form: **a workspace crate (Rust) plus a TypeScript mirror under
 else, so D6 is checkable exactly like D2 (gate commands 3 and 4 build it;
 the manifest is read in review).
 
-**The message set — closed, one channel per direction:**
+**The message set — closed, one channel per direction; FOUR since O8:**
 
 ```text
 // event channel "shell-to-webview" — payload:
@@ -249,18 +307,31 @@ enum ShellToWebview { Render(RenderPayload) }
 enum WebviewToShell {
     Refresh,                                // explicit re-open (SW-004, Q-002)
     BlockError(BlockError),                 // FR-007 reporting
+    WriteClipboard(ClipboardWrite),         // O8's fourth message — FR-013(ii)/(iii)
 }
+
+ClipboardWrite =                           // architecture's tagged `text | image-png` payload
+    | Text(String)                         // FR-013(iii): math markup, delimiters as written
+    | ImagePng(Vec<u8>)                    // FR-013(ii): PNG bytes of one rendered diagram
 ```
 
 Serde externally tagged (serde's default JSON form): `{"render": …}`,
-`"refresh"`, `{"block_error": …}` — the variant names *are* the contract,
-and the TypeScript mirror parses the same JSON. One channel per direction
-makes each direction enum the **closed** message set: a new crossing message
-would be a new variant that both sides must then handle, and today that set
-is exactly architecture's three messages (render payload, refresh trigger,
-block-error). `Refresh` is webview→shell because it is the *user's* explicit
-re-open (F5); the file-watch trigger never crosses — it lives watcher→shell
-in-process (D3).
+`"refresh"`, `{"block_error": …}`, and — the fourth —
+`{"write_clipboard": {"text": …}}` / `{"write_clipboard": {"image_png": […b]}}`
+— the variant names *are* the contract, and the TypeScript mirror parses the
+same JSON. **Wire spelling — this stage's handoff from architecture, stated
+once:** architecture names the message `write-clipboard` and the payload
+`image-png` at its interface level; the wire form follows the convention the
+set already uses — snake_case, exactly like `block_error` — so the strings
+are `write_clipboard` and `image_png`, pinned by the round-trip test. One
+channel per direction makes each direction enum the **closed** message set:
+a new crossing message would be a new variant that both sides must then
+handle, and today that set is exactly architecture's **four** messages
+(render payload, refresh trigger, block-error, write-clipboard —
+architecture's C4 row and copy section; three before this round, and no
+other O8/O9 item adds a fifth). `Refresh` is webview→shell because it is the
+*user's* explicit re-open (F5); the file-watch trigger never crosses — it
+lives watcher→shell in-process (D3).
 
 ```text
 RenderPayload =                          // serde-tagged on "state"
@@ -296,17 +367,47 @@ Notes that matter:
   the placeholder carries in `html` — so the shell's record and the view's
   badge refer to one thing. Byte spans stay mdcore-internal (they live in
   `Diagnostic`, which is not on the wire).
+- **`ClipboardWrite` carries bytes as `Vec<u8>` — a decision, not a
+  default.** The JSON number array is verbose, but the alternatives to it
+  each carry a real cost: base64 needs an encoder on the webview side and
+  a decoder in the shell, and the only dependency-free home for that decode
+  is hand-rolled shell code — it adds no dependency and imports nothing, so
+  it breaks no D-rule, but it is code to write, test and keep — while the
+  crate route violates D1's default-deny list (or D6's serde-only manifest,
+  if it lived in the contract), and either way base64-in-payload still
+  ships the PNG as a JSON event string, costing size and latency on the
+  wire and it does not escape Tauri's "not suitable for bigger messages" caveat
+  (cited below). Bytes-over-the-wire is the honest shape: PNG is exactly
+  what `canvas.toBlob('image/png')` yields and what `Image::from_bytes`
+  consumes (C3). Size is stated, not waved away: Tauri's own guidance is
+  that event payloads are JSON strings and "not suitable for bigger
+  messages" **[known: Tauri v2 calling-frontend docs, read this round]**, so
+  W8 pins the rasterization to the diagram's natural pixel size (no
+  upscaling) — a flowchart lands in the tens-of-KB PNG class [estimate] —
+  and AC-018's real-app copy run is the verification hook. If a platform's
+  event channel refuses a payload of that class, that is a finding to carry
+  **up** (the four-message set is architecture's; this file owns only the
+  spelling) — never a silent redesign at implementation time.
+- **`WriteClipboard` crosses on user action only** — no shell state change,
+  no `ViewerState` transition (W8), and the shell side is write-only: the
+  plugin's read APIs are named nowhere in this design (architecture's
+  interface rule).
 - The **round-trip test** (gate command 4, architecture's conformance table)
   is unchanged by DS-001: its subject is these contract types — sample JSON
   parses on the Rust side and against the TypeScript mirror, and drift on
-  either side fails the test.
+  either side fails the test. Since O8 the sample set it pins is **all four
+  messages**, both `ClipboardWrite` variants included (architecture's C4
+  conformance row).
 
 ### C5 — render-surface
 
 Responsibility (architecture C5, part P3): hold the single DOM copy of the
 document, run bundled offline mermaid.js and KaTeX on the placeholders
 (SW-003), draw per-block error badges (FR-007), present by replacement —
-never merge (FR-002).
+never merge (FR-002) — and, since O8, host the three reading affordances
+**inside this boundary**: the find bar (FR-012), the skin control (FR-014)
+and the per-block copy controls with their canvas rasterization (FR-013),
+all contract-free except the single copy message the bridge forwards.
 
 **Contract (type-level):**
 
@@ -320,7 +421,10 @@ present(payload: RenderPayload): void
   sources, mermaid.run over the diagram sources, each block independent.
   Paint-first, blocks-after is what keeps the first frame inside
   NFR-PERF-001's budget (architecture QA-001: one layout pass; blocks
-  resolve on their own).
+  resolve on their own). The swap also **invalidates the find state**:
+  `FindState` clears and `FindIndex` drops — O(1), no text re-walk inside
+  NFR-PERF-002's 300 ms window (system.md's mandate 2, carried structurally
+  in W7).
 - The `Unreadable` arm replaces the document with the error state: a visible
   message keyed by `ReadErrorKind`, the window untouched and responsive
   (FR-006/AC-006). File→Open is always available to recover (AC-006's
@@ -333,11 +437,52 @@ present(payload: RenderPayload): void
 - On a runtime failure it dispatches a DOM CustomEvent `mv:block-error`
   whose detail is the contract's `BlockError`. The DOM is the reverse path:
   it is not a module edge, so render-surface still imports nothing but the
-  contract mirror and the bundled assets (D4), still knows nothing about the
-  bridge, and still "emits no shell calls of its own" (architecture).
+  contract mirror and the bundled assets (D4) and still knows nothing about
+  the bridge — the module form of architecture's C5 rule that its one
+  shell-bound emission reaches the shell only *through* the bridge (O8's
+  `write-clipboard` is dispatched the same way — see the imports bullet
+  below).
 - Imports: the TypeScript mirror, the bundled static assets. It may not
-  import `@tauri-apps/*` (D4), and it has **no interactive controls** — no
-  button that could reach the shell without the bridge.
+  import `@tauri-apps/*` (D4). Since O8 it **does** host interactive
+  controls — the find bar, the skin control and the per-block copy
+  affordances — and every one of them stays inside the surface: controls
+  either change local state only (find, skins — contract-free, exactly
+  architecture's search/skins sections) or dispatch a DOM CustomEvent the
+  **bridge** forwards (`mv:write-clipboard`, the DS-007 pattern applied a
+  second time). No control reaches the shell except through the bridge —
+  architecture C5's rule stands: its "only shell-bound emission … sent
+  through the bridge".
+
+**The O8 surface — three controls, one mounting rule:**
+
+- **Mounting:** render-surface's module *self-mounts* — it registers its
+  document-level keydown (Ctrl/Cmd+F, FR-012's platform-standard shortcut)
+  and a delegated click handler for its controls at module load. The entry
+  script imports bridge, bridge imports `present`, and that import is what
+  loads the module — so **no second export appears** on render-surface and
+  D5's edge stays literally the `present` entry, while the chrome (and the
+  launch-default skin, W9) exists before any document does (W1).
+- **Find bar** (W7): a chrome strip across the top of the document viewport —
+  query input, match count, previous/next, close — owning `FindState`
+  (Data structures). It never crosses the boundary.
+- **Skin control** (W9): a three-way segment at that strip's right end —
+  dark | bright | system, exactly FR-014's three skins — owning
+  `SkinState`. It never crosses the boundary either.
+- **Copy affordances** (W8): **placement is this stage's** (FR-013
+  delegates it — "its placement and appearance belong to the design stage"):
+  one control per rendered diagram and one per rendered formula, all plain
+  focusable `button`s revealed on hover and persistent on keyboard focus —
+  a corner button on the diagram figure, a corner button on a display-math
+  block, and an adjacent chip on an inline `$…$` run (FR-013(iii) names
+  `$…$` markup as a payload, so that formula needs a control too — a named
+  payload with no way to reach it would be a dead clause). The payload
+  sources are already in the presented DOM: each math placeholder carries
+  its original markup (C1's placeholder invariant) and the diagram's
+  resolved SVG sits in its block — no lookup outside `present`'s output.
+- **Figure canvas (watch item (a), decided in DS-012):** every diagram
+  figure sits on a fixed light-neutral canvas that is **not** one of the
+  skin variables — mermaid's pixels are content (FR-014's fence) and the
+  surface under them keeps contrast in all three skins.
 
 ### C6 — bridge
 
@@ -356,6 +501,7 @@ exports:  start(): void        // called once by the page's entry script; nothin
 
 DOM:      window keydown → F5 (explicit refresh)        // SW-004 / Q-002
           document listener for "mv:block-error"        // C5's CustomEvent — not a module edge
+          document listener for "mv:write-clipboard"    // C5's copy CustomEvent — not a module edge
 ```
 
 - `start()` subscribes the `shell-to-webview` channel and routes
@@ -363,13 +509,20 @@ DOM:      window keydown → F5 (explicit refresh)        // SW-004 / Q-002
   conversion (DS-001 puts conversion on the Rust side; the mirror type is
   the same type on both sides).
 - F5 emits `WebviewToShell.Refresh`; the `mv:block-error` listener emits
-  `WebviewToShell.BlockError`. Both are fire-and-forget signals the shell
-  owns the answer to. The explicit re-open via File→Open remains available
+  `WebviewToShell.BlockError`; the `mv:write-clipboard` listener (O8)
+  emits `WebviewToShell.WriteClipboard(payload)` **unchanged** — the bridge
+  never inspects or converts the payload (the pass-through rule of DS-001
+  applies to it too), and it never imports the plugin's JS package: the
+  message *is* the only path to the clipboard, which is what keeps D4/D5
+  literal. The first two are fire-and-forget signals the shell owns the
+  answer to; the third is fire-and-forget with the shell's clipboard write
+  as its answer. The explicit re-open via File→Open remains available
   as well (SW-004 keeps it).
 - It may not: be imported by render-surface (D4's direction), export
   anything to it, contain parse or presentation logic, or open dialogs — the
   window holds no dialog permission at all (DS-002's capability), so the
-  crossing inventory cannot grow sideways.
+  crossing inventory cannot grow sideways. Its imports are unchanged this
+  round: the same three entries above, no fourth.
 
 ### C7 — bundle-config (build plane)
 
@@ -386,10 +539,16 @@ only repo-owned registration material (architecture's association table).
 ### C8 — gate-tooling (build plane)
 
 Responsibility (architecture C8): the gate driver, the deterministic fixture
-generator, and **the lint configurations the six commands read**. The driver
-and fixtures are specified by system.md's gate table and are **TO BE CREATED
-BY THE IMPLEMENTATION STAGE**; this design adds the content shape of the
-lint config, because that is where two decisions of this stage become checks:
+generator, and **the lint configurations the six commands read**. Status on
+disk this round: the driver and the fixtures **exist** — implementation part
+1 (T-005) landed `tools/verify.mjs` (read this pass: exactly system.md's six
+steps, 1-fmt … 6-deny, with the npm license inventory inside step 6) and
+`tools/gen-fixtures.mjs` with the generated `fixtures/` set (basic, mermaid,
+math, malformed, 100 KB, 1 MB, 10 MB), plus `eslint.config.js` (read this
+pass: the flat config over `*.js` and `*.ts` with the D4/D5 and DS-002 rules
+bound) and the two DS-002 config-pin tests in `src-tauri/src/main.rs`. This
+design adds the content shape of the lint config, because that is where two
+decisions of this stage become checks:
 
 - `no-restricted-imports` on `@tauri-apps/*` for every path except
   `bridge/` — D4/D5 as configuration of gate command 5 (architecture's
@@ -408,7 +567,10 @@ semantics) is system.md's and unchanged here.
 - **Observer** — the runtime is one observation chain: the watcher observes
   the file and notifies the shell; the shell notifies the webview over the
   contract; the bridge observes the contract channel and the surface's
-  `mv:block-error` events. Every hop is a typed signal; nothing polls.
+  `mv:block-error` / `mv:write-clipboard` events (the second, since O8, is
+  the first pattern reused verbatim: the DOM is the reverse path, a
+  CustomEvent is not a module edge — D4/D5 stay literal). Every hop is a
+  typed signal; nothing polls.
 - **State** — `ViewerState` (Empty / Document / Unreadable) decides which
   side effects are legal: a watcher only in `Document`, refresh only with a
   path, recovery only through an open. Three states, plain transitions, no
@@ -416,6 +578,10 @@ semantics) is system.md's and unchanged here.
 - **Adapter (one function)** — `to_payload` adapts mdcore's parse-internal
   `RenderedDocument` to the wire `RenderPayload` (DS-001): one place, one
   direction, one test.
+- **Port (one method)** — `ClipboardPort` (C3) puts the OS clipboard behind
+  a one-method trait, so O8's write mapping is a recording-fake unit inside
+  gate command 4 rather than behavior only a live app can exhibit — QA-003
+  extended to the clipboard edge.
 
 No other pattern earns its keep here — the product is a single pipeline with
 one surface (architecture's overview), and factories, facades or a mediator
@@ -443,7 +609,10 @@ architecture's "never a panic").
 **`ipc_contract::RenderPayload` and its payload types** — defined in C4.
 Invariants: serde types with no behavior (D6); no path and no
 non-UTF-8-able field on the wire; the TypeScript mirror mirrors them
-variant-for-variant (the round-trip test's subject).
+variant-for-variant (the round-trip test's subject — **all four messages**
+since O8). `ClipboardWrite` joins the same set: `Text` is a `String`
+(UTF-8-safe by construction), `ImagePng` is `Vec<u8>` (number-array-safe on
+every JSON path) — still no path, no handle and no image *type* crossing.
 
 **`watcher::WatchEvent` / `WatchHandle`** — defined in C2. Invariants:
 events only for the watched path; `Changed` only after 100 ms of quiet;
@@ -458,6 +627,40 @@ parse never panics, OsString end to end.
 registration failed); `block_errors` accumulates only for the currently
 presented document and is discarded on every replacement — in memory only,
 nothing persisted (SW-007).
+
+**`render-surface::FindState` / `FindIndex` (O8 search — C5-internal, no
+contract type):**
+
+```text
+FindState  { open: bool, query: String, matches: Vec<MatchRange>,
+             current: Option<usize>, epoch: u64 }
+FindIndex  { segments: Vec<TextSegment>, epoch: u64 }   // built lazily; dropped by present()
+TextSegment { node: Text, start: usize }                // a live DOM text node + its text offset
+MatchRange  { start: (Text, usize), end: (Text, usize) } // document order
+```
+
+Invariants: the index holds **node references and offsets, never a copy of
+the document text** (system.md's mandate 3 — a small structure over
+already-counted text, MEM-001's single-DOM rule kept literal); it exists
+only between the first find invocation and the next `present` — nothing
+builds at first paint (mandate 1), and the drop at `present` is O(1) with
+no synchronous re-walk inside PERF-002's 300 ms window (mandate 2);
+`matches` is derived per query and lives in memory only (SW-007 — no search
+state is ever persisted).
+
+**`render-surface::SkinState` (O8 skins — C5-internal):**
+
+```text
+SkinState { skin: Skin },   Skin = Dark | Bright | System   // exactly FR-014's three
+effective = Dark | Bright                                   // derived: System resolves via prefers-color-scheme
+```
+
+Invariants: the launch value is always `System` — nothing is read at
+startup (SW-007; FR-014's not-remembered rule); the state is one enum in
+memory and is never written anywhere; the diagram figure's canvas
+(`--mv-figure-canvas`) is deliberately **outside** the skin variable set, so
+switching skins can never move figure contrast (FR-014's content fence —
+DS-012, watch item (a)).
 
 **Badge and error copy** — deliberately *not* a data structure: user-facing
 strings for `ReadErrorKind`, `DiagnosticKind` and `BlockKind` live in
@@ -525,7 +728,9 @@ both *shapes* exactly and splits the name along the boundary architecture
 itself draws: `RenderedDocument` where mdcore produces it (D2's side),
 `RenderPayload` where it crosses (C4's side). Architecture delegates
 detailed signatures to this stage; the direction, the error type and the
-message set are unchanged.
+message set all still match architecture's own (four messages since O8 —
+the same set architecture's Interfaces bullet lists, spelled per C4's
+convention).
 
 ## DS-002 — no global Tauri API (the `withGlobalTauri` constraint, pinned)
 
@@ -543,7 +748,9 @@ to review-only on that path.
   left to whatever the default is, so the pin is a visible line in review
   and a flip is a visible diff. The capability file sits beside it
   (`src-tauri/capabilities/default.json`): the window gets `core:default` —
-  the event surface the three messages use — and **nothing else**: no
+  the event surface the four messages use (since O8: `core:event:default`
+  carries both channels, the plugin is called Rust-side and needs no
+  frontend permission) — and **nothing else**: no
   `dialog:*` (the dialog is Rust-side, C3), no `http:*` (Q-003: no network
   capability), no frontend `fs:*` (file access is shell-owned, C3/D1).
 - **Why the import denial stays enforceable:** with no global API,
@@ -569,29 +776,201 @@ to review-only on that path.
 
 DS-002 also fixes the frontend's shape: with no dialog permission in the
 window and no global API, the webview's entire ability to affect the shell
-is the three contract messages — that is what keeps the message set closed
-at architecture's three.
+is the four contract messages — which is what keeps that set closed at
+architecture's four (O8's `WriteClipboard` rides the same event surface with
+`core:default` unchanged — architecture's capability statement, honored).
 
-## Files to be created by the implementation stage — content shape
+## DS-009 — the fourth crossing message: `WriteClipboard` (O8 copy, decided)
 
-Nothing in this section exists yet; each entry states what the file *does*,
-not its contents.
+**The tension.** Copy involves the shell (architecture AD-006: the plugin is
+called Rust-side only), so two of FR-013's three payloads must cross the
+boundary — while the set was closed at three, the capability sits at
+`core:default`, and D4/D5 deny the frontend every Tauri access outside the
+bridge.
+
+**Decision: one new variant, nothing else grows.** `WebviewToShell` gains
+`WriteClipboard(ClipboardWrite)` with `Text(String) | ImagePng(Vec<u8>)`;
+C4 pins the wire spelling (`write_clipboard`, `text`, `image_png`) and the
+round-trip pins all four messages; the bridge forwards it from C5's
+`mv:write-clipboard` CustomEvent (DS-007's pattern, reused); the shell maps
+it through `ClipboardPort` to the plugin (C3). Everything else stays exactly
+where it was:
+
+- **D4/D5:** no frontend module imports the plugin's JS package — the
+  message *is* the only path to the clipboard, so the ESLint import denial
+  still covers every frontend Tauri import, and bridge's import list does
+  not change (three entries, C6).
+- **Capability:** `core:default` unchanged — both channels ride
+  `core:event:default` (`allow-listen` / `allow-emit`, read this pass from
+  the scaffold's ACL manifest) and the plugin is invoked Rust-side, so its
+  `clipboard-manager:*` entries stay absent (architecture's capability
+  statement honored literally).
+- **D1 / D2 / D6:** the contract only gains a serde enum (D6); mdcore never
+  learns of it (D2); the plugin crate and tauri's `image-png` feature stay
+  on shell's side of the edge (D1).
+- **FR-013(i) crosses nothing** by design — selection copy stays the
+  engine's native copy (W8 step 1).
+- **No fifth message:** nothing else in O8/O9 needs to cross — search and
+  skins emit nothing (architecture's search/skins sections) and the file
+  dialog stays Rust-side (DS-006).
+
+Cost: one variant pair, one listener arm, one round-trip row.
+
+## DS-010 — copy controls and the clipboard port (W8's internals, decided)
+
+**Placement — FR-013 hands it to this stage, so here it is:** one control
+per rendered diagram and per rendered formula — a corner button on the
+diagram figure (sitting on the fixed canvas), a corner button on a
+display-math block, an adjacent chip on an inline `$…$` run (FR-013(iii)
+names `$…$` markup as a payload, so that formula needs a control too);
+hover-revealed, focus-persistent, keyboard-operable `button`s (C5 states the
+rule, W8 runs it). Rejected: one global "copy block" toolbar button (the
+reader must say *which* block — FR-013's affordance is per-block), and
+copy controls on ordinary text (selection copy already owns that case; a
+redundant control is UI the requirement does not ask for).
+
+**Rasterization stays in the webview** (architecture's copy section): the
+diagram exists only as resolved SVG inside the surface, and
+`canvas.toBlob('image/png')` is an engine built-in — so no npm dependency
+enters (C-005's JS side gains nothing) and Rust gains no SVG rasterizer
+(the rejected alternative, architecture's reasoning).
+
+**The shell-side seam:** `ClipboardPort` (C3) — a recording fake in gate
+command 4 pins `Text ⇒ exactly one write_text`, `ImagePng ⇒ exactly one
+write_image`, and **no read call ever** (write-only, architecture's rule,
+now assertable headlessly); the production impl is the only place
+`ClipboardExt` appears (D1).
+
+## DS-011 — search: `FindState` + a lazy, single-copy index (W7's internals, decided)
+
+**Decision:** search is C5-internal — a `FindState` over a lazily built
+`FindIndex` of text-node references, indicated by an **overlay layer**
+(rectangles from the match ranges' client rects) instead of wrapping matches
+in DOM elements.
+
+- The overlay never mutates the presented DOM: replace-never-merge and the
+  single-DOM copy stay literal, and KaTeX/mermaid subtrees are never touched
+  (no layout repair after a find).
+- System.md's three-part index mandate becomes **structure, not hope**:
+  lazy build off the first-frame path (mandate 1), O(1) invalidation at
+  `present` so no re-walk happens inside the 300 ms window (mandate 2), node
+  references with no copy of the text (mandate 3). Each is an invariant of
+  the data structures above, so a regression shows up in review and in the
+  AC-017 / AC-010 / AC-011 runs.
+- Matching is plain case-insensitive literal text, with the query-length
+  tail carried across adjacent segments (a phrase split across text nodes
+  still matches; the carry is O(query), never O(document)) — no regex, no
+  wildcards, no case toggle, no replace (FR-012's floor, C-003).
+- No contract message, no capability, no dependency, no seventh command —
+  architecture's search section honored; command 5 lints the TypeScript.
+
+Rejected: `window.find()` (unstyleable indication, no count, no match list —
+fails FR-012's four elements), and materializing one lowercased copy of the
+whole document to match against (duplicates the 1 MB text — breaks mandate 3
+and MEM-001's single-copy rule).
+
+## DS-012 — skins: session-only `SkinState` over CSS variables; watch item (a) DECIDED
+
+**Decision (FR-014):** `Skin = Dark | Bright | System` as a `SkinState`
+inside render-surface, applied through a `data-skin` attribute whose CSS
+custom-property sets swap document background, text, chrome, controls and
+find bar; `System` resolves through `prefers-color-scheme` with a
+`matchMedia` change listener so a live OS flip restyles the window; the
+launch value is `System` and nothing is ever persisted (SW-007 — requirements
+made the no-memory rule a *requirement*, so this is compliance, not a gap).
+No contract message, no capability, no dependency (architecture's skins
+section).
+
+**Watch item (a) — diagram legibility over the dark surface: the call is a
+legible canvas.** Of the three options architecture recorded (legible canvas
+/ neutral diagram theme / explicit scope-out), the choice is **the fixed
+canvas**, because:
+
+- *The lever sits on the surface, not in the figure.* FR-014 fences diagram
+  **pixels** as content ("not re-themed"); the watch is about what they sit
+  on. Mermaid emits a literal palette over a transparent background
+  **[known: mermaid's SVG rendering]**, so contrast is decided entirely by
+  the surface beneath — the one thing this stage is allowed to move.
+- *Both alternatives lose.* Forcing a neutral mermaid theme changes the
+  figure's own pixels for no gain: a theme does not paint a background, so
+  the canvas problem remains — a cost with no fix. Scoping out leaves dark
+  mode with unreadable diagrams, an avoidable defect against US-007's
+  "comfortable to read at any time", for the price of one CSS rule.
+- *Mechanism:* `--mv-figure-canvas`, a fixed light-neutral value **outside**
+  the skin variable set, is the diagram figure's background in all three
+  skins — the figure looks identical dark-to-bright, exactly as content
+  should, and no skin switch can move it.
+- *Honest boundary:* formula glyphs are laid out from the document's text
+  color **[known: KaTeX output inherits the surrounding `color` — it sets no
+  independent text color]**, so math tracks the skin by inheritance and needs
+  no canvas; if a fixture run shows any KaTeX element rendering in a fixed
+  dark color, the identical fixed-canvas rule applies to the formula block —
+  same mechanism, no new scope, settled in the same place (C5's figure rule).
+- *Nothing escalates:* the fence stays as written — architecture's watch
+  text routes escalation only if the fence itself would have to move, and it
+  does not.
+
+## DS-013 — native title-bar theming: watch item (b) DECIDED — deferred, with reason
+
+**The call: out of scope this round; deferred to the owner with its costs
+named.** In the order it resolves:
+
+1. **What the oracle can see.** AC-019 observes the *document surface's*
+   computed colors, and FR-014's mechanism (system.md's fixed choice) is the
+   CSS variable set — the surface the session skin controls end to end. The
+   native OS title bar is platform chrome CSS cannot reach (architecture's
+   honest boundary, final).
+2. **Route 1 — shell-side theme set — cannot work inside the fixed
+   boundary.** A `set_theme` call needs `core:window:allow-set-theme`,
+   which `core:window:default` does not grant **[measured: the scaffold's
+   `src-tauri/gen/schemas/acl-manifests.json` — the default set carries the
+   window getters, `allow-theme` among them, plus
+   `allow-internal-toggle-maximize`, and not `allow-set-theme`]**; and the
+   shell cannot learn the *session* skin without a signal — the OS
+   preference alone cannot distinguish "the user chose bright while the OS
+   says dark". That signal would be a fifth crossing message (architecture's
+   four-count forbids exactly that), and capability growth is what
+   architecture declined to authorize.
+3. **Route 2 — a webview-drawn title bar (`decorations: false`) — carries a
+   measured cost the sketch did not.** Pure decoration is capability-free,
+   but a *usable* borderless window needs the drag region
+   (`allow-start-dragging`) and the buttons (`allow-minimize`,
+   `allow-close`) — none of them in `core:window:default` **[measured: same
+   ACL manifest]** — so this route costs three capability grants plus
+   redrawing macOS's traffic lights ourselves: a window-chrome redesign on
+   all three platforms that FR-014 never asked for (it asks for skins).
+4. **Therefore:** the app's own chrome — top strip, controls, find bar,
+   document surface — *is* skinned (that is the "title bar/chrome" a reader
+   sees inside the window), and the **native** title bar follows the
+   platform preference, which is platform behavior. If the owner reads
+   FR-014 as demanding the native bar too, that is a requirements-round
+   decision with the two routes' costs above on the table — an escalation,
+   never a hidden capability bolted on during implementation.
+
+Closed here so the watch item carries a decision instead of drifting.
+
+## Files — landed state and content shape
+
+Status read on disk this round: T-005's scaffold **landed**, so most entries
+below now read **exists** rather than pending; each cell states what the
+file does, and the genuinely uncreated entries say so.
 
 | File | Component | Content shape (what it does) |
 |---|---|---|
-| `src-tauri/tauri.conf.json` | C7 | App identity and window; `app.withGlobalTauri: false` (DS-002); `frontendDist` naming the built static tree; `beforeBuildCommand` running the frontend build; `bundle.fileAssociations` — the **single** `.md` association declaration (name, description, role) feeding all three OS emitters (SW-006); Windows `bundle.targets` = NSIS only (AD-002); the FR-009 artifact name. |
-| `src-tauri/capabilities/default.json` | C3/C7 | `core:default` only — the event channel both directions use; explicitly no dialog, no HTTP, no frontend filesystem permission (DS-002, Q-003, D4). |
-| `registration/register.ps1` | C7 | The bare-executable HKCU fallback, user-run, no admin rights [known: HKCU]: writes the `.md` extension key and its `OpenWithProgids` entry under `HKCU\Software\Classes`, the ProgId key (friendly name, icon) and `shell\open\command` = `"<path>\MarkdownViewer.exe" "%1"` — the same command line the installer's verb emits. Build-plane tooling; the runtime app never writes the registry (architecture's runtime boundary). |
-| `registration/unregister.ps1` | C7 | The mirror: deletes exactly the keys `register.ps1` created and nothing else — the bare path's uninstall-cleanup counterpart (architecture's association table). |
-| frontend build config (bundler config) | C8/build | Transpiles the TypeScript tree (mirror, render-surface, bridge) into the static directory `tauri.conf.json` names, and copies the pinned `mermaid`/`katex` npm dist into the bundle (SW-003/Q-003: offline assets, pinned once in `package-lock.json`). No network imports; runs via `beforeBuildCommand`, i.e. under `tauri build`/`tauri dev` — not as a seventh gate command. |
-| `eslint.config.js` (ESLint 9 flat) | C8 | Gate command 5: `no-restricted-imports` on `@tauri-apps/*` outside `bridge/` (D4/D5); the global-API ban (DS-002); declared path scopes for vendored assets and `node_modules/` (system.md's no-suppression rule); zero-warning semantics matching `--max-warnings=0`. |
-| `tools/verify.mjs`, `tools/gen-fixtures.mjs` | C8 | **TO BE CREATED BY THE IMPLEMENTATION STAGE** — behavior already fixed by system.md's gate table (six steps, counted zero/zero; seeded, size-asserted fixture set: basic, mermaid, math, malformed, 100 KB, 1 MB, 10 MB). Nothing in this design changes them. |
+| `src-tauri/tauri.conf.json` | C7 | **exists** (T-005; read this pass): app identity (`productName` MarkdownViewer — the FR-009 name), window, `app.withGlobalTauri: false` (DS-002), `bundle.fileAssociations` — the **single** `.md` association declaration (ext, name, description, mimeType, role) feeding all three OS emitters (SW-006) — Windows `bundle.targets: ["nsis"]` (AD-002), `frontendDist: ../frontend`, `bundle.windows.nsis.installMode: currentUser`. **Still PENDING (part 2):** the `beforeBuildCommand` + built-static-tree `frontendDist` wiring (no bundler config exists yet — the row below), and architecture's O9 compliance pin `bundle.windows.nsis.compression: "zlib"` — **read this pass: the key is absent**, so the shipped compressor is still the LZMA default; applying the pin is this file's own part-2 change per architecture's handoff. |
+| `src-tauri/capabilities/default.json` | C3/C7 | **exists** (T-005; read this pass): `core:default` only — the event channel both directions use; explicitly no dialog, no HTTP, no frontend filesystem permission (DS-002, Q-003, D4). Unchanged by O8: the fourth message rides the same channel (DS-009). |
+| `registration/register.ps1` | C7 | **exists** (T-005; read this pass): the bare-executable HKCU fallback, user-run, no admin rights [known: HKCU]: writes the `.md` extension key and its `OpenWithProgids` entry under `HKCU\Software\Classes`, the ProgId key (friendly name, icon) and `shell\open\command` = `"<path>\MarkdownViewer.exe" "%1"` — the same command line the installer's verb emits. Build-plane tooling; the runtime app never writes the registry (architecture's runtime boundary). |
+| `registration/unregister.ps1` | C7 | **exists** (T-005): the mirror — deletes exactly the keys `register.ps1` created and nothing else — the bare path's uninstall-cleanup counterpart (architecture's association table). |
+| frontend build config (bundler config) | C8/build | **PENDING — part 2** (no bundler config in the tree; `package.json` states the runtime JS dependencies — mermaid, katex, the bundler — arrive pinned with implementation part 2; read this pass). When created: transpiles the TypeScript tree (mirror, render-surface, bridge) into the static directory `tauri.conf.json` names, and copies the pinned `mermaid`/`katex` npm dist into the bundle (SW-003/Q-003: offline assets, pinned once in `package-lock.json`). No network imports; runs via `beforeBuildCommand`, i.e. under `tauri build`/`tauri dev` — not as a seventh gate command. |
+| `eslint.config.js` (ESLint 9 flat) | C8 | **exists** (T-005's gate-gap round; read this pass): gate command 5 over `*.js` **and** `*.ts` with typescript-eslint bound — `no-restricted-imports` on `@tauri-apps/*` outside `bridge/` (D4/D5), the global-API ban in all four identifier forms (DS-002), declared path scopes for vendored assets and `node_modules/` (system.md's no-suppression rule), zero-warning semantics matching `--max-warnings=0`. The O8 frontend code (W7–W9) rides this command with no new command. |
+| `tools/verify.mjs`, `tools/gen-fixtures.mjs` | C8 | **exists** (T-005; read this pass): behavior fixed by system.md's gate table — the driver carries exactly the six steps (1 fmt, 2 clippy, 3 build, 4 test, 5 eslint, 6 deny + the npm license inventory inside that step) with counted zero/zero; the generator is seeded and size-asserted, and produced the `fixtures/` set (basic, mermaid, math, malformed, 100 KB, 1 MB, 10 MB). Nothing in this design changes them. |
 
 ## Key workflows
 
 Ordered steps, each naming the types it touches. Every workflow's oracle is
 listed under *Verifiability* (W1 → AC-012, W2 → AC-016, W3 → AC-001/AC-002,
-W4 → AC-011, W5 → AC-016, W6 → AC-006 and AC-007).
+W4 → AC-011, W5 → AC-016, W6 → AC-006 and AC-007) — and since the O8 round,
+W7 → AC-017, W8 → AC-018, W9 → AC-019 (the three new workflows below).
 
 ### W1 — cold start, no argument
 
@@ -604,9 +983,13 @@ W4 → AC-011, W5 → AC-016, W6 → AC-006 and AC-007).
    `ViewerState::Empty`.
 4. webview: loads the bundled static tree (offline, SW-003);
    `bridge.start()` subscribes `shell-to-webview` and wires F5 plus the
-   `mv:block-error` listener.
+   `mv:block-error` and `mv:write-clipboard` listeners (C6). render-surface's
+   chrome — find shortcut, skin control, launch-default `SkinState = System`
+   — mounted when its module loaded (C5's mounting rule; W9 step 1).
 5. render-surface: the initial DOM is the empty state — `present` has not
-   been called; the only way to get a document is the menu.
+   been called; the only way to get a document is the menu. The skin
+   variables are already resolved (system ⇒ the OS preference), so the empty
+   surface itself shows the launch skin.
 
 Window shown and interactive within NFR-PERF-003 (AC-012) by construction:
 nothing in steps 2–5 touches a file or a parser.
@@ -750,6 +1133,134 @@ containment rule:
    holds at both detection points and every other block keeps rendering
    (FR-007/AC-007: "the application does not crash").
 
+### W7 — in-document search (FR-012, O8)
+
+1. The user presses Ctrl+F (Cmd+F on macOS). render-surface's document
+   keydown handler — registered at module load (C5) — opens the find bar and
+   focuses the query input. The handler consumes **only** this chord: native
+   selection copy (Ctrl/Cmd+C) and the context-menu Copy stay untouched
+   (W8 step 1).
+2. Typing updates `FindState { open, query, matches, current, epoch }`. On
+   the **first** invocation only, render-surface builds `FindIndex` — the
+   ordered `TextSegment` list over the presented document's text nodes
+   (node reference + offset, **no copy of the text**: mandate 3, MEM-001's
+   single-DOM rule). The build happens here and never at `present` —
+   mandate 1: no find work on the first-frame critical path (PERF-001 must
+   hold with search present — AC-010/AC-011 unchanged).
+3. Matching: each segment is lowercased transiently and scanned for the
+   case-insensitive literal query (FR-012's plain matching — no regex, no
+   wildcards, no case toggle, no replace: C-003), with the query-length tail
+   carried across adjacent segments so a phrase split across text nodes still
+   matches — the carry is O(query length), never O(document). Results land
+   in `matches: Vec<MatchRange>` in document order.
+4. Indication: for each `MatchRange` render-surface draws a highlight
+   rectangle in the find overlay from the range's client rects — **the
+   document DOM is never mutated** (replace-never-merge and the single-DOM
+   copy stay literal; KaTeX/mermaid subtrees untouched). The active match
+   takes the stronger class; the count reads `current+1 / matches.len()`, or
+   "no matches" at zero. That is FR-012's four elements: query input, match
+   indication (active distinguishable), match count, next/previous.
+5. Next/previous move `current` through the matches with wrap in both
+   directions (FR-012), scrolling the active rect into view; Enter ⇒ next,
+   Shift+Enter ⇒ previous, Esc ⇒ close the bar — the same four elements on
+   their standard bindings.
+6. Any `present` (W2/W3/W4/W5's re-entry) invalidates: `FindState` clears
+   and `FindIndex` drops — O(1), **no synchronous re-walk inside PERF-002's
+   300 ms window** (mandate 2). The next invocation rebuilds lazily from the
+   swapped DOM.
+7. Nothing crosses the boundary at any step: no contract message, no
+   capability, no dependency (architecture's search section), and command 5
+   lints the TypeScript.
+
+Traces: AC-017's indication + count N ⇒ step 4; the document-order walk with
+wrap-around ⇒ step 5; zero with a no-match indication ⇒ step 4; and its
+non-regression clause (PERF-001/PERF-002 unchanged with search present) ⇒
+steps 2 and 6, which are structural.
+
+### W8 — copy content (FR-013, O8) — three payloads
+
+1. **(i) Selected document text — nothing of ours runs.** The user selects
+   rendered text and invokes Ctrl/Cmd+C (or the context-menu Copy): the
+   webview engine's own native copy puts the selection on the clipboard as
+   plain text. render-surface does not intercept that chord (W7 step 1 binds
+   only Ctrl/Cmd+F), the bridge emits nothing, and no message crosses —
+   architecture's copy decision deliberately leaves FR-013(i) to the engine.
+2. **Control activation:** the user activates a block's copy affordance (C5
+   placement, DS-010): the diagram figure's corner button, a display-math
+   block's corner button, or an inline `$…$` chip — click or keyboard.
+3. **Payload assembly, inside render-surface (D4 intact):**
+   - *math — FR-013(iii):* read the placeholder's stored source — the exact
+     `$…$` / `$$…$$` string as written (C1's placeholder invariant; nothing
+     outside the presented DOM is consulted) ⇒ `ClipboardWrite.Text(markup)`.
+   - *diagram — FR-013(ii):* take the block's resolved mermaid SVG ⇒
+     `rasterize(svg) -> Promise<Uint8Array | null>` — serialize the SVG to a
+     data URL, decode into an `Image`, draw it on an ordinary canvas **at
+     the diagram's natural pixel size** (no upscaling — the payload-size
+     stance C4 states), `canvas.toBlob('image/png')` ⇒ bytes ⇒
+     `ClipboardWrite.ImagePng(bytes)`. Engine built-ins only: no npm
+     dependency enters either tree (C-005's JS side gains nothing).
+4. render-surface dispatches the DOM CustomEvent `mv:write-clipboard` whose
+   detail is the contract payload — DS-007's pattern a second time: a DOM
+   hop is not a module edge, so render-surface still imports only the mirror
+   and the bundled assets (D4).
+5. bridge's listener forwards it **unchanged** as
+   `WebviewToShell.WriteClipboard(payload)` on the existing `webview-to-shell`
+   channel — `core:event:default` already grants `allow-emit`/`allow-listen`
+   (read this pass), so **no capability entry**; the plugin's JS package is
+   never imported (D4/D5 literal).
+6. shell: the listener's `WriteClipboard` arm calls `ClipboardPort::write`
+   (C3): `Text` ⇒ plugin `write_text`; `ImagePng` ⇒
+   `tauri::image::Image::from_bytes` ⇒ plugin `write_image` — write-only,
+   never read (AD-006). A `ClipboardError` (busy clipboard, decode failure)
+   is logged and ends the workflow: no crash, no invented error UI (Q-006 —
+   FR-013 defines no failure oracle).
+7. Nothing else runs: no file read, no parse, no state change —
+   `ViewerState` is untouched and nothing is written to disk, so AC-018's
+   checksum leg (no file changes) holds by construction.
+
+If rasterization returns `null` (step 3): no event, no message, no crash —
+the control no-ops, containment the same rule W6(b) applies to blocks.
+
+Traces: AC-018's three legs ⇒ steps 1 (selection text), 6 (diagram PNG
+reaches the clipboard, no mermaid source — the source never left the DOM's
+attributes), 6 (exact `$$\int_0^1 x\,dx$$` string from step 3); its
+checksum leg ⇒ step 7.
+
+### W9 — skins (FR-014, O8) — dark / bright / system
+
+1. **Launch:** render-surface's module sets `SkinState { skin: System }` —
+   in memory only — and applies `data-skin="system"` to the surface root.
+   CSS resolves `system` through `@media (prefers-color-scheme: dark)` to
+   the dark or bright variable set. **No storage is read or written**: every
+   launch begins in system (FR-014's launch rule; SW-007).
+2. **Live OS follow:** a `matchMedia('(prefers-color-scheme: dark)')` change
+   listener re-resolves the computed skin **only while `skin == System`** —
+   flipping the OS preference while running restyles the window without a
+   restart (FR-014).
+3. **User switch:** activating the skin control (C5's three-way segment,
+   DS-010 placement) runs `applySkin(skin: Skin)` → `SkinState` + the
+   `data-skin` attribute ⇒ the CSS custom properties swap ⇒ background,
+   text, chrome, controls and find bar restyle **immediately while the
+   document stays displayed** — no `present`, no re-read, no reload
+   (FR-014's switch leg; no parse work enters either PERF window: a variable
+   swap is a style recalc).
+4. **The figure canvas does not move:** `--mv-figure-canvas` sits outside
+   the skin set (DS-012, watch item (a)) — diagram pixels keep their
+   contrast in every skin, and formula glyphs follow the surface's text
+   color.
+5. **Quit:** nothing is written anywhere (SW-007) ⇒ the next launch
+   re-enters step 1 in system mode — AC-019's not-remembered leg.
+
+Exactly three skins (`Skin = Dark | Bright | System`), no fourth option, no
+persistence, no contract message, no capability, no dependency. The *native*
+OS title bar does not participate in this workflow — DS-013 defers it with
+reason.
+
+Traces: AC-019's OS-dark launch ⇒ step 1; the bright / dark / system runtime
+switches ⇒ step 3; the live OS flip ⇒ step 2; relaunch-in-system ⇒ step 5 —
+each observable as the document surface's computed background/text colors,
+which the skin set owns.
+
 ## Error handling (condition → expected behaviour)
 
 | Condition | Expected behaviour | Trace |
@@ -765,6 +1276,10 @@ containment rule:
 | Second instance launched | path forwarded to the running instance; same pipeline; no second window | FR-011, AD-003 |
 | First payload finishes before the webview subscribes | buffered in `pending`, flushed at page load | Tauri event semantics [known]; architecture's `render` message |
 | `Refresh` with no current path | no-op | SW-004 (refresh only matters with a document) |
+| Find query matches nothing | count reads zero with a no-match indication; the bar stays open — a result, not an error | FR-012, AC-017 |
+| Diagram rasterization fails (`toBlob` yields null / the SVG will not decode) | no `mv:write-clipboard` event, no message, no crash; the control no-ops and no error UI is invented | FR-013 has no failure oracle; Q-006 discipline; W8's containment note |
+| Clipboard write fails in the shell (plugin `Err`, decode failure) | `ClipboardError` logged, workflow ends; document and files untouched | FR-013 (write-only, AD-006); Q-006 discipline |
+| Skin selected, then the OS preference flips (or the reverse) | the explicit `dark`/`bright` choice wins; `system` alone follows the OS — one computed skin at a time | FR-014, AC-019 |
 
 ## Verifiability — the component-test split this design implies
 
@@ -784,20 +1299,39 @@ into cases; nothing below is written now.
 | `open_path` error mapping | shell units | missing / permission / non-UTF-8 / I/O ⇒ the right `ReadErrorKind`; read-only | 4 |
 | **`to_payload` (DS-001)** | shell units | field-by-field projection; both `RenderPayload` arms; span dropped, block id preserved; enum variants equal across crates | 4 |
 | `ViewerState` transitions | shell units | watcher armed only in `Document`; disarm on every exit from `Document`; `block_errors` reset per presentation | 4 |
-| contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror; drift fails | 4 |
+| contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror; drift fails — the sample set is **all four messages**, `write_clipboard` with both `text` and `image_png` included | 4 |
 | **`withGlobalTauri` pin (DS-002)** | shell unit reading `tauri.conf.json` | `app.withGlobalTauri == false` | 4 |
+| **`ClipboardPort` write mapping (DS-009/DS-010)** | shell units with a recording fake port | `Text` ⇒ exactly one `write_text`; `ImagePng` ⇒ exactly one `write_image`; **no read call ever**; a tiny fixture PNG decodes through `Image::from_bytes` to its pinned width × height | 4 |
+| **`WriteClipboard` listener dispatch (C3)** | shell units over the deserialized message | a `{"write_clipboard": …}` payload reaches the port byte- and string-identical; unknown/garbled payloads never reach it (the enum is closed) | 4 |
 
 **By lint — gate command 5:** the D4/D5 import denial and the DS-002
 global-API ban, as configuration of `eslint.config.js`, exactly where
-architecture's conformance table places them.
+architecture's conformance table places them — and, since the gate-gap round
+landed the TypeScript parser, the same config lints the O8 code (W7's find,
+W9's skins, W8's controls and rasterizer) with **no seventh command**.
 
 **Honest limit (architecture's, restated so this design does not pretend
 otherwise):** the six-command gate has no JavaScript unit runner. The
-webview's own behaviour — badges, replacement, paint-first ordering — is
-covered by the fixture-driven packaging and performance gates and by the
-test stages; keeping decision logic in Rust (QA-003, AD-004) is what keeps
-that gap small. End-to-end wiring (the right event names, the right payload
-shape in the real app) is exercised by those same fixture runs.
+webview's own behaviour — badges, replacement, paint-first ordering, and
+since O8 the find walk (W7), the skin switch (W9) and the copy controls with
+their rasterization (W8) — is covered by that lint, by the fixture-driven
+packaging and performance gates and by the test stages; keeping decision
+logic in Rust (QA-003, AD-004) is what keeps that gap small — `ClipboardPort`
+(DS-010) exists precisely so the clipboard edge does not sit in the gap.
+End-to-end wiring (the right event names, the right payload shape —
+`write_clipboard` among them — in the real app) is exercised by those same
+fixture runs.
+
+**Webview-side homes — where W7/W8/W9 get checked, stated as homes (the
+no-JS-unit-runner limit stands):**
+
+| Behaviour | Test home (honest) | Gate lane |
+|---|---|---|
+| W7 find — indication, count N, document-order walk with wrap, zero-match | AC-017's fixture-driven run (planted term, known N); its non-regression clause = AC-010/AC-011 re-run with search present | 5 (lint of the TS), packaging/performance runs, test stages |
+| W8 copy — three payloads reaching the clipboard | AC-018's real-app run (selection text / diagram PNG / exact markup / checksum); the Rust seam (port mapping, listener dispatch) is command 4 above | 4 (Rust seam), 5 (lint), test stages |
+| W9 skins — launch = system, runtime switches, live OS flip, not-remembered | AC-019's run over the document surface's computed colors | 5 (lint), test stages |
+| Find/skin/copy *control* code obeying D4/D5 + DS-002 | command 5's configuration (import denial, global-API ban) over the `.ts` tree — same rules, new files | 5 |
+| The figure-canvas rule (DS-012) holding across skins | visual/fixture review of the rendered diagram in each skin (contrast is the observable; no new number) | test stages |
 
 **Workflow oracles:**
 
@@ -810,6 +1344,9 @@ shape in the real app) is exercised by those same fixture runs.
 | W5 association-open | **AC-016** (FR-011 runtime leg); the registration half **AC-015** (FR-010, packaging gate) and **AC-009** (FR-009 artifact) |
 | W6(a) unreadable file | **AC-006** (FR-006: visible error, responsive window, recovery) |
 | W6(b) malformed mermaid/math | **AC-007** (FR-007: both spots badged, rest renders, no crash), plus **AC-003 / AC-004 / AC-005** for the healthy mermaid/math legs the same pipeline serves |
+| W7 in-document search | **AC-017** (FR-012: indication + count N, document-order walk with wrap, zero with a no-match indication) — and its non-regression clause is **AC-010 / AC-011** running unchanged with search present |
+| W8 copy, three payloads | **AC-018** (FR-013: selection text as plain text, diagram as image data with no mermaid source, exact `$$\int_0^1 x\,dx$$` markup; file checksum unchanged ⇒ C-003) |
+| W9 skins | **AC-019** (FR-014: OS-dark launch surface, runtime bright/dark/system switches with the document displayed, live OS flip, relaunch in system — not remembered) |
 
 The gate's own zero/zero outcome remains **AC-014**'s and is not re-tested
 here.
@@ -818,12 +1355,18 @@ here.
 
 None blocking this stage. Deliberately untouched, as upstream left them:
 installer formats beyond NSIS, distribution channels, package-manager
-packaging and auto-update (SW-010 / Q-005), and every Q-006 extra (dark
-theme, table of contents, export, recent files). Two micro-decisions are
-explicitly *implementation's* within these contracts rather than open
-questions: the badge and error strings (owned by render-surface, keyed by
-kind) and the concrete frontend build tool behind the bundler config named
-above.
+packaging and auto-update (SW-010 / Q-005), and the **remaining** Q-006
+extras (table of contents, export, recent files — the dark theme is no
+longer among them: it is in scope as FR-014 and designed in W9/DS-012).
+Two micro-decisions are explicitly *implementation's* within these contracts
+rather than open questions: the badge and error strings (owned by
+render-surface, keyed by kind) and the concrete frontend build tool behind
+the bundler config named above. Two honest carriers, not open questions:
+the **native title bar** is *decided* deferred (DS-013 — with its escalation
+path to requirements if the owner wants it), and architecture's O9 compliance
+pin `bundle.windows.nsis.compression: "zlib"` is **genuinely pending part-2
+implementation** in `tauri.conf.json` (read this pass: absent) — this
+document tracks it, it does not apply it.
 
 ## Decision index (DS-ids)
 
@@ -837,21 +1380,53 @@ above.
   stated honestly. Cost: one test and two lint rules.
 - **DS-003** ipc-contract is a workspace crate plus TypeScript mirror, with
   one event channel per direction and a closed, externally tagged direction
-  enum — D6 manifest-checkable, message set fixed at architecture's three.
-- **DS-004** FR-006's visible error rides `RenderPayload::Unreadable`: no
-  fourth crossing message, one `present` entry, D5's edge list stays
-  literal.
+  enum — D6 manifest-checkable, message set fixed at architecture's **four**
+  (`render`, `refresh`, `block_error`, `write_clipboard` — the wire spellings
+  C4 pins; three before O8's copy round).
+- **DS-004** FR-006's visible error rides `RenderPayload::Unreadable`
+  rather than a message of its own — O8 added `write-clipboard` as the
+  fourth crossing message and the error is deliberately not part of it: one
+  `present` entry, D5's edge list stays literal.
 - **DS-005** the shell is a three-state machine (`ViewerState`); watcher
   arming and refresh eligibility fall out of the states instead of ad-hoc
   flags.
 - **DS-006** the open dialog is triggered by the native File→Open menu, not
-  a webview control: the dialog stays in C3 (architecture), the boundary
-  keeps exactly three messages, and the capability floor makes a
-  webview-side dialog impossible anyway.
+  a webview control: the dialog stays in C3 (architecture), opening a file
+  adds no crossing message (the boundary holds at architecture's four — a
+  webview Open button would have been a fifth), and the capability floor
+  makes a webview-side dialog impossible anyway.
 - **DS-007** the block-error reverse path runs over a DOM CustomEvent:
   render-surface imports nothing new (D4), bridge's module edges stay
   exactly what D5 lists, and the shell's record is the headless seam for
-  FR-007's crossing.
+  FR-007's crossing. Reused verbatim for copy (`mv:write-clipboard`).
 - **DS-008** physical layout: four workspace crates plus a static frontend
   tree — organization only; crate-per-component makes the D2/D3/D6 manifests
   checkable by the build (architecture delegated layout to this stage).
+- **DS-009** the fourth crossing message `WriteClipboard(ClipboardWrite)` —
+  `Text(String) | ImagePng(Vec<u8>)`, snake_case wire spelling, bytes as a
+  number array (base64 CRATE rejected under D1/D6 default-deny); bridge
+  forwards it from a DOM CustomEvent, the plugin's JS package is never
+  imported, and capability stays `core:default`. Cost: one variant pair,
+  one listener arm, one round-trip row — no fifth message.
+- **DS-010** copy controls live in render-surface with this stage's
+  placement (diagram-figure corner on the fixed canvas, display-math corner,
+  inline-math chip; hover-revealed, focus-persistent); rasterization stays
+  webview-side (no dependency); the shell reaches the plugin through
+  `ClipboardPort`, making the write-only mapping a command-4 unit. Cost: one
+  trait and its fake.
+- **DS-011** search is `FindState` + a lazily built, single-copy,
+  node-reference `FindIndex` with an overlay indication — the presented DOM
+  is never mutated; system.md's three-part index mandate is carried as data
+  structure invariants. Cost: an index, an overlay, no message.
+- **DS-012** skins are a session-only `SkinState` over CSS custom properties
+  with `prefers-color-scheme`, launch = system, nothing persisted (SW-007) —
+  and **watch item (a) decided: the diagram figure keeps a fixed
+  light-neutral canvas outside the skin set**, honoring FR-014's content
+  fence while guaranteeing contrast in all three skins.
+- **DS-013** **watch item (b) decided: native OS title-bar theming is
+  deferred, out of scope** — the capability floor grants no `allow-set-theme`
+  or window-control permissions [measured: scaffold ACL manifest], the
+  session skin cannot reach the shell without a fifth message, and a
+  webview-drawn bar would redesign window chrome (three capability grants,
+  macOS traffic lights redrawn) for a requirement that asks for skins. The
+  escalation path to requirements is recorded with the decision.
