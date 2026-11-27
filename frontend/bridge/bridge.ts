@@ -3,10 +3,14 @@
 //
 // Allowed surface, exhaustive (design C5/C6 — nothing else may appear):
 //   imports:  @tauri-apps/api/event (listen, emit)  — Tauri frontend API — D5
+//             @tauri-apps/api/window (getCurrentWindow → isFullscreen,
+//               setFullscreen)  — O11 fullscreen chord — D5 (C6's fourth
+//               import entry; v2 exposes the two operations as Window methods)
 //             frontend/contract/*   (the TS mirror) — C4 mirror          — D5
 //             render-surface        (only `present`) — D5, literally one entry
 //   exports:  start(): void         — called once by the page's entry script
 //   DOM:      window keydown → F5 (explicit refresh, SW-004 / Q-002)
+//             window keydown → F11 / Ctrl+Cmd+F (fullscreen chord, since O11)
 //             document listener for "mv:block-error" (C5's CustomEvent — not
 //             a module edge; DS-007)
 //             document listener for "mv:write-clipboard" (C5's copy
@@ -22,6 +26,12 @@
 // (D4/D5, architecture's copy section).
 
 import { emit, listen } from "@tauri-apps/api/event";
+// O11's fourth import entry (C6, D5): in Tauri v2 the design-named
+// operations are Window methods, reached through the module's
+// `getCurrentWindow()` (verified in node_modules/@tauri-apps/api/window.d.ts:
+// `isFullscreen(): Promise<boolean>` / `setFullscreen(fullscreen: boolean)`),
+// so one import line, same module, same bridge-only surface.
+import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import {
   parseShellToWebview,
@@ -35,7 +45,8 @@ import { present } from "../render-surface/render-surface";
 const SHELL_TO_WEBVIEW = "shell-to-webview";
 const WEBVIEW_TO_SHELL = "webview-to-shell";
 
-/** Wire the page once: subscription, F5, and the two CustomEvent forwards. */
+/** Wire the page once: subscription, F5, the fullscreen chord, and the two
+ *  CustomEvent forwards. */
 export function start(): void {
   // shell → webview: the closed one-message channel (design C4). The parse
   // is this side's serde (the mirror's contract): anything off-contract
@@ -52,6 +63,43 @@ export function start(): void {
       const message: WebviewToShell = "refresh";
       void emit(WEBVIEW_TO_SHELL, message);
     }
+  });
+
+  // O11 fullscreen chord (W10 step 1, FR-016): F11 on Windows/Linux,
+  // Ctrl+Cmd+F on macOS — the listener is UNCONDITIONAL (no ViewerState, no
+  // document condition: the chord behaves the same in the empty view). The
+  // match is exact on modifiers: F11 involves none, the macOS chord requires
+  // BOTH ctrl and cmd, while W7's find binds exactly ONE modifier
+  // (render-surface's handler), so no keydown event matches both handlers —
+  // in either direction. The bridge consumes only its own chord; every other
+  // shortcut (including find's Ctrl/Cmd+F) falls through untouched.
+  const isMacPlatform = navigator.platform.toUpperCase().startsWith("MAC");
+  window.addEventListener("keydown", (keyboardEvent) => {
+    const fullscreenChord =
+      keyboardEvent.key === "F11" ||
+      (isMacPlatform &&
+        keyboardEvent.ctrlKey &&
+        keyboardEvent.metaKey &&
+        keyboardEvent.key.toLowerCase() === "f");
+    if (!fullscreenChord) return;
+    keyboardEvent.preventDefault();
+    // W10 step 2: read, then toggle — the getter is authoritative state (no
+    // mirrored boolean that could drift), and setFullscreen(!current) is the
+    // same capability-gated core command in both directions. The calls run
+    // over Tauri's own IPC from the bridge, gated by DS-002's
+    // core:window:allow-set-fullscreen; no contract message crosses (the
+    // crossing set stays FOUR). Logging is console-local (design follow-up 4);
+    // every non-success outcome is logged where it happens.
+    void (async () => {
+      try {
+        const currentWindow = getCurrentWindow();
+        const current = await currentWindow.isFullscreen();
+        await currentWindow.setFullscreen(!current);
+        console.log(`bridge: fullscreen chord -> ${!current}`);
+      } catch (error) {
+        console.error("bridge: fullscreen toggle failed:", error);
+      }
+    })();
   });
 
   // C5's block-error CustomEvent → `WebviewToShell.BlockError`, forwarded

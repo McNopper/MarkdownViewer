@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "Main window capability: core:default (the shell-to-webview / webview-to-shell event channel) and nothing else — no dialog:*, no http:*, no fs:* (DS-002).",
+  "description": "Main window capability: core:default (the shell-to-webview / webview-to-shell event channel) plus core:window:allow-set-fullscreen (O11's single fullscreen permission, FR-016 / DS-002's amended floor) and nothing else - no dialog:*, no http:*, no fs:* (DS-002).",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "core:window:allow-set-fullscreen"]
 }

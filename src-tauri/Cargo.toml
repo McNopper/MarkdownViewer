@@ -30,7 +30,7 @@ tauri-plugin-single-instance = "2"
 # clipboard the application writes through, invoked **Rust-side only** — its
 # JS package is never imported by any frontend module (D4/D5) and it is the
 # only component that touches the clipboard (write-only, never read).
-# License: `Apache-2.0 OR MIT`, both on system.md's approved fifteen -
+# License: `Apache-2.0 OR MIT`, both on system.md's approved sixteen -
 # enforced by gate command 6 (`cargo deny check licenses bans sources`).
 tauri-plugin-clipboard-manager = "2"
 # The `webview-to-shell` listener deserializes the contract message out of

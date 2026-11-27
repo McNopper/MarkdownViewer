@@ -16,9 +16,12 @@
 
 [licenses]
 confidence-threshold = 0.8
-# The list MIRRORS docs/system.md's fifteen ids verbatim, so three of them
-# (ISC, BSD-2-Clause, Python-2.0) are npm-tree-only today: the Cargo graph
-# never encounters them. cargo-deny's default `warn` on such mirror entries
+# The list MIRRORS docs/system.md's sixteen ids verbatim, so two of them
+# (Python-2.0, BlueOak-1.0.0) are npm-tree-only today: the Cargo graph
+# never encounters them (T-006 re-probe with this lint forced to warn: exactly
+# these two `license-not-encountered` — the ISC/BSD-2-Clause pair named here
+# at T-005's round is since encountered by the graph). cargo-deny's default
+# `warn` on such mirror entries
 # would be a finding the gate must count (system.md counts ANY finding), which
 # would make an honest, complete mirror fail the gate. Declared up front here —
 # a lint level in the policy file, not a message-text filter: off-list crate
@@ -41,6 +44,7 @@ allow = [
     "BSD-2-Clause",
     "Python-2.0",
     "BSL-1.0",
+    "BlueOak-1.0.0",
 ]
 
 [licenses.private]

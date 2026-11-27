@@ -293,7 +293,7 @@ trait ClipboardPort { fn write(&self, payload: ClipboardWrite) -> Result<(), Cli
   dependency, so no manifest grows an edge; the transitive `image`/`png`
   crates enter `Cargo.lock` like the plugin's own transitives and become
   command 6's set to check (both dual-licensed MIT/Apache-2.0, on the
-  approved fourteen) **[known: docs.rs tauri 2.12.0 feature list and
+  approved sixteen) **[known: docs.rs tauri 2.12.0 feature list and
   `tauri::image::Image::from_bytes` gating, plus tauri-plugin-clipboard-manager
   2.5.0's `write_image(&[Image])`, read this round]**.
 - A `ClipboardError` (clipboard busy, decode failure) ends the copy workflow
@@ -801,11 +801,14 @@ to review-only on that path.
   Applied together they pass; applied apart — either direction — gate
   command 4 fails, which is the pairing working. The deny-list meaning of
   the pin is otherwise unchanged: *nothing but these two entries*.
-- **The contrast, stated once (architecture's reviewed text):** this entry
+- **The contrast, stated once (architecture's wording, in step with the
+  capability-application sync):** this entry
   is no precedent for the still-declined `core:window:allow-set-theme`
-  (DS-013). Architecture's wording is the rule: "FR-014 asked for the
-  document-surface skin, which CSS delivers with no capability, while FR-016
-  asks for the *window state change itself*". The asymmetry is
+  (DS-013). Architecture no longer compresses FR-014's scope to state it:
+  FR-014's own text applies the skin *to the whole window: title bar/chrome,
+  document background, text, and controls*, and where that scope lands - the
+  native title bar CSS cannot reach - is this document's **DS-013** to
+  decide - and FR-016 asks for the *window state change itself*. The asymmetry is
   requirement-demand: FR-016 demands the mechanism, so the minimal surface
   that carries it sits inside the requirement's authorization (the same
   argument that authorized FR-013's clipboard plugin) — while FR-014 never
@@ -1022,11 +1025,11 @@ file does, and the genuinely uncreated entries say so.
 
 | File | Component | Content shape (what it does) |
 |---|---|---|
-| `src-tauri/tauri.conf.json` | C7 | **exists** (T-005; read this pass): app identity (`productName` MarkdownViewer — the FR-009 name), window, `app.withGlobalTauri: false` (DS-002), `bundle.fileAssociations` — the **single** `.md` association declaration (ext, name, description, mimeType, role) feeding all three OS emitters (SW-006) — Windows `bundle.targets: ["nsis"]` (AD-002), `frontendDist: ../frontend`, `bundle.windows.nsis.installMode: currentUser`. **Still PENDING (part 2):** the `beforeBuildCommand` + built-static-tree `frontendDist` wiring (no bundler config exists yet — the row below), and architecture's O9 compliance pin `bundle.windows.nsis.compression: "zlib"` — **read this pass: the key is absent**, so the shipped compressor is still the LZMA default; applying the pin is this file's own part-2 change per architecture's handoff. |
-| `src-tauri/capabilities/default.json` | C3/C7 | **exists** (T-005; read this pass): `core:default` only — the event channel both directions use; explicitly no dialog, no HTTP, no frontend filesystem permission (DS-002, Q-003, D4). Unchanged by O8: the fourth message rides the same channel (DS-009). **O11 decision, not yet applied:** `permissions` grows to `["core:default", "core:window:allow-set-fullscreen"]` and the file's floor-describing `description` line is rewritten with it — applied together with the pin test's expected set (DS-002's pair, architecture's handoff). |
+| `src-tauri/tauri.conf.json` | C7 | **exists** (T-005; read this pass): app identity (`productName` MarkdownViewer - the FR-009 name), window, `app.withGlobalTauri: false` (DS-002), `bundle.fileAssociations` - the **single** `.md` association declaration (ext, name, description, mimeType, role) feeding all three OS emitters (SW-006) - Windows `bundle.targets: ["nsis"]` (AD-002), `bundle.windows.nsis.installMode: currentUser`. **Part 2 (2f7aaa5) landed what this pass marked pending:** the build rewiring - `beforeBuildCommand`/`beforeDevCommand` (`npm run build`) and the built static tree as `frontendDist: "../dist"` (superseding the part-1 `../frontend` value this pass read; bundler row below) - and architecture's O9 compliance pin `bundle.windows.nsis.compression: "zlib"` - **absent when this document read the file** (the shipped compressor was then the LZMA default), the key now EXISTS, so the shipped compressor is zlib (pinned by command 4's `nsis_compression_is_pinned_to_zlib_and_associations_stay_intact`); this row routed it to part 2 per architecture's handoff, and part 2 landed it. |
+| `src-tauri/capabilities/default.json` | C3/C7 | **exists** (T-005; read this pass) and **O11 pair APPLIED (implementation's O11 round):** `permissions` reads exactly `["core:default", "core:window:allow-set-fullscreen"]` - `core:default` is the event channel both directions use, the second entry is O11's single fullscreen permission; explicitly no dialog, no HTTP, no frontend filesystem permission (DS-002, Q-003, D4), and the file's floor-describing `description` line was rewritten with the array. Unchanged by O8: the fourth message rides the same channel (DS-009). Applied in ONE motion with the pin test's expected set (DS-002's pair, architecture's handoff) - either half alone fails gate command 4. |
 | `registration/register.ps1` | C7 | **exists** (T-005; read this pass): the bare-executable HKCU fallback, user-run, no admin rights [known: HKCU]: writes the `.md` extension key and its `OpenWithProgids` entry under `HKCU\Software\Classes`, the ProgId key (friendly name, icon) and `shell\open\command` = `"<path>\MarkdownViewer.exe" "%1"` — the same command line the installer's verb emits. Build-plane tooling; the runtime app never writes the registry (architecture's runtime boundary). |
 | `registration/unregister.ps1` | C7 | **exists** (T-005): the mirror — deletes exactly the keys `register.ps1` created and nothing else — the bare path's uninstall-cleanup counterpart (architecture's association table). |
-| frontend build config (bundler config) | C8/build | **PENDING — part 2** (no bundler config in the tree; `package.json` states the runtime JS dependencies — mermaid, katex, the bundler — arrive pinned with implementation part 2; read this pass). When created: transpiles the TypeScript tree (mirror, render-surface, bridge) into the static directory `tauri.conf.json` names, and copies the pinned `mermaid`/`katex` npm dist into the bundle (SW-003/Q-003: offline assets, pinned once in `package-lock.json`). No network imports; runs via `beforeBuildCommand`, i.e. under `tauri build`/`tauri dev` — not as a seventh gate command. |
+| frontend build config (bundler config) | C8/build | **exists since part 2 (2f7aaa5; read this pass)** - `tools/build-frontend.mjs`, the design this row then marked PENDING: typechecks the TypeScript tree (`tsc --noEmit`), transpiles it (mirror, render-surface, bridge) with the pinned **esbuild-wasm** into the static directory `tauri.conf.json` names (`dist/`), and copies the pinned `mermaid`/`katex` npm dist into the bundle (SW-003/Q-003: offline assets, pinned once in `package-lock.json`). No network imports; runs via `beforeBuildCommand`, i.e. under `tauri build`/`tauri dev` - not as a seventh gate command. |
 | `eslint.config.js` (ESLint 9 flat) | C8 | **exists** (T-005's gate-gap round; read this pass): gate command 5 over `*.js` **and** `*.ts` with typescript-eslint bound — `no-restricted-imports` on `@tauri-apps/*` outside `bridge/` (D4/D5), the global-API ban in all four identifier forms (DS-002), declared path scopes for vendored assets and `node_modules/` (system.md's no-suppression rule), zero-warning semantics matching `--max-warnings=0`. The O8 frontend code (W7–W9) rides this command with no new command. |
 | `tools/verify.mjs`, `tools/gen-fixtures.mjs` | C8 | **exists** (T-005; read this pass): behavior fixed by system.md's gate table — the driver carries exactly the six steps (1 fmt, 2 clippy, 3 build, 4 test, 5 eslint, 6 deny + the npm license inventory inside that step) with counted zero/zero; the generator is seeded and size-asserted, and produced the `fixtures/` set (basic, mermaid, math, malformed, 100 KB, 1 MB, 10 MB). Nothing in this design changes them. |
 
@@ -1513,12 +1516,14 @@ longer among them: it is in scope as FR-014 and designed in W9/DS-012).
 Two micro-decisions are explicitly *implementation's* within these contracts
 rather than open questions: the badge and error strings (owned by
 render-surface, keyed by kind) and the concrete frontend build tool behind
-the bundler config named above. Three honest carriers, not open questions:
-the **native title bar** is *decided* deferred (DS-013 — with its escalation
+the bundler config named above. Three honest carriers, not open questions
+when this stage wrote — one since delivered: the **native title bar** is
+*decided* deferred (DS-013 — with its escalation
 path to requirements if the owner wants it), and architecture's O9 compliance
-pin `bundle.windows.nsis.compression: "zlib"` is **genuinely pending part-2
-implementation** in `tauri.conf.json` (read this pass: absent) — this
-document tracks it, it does not apply it. The third is **fullscreen
+pin `bundle.windows.nsis.compression: "zlib"` — **genuinely pending part-2
+implementation** when this document read the file (then absent) — has since
+been applied in `tauri.conf.json` (part 2, 2f7aaa5): this document tracked it,
+the implementation stage applied it. The third is **fullscreen
 discoverability (O11)**: FR-016 as written requires only the platform chord,
 so requirements leaves how a reader *finds* the feature **unguaranteed** —
 a View-menu entry is *not* required, and W10 deliberately invents none. If

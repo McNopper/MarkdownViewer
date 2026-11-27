@@ -637,8 +637,12 @@ function scrollByMargin(rect: DOMRect): void {
  *  the context-menu Copy stay the engine's native selection copy
  *  (FR-013(i) / W8 step 1: never intercepted). */
 function onDocumentKeyDown(event: KeyboardEvent): void {
+  // W7 step 1's exclusivity, BOTH ways: exactly ONE modifier held —
+  // (ctrlKey XOR metaKey) and no shift/alt — so this handler never opens the
+  // bar on W10's fullscreen chord (Ctrl+Cmd+F holds both modifiers), just as
+  // the bridge's chord never matches this one (W10: F11 = none, macOS = both).
   const findChord =
-    (event.ctrlKey || event.metaKey) &&
+    (event.ctrlKey !== event.metaKey) &&
     !event.shiftKey &&
     !event.altKey &&
     event.key.toLowerCase() === "f";

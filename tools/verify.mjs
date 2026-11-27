@@ -70,6 +70,7 @@ const APPROVED_LICENSES = new Set([
   "ISC",
   "Python-2.0",
   "BSL-1.0",
+  "BlueOak-1.0.0",
 ]);
 
 // SPDX expression semantics (system.md): an `OR` passes when at least one

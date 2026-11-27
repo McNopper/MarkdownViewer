@@ -398,7 +398,66 @@ warnings = 0**.
 | 3 | Build | `cargo build --release --workspace` | count rustc `^warning:` / `^error` lines |
 | 4 | Rust tests | `cargo test --workspace` | exit≠0 or `test result: FAILED` ⇒ error counted |
 | 5 | Frontend lint | `npx eslint . --max-warnings=0` (ESLint 9 flat config) | parse the summary `N problems (E errors, W warnings)`; both numbers must be 0; `--max-warnings=0` also fails the exit code |
-| 6 | Supply chain | `cargo deny check licenses bans sources` | any finding ⇒ counted as error (advisory-DB step is documented as *online-extended*, not part of the offline core); **plus an npm license inventory that SHALL run inside this same step of the driver — no seventh command — counted the same way (decision + policy below; implemented in `tools/verify.mjs` since T-005's gate-gap round)** |
+| 6 | Supply chain | `cargo deny check licenses bans sources` | any finding ⇒ counted as error (advisories are **not** gate-scanned — they belong to the online *advisory-scan* runbook step below, decided T-006); **plus an npm license inventory that SHALL run inside this same step of the driver — no seventh command — counted the same way (decision + policy below; implemented in `tools/verify.mjs` since T-005's gate-gap round)** |
+
+**Advisory scan — a named, online, NON-GATE runbook step (mechanism decision,
+T-006).** The six commands check properties of the **committed tree**; an
+advisory check compares that tree against an **external database that moves**,
+so it deliberately does not join the counted gate. The procedure — which is
+what the old "advisory-DB step … online-extended, not part of the offline
+core" phrase pointed at without existing — is now stated, exactly:
+
+- **Commands (network required):** `cargo deny check advisories` (cargo-deny
+  fetches `https://github.com/RustSec/advisory-db` on **every run**; measured
+  2026-11-27 on this machine: online ⇒ `advisories ok`, exit 0, zero findings
+  on the current Cargo tree; a dead network ⇒ `ERROR failed to fetch advisory
+  database …`, exit 1 — an honest failure; cargo-deny's `--offline` flag skips
+  the fetch and trusts whatever local DB clone exists, so the verdict then
+  rides on when *this machine* last synced — a runbook-mode choice, never a
+  gate-stable one) and `npm audit` (registry bulk
+  endpoint over the resolved `package-lock.json` tree, **dev + prod**
+  dependencies — the default, deliberately not `--omit=dev`; measured same
+  day: online ⇒ findings reported, exit 1; network-down ⇒ `npm error audit
+  endpoint returned an error`, exit 1; `npm audit --offline` ⇒ **exit 0
+  reporting "found 0 vulnerabilities" — a false green**, which alone disqualifies
+  it from ever sitting inside the gate).
+- **Cadence:** at least **weekly**, on **every `package-lock.json` /
+  `Cargo.lock` change**, and **before every release cut**; the run's output
+  (counts + advisory ids) is recorded as evidence on the active ticket or the
+  release checklist.
+- **Verdict policy (severity floor):** **high or critical in either tree ⇒
+  fix or escalate before merge/release; moderate/low ⇒ may be accepted only
+  with a written, per-finding rationale recorded together with the run's
+  evidence** — never a silent skip, in the same spirit as the no-suppression
+  rule below (the floor is a policy declared up front here, not a
+  message-text filter).
+- **Why this stays out of the six (the decision, vs wiring it in):** inside
+  the driver, a network-down run would fail the whole gate — contradicting
+  the prerequisites below, which promise the gate runs offline after setup —
+  and the only fallback (an offline-skipped or `--offline` run) passes
+  **scanning nothing** (the measured false green above): a silent hole in a
+  counted gate. Even a fully networked gate run would have a verdict that
+  *ages* — the same commit turns red the day a new CVE lands — so exit status
+  would depend on wall-clock and network instead of the committed tree,
+  against NFR-QA-001's counted-zero being a pure property of the tree and
+  against SW-008's six-command structure (a seventh command needs an explicit,
+  reviewed gate change; this is not one — note command 6's npm inventory
+  avoided exactly that bar by needing no external service, which advisories
+  cannot do).
+- **Known accepted state at T-006 (quoted — `npm audit` post-state after
+  `typescript-eslint` 8.74.0):** `2 low severity vulnerabilities` —
+  `katex` 0.11.0–0.18.1 (`GHSA-238p-pmpm-9mq7`, "Existing prototype pollution
+  can bypass trust restrictions"; the fix installs `katex` ≥ 0.18.2 as a
+  **breaking change**) and `mermaid` (flagged only as "Depends on vulnerable
+  versions of katex"). **Accepted with rationale:** both are *low*; they sit
+  in the bundled runtime assets whose bump changes shipped behavior — an
+  owner/asset decision outside this ticket's lane — so they are held at the
+  floor's written-acceptance side, re-evaluated at each runbook run. The
+  former **7 moderates** are **resolved, not accepted**: one advisory
+  (`minimatch`, `GHSA-g3hv-75wg-m249`, DoS via globparts amplification)
+  counted across the `typescript-eslint` 8.56.0 dev chain; the pin moved to
+  8.74.0 with the reviewed `BlueOak-1.0.0` admission below and the moderate
+  count went **7 → 0**.
 
 **No suppression rule (NFR-QA-001):** the counting driver has **no
 message-text allow-list** — a diagnostic is never ignored by content. The only
@@ -417,16 +476,17 @@ here, carried in two mechanisms:
   mirrors this list; a change to either side is a visible policy diff, never
   a quiet drop): `MIT`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`,
   `BSD-3-Clause`, `0BSD`, `Zlib`, `Unicode-3.0`, `MPL-2.0`, `CC0-1.0`,
-  `MIT-0`, `Unlicense`, `ISC`, `BSD-2-Clause`, `Python-2.0`, `BSL-1.0` —
-  fifteen ids.
+  `MIT-0`, `Unlicense`, `ISC`, `BSD-2-Clause`, `Python-2.0`, `BSL-1.0`,
+  `BlueOak-1.0.0` — sixteen ids.
   *Handoff, fulfilled: the scaffold's `deny.toml` carried the original eleven
-  until T-005's gate-gap sync; the tree now holds the same fifteen (same ids
-  in the same order — read on disk at this pass). That sync was the scaffold
+  until T-005's gate-gap sync; the tree now holds the same sixteen (same ids
+  in the same order — read on disk at this pass: fifteen through T-011's
+  addition, sixteen since T-006's below). That sync was the scaffold
   file's own change, as routed; this stage's first edit of the mirror is
   T-011's reviewed addition below.*
 - **npm/JS tree → the gate driver's inventory check**, a counted step inside
   the existing driver (decision below; implemented in `tools/verify.mjs` since
-  T-005's gate-gap round), holding the **same fifteen SPDX ids**
+  T-005's gate-gap round), holding the **same sixteen SPDX ids**
   as its approved list: every entry of the resolved `package-lock.json` tree
   (`package.json` deps plus all transitives) SHALL have its license read from
   `node_modules/<pkg>/package.json`; an `OR` expression passes if at least one
@@ -465,6 +525,25 @@ no deliverable obligation on the shipped binary, so the copyleft line below is
 untouched. One motion, all three mirrors: this list, `deny.toml`'s
 `[licenses] allow`, `tools/verify.mjs`'s `APPROVED_LICENSES`.*
 
+*Second reviewed addition under that clause (T-006): `BlueOak-1.0.0` —
+admitted so `typescript-eslint` can move off its 8.56.0 pin (the pin existed
+only because 8.56.1+ pulls this id) — after verifying it is OSI-approved
+(opensource.org's license page, read live 2026-11-27: "Submitted: November 9,
+2023 … **Approved: January 19, 2024** [Board minutes]", SPDX short identifier
+`BlueOak-1.0.0`, "Open Source Initiative Approved License" badge; SPDX
+license-list data `isOsiApproved: true`) — i.e. squarely on this document's
+acceptance bar ("OSI-approved or equivalent"), and permissive: a copyright
+grant with notice retention only (plus an optional patent grant), no
+reciprocity, so the copyleft line below is untouched. Measured need: the
+resolved tree at this pass carries `BlueOak-1.0.0` on exactly two entries —
+`@typescript-eslint/typescript-estree`'s `minimatch` ≥10 and
+`@isaacs/nonrecursive-glob-match` — both behind `typescript-eslint` 8.74.0,
+and no other off-list/missing id occurs (inventory probe: 224 entries, 2
+off-list, both this id). One motion, all three mirrors, same as T-011: this
+list, `deny.toml`'s `[licenses] allow`, `tools/verify.mjs`'s
+`APPROVED_LICENSES`. The consequence on the advisory axis is recorded in the
+advisory-scan block above (the 7 moderates shed with the pin move).*
+
 *Copyleft handling (decided here in one line, as required — requirements
 deferred it):* **weak copyleft `MPL-2.0` stays on the list** because its
 file-level reciprocity attaches only to files we modify and never to the rest
@@ -489,7 +568,7 @@ status:** decided here and landed in the gate driver (`tools/verify.mjs`) with
 the scaffold's gate work in T-005's gate-gap round — `npmLicenseInventory()`
 walks the resolved `package-lock.json` tree inside step 6 (the step carries
 `inventory: true`), reads each `node_modules/<pkg>/package.json` license,
-applies SPDX `OR`/`AND` semantics against the same fifteen ids, and adds one
+applies SPDX `OR`/`AND` semantics against the same sixteen ids, and adds one
 counted error per off-list or missing entry to step 6's total — so the driver
 runs both halves, cargo-deny **and** the npm inventory, in the one command.
 
@@ -644,10 +723,10 @@ No sockets, no services, no stdin protocols, no remote APIs.
   find over the rendered DOM, skins = CSS custom properties +
   `prefers-color-scheme`; FR-013's clipboard *mechanism* (webview API vs Tauri
   plugin) is architecture's decision (O8 feasibility note).
-- **SW-012** Licensing (C-005/O9): approved free/open list = the fifteen ids
+- **SW-012** Licensing (C-005/O9): approved free/open list = the sixteen ids
   recorded in the gate section, carried by `deny.toml` (Cargo; the scaffold's
-  file now holds the same fifteen — T-005's gate-gap sync plus T-011's
-  reviewed addition) and by
+  file now holds the same sixteen — T-005's gate-gap sync plus T-011's and
+  T-006's reviewed additions) and by
   the gate driver's npm inventory (JS; implemented in `tools/verify.mjs` since
   that round); permissive +
   MPL-2.0, strong copyleft off; the platform webview is platform-provided and

@@ -167,23 +167,38 @@ mod config_pin {
 
     #[test]
     fn capability_is_core_default_only() {
-        // DS-002's capability floor: the window gets core:default (the event
-        // channel the three messages use) and nothing else — no dialog:*
-        // (DS-006 keeps the dialog Rust-side), no http:* (Q-003), no fs:*.
+        // DS-002's capability floor (amended by O11): the window gets
+        // core:default (the event channel the four messages use) plus exactly
+        // one fullscreen permission, core:window:allow-set-fullscreen — and
+        // nothing else: no dialog:* (DS-006 keeps the dialog Rust-side), no
+        // http:* (Q-003), no fs:*, and the manifest's
+        // allow-set-fullscreen-on-monitor / allow-set-simple-fullscreen stay
+        // out (one window, one chord). Config and this expected set are
+        // applied in ONE motion (DS-002's pair): either half alone fails here,
+        // which is the fail-closed pairing working.
         let capability = read_json_config("capabilities/default.json");
         let permissions = capability["permissions"]
             .as_array()
             .unwrap_or_else(|| panic!("capabilities/default.json: permissions must be an array"));
+        // Robustness: a non-string entry must NOT drop out of the exact-set
+        // assertion via filter_map (a silent shrink would read as a match) —
+        // collect every entry as its JSON form and pin that no non-string
+        // exists, before the &str comparison below.
+        assert!(
+            permissions.iter().all(|p| p.is_string()),
+            "DS-002: every capability permission entry must be a string",
+        );
         let names: Vec<&str> = permissions.iter().filter_map(|p| p.as_str()).collect();
         assert_eq!(
             names,
-            ["core:default"],
-            "DS-002: the window capability must be exactly core:default",
+            ["core:default", "core:window:allow-set-fullscreen"],
+            "DS-002: the window capability must be exactly core:default + \
+             core:window:allow-set-fullscreen (O11 floor) and nothing else",
         );
     }
 
     /// Architecture's O9 compliance handoff, pinned beside its two siblings:
-    /// the NSIS compressor is `zlib` (the approved-fifteen module), never
+    /// the NSIS compressor is `zlib` (the approved-sixteen module), never
     /// the LZMA default (CPL-1.0, off the list) — and the FR-010 association
     /// declaration stays the single `.md` source alongside it.
     #[test]

@@ -26,7 +26,7 @@ launch (AD-003), `.md` association is registered by the build plane, **never by
 the running app**. In scope beyond the core viewer: the O8 features —
 find-in-page (FR-012), dark/bright/system skins (FR-014) and copy-out
 (FR-013), all webview-local per `docs/system.md`'s O8 feasibility note — they
-**arrive with part 2**, not part 1. Still deferred, each needing a new
+**landed with part 2** (2da0381), not part 1. Still deferred, each needing a new
 requirement first (Q-006 as re-disposed by O8): TOC sidebar, PDF export,
 recent-files list — the dark theme is no longer in that deferred set (it
 became FR-014).
@@ -34,7 +34,8 @@ became FR-014).
 **Status:** implementation part 1 = scaffold + configs + the six-command gate
 green on a minimal compilable skeleton; its post-verdict gate-gap round added
 the npm license inventory inside step 6 and closed command 5's `*.ts` hole —
-both are gate reality now. **Part 2** carries the core feature code: mdcore
+both are gate reality now. **Part 2 landed the core feature code** (9e5d049 →
+2f7aaa5 → 2da0381): mdcore
 full pipeline (mermaid/math placeholders + diagnostics),
 ipc-contract, the frontend (render-surface/bridge/mirror, incl. O8's find /
 skins / copy), watcher,
@@ -50,14 +51,14 @@ Layout follows `docs/design.md` (DS-008, components C1–C8):
 |---|---|---|
 | `mdcore/` | C1 render core | Pure Rust: `render_document(&str) -> RenderedDocument`. D2 — pulldown-cmark + std **only**: no Tauri, no files, no IPC types. |
 | `src-tauri/` | C3 shell (+ C7 config) | The Tauri binary (`MarkdownViewer`), `tauri.conf.json`, `capabilities/`, icons. The only Rust crate allowed to import Tauri (D1). |
-| `frontend/` | C5/C6/C4 mirror | Static tree `tauri.conf.json` points at; `render-surface/`, `bridge/`, `contract/` — and O8's webview-local find / skins / copy — arrive with part 2. |
+| `frontend/` | C5/C6/C4 mirror | Static tree `tauri.conf.json` points at; `render-surface/`, `bridge/`, `contract/` — and O8's webview-local find / skins / copy — landed with part 2. |
 | `registration/` | C7 | Repo-owned HKCU `register.ps1` / `unregister.ps1` mirror pair for the bare-executable path. |
 | `tools/` | C8 | `verify.mjs` (the gate driver), `gen-fixtures.mjs` (seeded, size-asserted fixtures). |
 | `fixtures/` | — | Generated inputs (gitignored); recreate with `node tools/gen-fixtures.mjs`. |
 | `deny.toml`, `eslint.config.js`, `package.json` | C8 | The lint/policy configs gate commands 5 and 6 read; `package-lock.json` is command 6's npm inventory input. |
 | `docs/` | — | The four closed stage documents. |
 
-Part 2 adds `watcher/` (C2) and `ipc-contract/` (C4, crate + `frontend/contract/`
+Part 2 added `watcher/` (C2) and `ipc-contract/` (C4, crate + `frontend/contract/`
 mirror). **Dependency rules D1–D7 are default-deny and live in
 `docs/architecture.md`** — never add an edge that is not listed there.
 
@@ -74,7 +75,9 @@ mirror). **Dependency rules D1–D7 are default-deny and live in
   `no-restricted-*` DS-002/D4/D5 rules bind both file classes, and the bridge
   exception covers `frontend/bridge/**` in both. D4/D5: only
   `frontend/bridge/**` may import `@tauri-apps/*`. DS-002: `withGlobalTauri`
-  stays an explicit `false`, the capability stays `core:default` only, and the
+  stays an explicit `false`, the capability stays exactly
+  `["core:default", "core:window:allow-set-fullscreen"]` (O11's amended DS-002
+  floor — nothing else: no `dialog:*`, no `http:*`, no `fs:*`), and the
   global identifiers (`__TAURI__`, `__TAURI_INTERNALS__`, the `window.`- and
   `globalThis.`-qualified forms) are banned outright — pinned by a command-4
   config-pin test and the command-5 lint rules.
@@ -111,12 +114,23 @@ NFR-QA-001 — a red gate is always FAIL.
 **Step 6 covers BOTH dependency trees** (C-005/O9): cargo-deny against
 `deny.toml` for Cargo, plus the driver's built-in npm license inventory for the
 JS tree — the resolved `package-lock.json` walked, each `node_modules`
-package's license field read and matched against the **fifteen approved SPDX
+package's license field read and matched against the **sixteen approved SPDX
 ids** recorded in `docs/system.md`'s gate section (system owns the list;
 `deny.toml` and the driver's inventory mirror it). A missing, unparseable or
 off-list license is a counted error — **by license id, never by package name**
 — and fails the gate iff-style like every other counter. Log:
 `gate-logs/6-deny-npm-licenses.log`.
+
+**Advisory scanning (CVEs) is an online, NON-GATE runbook step (T-006):** the
+six commands check the committed tree — they query **no** advisory database
+(the gate runs offline by contract, above). The procedure, its measured
+network behavior, the severity floor and the current accepted state all live
+in `docs/system.md`'s gate section, *Advisory scan*: `cargo deny check
+advisories` + `npm audit` **with network** — at least weekly, after every
+`package-lock.json`/`Cargo.lock` change, and before each release — floor:
+high/critical ⇒ fix or escalate before merge/release, moderate/low ⇒ written
+per-finding acceptance recorded with the run's evidence. Never fold an
+advisory step into the six without an explicit, reviewed gate change.
 
 **Prerequisites (once per machine):** Rust stable via rustup, default profile
 (rustc, cargo, rustfmt, clippy) — `%USERPROFILE%\.cargo\bin` on PATH;
@@ -152,7 +166,7 @@ structural fudge.
   commands, counted-zero) ran. "It works" is proven on the paired `test-*`
   stage of the V, never by the implementer's own say-so.
 - **Honest scope is part of done:** evidence states what is *not* done in this
-  ticket — no overclaim. Not-yet-built things (part 2 and the test legs) are
+  ticket — no overclaim. Not-yet-built things (today: the test legs) are
   named as such, not implied.
 - The store's `task_doctor` reports clean for the project before review
   hand-off.
