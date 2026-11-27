@@ -549,18 +549,49 @@ proposals, each defensible from the constraints stated alongside it.
   - Oracle: an automated test cold-launches the viewer and asserts window-shown
     and input-responsive timestamps ≤ 1.5 s.
 
-- **NFR-MEM-001 (large-document memory feasibility).** While displaying a
-  **10 MB** Markdown document, the MarkdownViewer process SHALL keep its peak
-  resident memory at or below **512 MB** and SHALL remain responsive (the window
-  can be scrolled and closed normally). *To be confirmed at system stage.*
+- **NFR-MEM-001 (large-document memory feasibility).** While displaying the
+  **10 MB** fixture document — `fixtures/10mb.md`, whose composition is pinned
+  in the Defense below — the MarkdownViewer **process tree** SHALL keep its
+  peak resident memory at or below **1,600 MiB** and SHALL remain responsive
+  (the window can be scrolled and closed normally).
+  *Bound re-scoped at T-018 under system.md's escalation rule: the former
+  512 MB bound was breached by T-016's measurement, and a breach escalates to
+  requirements, never to a silent adjust. The system-stage scope pin —
+  process-tree peak — stands unchanged.*
   - Source: O4 — "Load and rendering speed is key" (a viewer that thrashes on
     large documents is not fast; load speed includes memory feasibility).
-  - Defense: the source is 10 MB of text; a rendering tree is normally a small
-    multiple of that. 512 MB is generous (~50×) yet still fails runaway
-    duplication or an unbounded cache.
-  - Oracle: an automated test opens the 10 MB fixture, samples the process's
-    resident memory, and asserts peak ≤ 512 MB, continued responsiveness, and a
-    clean exit.
+  - Measurement basis (explicit): peak RSS **summed over the MarkdownViewer
+    process tree** (main process + the webview child processes it owns — the
+    system-stage scope pin, unchanged; measuring the main process alone would
+    game the metric), taken as the **whole-run peak while the fixture is
+    loaded**, compared in MiB (1 MiB = 1,048,576 bytes) on the pinned
+    reference machine. The bound is a **loaded** figure and includes the
+    **idle baseline**: with no document open the tree measured ≈ **352 MiB**
+    (the webview stack itself), so the bound leaves ≈ 1,248 MiB for the
+    document-driven part.
+  - Defense (corrected at T-018 — the former premise was false): the previous
+    text read "the source is 10 MB of text; a rendering tree is normally a
+    small multiple of that. 512 MB is generous (~50×) yet still fails runaway
+    duplication or an unbounded cache." Measurement contradicted the premise:
+    `fixtures/10mb.md` is not 10 MB of text — it carries **1,129 mermaid
+    fences + 1,080 `$$` blocks** (source 11,245,106 chars; live DOM innerHTML
+    26,989,488 chars = 1,129 rendered SVGs), so the memory cost is N rendered
+    diagrams/formulas, not text volume (parser unit cost is irrelevant:
+    22–33 ms per 10 MB). T-016 measured whole-run process-tree peaks of
+    **1494.7 / 1533.3 / 1523.6 MiB** (stable working range **1381–1401 MiB**)
+    — ≈ 1.0–1.15 GB above the ≈ 352 MiB idle baseline — and the reviewer's
+    probes confirmed the split: no document → ≈ 352 MiB, so the delta is
+    **doc-driven, not a leak** (no growth over the run; single-DOM copy
+    intact; `content-visibility: auto` present). **1,600 MiB** = worst
+    measured peak (1533.3 MiB) + ≈ 4 % headroom, and it still fails the class
+    it exists for: a second DOM copy alone adds ≈ 1.15 GB (→ ≈ 2.6 GB), as
+    does unbounded cache growth.
+  - Oracle: an automated test opens the pinned 10 MB fixture, samples peak RSS
+    summed over the MarkdownViewer process tree across the whole run, and
+    asserts peak ≤ 1,600 MiB, continued responsiveness, and a clean exit. The
+    bound binds this pinned composition: raising the fixture's block density
+    changes the measured cost and is a requirements re-scope — never a silent
+    test adjustment (system.md's escalation rule).
 
 - **NFR-QA-001 (zero errors, zero warnings — the lint gate).** The project's
   verification gate — the concrete tool set (linters, build, tests) is **defined
@@ -767,10 +798,14 @@ executes.
 - **AC-012 (NFR-PERF-003):** Given a cold launch with no document, When the
   viewer starts, Then the window is shown and accepts input within 1.5 s
   (measured automatically; confirmed at system stage).
-- **AC-013 (NFR-MEM-001):** Given the 10 MB fixture document, When it is opened
-  and displayed, Then peak resident memory ≤ 512 MB, the window stays
-  responsive, and the application exits cleanly (measured automatically;
-  confirmed at system stage).
+- **AC-013 (NFR-MEM-001):** Given the 10 MB fixture document (`fixtures/10mb.md`
+  — composition pinned in NFR-MEM-001: 1,129 mermaid fences + 1,080 `$$`
+  blocks), When it is opened and displayed, Then peak resident memory summed
+  over the MarkdownViewer process tree (whole-run peak; the ≈ 352 MiB idle
+  baseline is included in the number) ≤ 1,600 MiB, the window stays responsive,
+  and the application exits cleanly (measured automatically; bound re-scoped at
+  T-018 from T-016's measurements 1494.7 / 1533.3 / 1523.6 MiB against the
+  former 512 MB).
 - **AC-014 (NFR-QA-001):** Given a clean tree, When the project's verification
   gate (defined at system/architecture stage) runs, Then it exits 0 and its
   output contains zero error-severity and zero warning-severity diagnostics.

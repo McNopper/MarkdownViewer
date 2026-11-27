@@ -22,7 +22,14 @@ AD-009, committed) adds no decision id either: it writes **W11**, the
 gesture route's workflow, with the shell-side count check and rejected-drop
 kind architecture routed down ("the workflow detail (count check + error
 kind) is design's"), plus its test home and the AC-020 oracle — no message,
-no capability, no config.
+no capability, no config. The **first-render fix round** (T-017, repairing
+finding F1 from T-016's measured leg) adds no decision id either: it
+amends **C3's presentation gate** so its "first render is never lost" claim
+holds against the measured emission-vs-subscription ordering — the
+page-load flush keeps its `pending` slot and gains a replay path (the
+bridge emits the existing `Refresh` as a startup request once its
+subscription resolves; the shell re-derives the presentation from state) —
+no message, no capability, no config.
 
 - **Kind:** design definition (V-pipeline stage 4), artifact for
   **T-004** (basis: T-003, architecture DONE).
@@ -74,8 +81,11 @@ dependency in either tree, no contract type, no fifth message, storage and
 network unchanged, **six commands stay six**. The W11 drop round adds none
 either: the native events already arrive shell-side (AD-009) — no contract
 type, no fifth message, no capability, no config change, no dependency, no
-new number, storage and network unchanged, **six commands stay six**. File
-markers in this document read: **exists** = landed in the tree (checked on
+new number, storage and network unchanged, **six commands stay six**. The first-render fix round adds none
+either: it reuses the existing `Refresh` as the bridge's startup request —
+no contract type, no fifth message, no capability, no config change, no
+dependency, storage and network unchanged, **six commands stay six**.
+File markers in this document read: **exists** = landed in the tree (checked on
 disk this round), **PENDING** = genuinely not created yet — and no marker
 reads PENDING today: part 2 landed every file one listed (see *Landed vs
 pending* in the Overview).
@@ -100,7 +110,12 @@ crossing set still four, same six commands. The **W11 drop round** takes the
 same shape: **W11** below plus the drop-intake gate in C3's contract — the
 mechanism is architecture's (AD-009: native events, shell-side), so this
 round adds no message (the set stays four), no capability, no config change,
-no dependency, same six commands.
+no dependency, same six commands. The **first-render fix round** likewise
+adds no decision id: it amends C3's presentation gate — the page-load flush
+gains a replay through the existing `Refresh` (the bridge's startup
+request, answered state-side) — and the rows that quote it; no message (the
+set stays four), no capability, no config change, no dependency, same six
+commands.
 
 Physical layout — organization only; components are responsibilities, and
 architecture delegates package layout to this stage:
@@ -269,8 +284,11 @@ enum ViewerState {                          // the shell's state machine
 - `to_payload` is the DS-001 conversion — shell-owned because the shell is
   the only component that may depend on both mdcore and ipc-contract (D1).
 - `ViewerState` governs side effects, not display: a watcher exists only in
-  `Document`; `Empty` and `Unreadable` hold no path, so refresh is a no-op
-  there; every successful open replaces state wholesale, so FR-002's
+  `Document`; refresh eligibility falls out of the states too — `Document`
+  re-reads, `Unreadable` re-presents its recorded reason (no path to
+  re-read), only `Empty` is a no-op (nothing to present) — since the
+  first-render fix, whose `Refresh` arm answers state, not F5 alone;
+  every successful open replaces state wholesale, so FR-002's
   "replace, never merge" holds at the state level as well as in the DOM.
 
 **Dialog and menu.** The native open dialog is shell-owned (architecture C3)
@@ -303,9 +321,86 @@ the gesture, the gate and the rejected-drop path in order.
 **Presentation gate.** Tauri events are not replayed to late listeners
 [known: Tauri event semantics], and the first payload can finish before the
 webview has subscribed. The shell therefore holds
+`pending: Option<RenderPayload>` and flushes it from the page-load hook;
+after page load, emits go straight out — and because the flush alone can
+still race the subscription (the defect record below), the gate has a
+second half: once the bridge's `listen()` subscription resolves, the bridge
+emits the existing `WebviewToShell.Refresh` as a **startup request**, which
+the shell's `Refresh` arm answers by re-deriving the presentation from
+state — `Document` ⇒ re-run the one open pipeline (W2 steps 4–6),
+`Unreadable` ⇒ re-present the recorded `ReadError` as the same
+`RenderPayload::Unreadable` (no path is held, so no re-read; recovery stays
+File→Open — W6(a)), `Empty` ⇒ silent no-op (nothing was ever held). The
+answer comes from *state*, not from `pending`, so it also repairs any other
+emission that raced ahead of the subscription (a watcher re-read landing
+during startup). Both halves are shell/bridge wiring over existing
+messages: `pending` stays shell-internal state — no crossing message is
+added for it, and with the replay path the first `render` is never lost.
+
+**Ordering guarantee — what prevents the race now.** `listen()` resolves
+only after its registration invoke completes [measured from the vendored
+source `node_modules/@tauri-apps/api/event.js`: `listen` returns the
+`plugin:event|listen` invoke], so every emit issued after that instant
+reaches the listener. The startup request is emitted after that instant by
+construction, and the shell's answering emission is causally downstream of
+receiving it — it therefore happens after the subscription, always. The
+page-load flush is safe in both interleavings: flush **after** the
+subscription ⇒ the first payload is delivered directly; flush **before** it
+(the measured case) ⇒ that emission's loss is irrelevant, because the
+startup request re-derives and re-delivers; subscription before page load ⇒
+the startup answer is held in `pending` and flushed at page load to an
+already-registered listener. No interleaving leaves the first presentation
+undelivered. Residual, accepted and stated: when the flush already
+delivered post-subscription and the startup answer emits as well, `present`
+runs twice for one payload — idempotent under FR-002's replace semantics
+(same bytes unless the file changed mid-flight, where the newer read wins);
+no user-visible difference. A rejected `listen` is logged console-local:
+with no listener no message can reach the page, so there is nothing to
+replay and no retry loop is invented (Q-006).
+
+**First-render race — defect record (T-017; found by T-016,
+review-confirmed).** The pre-fix text of this paragraph claimed: "Tauri
+events are not replayed to late listeners … holds
 `pending: Option<RenderPayload>` and flushes it from the page-load hook, so
-the first `render` is never lost; after page load, emits go straight out.
-Shell-internal state only — no crossing message is added for it.
+the first `render` is never lost"; W2 step 6 repeated it ("`pending`
+flushes at page load if the webview is not subscribed yet, so the first
+payload is never lost") and the error-handling row repeated it again
+("buffered in `pending`, flushed at page load"). The claim held only under
+an ordering the design never stated: T-016 measured page load at **+717
+ms** while the bridge's async `listen` completed at **+718-720 ms** — the
+flush emitted the held payload into no listener and nothing replayed it, so
+AC-010's first render missed the 2000 ms bound in **5/5** runs (nothing
+presented inside a 10 000 ms window; F5 rendered at min 1520 ms, n=5 —
+pipeline fine, first payload lost), and the reviewer reproduced the loss
+**3/3** (`loadEventFired` → `listen` → empty final state). Implementation
+cannot fix this alone: the protocol — when the shell may emit and what
+re-requests delivery — is design-owned (the message set, the W-row ordering
+and the risk row live in this document), the implementation tests this
+document's letter
+(`the_first_payload_is_held_until_page_load_then_flushed_once`), and the
+closed four-message set constrains the space: no capability, no fs, **FOUR
+stays FOUR**. Candidates judged: **(b)** a subscription-ready signal is a
+**fifth** message — forbidden (architecture measured the set at four; C4's
+enum is closed); **(c)** "flush only after a frontend-ready indication"
+needs the webview to *send* that indication — a fifth message unless it
+reuses an existing one, in which case it collapses into (a); **(d)**
+shell-side re-read/flush "on connect" has no signal to fire on —
+`on_page_load` is the closest shell-side hook and T-016 measured it firing
+*before* the subscription resolves, so no shell-side-only ordering exists;
+moving the flush behind "a bridge-confirmed listen" makes the bridge's
+confirmation the mechanism, which is (a). **Chosen: (a)** — the bridge
+emits the existing `WebviewToShell.Refresh` after subscribing (the startup
+request), answered by the state-derived re-presentation above. Feasibility
+verified both ways: the shell-side `Refresh` arm already exists
+(`handle_webview_message`'s `Refresh` case → `run_open`,
+`src-tauri/src/pipeline.rs`), while design's W-rows as written did **not**
+permit an unprompted emit (C4's channel note, C6's F5 bullet, W1 step 4,
+W4 step 5 and the risk row all tied `Refresh` to the user's F5) — those
+rows are amended here, in this fix. Crossing impact: **none** — no variant,
+no wire spelling (`"refresh"` unchanged), no round-trip sample change, no
+capability entry, no fifth message; only `Refresh`'s *trigger* semantics
+widen (F5 **or** the startup request), which the C4 restatement, the
+W-rows and the risk rows carry.
 
 **Single instance** (architecture AD-003): the shell registers
 `tauri-plugin-single-instance` at setup [known]; its callback re-enters
@@ -359,7 +454,7 @@ enum ShellToWebview { Render(RenderPayload) }
 
 // event channel "webview-to-shell" — payload:
 enum WebviewToShell {
-    Refresh,                                // explicit re-open (SW-004, Q-002)
+    Refresh,                                // explicit re-open (SW-004, Q-002) — F5 or the startup request (C3's gate fix, W2 step 9)
     BlockError(BlockError),                 // FR-007 reporting
     WriteClipboard(ClipboardWrite),         // O8's fourth message — FR-013(ii)/(iii)
 }
@@ -383,8 +478,12 @@ a new crossing message would be a new variant that both sides must then
 handle, and today that set is exactly architecture's **four** messages
 (render payload, refresh trigger, block-error, write-clipboard —
 architecture's C4 row and copy section; three before this round, and no
-other O8/O9 item adds a fifth). `Refresh` is webview→shell because it is the
-*user's* explicit re-open (F5); the file-watch trigger never crosses — it
+other O8/O9 item adds a fifth — the first-render fix adds none either, it
+*reuses* `Refresh`). `Refresh` is webview→shell because it carries the
+explicit re-open — the user's F5, and since the first-render fix the
+bridge's post-subscription startup request (C3, W2 step 9), both answered
+by the same state-derived arm; the trigger widening adds no variant and no
+spelling, so the set stays four. The file-watch trigger never crosses — it
 lives watcher→shell in-process (D3).
 
 ```text
@@ -563,8 +662,15 @@ DOM:      window keydown → F5 (explicit refresh)        // SW-004 / Q-002
 - `start()` subscribes the `shell-to-webview` channel and routes
   `ShellToWebview.Render` to `present(payload)` — no interpretation, no
   conversion (DS-001 puts conversion on the Rust side; the mirror type is
-  the same type on both sides).
-- F5 emits `WebviewToShell.Refresh`; the `mv:block-error` listener emits
+  the same type on both sides). **Since the first-render fix**, once that
+  subscription promise resolves the bridge also emits
+  `WebviewToShell.Refresh` — the startup request C3's presentation gate
+  replays through (W2 step 9) — and a rejected `listen` is logged
+  console-local with no retry loop (Q-006: a page no listener can reach
+  cannot be told anything).
+- F5 emits `WebviewToShell.Refresh` (the user's trigger; the startup
+  request above is the same message from the second, startup trigger); the
+  `mv:block-error` listener emits
   `WebviewToShell.BlockError`; the `mv:write-clipboard` listener (O8)
   emits `WebviewToShell.WriteClipboard(payload)` **unchanged** — the bridge
   never inspects or converts the payload (the pass-through rule of DS-001
@@ -636,9 +742,11 @@ semantics) is system.md's and unchanged here.
   CustomEvent is not a module edge — D4/D5 stay literal). Every hop is a
   typed signal; nothing polls.
 - **State** — `ViewerState` (Empty / Document / Unreadable) decides which
-  side effects are legal: a watcher only in `Document`, refresh only with a
-  path, recovery only through an open. Three states, plain transitions, no
-  class hierarchy.
+  side effects are legal: a watcher only in `Document`, refresh
+  re-deriving only what the state holds (re-read in `Document`, the
+  recorded reason in `Unreadable`, nothing in `Empty` — the first-render
+  fix's answer), recovery only through an open. Three states, plain
+  transitions, no class hierarchy.
 - **Adapter (one function)** — `to_payload` adapts mdcore's parse-internal
   `RenderedDocument` to the wire `RenderPayload` (DS-001): one place, one
   direction, one test.
@@ -1098,7 +1206,10 @@ O11, W10 → AC-021, and since the drop round, W11 → AC-020.
 4. webview: loads the bundled static tree (offline, SW-003);
    `bridge.start()` subscribes `shell-to-webview` and wires F5, the
    fullscreen chord (W10), and the `mv:block-error` and `mv:write-clipboard`
-   listeners (C6). render-surface's
+   listeners (C6); once the subscription resolves it emits the startup
+   `Refresh` (C3's gate fix) — a silent no-op here: `ViewerState::Empty`
+   holds nothing to re-present (the path-launch leg is W2 step 9).
+   render-surface's
    chrome — find shortcut, skin control, launch-default `SkinState = System`
    — mounted when its module loaded (C5's mounting rule; W9 step 1).
 5. render-surface: the initial DOM is the empty state — `present` has not
@@ -1130,13 +1241,26 @@ nothing in steps 2–5 touches a file or a parser.
    — an `Err` from `watch` (C2's accepted edge) leaves `watch: None`: the
    document is presented, auto-refresh is unavailable for that path.
 6. shell: emit `ShellToWebview.Render` — through the presentation gate
-   (`pending` flushes at page load if the webview is not subscribed yet, so
+   (`pending` flushes at page load if the webview is not subscribed yet;
+   if that flush still loses the race — T-016 measured +717 ms vs
+   +718-720 ms — step 9's startup request re-derives and re-delivers, so
    the first payload is never lost).
 7. bridge: routes the message to `present(payload)`; render-surface swaps
    the document (FR-002 replace semantics: the new document *is* the view),
    then resolves mermaid and math blocks.
 8. The watcher now covers the new path (absent only if registration failed);
    from here W4 covers changes.
+9. bridge/shell: the replay half of the presentation gate (C3's
+   first-render fix) — whenever the bridge's `listen()` subscription
+   resolves (measured to land right around page load, so before or after
+   step 6's flush), the bridge emits the startup `Refresh`; the shell
+   answers through the same `Refresh` arm by re-running steps 4–6 on the
+   presented state (`Document` ⇒ re-read, `Unreadable` ⇒ re-present the
+   recorded reason with no path to re-read, `Empty` ⇒ silent no-op) and
+   step 7 delivers it to the now-registered listener. If the flush already
+   delivered (the subscription won the race), this answer is a second,
+   idempotent `present` of the same document — replace semantics, same
+   bytes: no user-visible difference.
 
 No dialog at any point (FR-011). The cold leg is measured against
 NFR-PERF-003 and NFR-PERF-001 (AC-012, AC-010); the warm leg is a forward,
@@ -1179,14 +1303,19 @@ document presented without auto-refresh (C2's accepted edge).
    again (badges are recomputed; `block_errors` in state resets with the
    presentation).
 5. **Manual refresh — the refresh trigger:** F5 → bridge emits
-   `WebviewToShell.Refresh` → shell re-runs step 3 on the current path; no
-   current path (`Empty`/`Unreadable`) ⇒ no-op. File→Open remains the other
-   explicit re-open (SW-004). Both triggers run the *same* pipeline, which
-   is what makes system.md's confirmation hold: the 100 ms debounce counted
+   `WebviewToShell.Refresh` → shell re-runs step 3 on the current path;
+   `Empty` ⇒ silent no-op (nothing to present), `Unreadable` ⇒
+   re-presents the recorded `ReadError` with no re-read (the state holds
+   no path — recovery stays File→Open). File→Open remains the other
+   explicit re-open (SW-004), and since the first-render fix the bridge's
+   startup request (W2 step 9) is a third source for this same arm (C3
+   states the state-derived answer). Every trigger runs the *same*
+   pipeline, which is what makes system.md's confirmation hold: the 100 ms
+   debounce counted
    inside the budget, plus single-pass read/parse, one DOM swap and
    per-block resolution, against the breakdown system.md confirmed for
    300 ms [estimate figures: system.md's PERF-002 confirmation] — the budget
-   applies to both trigger paths equally.
+   applies to every trigger path equally.
 
 ### W5 — association-open from the OS (FR-010 → FR-011)
 
@@ -1568,8 +1697,10 @@ later valid drop opening it, checksums unchanged — are the oracle.
 | `watch` registration fails | document stays presented; auto-refresh unavailable for that path; manual refresh and File→Open still work; no invented error UI | Q-006 discipline; SW-004 keeps explicit re-open |
 | Second instance launched | path forwarded to the running instance; same pipeline; no second window | FR-011, AD-003 |
 | Rejected drop — more than one item, a folder, or a non-`.md` file | `drop_intake` fails before any read ⇒ `NotTextFile` → the same `Unreadable` path: the visible error replaces the current document, window responsive, the old watch released; a later valid drop or File→Open recovers | FR-015, AC-020, FR-006 (W11 step 4) |
-| First payload finishes before the webview subscribes | buffered in `pending`, flushed at page load | Tauri event semantics [known]; architecture's `render` message |
-| `Refresh` with no current path | no-op | SW-004 (refresh only matters with a document) |
+| First payload finishes before the webview subscribes (measured: page load +717 ms vs bridge `listen` +718-720 ms) | buffered in `pending`, flushed at page load; a flush that still loses the race is repaired by the bridge's post-subscription startup `Refresh`, which re-derives the presentation from state — never lost | Tauri event semantics [known]; architecture's `render` message; C3's presentation-gate fix (T-017) |
+| Startup `Refresh` answered after the page-load flush already delivered | a second `present` of the same document — idempotent under FR-002's replace semantics (same bytes unless the file changed mid-flight, where the newer read wins); no user-visible difference | C3's presentation-gate fix; FR-002 replace |
+| `Refresh` with no current path | `Empty`: silent no-op (nothing to present); `Unreadable`: re-presents the recorded `ReadError` as the same `RenderPayload::Unreadable` — no re-read (no path held), recovery stays File→Open | SW-004 (refresh re-derives only what the state holds); DS-005; W4 step 5 |
+| bridge `listen` subscription rejects | logged console-local; no startup request goes out and no message can reach a page with no listener — no retry loop, no invented UI | Q-006 discipline; C3's presentation-gate fix |
 | Find query matches nothing | count reads zero with a no-match indication; the bar stays open — a result, not an error | FR-012, AC-017 |
 | Diagram rasterization fails (`toBlob` yields null / the SVG will not decode) | no `mv:write-clipboard` event, no message, no crash; the control no-ops and no error UI is invented | FR-013 has no failure oracle; Q-006 discipline; W8's containment note |
 | Clipboard write fails in the shell (plugin `Err`, decode failure) | `ClipboardError` logged, workflow ends; document and files untouched | FR-013 (write-only, AD-006); Q-006 discipline |
@@ -1595,6 +1726,7 @@ into cases; nothing below is written now.
 | **`drop_intake` acceptance gate (W11)** | shell units, the FR-015 filter rule's lane | one path only, file-not-directory, `.md` extension ⇒ accepted set identical to the dialog filter; every rejection ⇒ `NotTextFile` before any read; gate never writes | 4 |
 | **`to_payload` (DS-001)** | shell units | field-by-field projection; both `RenderPayload` arms; span dropped, block id preserved; enum variants equal across crates | 4 |
 | `ViewerState` transitions | shell units | watcher armed only in `Document`; disarm on every exit from `Document`; `block_errors` reset per presentation | 4 |
+| **presentation gate + `Refresh` arm (C3, since the first-render fix)** | shell units | `stage` holds before page load and flushes once, emits straight out after; the `Refresh` arm re-derives per state — `Document` ⇒ re-run the open path, `Unreadable` ⇒ re-present the recorded reason, `Empty` ⇒ no-op — so a post-subscription startup request yields an emission whenever the state holds a presentation (`Empty` stays a no-op) (the live ordering itself is W2's AC-010 run) | 4 |
 | contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror; drift fails — the sample set is **all four messages**, `write_clipboard` with both `text` and `image_png` included | 4 |
 | **`withGlobalTauri` pin (DS-002)** | shell unit reading `tauri.conf.json` | `app.withGlobalTauri == false` | 4 |
 | **capability-floor pin, expected set (DS-002, since O11)** | shell unit reading `capabilities/default.json` | the permissions array is exactly `["core:default", "core:window:allow-set-fullscreen"]` — no `dialog:*` / `http:*` / `fs:*` creeps in; the set change and the config land in one round, so this unit is what fails if either half moves alone | 4 |
