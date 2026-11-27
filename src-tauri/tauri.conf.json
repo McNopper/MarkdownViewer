@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "identifier": "com.hephaestus.markdownviewer",
   "build": {
-    "frontendDist": "../frontend"
+    "beforeBuildCommand": "npm run build",
+    "beforeDevCommand": "npm run build",
+    "frontendDist": "../dist"
   },
   "app": {
     "withGlobalTauri": false,
@@ -29,7 +31,8 @@
     ],
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "compression": "zlib"
       }
     },
     "fileAssociations": [

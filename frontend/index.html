@@ -4,12 +4,177 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>MarkdownViewer</title>
+    <!-- Bundled offline assets (SW-003 / Q-003: nothing is ever fetched —
+         tools/build-frontend.mjs copies the pinned npm dist files next to
+         this file's built copy in dist/. No CDN, no network, ever. -->
+    <link rel="stylesheet" href="./assets/katex.min.css" />
+    <style>
+      /* FR-001's presentation: styled headings, lists, links, emphasis,
+         tables and code blocks — CSS only, no syntax-highlighting engine in
+         v1 (system.md's carried trade-off 1). The surface owns the document
+         colors until the O8 skins land their variable set. */
+      :root {
+        color-scheme: light dark;
+        --mv-text: #1f2328;
+        --mv-bg: #ffffff;
+        --mv-muted: #59636e;
+        --mv-border: #d1d9e0;
+        --mv-code-bg: #f6f8fa;
+        --mv-link: #0969da;
+        --mv-badge-bg: #fff1f0;
+        --mv-badge-border: #d1242f;
+        --mv-badge-text: #a40e26;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--mv-bg);
+        color: var(--mv-text);
+        font-family:
+          -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-size: 16px;
+        line-height: 1.6;
+      }
+
+      /* The document container: initial empty state (W1 step 5 — `present`
+         has not been called; the menu is the only door to a document). */
+      #mv-document {
+        max-width: 60rem;
+        margin: 0 auto;
+        padding: 2rem 1.5rem 4rem;
+      }
+      #mv-document.mv-empty {
+        color: var(--mv-muted);
+      }
+      .mv-empty-state {
+        margin-top: 30vh;
+        text-align: center;
+        font-size: 1.1rem;
+      }
+
+      /* One layout pass over the single DOM copy; off-screen top-level
+         subtrees render on demand (QA-001 / NFR-MEM-001's off-screen
+         strategy — a progressive enhancement: engines without the property
+         simply render everything, which is the pre-existing behaviour). */
+      #mv-document > * {
+        content-visibility: auto;
+      }
+
+      /* Styled document content (FR-001). */
+      #mv-document h1,
+      #mv-document h2 {
+        border-bottom: 1px solid var(--mv-border);
+        padding-bottom: 0.3rem;
+      }
+      #mv-document a {
+        color: var(--mv-link);
+      }
+      #mv-document blockquote {
+        margin: 0;
+        padding: 0 1rem;
+        color: var(--mv-muted);
+        border-left: 0.25rem solid var(--mv-border);
+      }
+      #mv-document table {
+        border-collapse: collapse;
+        margin: 1rem 0;
+      }
+      #mv-document th,
+      #mv-document td {
+        border: 1px solid var(--mv-border);
+        padding: 0.4rem 0.8rem;
+        text-align: left;
+      }
+      #mv-document th {
+        background: var(--mv-code-bg);
+      }
+      #mv-document code {
+        background: var(--mv-code-bg);
+        border-radius: 4px;
+        padding: 0.1rem 0.35rem;
+        font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+        font-size: 0.9em;
+      }
+      #mv-document pre {
+        background: var(--mv-code-bg);
+        border: 1px solid var(--mv-border);
+        border-radius: 6px;
+        padding: 0.8rem 1rem;
+        overflow-x: auto;
+      }
+      #mv-document pre code {
+        background: none;
+        padding: 0;
+      }
+      #mv-document img {
+        max-width: 100%;
+      }
+      #mv-document hr {
+        border: none;
+        border-top: 1px solid var(--mv-border);
+      }
+      #mv-document input[type="checkbox"] {
+        margin-right: 0.4rem;
+      }
+
+      /* mdcore's placeholders: display math rides a <span> (mdcore cannot
+         emit a <div> in inline context) — the surface makes it block-level
+         here (mdcore crate docs' handoff note). */
+      span[data-mv-kind="math_display"] {
+        display: block;
+        margin: 0.75rem 0;
+        text-align: center;
+      }
+      div[data-mv-kind="mermaid"] {
+        overflow-x: auto;
+        margin: 1rem 0;
+      }
+      div[data-mv-kind="mermaid"] svg {
+        max-width: 100%;
+        height: auto;
+      }
+
+      /* FR-007: the per-block badge sits where the block was. */
+      .mv-badge {
+        display: inline-block;
+        border: 1px solid var(--mv-badge-border);
+        background: var(--mv-badge-bg);
+        color: var(--mv-badge-text);
+        border-radius: 6px;
+        padding: 0.35rem 0.7rem;
+        font-size: 0.95rem;
+      }
+
+      /* FR-006: the visible, non-fatal error state (window stays open and
+         responsive; File→Open recovers). */
+      .mv-read-error {
+        border: 1px solid var(--mv-badge-border);
+        background: var(--mv-badge-bg);
+        color: var(--mv-badge-text);
+        border-radius: 6px;
+        padding: 1rem 1.25rem;
+        font-size: 1.05rem;
+      }
+    </style>
   </head>
   <body>
-    <h1>MarkdownViewer</h1>
-    <p>
-      Scaffold build (implementation part 1): the window is up. The render
-      pipeline — open, parse, present — arrives with implementation part 2.
-    </p>
+    <!-- The single DOM copy of the document lives in this element; its
+         children are replaced wholesale on every present (FR-002). -->
+    <main id="mv-document" class="mv-empty">
+      <p class="mv-empty-state">
+        MarkdownViewer<br />
+        <small>Open a Markdown file (Ctrl+O) to get started.</small>
+      </p>
+    </main>
+
+    <!-- The UMD bundles expose the globals render-surface resolves against
+         (window.mermaid / window.katex) before the module entry runs; the
+         module entry then starts the bridge, which subscribes the shell's
+         channel. -->
+    <script src="./assets/mermaid.min.js"></script>
+    <script src="./assets/katex.min.js"></script>
+    <script type="module" src="./assets/app.js"></script>
   </body>
 </html>

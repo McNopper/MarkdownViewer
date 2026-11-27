@@ -12,7 +12,7 @@ asked for, and the **contributors** who will take the project through the
 subsequent design, implementation and testing steps. Every requirement below
 traces back to a sentence of the owner's rough requirements (quoted verbatim in
 the *Owner's rough requirements* section and cited per requirement as
-"Source: O1…O9"). Anything the owner's text does not support is either absent or
+"Source: O1…O10"). Anything the owner's text does not support is either absent or
 listed under *Open questions* — never smuggled in as a requirement.
 
 This document says **what** the software must do and **why**. How it is built —
@@ -36,6 +36,8 @@ turn the acceptance criteria here into executable tests.
 7. A reader can find text inside the open document, take content out of it
    (copy a passage, a rendered diagram, or a formula), and read in a dark,
    bright, or system-following appearance. (Source: O8)
+8. A document gets into the open viewer by whichever gesture is at hand —
+   dragged onto the view, or picked in a simple file open dialog. (Source: O10)
 
 ## Users
 
@@ -66,12 +68,19 @@ The complete input for this specification, quoted exactly:
   bright and system skin."
 - **O9** (owner amendment 3, 2026-11-27) — "and of course, requirements, free
   and only open source components."
+- **O10** (owner amendment 4, 2026-11-27) — "requirement: if the markdown is
+  open, that one can drag and drop a document into the view or just has a
+  simple file open dialog."
 
 **Scope.** MarkdownViewer is a *viewer*: open a file, render it. It is not an
 editor and not a synchronization/collaboration service — see constraint C-003.
 The amendment-round features are reading affordances and change nothing here:
 search reads the displayed document, copy writes only to the system clipboard
 (no file is ever modified — C-003 stands), and skins change presentation only.
+O10's two open routes — the simple file open dialog and drag-and-drop — change
+how a document *gets into* the viewer, never what happens to files on disk: a
+drop reads the dropped file and renders it, nothing more (no write, no move, no
+import — C-003 stands).
 
 ## User Stories
 
@@ -99,6 +108,10 @@ search reads the displayed document, copy writes only to the system clipboard
   system switches between day and night themes), I want to choose a dark,
   bright, or system-following appearance, so that the document is comfortable
   to read at any time. (Source: O8)
+- **US-008:** As a reader with a file manager window next to the viewer, I want
+  to drag a Markdown document onto the view — or pick one in a simple file open
+  dialog — so that opening the next document takes whichever gesture is
+  handier. (Source: O10)
 
 ## Functional Requirements
 
@@ -106,11 +119,22 @@ Each requirement is written in EARS syntax and carries **Source** (the owner
 sentence it distills) and **Oracle** (the observable pass/fail check).
 
 - **FR-001 (open and render).** WHEN the user opens a local Markdown file
-  (`.md`), the MarkdownViewer SHALL display the file's content rendered as a
-  formatted document (headings, lists, links, emphasis, tables and code blocks
-  styled) rather than as raw source text.
-  - Source: O1 — "It should be a markdown viewer…" (open a file, render it).
-  - Oracle: open a fixture file whose first line is `# Title`; the view shows a
+  (`.md`) in the running application — through the **simple file open dialog**,
+  i.e. the application's open command (File → Open…) invoking the platform's
+  native, single-file open dialog, which is the mechanism O10 now names
+  ("or just has a simple file open dialog") — the MarkdownViewer SHALL display
+  the file's content rendered as a formatted document (headings, lists, links,
+  emphasis, tables and code blocks styled) rather than as raw source text.
+  The dialog is the *in-app* open mechanism and nothing more: O10 asks for a
+  simple dialog, not a custom file browser — no preview pane, no recent-files
+  list, no file-management actions (any of those would exceed the owner's
+  words). The other two routes into this same rendered state are unaffected:
+  the association launch (FR-011) opens with **no** dialog at all, and
+  drag-and-drop (FR-015) is the gesture route.
+  - Source: O1 — "It should be a markdown viewer…" (open a file, render it);
+    O10 — "or just has a simple file open dialog" (the in-app mechanism).
+  - Oracle: invoke File → Open… — the native single-file open dialog appears;
+    pick a fixture file whose first line is `# Title`; the view shows a
     styled heading "Title" and no literal `#` marker.
 
 - **FR-002 (switch documents).** WHEN the user opens a different file while a
@@ -333,6 +357,62 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     Each skin state is observable from the computed background/text colors
     of the document surface.
 
+- **FR-015 (drag-and-drop a document into the view).** WHEN the application is
+  open and the user drags a Markdown document onto the view and drops it, the
+  MarkdownViewer SHALL open and render that document exactly as the file open
+  dialog does — the drop is a second *route* into FR-001's rendered state, not
+  a second open pipeline. The derivation follows O10's own words ("if the
+  markdown is open, that one can drag and drop a document into the view"), and
+  the questions those words leave open are decided here:
+  - **Accepted file set — the same as the open path, nothing added.** The drop
+    accepts exactly what File → Open… accepts (FR-001's Markdown documents,
+    `.md`): acceptance is one rule for both routes, so the dialog's filter and
+    the drop cannot disagree about what counts as a document, and
+    drag-and-drop introduces no new accepted type.
+  - **A drop is a switch under FR-002.** The dropped document replaces the
+    current one wholesale: the view shows the new document and none of the old
+    one's content or badges (FR-002's replace semantics, unchanged), and the
+    file watch follows — the previous document's watch is released and the
+    dropped path becomes the watched path — so the refresh path
+    (NFR-PERF-002's trigger) tracks the document now displayed, not the one
+    that was.
+  - **A rejected drop follows FR-006, visibly.** IF the dropped item is not a
+    single document the open path accepts (a different file type, a folder, or
+    more than one item) or cannot be read, THEN FR-006 applies unchanged: a
+    visible error message, the application stays open and responsive, and a
+    subsequent open — by dialog or by dropping a valid document — recovers.
+    The view state is FR-006's own: the error becomes what is displayed, as
+    it does for a rejected File → Open… pick, because a drop and a dialog pick
+    are one operation and one operation must have one failure rule (a
+    drop-failure that kept the old document while a dialog-failure replaced it
+    would make FR-006's outcome depend on the gesture). What this path must
+    never do is crash or fail silently: a rejected drop always shows the
+    visible error — never a no-op the user has to guess about, and never a
+    view that quietly pretends the drop succeeded.
+  - **Drop = open, nothing else.** Reading the dropped file and rendering it
+    is the entire behavior: no file is written, moved, copied, imported or
+    renamed — C-003 stands, and every file involved keeps its checksum.
+  - **A document, singular.** O10 says "a document": this requirement covers
+    dropping one document file. A folder or multi-item drop is not a required
+    open — it falls under the rejected-drop rule above rather than gaining a
+    bulk-import behavior the owner did not ask for.
+  - **The condition "if the markdown is open" is the case O10 names, not a
+    restriction.** With a document displayed is the case that must work; the
+    same drop into the empty view is the same open route with nothing to
+    replace, so no separate requirement for it is invented either way.
+  - Source: O10 — "if the markdown is open, that one can drag and drop a
+    document into the view…" (a second, gesture-based open route for the
+    already-running viewer).
+  - Oracle: with file A displayed, drag fixture file B (a `.md`) onto the view
+    and drop it — B's content is rendered and none of A's remains, and a
+    change to B on disk then refreshes into the view (the watch follows the
+    dropped path); drag a non-Markdown file (a `.png`) or a folder onto the
+    view — a visible error appears per FR-006, the window stays responsive,
+    nothing crashes and nothing is silently swallowed, and dropping a valid
+    document afterwards opens it; checksums of all involved files before and
+    after every drop are identical (open only — nothing written, moved or
+    imported).
+
 ## Non-Functional Requirements
 
 Only the qualities the owner named matter here: speed (dominant), cross-platform
@@ -341,7 +421,13 @@ Association-triggered launches (FR-011) are measured against these same
 envelopes — NFR-PERF-003 for the window, NFR-PERF-001 for the first rendered
 frame — and introduce no new budgets. In-document search (FR-012) is in the
 same position: it introduces no new numbers and must not push NFR-PERF-001 or
-NFR-PERF-002 out of range with the feature present. Thresholds marked
+NFR-PERF-002 out of range with the feature present. Drag-and-drop (FR-015) is
+in that position again: it introduces no new numbers, it happens in an
+already-running window (so NFR-PERF-003 does not bind it — nothing launches),
+and with the feature present NFR-PERF-001, NFR-PERF-002 (the shared
+open/refresh pipeline's envelope — drop-to-render warmth rides that same
+pipeline and gets no separate budget of its own) and NFR-MEM-001 (a document
+opened by dropping it is a document opened) SHALL all still hold as stated. Thresholds marked
 *to be confirmed at system stage* depend on the technology stack, which is
 deliberately not chosen yet (C-002); the numbers below are the requirements-stage
 proposals, each defensible from the constraints stated alongside it.
@@ -509,15 +595,16 @@ Assumptions (reasonable defaults taken from the owner's text; challenged in
 ## Acceptance Criteria
 
 Given/When/Then scenarios, one per functional and non-functional requirement
-(AC-001…AC-019 below, mapping 1:1 onto FR-001…FR-014 and the five NFRs).
+(AC-001…AC-020 below, mapping 1:1 onto FR-001…FR-015 and the five NFRs).
 Constraints and assumptions are checked via the Oracles stated alongside
 them rather than by separate scenarios; together, those scenarios and
 Oracles are what the verification stage at the end of the pipeline
 executes.
 
 - **AC-001 (FR-001):** Given the fixture `basic.md` starting with `# Title`,
-  When the user opens it in MarkdownViewer, Then a formatted heading "Title" is
-  displayed with no literal `#` marker visible.
+  When the user invokes the open command (File → Open…) and picks it in the
+  simple file open dialog, Then the dialog appears and, after the pick, a
+  formatted heading "Title" is displayed with no literal `#` marker visible.
 - **AC-002 (FR-002):** Given file A is displayed, When the user opens file B,
   Then the view shows B's content and none of A's.
 - **AC-003 (FR-003):** Given a document containing a ` ```mermaid ` flowchart
@@ -593,6 +680,16 @@ executes.
   dark again; When the user selects system, Then the appearance matches the OS
   preference again; And Given dark was selected, When the app is quit and
   relaunched, Then it starts in system mode — the choice was not remembered.
+- **AC-020 (FR-015):** Given file A displayed in the open viewer, When the user
+  drags the fixture `.md` file B onto the view and drops it, Then B is
+  rendered and none of A's content or badges remains (FR-002 switch), and a
+  subsequent change to B on disk refreshes into the view (the watch follows the
+  dropped path); When the user drags a non-Markdown file (a `.png`) or a folder
+  onto the view, Then a visible error appears per FR-006, the window stays
+  responsive, nothing crashes, the drop is not silently swallowed, and dropping
+  a valid document afterwards opens it; And checksums of all involved files are
+  unchanged before and after every drop — a drop opens, it never writes, moves
+  or imports.
 
 ## Open Questions
 

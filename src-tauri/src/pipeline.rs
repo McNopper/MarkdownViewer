@@ -1,0 +1,153 @@
+//! The open pipeline's shell glue (architecture component C3): the one
+//! `open_path → to_payload → state → render` path that W2 steps 4–6, W3
+//! steps 3–4, W4 step 3 and W6(a) all share, plus the `webview-to-shell`
+//! dispatch. Decision logic lives in [`crate::open`] and [`crate::state`]
+//! (headless, gate command 4); this module only wires them to the Tauri
+//! handles (QA-003: keep the testable logic out of the framework glue).
+
+use std::path::{Path, PathBuf};
+
+use ipc_contract::{RenderPayload, ShellToWebview, WebviewToShell};
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::open::{open_path, to_payload};
+use crate::state::{SharedShellState, Staged};
+
+/// Design C4's two event channels, one per direction.
+pub const SHELL_TO_WEBVIEW: &str = "shell-to-webview";
+pub const WEBVIEW_TO_SHELL: &str = "webview-to-shell";
+
+/// Run the single open pipeline on `path`: read → parse → project → state
+/// transition → stage the render payload (presentation gate decides whether
+/// it emits now or flushes at page load).
+///
+/// Callers: cold-start argv intake, the single-instance forward, the
+/// File→Open dialog, the F5 refresh, and the watcher's re-read — there is
+/// exactly one place a document enters the app (architecture).
+pub fn run_open(app: &AppHandle, path: &Path) {
+    let result = open_path(path);
+    // Arm the watcher only for a document that will be presented, and only
+    // when the state does not already hold a live watch for this same path
+    // (W4's re-read keeps the existing handle — design C3's one-handle
+    // invariant, `ShellState::needs_fresh_watch`). C2's accepted edge: a
+    // registration failure leaves `watch: None` — the document stays
+    // presented, File→Open and refresh keep working, no error UI is invented
+    // (Q-006), and the non-success outcome is logged here.
+    let watch = if result.is_ok() {
+        let needs_fresh = shell_state(app)
+            .lock()
+            .expect("shell state lock poisoned")
+            .needs_fresh_watch(path);
+        if !needs_fresh {
+            None // the live same-path handle is carried by open_succeeded
+        } else {
+            match watcher::watch(path, watcher_sink(app.clone(), path.to_path_buf())) {
+                Ok(handle) => Some(handle),
+                Err(error) => {
+                    eprintln!(
+                        "shell: auto-refresh unavailable for {}: {error}",
+                        path.display()
+                    );
+                    None
+                }
+            }
+        }
+    } else {
+        None
+    };
+    let payload = to_payload(result);
+    let unreadable = match &payload {
+        RenderPayload::Unreadable(error) => Some(*error),
+        RenderPayload::Document(_) => None,
+    };
+
+    let staged = {
+        let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
+        match unreadable {
+            None => shell.open_succeeded(path.to_path_buf(), watch),
+            Some(error) => shell.open_failed(error),
+        }
+        shell.stage(payload)
+    };
+    if let Staged::Emit(payload) = staged {
+        emit_render(app, payload);
+    }
+}
+
+/// The watcher's sink: both [`watcher::WatchEvent`]s run the same re-read
+/// (W4 step 3) — a `Removed` event's re-read fails straight into W6(a)'s
+/// `RenderPayload::Unreadable`, so the error channel already exists and no
+/// new one is created. The handle is owned by the state; dropping it from
+/// inside this very callback is safe by construction (the watcher's drop
+/// never joins its thread).
+fn watcher_sink(app: AppHandle, path: PathBuf) -> impl Fn(watcher::WatchEvent) + Send + 'static {
+    move |_event| run_open(&app, &path)
+}
+
+/// Deliver one `webview-to-shell` message (the bridge's three fire-and-
+/// forget signals).
+pub fn handle_webview_message(app: &AppHandle, message: WebviewToShell) {
+    match message {
+        WebviewToShell::Refresh => {
+            // F5 / explicit re-open (SW-004): only meaningful with a
+            // current path — Empty and Unreadable are a no-op (W4 step 5),
+            // the latter logged with its reason (design's
+            // `Unreadable(ReadError)` arm), the former silent by design.
+            let (current, failure) = {
+                let shell = shell_state(app).lock().expect("shell state lock poisoned");
+                (shell.current_path(), shell.unreadable_reason())
+            };
+            match (current, failure) {
+                (Some(path), _) => run_open(app, &path),
+                (None, Some(reason)) => eprintln!(
+                    "shell: refresh ignored — nothing is presented (last open failed: {:?})",
+                    reason.kind
+                ),
+                (None, None) => {}
+            }
+        }
+        WebviewToShell::BlockError(error) => {
+            // FR-007's shell-side record: the signal's terminal home, in
+            // memory only (SW-007); the visible badge is render-surface's.
+            let recorded = shell_state(app)
+                .lock()
+                .expect("shell state lock poisoned")
+                .record_block_error(error);
+            if !recorded {
+                eprintln!("shell: block-error signal arrived for no presented document; ignored");
+            }
+        }
+        WebviewToShell::WriteClipboard(_) => {
+            // O8's fourth message crosses with the contract already (DS-009),
+            // but its shell arm — ClipboardPort + the plugin — lands with
+            // implementation part 2c (T-009). Until then the surface has no
+            // copy control either, so nothing legitimate reaches this arm.
+            eprintln!("shell: write-clipboard received before part 2c wired the clipboard port");
+        }
+    }
+}
+
+/// The page-load hook's half of the presentation gate: hand the held first
+/// payload to the now-subscribed webview.
+pub fn flush_pending_after_page_load(app: &AppHandle) {
+    let held = shell_state(app)
+        .lock()
+        .expect("shell state lock poisoned")
+        .page_loaded();
+    if let Some(payload) = held {
+        emit_render(app, payload);
+    }
+}
+
+/// Emit one render payload on the `shell-to-webview` channel; every
+/// non-success outcome is logged where it happens.
+fn emit_render(app: &AppHandle, payload: RenderPayload) {
+    if let Err(error) = app.emit(SHELL_TO_WEBVIEW, ShellToWebview::Render(payload)) {
+        eprintln!("shell: cannot emit render payload: {error}");
+    }
+}
+
+/// The managed state behind one `Mutex` (see [`crate::state`]).
+fn shell_state(app: &AppHandle) -> &'_ SharedShellState {
+    app.state::<SharedShellState>().inner()
+}

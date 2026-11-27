@@ -1,9 +1,134 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+//! MarkdownViewer's shell (architecture component C3): window + lifecycle,
+//! argv intake at cold start and on instance-forward, the native File→Open
+//! dialog, the `webview-to-shell` listener and the presentation gate. The
+//! pipelines themselves live in [`launch`], [`open`], [`state`] and
+//! [`pipeline`]; this file is the wiring Tauri owns.
+
+mod launch;
+mod open;
+mod pipeline;
+mod state;
+
+use std::sync::Mutex;
+
+use ipc_contract::WebviewToShell;
+use tauri::menu::{Menu, MenuItem, Submenu};
+use tauri::{Listener, Manager};
+use tauri_plugin_dialog::{DialogExt, FilePath};
+
+use launch::LaunchArgs;
+use pipeline::{flush_pending_after_page_load, handle_webview_message, run_open, WEBVIEW_TO_SHELL};
+use state::ShellState;
+
 fn main() {
     tauri::Builder::default()
+        // FR-011 / AD-003: a second process start is intercepted before any
+        // window of its own exists — its argv re-enters the same pipeline on
+        // the running instance (W2's warm leg; W1-style empty forward = just
+        // focus).
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            forward_launch(app, argv);
+        }))
+        // DS-006: the dialog API is shell-side; the capability floor keeps
+        // the webview without any dialog permission.
+        .plugin(tauri_plugin_dialog::init())
+        .manage(Mutex::new(ShellState::default()))
+        .setup(|app| {
+            build_open_menu(app)?;
+            listen_to_webview(app)?;
+            launch_from_cold_argv(app);
+            Ok(())
+        })
+        // The presentation gate's flush: Tauri events are not replayed to
+        // late listeners, so the held first payload goes out once the
+        // webview has loaded (design C3).
+        .on_page_load(|window, _payload| {
+            flush_pending_after_page_load(window.app_handle());
+        })
         .run(tauri::generate_context!())
         .expect("error while running MarkdownViewer");
+}
+
+/// File → Open… with the Ctrl+O / Cmd+O accelerator (design C3 dialog
+/// paragraph, DS-006): the dialog trigger stays Rust-side, so opening a file
+/// adds **no** crossing message — the set stays architecture's four.
+fn build_open_menu(app: &tauri::App) -> tauri::Result<()> {
+    let open_item = MenuItem::with_id(app, "open", "Open…", true, Some("CmdOrCtrl+O"))?;
+    let file_menu = Submenu::with_items(app, "File", true, &[&open_item])?;
+    app.set_menu(Menu::with_items(app, &[&file_menu])?)?;
+    app.on_menu_event(|app, event| {
+        if event.id() == "open" {
+            let app = app.clone();
+            app.dialog()
+                .file()
+                // FR-001: the dialog filters on `*.md`. Cancelling it (None)
+                // changes nothing (W3 step 2).
+                .add_filter("Markdown", &["md"])
+                .pick_file(move |selection| match selection {
+                    None => {}
+                    Some(file_path) => match file_path {
+                        FilePath::Path(path) => run_open(&app, &path),
+                        FilePath::Url(url) => {
+                            eprintln!("shell: dialog returned a non-file URL, ignored: {url}")
+                        }
+                    },
+                });
+        }
+    });
+    Ok(())
+}
+
+/// The `webview-to-shell` listener: bridge messages are deserialized against
+/// the closed contract; anything off-contract never reaches a handler and is
+/// logged (the enum *is* the boundary — architecture's C4 row).
+fn listen_to_webview(app: &tauri::App) -> tauri::Result<()> {
+    let app_handle = app.handle().clone();
+    app.listen(WEBVIEW_TO_SHELL, move |event| {
+        match serde_json::from_str::<WebviewToShell>(event.payload()) {
+            Ok(message) => handle_webview_message(&app_handle, message),
+            Err(error) => eprintln!(
+                "shell: off-contract webview-to-shell payload rejected: {error} (payload: {})",
+                event.payload()
+            ),
+        }
+    });
+    Ok(())
+}
+
+/// Cold start (W1/W2): `LaunchArgs::parse(env::args_os())` — zero file
+/// arguments means the empty viewer with no document work before the window
+/// shows (QA-001 / NFR-PERF-003). A path's open runs on its own thread so
+/// window show never waits on read or parse (W2 step 3).
+fn launch_from_cold_argv(app: &tauri::App) {
+    if let Some(path) = LaunchArgs::parse(std::env::args_os()).path {
+        let app_handle = app.handle().clone();
+        std::thread::spawn(move || run_open(&app_handle, &path));
+    }
+}
+
+/// The single-instance forward (W2 warm leg): focus the running window, then
+/// re-enter `LaunchArgs::parse` + the open pipeline — no second window, no
+/// dialog (FR-011, AD-003).
+///
+/// The plugin's argv carries the program name as element 0, exactly like
+/// `env::args_os()` (its docs, read at this ticket), so both routes feed
+/// `LaunchArgs::parse` unchanged. The forwarded working directory is
+/// deliberately not consumed: design pins "first argument only", and the
+/// association verb hands over an absolute path (`"%1"`), so a *relative*
+/// forward resolves against this instance's working directory — stated here
+/// rather than inventing a cwd rule the design does not have.
+fn forward_launch(app: &tauri::AppHandle, argv: Vec<String>) {
+    if let Some(window) = app.get_webview_window("main") {
+        if let Err(error) = window.set_focus() {
+            eprintln!("shell: cannot focus the running window: {error}");
+        }
+    }
+    if let Some(path) = LaunchArgs::parse(argv).path {
+        let app_handle = app.clone();
+        std::thread::spawn(move || run_open(&app_handle, &path));
+    }
 }
 
 // DS-002 catcher 1: gate command 4 (`cargo test --workspace`) pins the two
@@ -46,6 +171,32 @@ mod config_pin {
             names,
             ["core:default"],
             "DS-002: the window capability must be exactly core:default",
+        );
+    }
+
+    /// Architecture's O9 compliance handoff, pinned beside its two siblings:
+    /// the NSIS compressor is `zlib` (the approved-fourteen module), never
+    /// the LZMA default (CPL-1.0, off the list) — and the FR-010 association
+    /// declaration stays the single `.md` source alongside it.
+    #[test]
+    fn nsis_compression_is_pinned_to_zlib_and_associations_stay_intact() {
+        let config = read_json_config("tauri.conf.json");
+        assert_eq!(
+            config["bundle"]["windows"]["nsis"].get("compression"),
+            Some(&Value::String("zlib".to_string())),
+            "O9 compliance pin: bundle.windows.nsis.compression must be zlib",
+        );
+        let associations = config["bundle"]["fileAssociations"]
+            .as_array()
+            .unwrap_or_else(|| panic!("bundle.fileAssociations must stay an array (FR-010)"));
+        assert_eq!(
+            associations.len(),
+            1,
+            "SW-006: fileAssociations remains the single association declaration",
+        );
+        assert_eq!(
+            associations[0]["ext"],
+            Value::Array(vec![Value::String("md".into())])
         );
     }
 }

@@ -3,16 +3,26 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "MarkdownViewer build-plane tooling (gate command 5). Runtime JS dependencies (mermaid, katex, the frontend bundler) arrive pinned with implementation part 2.",
+  "description": "MarkdownViewer build-plane tooling (gate command 5) plus the pinned runtime JS assets (mermaid, katex) and the frontend bundler (esbuild-wasm) that assembles the static tree tauri.conf.json names (design's Files row, implementation part 2).",
   "scripts": {
     "gate": "node tools/verify.mjs",
     "fixtures": "node tools/gen-fixtures.mjs",
-    "lint": "eslint . --max-warnings=0"
+    "lint": "eslint . --max-warnings=0",
+    "build": "node tools/build-frontend.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.0.0",
+    "esbuild-wasm": "0.27.4",
+    "katex": "^0.16.22",
+    "mermaid": "^11.12.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
     "eslint": "^9.0.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "8.56.0"
+  },
+  "overrides": {
+    "khroma": "1.4.1"
   }
 }

@@ -3,7 +3,12 @@ target/
 
 # Node
 node_modules/
-dist/
+# Built frontend static tree (tauri.conf frontendDist ../dist): everything the
+# bundler emits is generated — kept out of git, except the committed
+# .gitkeep, which must exist for a fresh checkout so `cargo build` (gate step
+# 3) can embed the directory before any `npm run build` has run.
+dist/*
+!dist/.gitkeep
 
 # Gate output + generated fixtures (system.md: repository-side writes are gitignored)
 gate-logs/

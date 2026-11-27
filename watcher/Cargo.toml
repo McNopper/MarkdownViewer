@@ -1,0 +1,13 @@
+# watcher — the file-watch component (architecture component C2).
+#
+# D3: this crate depends on its notify-class crate and the standard library
+# only — no mdcore, no ipc-contract, no Tauri (docs/architecture.md, D3).
+[package]
+name = "watcher"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Debounced watcher for the currently open path (architecture component C2)."
+
+[dependencies]
+notify = "8"
