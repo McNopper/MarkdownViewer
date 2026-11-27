@@ -52,9 +52,12 @@ fn main() {
             launch_from_cold_argv(app);
             Ok(())
         })
-        // The presentation gate's flush: Tauri events are not replayed to
-        // late listeners, so the held first payload goes out once the
-        // webview has loaded (design C3).
+        // The presentation gate's FIRST half (design C3): Tauri events are
+        // not replayed to late listeners, so the held first payload goes out
+        // once the webview has loaded — it can still land before the bridge
+        // subscribes (measured +717 ms vs +718-720 ms), which the bridge's
+        // post-subscription startup `Refresh` repairs (the second half,
+        // W2 step 9).
         .on_page_load(|window, _payload| {
             flush_pending_after_page_load(window.app_handle());
         })

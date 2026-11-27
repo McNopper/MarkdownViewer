@@ -9,7 +9,9 @@ use watcher::WatchHandle;
 
 /// The shell's state machine (design C3): it governs **side effects**, not
 /// display — a watcher exists only in `Document`; `Empty` and `Unreadable`
-/// hold no path, so refresh is a no-op there; every successful open replaces
+/// hold no path, so refresh never re-runs the pipeline there (the answer is
+/// re-derived per state: `Unreadable` re-presents its stored reason, `Empty`
+/// stays silent — W4 step 5); every successful open replaces
 /// the state wholesale, so FR-002's "replace, never merge" holds at the state
 /// level as well (DS-005).
 #[derive(Debug, Default)]
@@ -33,8 +35,9 @@ pub enum ViewerState {
 
 impl ViewerState {
     /// The path refresh and the watcher-sink re-read act on; `None` in
-    /// `Empty` and `Unreadable` (W4 step 5: refresh with no current path is
-    /// a no-op).
+    /// `Empty` and `Unreadable` (W4 step 5: with no current path refresh
+    /// never re-reads — `Unreadable` re-presents its stored reason, `Empty`
+    /// stays silent).
     pub fn current_path(&self) -> Option<&Path> {
         match self {
             ViewerState::Document { path, .. } => Some(path),
@@ -55,7 +58,11 @@ impl ViewerState {
 /// What the presentation gate decided for one render payload (design C3:
 /// Tauri events are not replayed to late listeners, so the first payload is
 /// held until the page-load hook flushes it; afterwards emits go straight
-/// out). Shell-internal state — no crossing message is added for it.
+/// out). The flush is the gate's **first** half — it can still land before
+/// the bridge's `listen()` registration resolves (the measured case), which
+/// the post-subscription startup request repairs by re-deriving from state
+/// ([`ShellState::refresh_answer`], W2 step 9). Shell-internal state — no
+/// crossing message is added for it.
 #[derive(Debug)]
 pub enum Staged {
     /// Emit on the `shell-to-webview` channel now.
@@ -72,6 +79,22 @@ pub struct ShellState {
     viewer: ViewerState,
     page_loaded: bool,
     pending: Option<RenderPayload>,
+}
+
+/// What a `Refresh` re-derives from the stored state alone — the state-
+/// derived answer of design C3's presentation gate (W4 step 5 / W2 step 9):
+/// one enum, three arms, computed by [`ShellState::refresh_answer`]. The
+/// `RePresent` variant deliberately carries a payload and **no path**: the
+/// refresh arm cannot re-read or touch the fs for a stored failure, only
+/// re-deliver it.
+#[derive(Debug, PartialEq, Eq)]
+pub enum RefreshAnswer {
+    /// Re-run the one open pipeline on the presented path (`Document`).
+    Reread(PathBuf),
+    /// Re-present the stored `ReadError` as the same payload (`Unreadable`).
+    RePresent(RenderPayload),
+    /// Nothing is held: silent no-op (`Empty`).
+    NoOp,
 }
 
 impl ShellState {
@@ -122,22 +145,42 @@ impl ShellState {
     /// A failed open moves to `Unreadable`, dropping any live watcher
     /// (W6(a) step 2: nothing is presented, so nothing is watched). The
     /// reason is kept on the state (design C3's `Unreadable(ReadError)`) and
-    /// read by the refresh diagnostics below.
+    /// re-presented by the refresh arm's state-derived answer below
+    /// ([`Self::refresh_answer`]) without any re-read.
     pub fn open_failed(&mut self, error: ReadError) {
         self.viewer = ViewerState::Unreadable(error);
     }
 
-    /// The path the current document was opened from (for refresh / F5).
+    /// The path the current document was opened from (for the refresh arm —
+    /// the user's F5 or the bridge's post-subscription startup request).
     pub fn current_path(&self) -> Option<PathBuf> {
         self.viewer.current_path().map(Path::to_path_buf)
     }
 
     /// Why nothing is presented right now, if the last open failed — the
-    /// refresh arm logs it; `None` for `Empty` and `Document`.
+    /// refresh arm rebuilds it as the same `RenderPayload::Unreadable`, with
+    /// no path and no re-read; `None` for `Empty` and `Document`.
     pub fn unreadable_reason(&self) -> Option<ReadError> {
         match self.viewer {
             ViewerState::Unreadable(error) => Some(error),
             ViewerState::Empty | ViewerState::Document { .. } => None,
+        }
+    }
+
+    /// What a `Refresh` (F5 **or** the bridge's post-subscription startup
+    /// request — design C3's presentation gate, W4 step 5 / W2 step 9) asks
+    /// the shell to do, re-derived from the stored state alone:
+    /// `Document` ⇒ re-run the one open pipeline on the presented path,
+    /// `Unreadable` ⇒ re-present the stored `ReadError` as the same payload
+    /// (no path is held, so no re-read is even possible), `Empty` ⇒ a silent
+    /// no-op (nothing was ever held). No watcher is re-armed here — the
+    /// `Document` leg reuses the live same-path handle inside [`crate::pipeline::run_open`]
+    /// (`needs_fresh_watch`).
+    pub fn refresh_answer(&self) -> RefreshAnswer {
+        match (self.current_path(), self.unreadable_reason()) {
+            (Some(path), _) => RefreshAnswer::Reread(path),
+            (None, Some(reason)) => RefreshAnswer::RePresent(RenderPayload::Unreadable(reason)),
+            (None, None) => RefreshAnswer::NoOp,
         }
     }
 
@@ -188,8 +231,10 @@ impl ShellState {
     }
 
     /// The page-load hook: mark the webview subscribed and take the held
-    /// payload, if any (design's presentation-gate flush — the first render
-    /// is never lost).
+    /// payload, if any (design's presentation-gate flush — its **first**
+    /// half: a flush that still lands before the bridge's `listen()`
+    /// registration resolves is repaired by the startup request answered
+    /// through [`Self::refresh_answer`], so the first render is never lost).
     pub fn page_loaded(&mut self) -> Option<RenderPayload> {
         self.page_loaded = true;
         self.pending.take()
@@ -368,17 +413,86 @@ mod tests {
         state.open_failed(ReadError {
             kind: ipc_contract::ReadErrorKind::Missing,
         });
-        assert!(state.current_path().is_none()); // Unreadable ⇒ refresh no-op (W4 step 5)
+        // Unreadable ⇒ no path to re-run (W4 step 5: the arm re-presents the
+        // stored reason instead of logging a no-op).
+        assert!(state.current_path().is_none());
         assert_eq!(
             state.unreadable_reason().map(|reason| reason.kind),
             Some(ipc_contract::ReadErrorKind::Missing),
-            "the state carries the failure reason for the refresh diagnostics",
+            "the state carries the failure reason for the refresh re-presentation",
         );
 
         let (_dir, file) = temp_doc("refresh");
         state.open_succeeded(file.clone(), None);
         assert_eq!(state.current_path().as_deref(), Some(file.as_path()));
         assert!(state.unreadable_reason().is_none());
+    }
+
+    // ------------------------------------------------------------------
+    // The state-derived Refresh answer (C3's presentation-gate fix:
+    // W4 step 5 / W2 step 9) — one arm per ViewerState, headless.
+    // ------------------------------------------------------------------
+
+    /// AC2's unreadable arm: refresh with a stored error rebuilds the SAME
+    /// `RenderPayload::Unreadable` from the recorded `ReadError` — and the
+    /// answer carries no path at all, so the arm physically cannot re-read
+    /// or touch the fs (recovery stays File→Open, W6(a)).
+    #[test]
+    fn refresh_re_presents_the_recorded_error_without_a_path() {
+        let mut state = ShellState::default();
+        state.open_failed(ReadError {
+            kind: ipc_contract::ReadErrorKind::PermissionDenied,
+        });
+
+        assert_eq!(
+            state.refresh_answer(),
+            RefreshAnswer::RePresent(RenderPayload::Unreadable(ReadError {
+                kind: ipc_contract::ReadErrorKind::PermissionDenied,
+            })),
+            "the stored reason is rebuilt as the identical payload — no path, no re-read",
+        );
+        assert!(
+            state.current_path().is_none(),
+            "Unreadable holds no path the arm could open",
+        );
+    }
+
+    /// AC2's empty arm: `Empty` holds nothing, so refresh stays a silent
+    /// no-op — no payload, no pipeline run (W1 step 4's startup request on
+    /// a cold empty window lands exactly here).
+    #[test]
+    fn refresh_with_nothing_held_is_a_silent_no_op() {
+        let state = ShellState::default();
+        assert_eq!(state.refresh_answer(), RefreshAnswer::NoOp);
+    }
+
+    /// AC2's document arm: a presented document answers refresh by re-running
+    /// the one open pipeline on ITS path (the startup replay and F5 both
+    /// route here; the same-path watch carry inside `run_open` is pinned by
+    /// `a_same_path_reread_keeps_the_live_watch_and_needs_no_fresh_one`).
+    #[test]
+    fn refresh_with_a_presented_document_re_runs_the_open_path() {
+        let (dir, file) = temp_doc("rerun");
+        let mut state = ShellState::default();
+
+        state.open_succeeded(file.clone(), None);
+        assert_eq!(
+            state.refresh_answer(),
+            RefreshAnswer::Reread(file.clone()),
+            "Document ⇒ re-run the open pipeline on the presented path",
+        );
+
+        // The state decides, not the trigger: a failed open supersedes the
+        // document, so the same refresh switches to the re-present arm.
+        state.open_failed(ReadError {
+            kind: ipc_contract::ReadErrorKind::Missing,
+        });
+        assert!(
+            matches!(state.refresh_answer(), RefreshAnswer::RePresent(_)),
+            "after a failed open the answer re-presents instead of re-running",
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// W4's same-path rule: a re-read of the presented path reuses the live

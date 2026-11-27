@@ -133,12 +133,16 @@ pub enum ShellToWebview {
     Render(RenderPayload),
 }
 
-/// The `webview-to-shell` channel — the other three messages: the user's
-/// explicit re-open (F5), FR-007's block-error report, and O8's fourth
-/// crossing message (DS-009). Closed set: no fifth message exists.
+/// The `webview-to-shell` channel — the other three messages: the explicit
+/// re-open — the user's F5 **or** the bridge's post-subscription startup
+/// request (design C3's presentation gate fix; same variant, same wire
+/// spelling, the set stays four), FR-007's block-error report, and O8's
+/// fourth crossing message (DS-009). Closed set: no fifth message exists.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WebviewToShell {
+    /// The re-open trigger — F5 or the startup request; both answered by
+    /// the shell's one state-derived `Refresh` arm.
     Refresh,
     BlockError(BlockError),
     WriteClipboard(ClipboardWrite),

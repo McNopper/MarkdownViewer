@@ -45,15 +45,33 @@ import { present } from "../render-surface/render-surface";
 const SHELL_TO_WEBVIEW = "shell-to-webview";
 const WEBVIEW_TO_SHELL = "webview-to-shell";
 
-/** Wire the page once: subscription, F5, the fullscreen chord, and the two
- *  CustomEvent forwards. */
+/** Wire the page once: the subscription plus its startup request, F5, the
+ *  fullscreen chord, and the two CustomEvent forwards. */
 export function start(): void {
   // shell → webview: the closed one-message channel (design C4). The parse
   // is this side's serde (the mirror's contract): anything off-contract
   // throws here instead of reaching the surface.
   void listen(SHELL_TO_WEBVIEW, (event) => {
     present(parseShellToWebview(event.payload).render);
-  });
+  })
+    // Startup request (design C3's presentation gate, W2 step 9): emit the
+    // EXISTING Refresh strictly AFTER the registration completed — listen()
+    // resolves only after its `plugin:event|listen` invoke returns (measured
+    // from the vendored node_modules/@tauri-apps/api/event.js), so this emit
+    // reaches the listener by construction. The shell answers by re-deriving
+    // the presentation from state, which repairs any earlier emission that
+    // raced ahead of this subscription (the measured page-load flush case).
+    // Same message, second trigger (F5 is the first) — the set stays FOUR.
+    .then(() => {
+      const message: WebviewToShell = "refresh";
+      void emit(WEBVIEW_TO_SHELL, message);
+    })
+    // A rejected subscription is logged console-local only: with no listener
+    // no message can reach the page, so there is nothing to replay and no
+    // retry loop is invented (Q-006 — design's stated residual).
+    .catch((error) => {
+      console.error("bridge: shell-to-webview listen failed:", error);
+    });
 
   // F5 = the user's explicit re-open (SW-004 / Q-002). Consume the key so
   // the webview does not reload the page underneath the shell.

@@ -13,7 +13,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::clipboard::{self, PluginClipboard};
 use crate::open::{drop_intake, open_path, to_payload};
-use crate::state::{SharedShellState, ShellState, Staged};
+use crate::state::{RefreshAnswer, SharedShellState, ShellState, Staged};
 
 /// Design C4's two event channels, one per direction.
 pub const SHELL_TO_WEBVIEW: &str = "shell-to-webview";
@@ -24,9 +24,10 @@ pub const WEBVIEW_TO_SHELL: &str = "webview-to-shell";
 /// it emits now or flushes at page load).
 ///
 /// Callers: cold-start argv intake, the single-instance forward, the
-/// File→Open dialog, the F5 refresh, the watcher's re-read, and the accepted
-/// drag-drop (W11 step 5) — there is exactly one place a document enters the
-/// app (architecture).
+/// File→Open dialog, refresh (the user's F5 **or** the bridge's
+/// post-subscription startup request), the watcher's re-read, and the
+/// accepted drag-drop (W11 step 5) — there is exactly one place a document
+/// enters the app (architecture).
 pub fn run_open(app: &AppHandle, path: &Path) {
     let result = open_path(path);
     // Arm the watcher only for a document that will be presented, and only
@@ -136,21 +137,27 @@ fn watcher_sink(app: AppHandle, path: PathBuf) -> impl Fn(watcher::WatchEvent) +
 pub fn handle_webview_message(app: &AppHandle, message: WebviewToShell) {
     match &message {
         WebviewToShell::Refresh => {
-            // F5 / explicit re-open (SW-004): only meaningful with a
-            // current path — Empty and Unreadable are a no-op (W4 step 5),
-            // the latter logged with its reason (design's
-            // `Unreadable(ReadError)` arm), the former silent by design.
-            let (current, failure) = {
-                let shell = shell_state(app).lock().expect("shell state lock poisoned");
-                (shell.current_path(), shell.unreadable_reason())
-            };
-            match (current, failure) {
-                (Some(path), _) => run_open(app, &path),
-                (None, Some(reason)) => eprintln!(
-                    "shell: refresh ignored — nothing is presented (last open failed: {:?})",
-                    reason.kind
-                ),
-                (None, None) => {}
+            // The user's F5 **or** the bridge's post-subscription startup
+            // request (design C3's presentation gate, W4 step 5 / W2 step 9),
+            // both answered by the SAME state-derived re-presentation:
+            // `Document` ⇒ re-run the one open pipeline (the live same-path
+            // watch is carried inside `run_open` — no re-arm), `Unreadable`
+            // ⇒ rebuild the stored `ReadError` as the same payload and hand
+            // it to the gate — no path held, so no re-read, no fs call —
+            // `Empty` ⇒ silent no-op (nothing was ever held).
+            let answer = shell_state(app)
+                .lock()
+                .expect("shell state lock poisoned")
+                .refresh_answer();
+            match answer {
+                RefreshAnswer::Reread(path) => run_open(app, &path),
+                RefreshAnswer::RePresent(payload) => {
+                    // No state transition: the state already holds this exact
+                    // `Unreadable` — only the payload is rebuilt (staged) and
+                    // presented through the gate, exactly like every other arm.
+                    present(app, |_shell| {}, payload);
+                }
+                RefreshAnswer::NoOp => {}
             }
         }
         WebviewToShell::BlockError(error) => {
@@ -175,7 +182,11 @@ pub fn handle_webview_message(app: &AppHandle, message: WebviewToShell) {
 }
 
 /// The page-load hook's half of the presentation gate: hand the held first
-/// payload to the now-subscribed webview.
+/// payload to the webview at page load. In the measured interleaving this
+/// lands BEFORE the bridge's `listen()` registration resolves (+717 ms vs
+/// +718-720 ms), so the flush can emit into no listener — that loss is
+/// repaired by the bridge's post-subscription startup request, answered
+/// through the state-derived `Refresh` arm above (design C3's second half).
 pub fn flush_pending_after_page_load(app: &AppHandle) {
     let held = shell_state(app)
         .lock()
