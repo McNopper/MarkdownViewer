@@ -21,7 +21,14 @@ defines the concrete verification gate for NFR-QA-001.
   re-disposed Q-005 — and, in this post-verdict round, the owner's O8 amendment
   (US-006/US-007, FR-012/FR-013/FR-014, AC-017/AC-018/AC-019, the re-disposed
   Q-006) and O9 (constraint **C-005**, free/open-source components only, with
-  its inventory-and-gate oracle). This document never restates requirement text
+  its inventory-and-gate oracle) — and, re-read for this document's
+  re-verification, the owner's O10 (FR-015 drag-and-drop; FR-001's in-app
+  mechanism pinned to the native single-file dialog), O11 (FR-016 fullscreen)
+  and O12 (constraint **C-006**, architecture diagrams as mermaid source in C4
+  notation): O10 lands in the External interfaces table below, O12's gate
+  question is answered under Verification gate, and O11 moves nothing here —
+  fullscreen is window state only: no interface, no number, no decision of
+  this stage's. This document never restates requirement text
   as its own;
   requirement ids (`FR-…`, `NFR-…`, `Q-…`, `AC-…`) are citations back to that
   file, which remains authoritative for *what* and *why*.
@@ -410,14 +417,16 @@ here, carried in two mechanisms:
   mirrors this list; a change to either side is a visible policy diff, never
   a quiet drop): `MIT`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`,
   `BSD-3-Clause`, `0BSD`, `Zlib`, `Unicode-3.0`, `MPL-2.0`, `CC0-1.0`,
-  `MIT-0`, `Unlicense`, `ISC`, `BSD-2-Clause`, `Python-2.0` — fourteen ids.
+  `MIT-0`, `Unlicense`, `ISC`, `BSD-2-Clause`, `Python-2.0`, `BSL-1.0` —
+  fifteen ids.
   *Handoff, fulfilled: the scaffold's `deny.toml` carried the original eleven
-  until T-005's gate-gap sync; the tree now holds the same fourteen (same ids
-  in the same order — read on disk at this pass). This stage never edited that
-  file; the sync was its scaffold file's own change, as routed.*
+  until T-005's gate-gap sync; the tree now holds the same fifteen (same ids
+  in the same order — read on disk at this pass). That sync was the scaffold
+  file's own change, as routed; this stage's first edit of the mirror is
+  T-011's reviewed addition below.*
 - **npm/JS tree → the gate driver's inventory check**, a counted step inside
   the existing driver (decision below; implemented in `tools/verify.mjs` since
-  T-005's gate-gap round), holding the **same fourteen SPDX ids**
+  T-005's gate-gap round), holding the **same fifteen SPDX ids**
   as its approved list: every entry of the resolved `package-lock.json` tree
   (`package.json` deps plus all transitives) SHALL have its license read from
   `node_modules/<pkg>/package.json`; an `OR` expression passes if at least one
@@ -446,6 +455,16 @@ and extensible by reviewed addition only:** a future dependency carrying a new
 license id escalates here as a visible list change, never a quiet drop (part
 2's pinned assets — mermaid/katex, both MIT — add no id today).*
 
+*First reviewed addition under that clause (T-011): `BSL-1.0` — admitted for
+T-009's blocker — the crates `clipboard-win` 5.4.3 + `error-code` 3.4.0
+carrying arboard's Windows backend, hard-required by the architecture-
+authorized `tauri-plugin-clipboard-manager` (AD-006) — after verifying it is
+OSI-approved (opensource.org: "Approved: January 9, 2008", SPDX `BSL-1.0`) and
+FSF-listed "a lax, permissive non-copyleft free software license": permissive,
+no deliverable obligation on the shipped binary, so the copyleft line below is
+untouched. One motion, all three mirrors: this list, `deny.toml`'s
+`[licenses] allow`, `tools/verify.mjs`'s `APPROVED_LICENSES`.*
+
 *Copyleft handling (decided here in one line, as required — requirements
 deferred it):* **weak copyleft `MPL-2.0` stays on the list** because its
 file-level reciprocity attaches only to files we modify and never to the rest
@@ -470,7 +489,7 @@ status:** decided here and landed in the gate driver (`tools/verify.mjs`) with
 the scaffold's gate work in T-005's gate-gap round — `npmLicenseInventory()`
 walks the resolved `package-lock.json` tree inside step 6 (the step carries
 `inventory: true`), reads each `node_modules/<pkg>/package.json` license,
-applies SPDX `OR`/`AND` semantics against the same fourteen ids, and adds one
+applies SPDX `OR`/`AND` semantics against the same fifteen ids, and adds one
 counted error per off-list or missing entry to step 6's total — so the driver
 runs both halves, cargo-deny **and** the npm inventory, in the one command.
 
@@ -500,6 +519,27 @@ always review-scoped), and skins' *behavior* is the paired test oracle's job
 (AC-019), not lint's; adding a CSS linter would buy a new external tool plus a
 seventh command for a file class the gate never claimed — rejected, recorded
 as residual.
+
+**C-006's gate question (O12) — decided here: doc-mermaid checking stays out
+of the six.** C-006's oracle hands this stage the gate call it raises —
+"whether a doc-mermaid check joins the gate is a gate-definition decision for
+the system/architecture stage" — so it is answered here rather than left
+hanging: **no seventh command, and no change to the six for it.** None of the
+six commands parses Markdown or a diagram today (C-006's oracle states the
+same fact: the gate "lints no markdown and syntax-checks no diagram"), and
+nothing here needs the gate to enforce C-006: its oracle is an inspection
+over `docs/architecture.md` plus the product's own mermaid render — the
+dogfood check — which is how the diagrams are verified. Wiring one in would
+need an execution environment this tree does not carry: mermaid is a
+JavaScript-plus-DOM library (the hard fact in the stack section), so parsing
+a fence outside the product's webview needs a DOM or headless harness that
+is not a dependency here (`package.json` lists none [measured]) — a new
+component to vet under C-005 and a new command against SW-008's six, for a
+file class the gate never claimed (the residual class of the CSS note above;
+the license inventory avoided exactly that by needing no external tool).
+Recorded as a future candidate under this document's standing rule: wanted ⇒
+an explicit, reviewed gate change — a named command, a tool vetted onto the
+approved list — never a quiet widening of the six.
 
 **Packaging gate (FR-009/FR-010, per platform — separate from the fast loop):**
 `npx tauri build` produces the platform's named artifact **and** its
@@ -533,6 +573,7 @@ Repository-side writes: generated fixtures and `gate-logs/` are gitignored.
 |---|---|---|
 | **OS launch / file association** (argv) | in | file path argument at process start (FR-011, CLI automation for the perf oracles); zero args ⇒ empty viewer (PERF-003) |
 | **Native open-file dialog** (Tauri dialog) | in | user-selected file path (FR-001/FR-002); *this dialog is never shown on association launches* |
+| **Drag-and-drop onto the view** (OS drag gesture) | in | dropped file path (FR-015), into the running application — a second route into FR-001's rendered state (not a second pipeline), the watch following the dropped path (Q-002); the *mechanism* — shell-side drag-drop events vs a webview `dataTransfer` + path bridge, i.e. whether this adds an IPC message — is architecture's decision, as with the clipboard row |
 | **File system** | read | file contents of the opened document; watcher events on that path. **No writes, no delete, no create** |
 | **Network** | — | **NONE.** No network capability is declared; rendering is fully offline (Q-003) |
 | **System clipboard** | out | FR-013 payloads, written on user action only: selected text as plain text, a rendered diagram as image data, math as its original markup. No file is ever modified (C-003); the *mechanism* (webview clipboard API vs Tauri plugin) is architecture's decision — O8 feasibility note above |
@@ -603,9 +644,10 @@ No sockets, no services, no stdin protocols, no remote APIs.
   find over the rendered DOM, skins = CSS custom properties +
   `prefers-color-scheme`; FR-013's clipboard *mechanism* (webview API vs Tauri
   plugin) is architecture's decision (O8 feasibility note).
-- **SW-012** Licensing (C-005/O9): approved free/open list = the fourteen ids
+- **SW-012** Licensing (C-005/O9): approved free/open list = the fifteen ids
   recorded in the gate section, carried by `deny.toml` (Cargo; the scaffold's
-  file now holds the same fourteen — synced in T-005's gate-gap round) and by
+  file now holds the same fifteen — T-005's gate-gap sync plus T-011's
+  reviewed addition) and by
   the gate driver's npm inventory (JS; implemented in `tools/verify.mjs` since
   that round); permissive +
   MPL-2.0, strong copyleft off; the platform webview is platform-provided and

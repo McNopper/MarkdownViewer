@@ -8,7 +8,9 @@ responsibilities, interfaces and dependency rules, decides the questions
 deferred to this stage (the installer format behind Q-005, the single-instance
 launch policy behind FR-011, and — in the O8/O9 post-verdict round — the
 FR-013 copy mechanism, the FR-012/FR-014 component boundaries and the C-005
-licensing surface), and states how the boundary rules themselves are verified.
+licensing surface — and, in the O11/O12 post-verdict round, the FR-016
+fullscreen mechanism and C-006's mermaid+C4 diagram set), and states how the
+boundary rules themselves are verified.
 
 - **Kind:** architecture definition (V-pipeline stage 3), artifact of ticket
   **T-003** (basis: T-002, system DONE).
@@ -17,11 +19,14 @@ licensing surface), and states how the boundary rules themselves are verified.
   verify the dependency rules and the envelope against this document), and the
   **owner** (the owner-visible decisions live here: which installer format
   Windows ships, what a second Open does, and — since O8 — the copy
-  mechanism behind FR-013).
+  mechanism behind FR-013 and, since O11, the fullscreen mechanism behind
+  FR-016).
 - **Input:** `docs/system.md` (stack verdict SW-001…SW-012, six parts P1…P6,
   the confirmed envelope, the six-command gate) and `docs/requirements.md`
-  (19 ACs / 14 FRs, in its post-amendment state including O7 / FR-010 /
-  FR-011 and O8 / FR-012 / FR-013 / FR-014). Neither is restated here as its
+  (21 ACs / 16 FRs — AC-001…AC-021 mapping 1:1 onto FR-001…FR-016, per
+  requirements' own preamble — in its post-amendment state including O7 /
+  FR-010 / FR-011, O8 / FR-012 / FR-013 / FR-014, O9 / C-005, O10 / FR-015
+  and O11 + O12 / FR-016 + C-006). Neither is restated here as its
   own; requirement ids (`FR-…`,
   `NFR-…`, `AC-…`, `SW-…`, `Q-…`) are citations back to those files, which
   remain authoritative for *what* and *why*.
@@ -184,8 +189,11 @@ stage's to write; what is fixed here is the shape and the direction.
 **Default-deny: any dependency edge not listed below is forbidden.** The
 allowed edges, with direction:
 
-- **D1 — shell may depend on** mdcore, watcher, ipc-contract, Tauri APIs, and
-  the Tauri clipboard plugin (`tauri-plugin-clipboard-manager` — FR-013's
+- **D1 — shell may depend on** mdcore, watcher, ipc-contract, serde_json (the
+  webview→shell event-payload listener deserializes the contract message out
+  of Tauri's event payload — declared in the shell's manifest for exactly this
+  edge, the edge T-008's review follow-up 1 confirmed declared and justified),
+  Tauri APIs, and the Tauri clipboard plugin (`tauri-plugin-clipboard-manager` — FR-013's
   copy mechanism, called **Rust-side only**, see the copy section).
   **Nothing may depend on shell** (it is a binary crate; it is not
   importable by construction **[known: Rust crate kinds]**).
@@ -211,6 +219,123 @@ In short, dependency flows **inward toward mdcore** (shell and the webview
 serve it, it serves neither) and **away from Tauri** at the edges: the render
 pipeline, the watcher and the contract carry no knowledge of the framework
 that hosts them.
+
+## Architecture diagrams (O12 / C-006) - mermaid source, C4 notation
+
+C-006 fixes the deliverable (this document carries diagrams) and the
+convention (mermaid source, C4 dialect); which diagrams and which levels fit is
+this stage's call. Four figures, each level drawn exactly once over what this
+document already describes: **Context** for the whole system, **Container** for
+the runtime containers plus the build plane, and one **Component** view per
+runtime container (shell first, webview second) - so no component, message or
+edge is drawn twice at the same depth. Element names are this document's own:
+C1...C8 with their component names (mdcore, watcher, shell, ipc-contract,
+render-surface, bridge, bundle-config, gate-tooling) and the four crossing
+message names (`render(payload)`, `refresh`, `block-error(kind, position)`,
+`write-clipboard(payload)`) - the diagrams cannot drift from the tables above.
+Mermaid source lives in this file per C-006: it renders in this product and in
+any mermaid renderer.
+
+**C4 support in the bundled renderer - verified, not assumed [measured: the
+scaffold's pinned mermaid, read this pass].** The product ships
+`node_modules/mermaid/dist/mermaid.min.js` as `assets/mermaid.min.js`
+(`tools/build-frontend.mjs` copies exactly that file; `frontend/index.html`
+loads `./assets/mermaid.min.js` before the module entry), from the package
+`mermaid` declared `^11.12.0` with the installed/locked version
+**11.17.2** (package.json + node_modules read this pass). In that exact
+bundle: the C4 detector `src/diagrams/c4/c4Detector.ts` - `var id = "c4"` with
+`/^\s*C4Context|C4Container|C4Component|C4Dynamic|C4Deployment/` - the full C4
+tokenizer (`/^(?:C4Context\b)/` through `/^(?:C4Deployment\b)/`, plus
+`System_Boundary`, `Container_Boundary`, `Component`, `Rel`...), and **zero
+dynamic `import(` calls in the whole 3,572,661-byte file** - the UMD bundle
+inlines every diagram module, so the offline render (SW-003) fetches no chunk
+at diagram time. The package's ESM core build (`mermaid.core.mjs`) lazy-loads
+the same C4 chunk from its own `dist/chunks/mermaid.core/`, i.e. **C4 is part
+of the core bundle of the pinned package, not a separate plugin package**;
+every fence below parsed with that package's own C4 parser during this round
+[measured]. That is C-006's Oracle dogfood half standing on a measurement:
+opening this file in MarkdownViewer exercises exactly the renderer verified
+here.
+
+### System context (C4 Level 1)
+
+```mermaid
+C4Context
+    title MarkdownViewer - system context (C4 level 1: Context)
+    Person(reader, "Reader", "Reads a rendered document (US-001); opens one via the OS association or the in-app dialog; toggles fullscreen with the platform chord (US-009, FR-016)")
+    System(mv, "MarkdownViewer", "Desktop viewer on Tauri 2 (SW-001): open a .md, render it, display it - read-only, offline (C-003)")
+    System_Ext(os, "Operating system", "Launches the app with argv / the file association (FR-011) and owns the window frame - fullscreen enter and exit (FR-016)")
+    System_Ext(files, "Local file system", "The document source: one path read at a time, never written (SW-010, C-003)")
+    System_Ext(clipboard, "System clipboard", "Write-only output: text/plain and image/png (FR-013)")
+    Rel(reader, mv, "Reads, searches (FR-012), copies (FR-013); the fullscreen chord is F11 / Ctrl+Cmd+F (FR-016)")
+    Rel(os, mv, "argv path / association launch (FR-011); applies the fullscreen state change and restores the windowed frame (FR-016)")
+    Rel(mv, files, "open_path: read-only file read (one open pipeline)")
+    Rel(mv, clipboard, "write_text / write_image through the clipboard plugin, Rust-side (FR-013, AD-006)")
+```
+
+### Containers (C4 Level 2)
+
+```mermaid
+C4Container
+    title MarkdownViewer - container view (C4 level 2: Container)
+    Person(reader, "Reader", "Sees the rendered view; keystrokes reach the webview, the fullscreen chord included (FR-016)")
+    System_Ext(os, "Operating system", "argv / single-instance launch (FR-011); window frame ownership (FR-016)")
+    System_Ext(files, "Local file system", "Read-only document source (C-003)")
+    System_Ext(clipboard, "System clipboard", "Write-only output (FR-013)")
+    System_Boundary(mv, "MarkdownViewer") {
+        Container(shell, "shell (C3)", "Rust binary crate, Tauri 2 runtime", "Window and lifecycle, argv/dialog intake, read-only file read, orchestration path to mdcore to IPC; the only component importing Tauri APIs on the Rust side (D1)")
+        Container(webview, "webview (C5 render-surface + C6 bridge)", "System webview with bundled offline assets (SW-003)", "Presents the payload: C5 owns the DOM, find and skins; C6 is the sole frontend Tauri importer (D5)")
+        Container(bundle, "bundle-config (C7)", "tauri.conf.json + registration/", "Build plane: window and fileAssociations settings (SW-006); never imported at runtime (D7)")
+        Container(gate, "gate-tooling (C8)", "tools/verify.mjs + tools/gen-fixtures.mjs + lint configs", "Build plane: the six-command gate (SW-008); never imported at runtime (D7)")
+    }
+    Rel(reader, webview, "The rendered view; the fullscreen chord (FR-016)")
+    Rel(os, shell, "argv / single-instance forward (FR-011); window frame applied (FR-016)")
+    Rel(shell, files, "open_path: read-only file read")
+    Rel(shell, webview, "ipc-contract: render(payload)")
+    Rel(webview, shell, "ipc-contract: refresh; block-error(kind, position); write-clipboard(payload) - FOUR messages in total (C4)")
+    Rel(webview, shell, "core window command set_fullscreen (FR-016) - capability core:window:allow-set-fullscreen, not an ipc-contract message")
+    Rel(shell, clipboard, "clipboard plugin write_text / write_image, Rust-side (AD-006)")
+    Rel(bundle, shell, "configures on the build plane (D7): window, fileAssociations")
+    Rel(gate, shell, "verifies the runtime lanes (six-command gate, SW-008; build plane, D7)")
+```
+
+### Shell components (C4 Level 3)
+
+```mermaid
+C4Component
+    title MarkdownViewer - the shell container's components (C4 level 3: Component)
+    Container_Boundary(shellC, "shell (C3) - Rust binary crate, Tauri 2 runtime") {
+        Component(shell, "shell (C3)", "Tauri app orchestration", "Window and lifecycle, argv/dialog intake, the single open pipeline, clipboard writes through the plugin (AD-006); the only component importing Tauri APIs (D1)")
+        Component(mdcore, "mdcore (C1)", "Pure Rust library", "render_document(source: &str) -> RenderPayload: GFM, footnotes, math placeholders, contained diagnostics (FR-007); no files, no windows, no Tauri (D2)")
+        Component(watcher, "watcher (C2)", "Rust library", "Watches the open path only, 100 ms debounced Changed event (SW-004); never opens files (D3)")
+        Component(contract, "ipc-contract (C4)", "Rust module + TypeScript mirror", "The FOUR crossing message types - render, refresh, block-error, write-clipboard; serde only, types only (D6); the webview half of the mirror is drawn in the container view above")
+    }
+    System_Ext(clipplugin, "tauri-plugin-clipboard-manager", "Rust-side clipboard write, write-only (FR-013, AD-006)")
+    Rel(shell, mdcore, "open_path: render_document(source) -> RenderPayload (the single parse, PERF-001)")
+    Rel(mdcore, shell, "RenderPayload, or contained error markers on malformed input (FR-006/FR-007)")
+    Rel(shell, watcher, "watch(path) -> WatchHandle; re-arm on replace")
+    Rel(watcher, shell, "debounced Changed for the open path only (inside PERF-002, SW-004)")
+    Rel(shell, contract, "serializes the four messages onto the event channel and dispatches the inbound three (round-trip test, command 4)")
+    Rel(shell, clipplugin, "write_text / write_image on write-clipboard (FR-013), Rust-side only")
+```
+
+### Webview components (C4 Level 3)
+
+```mermaid
+C4Component
+    title MarkdownViewer - the webview container's components (C4 level 3: Component)
+    Container_Boundary(webviewC, "webview - system webview, bundled offline assets (SW-003)") {
+        Component(renderSurface, "render-surface (C5)", "Frontend module", "present(payload) replaces the single DOM copy (FR-002); bundled mermaid.js and KaTeX on the placeholders; per-block badges (FR-007); find (FR-012), skins (FR-014), copy controls with PNG rasterization (FR-013)")
+        Component(bridge, "bridge (C6)", "Frontend module", "The sole legal @tauri-apps importer (D5): delivers render(payload) into present() and carries the webview-to-shell messages back; owns the fullscreen chord and its set_fullscreen call (FR-016)")
+        Component(assets, "bundled offline assets", "mermaid.min.js + katex, copied from the pinned npm dist", "No network at render time (SW-003, Q-003)")
+    }
+    Container(shellX, "shell (C3)", "Rust, Tauri 2 runtime", "Hosts the event channel, the four ipc-contract messages and the core window command (container view above)")
+    Rel(shellX, bridge, "render(payload) delivered over the event channel")
+    Rel(bridge, shellX, "refresh; block-error(kind, position); write-clipboard(payload) - the webview half of the FOUR; plus set_fullscreen (capability core:window:allow-set-fullscreen, not a contract message)")
+    Rel(bridge, renderSurface, "present(payload) - the replace, never merge entry (FR-002)")
+    Rel(renderSurface, bridge, "block-error and write-clipboard emissions, sent through the bridge only")
+    Rel(assets, renderSurface, "mermaid.run / KaTeX rendering of the payload placeholders")
+```
 
 ## Key quality attributes
 
@@ -577,6 +702,100 @@ command, no new capability entry, no frontend import rule change.**
   question design answers when it places the skins — escalating to
   requirements only if the fence itself would have to change.
 
+## Fullscreen mechanism (FR-016) - decided here (O11)
+
+**Decision: the chord is caught in the webview by the bridge (C6), which
+issues Tauri's core window command `set_fullscreen(true|false)` - the same
+chord enters and exits. The command is capability-gated, so the capability file
+grows by exactly ONE entry, `core:window:allow-set-fullscreen`, and FR-016
+itself authorizes it: the requirement demands the mechanism, the same argument
+that authorized FR-013's clipboard plugin. No ipc-contract message is added:
+the crossing set stays FOUR.**
+
+**The ACL measurement - does `core:window:default` cover the fullscreen set and
+exit?** [measured: the scaffold's `src-tauri/gen/schemas/acl-manifests.json`,
+read this pass - the DS-013 round read the same file the same way]:
+
+- **The read is covered.** The `core:window` default set (28 entries) carries
+  `allow-is-fullscreen` - `"commands":{"allow":["is_fullscreen"]}`.
+- **The write is not - and enter and exit are ONE command.** Both directions
+  are `set_fullscreen` (`true` enters, `false` exits), and while the manifest
+  carries the entry
+  (`"identifier":"allow-set-fullscreen", ... "commands":{"allow":["set_fullscreen"], "deny":[]}`),
+  it is **absent from the default set** - precisely where `allow-set-theme`
+  sat in the O8 round (`allow-theme` in, `allow-set-theme` out; measured there,
+  re-measured here).
+- **Deliberately not taken:** `allow-set-fullscreen-on-monitor` and
+  `allow-set-simple-fullscreen` exist in the manifest and stay out - FR-016 is
+  one window and one chord (no monitor selection, no second macOS variant; the
+  same no-invented-scope discipline as everywhere else).
+
+So there is no no-capability path for the required mechanism: **one permission
+entry is required - `core:window:allow-set-fullscreen`** - as the second entry
+of `src-tauri/capabilities/default.json`'s permissions array (today exactly
+`["core:default"]`, re-read this pass; the repository-state snapshot above
+still describes today's file - the entry below is this round's decision, not
+yet applied: no fullscreen code exists in the tree [measured: grep over
+`*.rs`/`*.ts`/`*.json` outside the generated schemas and node_modules, zero
+hits]).
+
+**Authorization - within FR-016, argued the way O8 argued the clipboard
+plugin.** The requirement *demands* the mechanism (the SHALL-enter / SHALL-exit
+text above, with AC-021's chord-alone exit and no title-bar button), so the
+minimal surface that can carry it sits inside the requirement's authorization:
+one named entry, and nothing else grows. The contrast with the declined
+`core:window:allow-set-theme` entry (O8 round) is exactly the requirement's
+boundary: FR-014 asked for the document-surface skin, which CSS delivers with
+no capability, while FR-016 asks for the *window state change itself*. The
+chord arrives as webview keyboard input (F11 / Ctrl+Cmd+F), so without the
+entry the webview has nothing legal to invoke.
+
+**The two capability-free routes, rejected on the record:**
+
+- **A fifth crossing message** - the webview `emit`s a toggle event and the
+  shell calls `set_fullscreen` Rust-side (Rust-side calls are never
+  ACL-gated). Capability-free, but it adds a fifth message: the four-count
+  this document fixed, the same rule DS-013 applied to `set_theme`'s signal.
+- **A shell-side chord grab** - a global-shortcut plugin or a menu
+  accelerator. Capability-free too, but a *global* grab consumes the chord
+  outside our window as well (other applications' F11 would stop working while
+  MarkdownViewer runs), and a menu accelerator needs menu chrome that first
+  exists - both against FR-016's "the chord browsers and media viewers already
+  use" floor. (Reasoning recorded as the rejection basis, not a fetched
+  source.)
+
+**Crossing-message impact - measured, none.** The contract on disk is exactly
+`ShellToWebview::Render` plus `WebviewToShell::{Refresh, BlockError,
+WriteClipboard}` (`ipc-contract/src/lib.rs`, read this pass) and carries no
+fullscreen type anywhere (grep over the contract crate and its TS mirror: zero
+hits) - the set stays FOUR. The four messages ride the event channel the
+capability file itself describes as "the shell-to-webview / webview-to-shell
+event channel"; `set_fullscreen` joins neither that contract nor any new type -
+it is Tauri's own core window command, invoked over IPC exactly like the
+`is_fullscreen` getter `core:default` already grants. So the C4 round-trip row
+("all four messages") is untouched, and design's O11 round amends no enum.
+
+**D-rules and conformance - nothing changes, with reasons.** No new Rust
+dependency (the call is frontend-side through Tauri's own API, so D1's edge
+list gains no entry from this round), the invocation is issued from the bridge,
+which is already the sole legal frontend Tauri importer (D4/D5 cover
+`@tauri-apps/api/window` exactly as they cover today's imports - their rows
+read true unchanged), and no conformance row enumerates capabilities, so no row
+changes. The one implementation touchpoint is `src-tauri/src/main.rs`'s
+config-pin test `capability_is_core_default_only`, which asserts the
+permissions array is exactly `["core:default"]` (read this pass): applying the
+entry is a capability-file change *and* that test's expected set, in one round -
+handoff: design's O11 round amends DS-002's floor first, implementation applies
+both together (a review-visible policy change, like any capability diff, never a
+silent flip). FR-016's own guarantees hold structurally: the mechanism is pure
+window state - no pipeline, no document, no reload (the listener is
+unconditional, so the chord behaves the same in the empty view, per FR-016's
+named-case note), and restoring the pre-fullscreen size and position on exit is
+the platform's own un-fullscreen behavior - not measured in this stage (no
+window was run here); AC-021's oracle observes it on all three OSes, and a
+platform that fails to restore sends the answer back to requirements/design,
+never to silent geometry bookkeeping in the shell.
+
 ## Conformance: how the boundary rules are checked (AC4)
 
 The dependency rules above are worth only what verifies them. Per rule, the
@@ -585,7 +804,7 @@ mechanism — and honestly, which part stays review-enforced:
 | Rule | Mechanism | Where it runs |
 |---|---|---|
 | **D2 — mdcore has no Tauri (or filesystem/dialog) dependency** | **Two halves, two mechanisms.** *Tauri half — Cargo-enforced:* mdcore's `Cargo.toml` declares only pulldown-cmark and std; an undeclared `use tauri…` or dialog API (the `tauri`/`rfd` crate APIs) fails to compile **[known: Rust resolution]**, while a *declared* crate of that class passes compile and is caught by the manifest read. The declared-dependency list itself is small and read during review — a manifest-lint *step* beyond the six commands would be new scope, so the manifest check is review-enforced on purpose. *Filesystem half — review/test-enforced:* `std::fs` needs no manifest entry, so **no command ever fails** on filesystem use in mdcore — that absolute is scoped to std alone; what covers this half is the review source read of mdcore (the boundary the test stages verify against this document), backed by command 4 exercising mdcore purely through `&str` inputs. Dialog APIs are **not** part of that exception: they are `tauri`/`rfd` crate APIs and fold into the Tauri half (declared → manifest review; undeclared → compile failure on commands 3/4). | commands 3 and 4 (Tauri half, dialog APIs included); review + test stages (filesystem half, std only) |
-| **D1 — nothing imports shell; shell is the only Tauri importer (Rust side)** | Cargo-enforced: shell is a binary crate, not importable; Tauri APIs **and the clipboard plugin** (`tauri-plugin-clipboard-manager`, O8's copy decision) appear only in its manifest — same manifest-review as above: a declared entry is read at review, an undeclared `use` (tauri, rfd, or the plugin crate) fails resolution on commands 3/4 **[known: Rust resolution]**. Command 6 separately checks this manifest's supply chain (licenses/bans/sources) as part of the Rust set — see the six-command map and the Licensing section. | commands 3, 4; review (manifest); command 6 (supply chain as a set) |
+| **D1 — nothing imports shell; shell is the only Tauri importer (Rust side)** | Cargo-enforced: shell is a binary crate, not importable; Tauri APIs, **serde_json** (the shell's event-payload listener - D1's declared edge, named here per T-008's review follow-up) **and the clipboard plugin** (`tauri-plugin-clipboard-manager`, O8's copy decision) appear only in its manifest — same manifest-review as above: a declared entry is read at review, an undeclared `use` (tauri, rfd, serde_json, or the plugin crate) fails resolution on commands 3/4 **[known: Rust resolution]**. Command 6 separately checks this manifest's supply chain (licenses/bans/sources) as part of the Rust set — see the six-command map and the Licensing section. | commands 3, 4; review (manifest); command 6 (supply chain as a set) |
 | **D3 — watcher depends on notify-class + std only; no mdcore, no Tauri** | **Split, like D2.** *Tauri half — Cargo-enforced:* an undeclared `use tauri…` in the watcher crate fails to compile **[known: Rust resolution]**. *The rest — no `mdcore` entry, no other crate — review-enforced:* an added manifest entry compiles, so **no command enforces this per-component list** — command 6 could still fail *incidentally* on such an added dep (a git source, a non-allow-listed license or a duplicate version trips cargo-deny's sources/licenses/bans checks), but it never checks "notify + std only"; std needs no entry at all, and the watcher's manifest and source are read at review. | commands 3, 4 (Tauri half); review (manifest/source; command 6 incidental only, never this list) |
 | **D4/D5 — frontend: no Tauri import outside bridge; bridge is sole importer** | **ESLint-enforced:** the flat config carries `no-restricted-imports` rules blocking `@tauri-apps/*` for every path except `bridge/` (and the bridge's own surface rules). This is configuration *of gate command 5*, exactly like the existing declared path scopes — not a seventh command. Unchanged by O8: the clipboard plugin's JS package is never imported anywhere (the plugin is reached Rust-side through the `write-clipboard` message), so the rule still covers every frontend Tauri import. | command 5 |
 | **D6 — ipc-contract depends on serde only; no behavior on either side** | **Review-enforced.** Adding a dependency to the contract crate compiles, so **no command checks the serde-only claim** — command 6 may fail *incidentally* on such an added dep (git source, non-allow-listed license, duplicate version), but it never enforces a per-component crate list; "no business logic" is a design property that no lint in the six commands asserts. The nearest command check is the C4 round-trip below — it fails on *type drift*, not on added behavior. The contract crate's manifest and source are read at review. | review (command 4 covers drift only, not this rule; command 6 incidental only) |
@@ -741,6 +960,13 @@ fallback), not runtime features.
   (`core:default` exactly); cost: the native OS title bar only follows the
   platform preference unless design chooses a webview-drawn chrome (its
   watch item, together with diagram legibility over the dark surface).
+- **AD-008** Fullscreen (FR-016) is one core window command from the bridge -
+  `set_fullscreen`, entered and exited by the same chord - with exactly one
+  capability entry (`core:window:allow-set-fullscreen`, authorized by FR-016
+  itself): no crossing message (the contract stays FOUR), no new component, no
+  new Rust dependency; cost: the capability floor grows by that one entry and
+  the capability config-pin test's expected set grows with it (design +
+  implementation handoff, fullscreen section above).
 
 ## Open questions
 

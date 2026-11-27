@@ -12,7 +12,7 @@ asked for, and the **contributors** who will take the project through the
 subsequent design, implementation and testing steps. Every requirement below
 traces back to a sentence of the owner's rough requirements (quoted verbatim in
 the *Owner's rough requirements* section and cited per requirement as
-"Source: O1…O10"). Anything the owner's text does not support is either absent or
+"Source: O1…O12"). Anything the owner's text does not support is either absent or
 listed under *Open questions* — never smuggled in as a requirement.
 
 This document says **what** the software must do and **why**. How it is built —
@@ -38,6 +38,8 @@ turn the acceptance criteria here into executable tests.
    bright, or system-following appearance. (Source: O8)
 8. A document gets into the open viewer by whichever gesture is at hand —
    dragged onto the view, or picked in a simple file open dialog. (Source: O10)
+9. A reader can give the open document the whole screen and take the windowed
+   view back at will. (Source: O11)
 
 ## Users
 
@@ -71,6 +73,9 @@ The complete input for this specification, quoted exactly:
 - **O10** (owner amendment 4, 2026-11-27) — "requirement: if the markdown is
   open, that one can drag and drop a document into the view or just has a
   simple file open dialog."
+- **O11** (owner amendment 5, 2026-11-27) — "also, feature: full screen"
+- **O12** (owner amendment 6, 2026-11-27) — "one more thing, when you make
+  architecture diagrams, use mermaid for documenttation and C4 notation."
 
 **Scope.** MarkdownViewer is a *viewer*: open a file, render it. It is not an
 editor and not a synchronization/collaboration service — see constraint C-003.
@@ -80,7 +85,10 @@ search reads the displayed document, copy writes only to the system clipboard
 O10's two open routes — the simple file open dialog and drag-and-drop — change
 how a document *gets into* the viewer, never what happens to files on disk: a
 drop reads the dropped file and renders it, nothing more (no write, no move, no
-import — C-003 stands).
+import — C-003 stands). O11's fullscreen changes only the window's *state* —
+what is displayed is unchanged, and no new display mode is introduced
+(FR-016). O12's mermaid+C4 rule governs this repository's *documentation*
+only; it adds no product feature (C-006).
 
 ## User Stories
 
@@ -112,6 +120,9 @@ import — C-003 stands).
   to drag a Markdown document onto the view — or pick one in a simple file open
   dialog — so that opening the next document takes whichever gesture is
   handier. (Source: O10)
+- **US-009:** As a reader who wants the text without the chrome around it, I
+  want to switch the viewer full screen and back while my document stays open,
+  so that the document gets the whole screen on demand. (Source: O11)
 
 ## Functional Requirements
 
@@ -381,11 +392,12 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     more than one item) or cannot be read, THEN FR-006 applies unchanged: a
     visible error message, the application stays open and responsive, and a
     subsequent open — by dialog or by dropping a valid document — recovers.
-    The view state is FR-006's own: the error becomes what is displayed, as
-    it does for a rejected File → Open… pick, because a drop and a dialog pick
-    are one operation and one operation must have one failure rule (a
-    drop-failure that kept the old document while a dialog-failure replaced it
-    would make FR-006's outcome depend on the gesture). What this path must
+    The view state is consistent with FR-006's failure rule: the error becomes
+    what is displayed — as it does for a rejected File → Open… pick, the same
+    open path — because a drop and a dialog pick are one operation and one
+    operation must have one failure rule (a drop-failure that kept the old
+    document while a dialog-failure replaced it would make the failure rule,
+    and the view it leaves behind, depend on the gesture). What this path must
     never do is crash or fail silently: a rejected drop always shows the
     visible error — never a no-op the user has to guess about, and never a
     view that quietly pretends the drop succeeded.
@@ -413,6 +425,69 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     after every drop are identical (open only — nothing written, moved or
     imported).
 
+- **FR-016 (full screen).** WHILE a document is open, WHEN the user invokes
+  the fullscreen trigger — the platform-conventional fullscreen chord, **F11**
+  on Windows and Linux and **Ctrl+Cmd+F** on macOS, the chord browsers and
+  media viewers already use — the MarkdownViewer window SHALL enter fullscreen:
+  the view fills the screen and the document currently displayed stays
+  displayed. WHEN the user invokes the same chord again, the window SHALL
+  return to its previous windowed state (its pre-fullscreen size and position
+  restored).
+
+  The floor, and why it is this one: O11 is four words — "also, feature: full
+  screen" — so this requirement fixes the minimum that makes the feature real
+  and stops there. One conventionally-known chord is that minimum: a feature
+  that cannot be triggered is not a feature, the chord needs no new control to
+  design or lay out (the words ask for the capability, not for new chrome), and
+  the audience already knows it from browsers and media viewers. The same chord
+  is also the exit, which matters because fullscreen covers window chrome: the
+  return path SHALL be reachable with no title bar or window-chrome button
+  visible, so chrome buttons are never the only exit route — they may exist as
+  platform chrome, they are simply never required to leave fullscreen.
+
+  - **The condition is the named case, not a restriction.** O11 names no
+    precondition at all; "while a document is open" is the case that must work
+    and the case the oracle exercises. Fullscreen is a window state, so the
+    same trigger behaves the same in the empty view — no separate requirement
+    is invented either way.
+  - **Window state only.** The same window, the same document, shown
+    edge-to-edge. Not required and deliberately absent: presentation or
+    theater modes, kiosk or exit-lock behavior (an exit that is disabled or
+    hidden — the chord above always exits), auto-fullscreen at launch, and any
+    change to *what* is displayed.
+  - **The document stays rendered.** Toggling SHALL NOT reload the file,
+    re-open it, or replace the rendered document: the same rendered document
+    is shown at the new size. FR-014 already states this stability rule for a
+    surface change ("the current document stays displayed — no reload and no
+    file re-open") and its oracle exercises it across a skin switch (AC-019);
+    the same rule binds here, and FR-016's own oracle re-checks it on the
+    toggle.
+  - **Skins — FR-014 untouched.** The selected skin applies in fullscreen and
+    a skin switch works there exactly as in the windowed view; the
+    session-only rule is unchanged — neither the skin choice nor the window
+    state is remembered across launches (SW-007's no-persisted-state rule
+    stands), so a fresh launch starts windowed.
+  - **Search — FR-012 unaffected.** The find bar works the same in fullscreen;
+    the toggle changes no document text, so search results are unaffected.
+  - **No new numbers.** Fullscreen introduces no new time or size budget: it
+    happens in an already-running window (NFR-PERF-003 does not bind — nothing
+    launches), a toggle opens and refreshes no document (NFR-PERF-001 and
+    NFR-PERF-002's triggers are not re-armed), and with the feature present
+    the stated envelopes SHALL still hold as stated.
+  - Source: O11 — "also, feature: full screen".
+  - Oracle: with a document displayed in the windowed viewer, invoke the
+    chord — the view fills the screen with that document still displayed (no
+    reload, no re-open) and the skin selected beforehand still applied;
+    while fullscreen, select a different skin — the surface switches as
+    AC-019 requires — and open the find bar and locate a planted term —
+    search works as in the windowed view (FR-012 unchanged); invoke the chord
+    again — the previous windowed size and position are restored with the
+    document still displayed; repeat the enter→exit cycle at least twice, the
+    document staying displayed throughout, and perform the exit with the
+    chord alone (no title-bar or window-chrome button used or needed).
+    NFR-PERF-001 and NFR-PERF-002 run unchanged with the feature present (no
+    new numbers introduced).
+
 ## Non-Functional Requirements
 
 Only the qualities the owner named matter here: speed (dominant), cross-platform
@@ -427,7 +502,12 @@ already-running window (so NFR-PERF-003 does not bind it — nothing launches),
 and with the feature present NFR-PERF-001, NFR-PERF-002 (the shared
 open/refresh pipeline's envelope — drop-to-render warmth rides that same
 pipeline and gets no separate budget of its own) and NFR-MEM-001 (a document
-opened by dropping it is a document opened) SHALL all still hold as stated. Thresholds marked
+opened by dropping it is a document opened) SHALL all still hold as stated.
+Fullscreen (FR-016) is in that position once more: it introduces no new
+numbers, it happens in an already-running window (NFR-PERF-003 does not bind —
+nothing launches), a toggle opens and refreshes no document (NFR-PERF-001 and
+NFR-PERF-002's triggers are not re-armed), and with the feature present the
+stated envelopes SHALL still hold as stated. Thresholds marked
 *to be confirmed at system stage* depend on the technology stack, which is
 deliberately not chosen yet (C-002); the numbers below are the requirements-stage
 proposals, each defensible from the constraints stated alongside it.
@@ -582,6 +662,53 @@ proposals, each defensible from the constraints stated alongside it.
     deliverables still build exactly as written, now with the added
     requirement that everything they depend on, bundle or ship be free and
     open source.
+- **C-006 (architecture diagrams: mermaid source, C4 notation).** Every
+  diagram in this project's architecture documentation SHALL be **Mermaid
+  source** written in **C4 notation** — the C4 levels (Context, Container,
+  Component, Deployment) expressed through mermaid's own C4 dialect. Two
+  things are fixed here, both from O12's one sentence: a **deliverable** —
+  the architecture documentation SHALL carry diagrams, and
+  docs/architecture.md is prose and tables only today, so the architecture
+  stage adds them — and a **convention** — every
+  architecture diagram produced for this project from now on follows the same
+  mermaid+C4 rule.
+
+  Read as a constraint, not a functional requirement: that is this document's
+  stated reading, and it follows from the sentence itself — O12 governs how
+  this project's *documentation* is written, not what the software does at
+  runtime, so it is the same class of rule as C-001 (where documentation
+  lives), and its deliverable clause is carried by the Oracle below, which the
+  verification stage executes (per the Acceptance Criteria preamble:
+  constraints are checked via their Oracles). Nothing about the shipped
+  product changes: the diagrams' source is plain Markdown text in this
+  repository — not a shipped component, so C-005 is untouched — and the
+  product's own mermaid rendering (FR-003) is unrelated to how we draw our
+  docs. What is fixed here is WHAT; the drawing belongs to the architecture
+  stage — the subject scope is only what docs/architecture.md already
+  describes (the system and its parts, and how they interact), while which
+  diagrams to draw, how many, and which C4 levels fit that subject are
+  decided there.
+  - Source: O12 — "when you make architecture diagrams, use mermaid for
+    documenttation and C4 notation."
+  - Oracle: inspect docs/architecture.md — it contains mermaid diagram blocks
+    in C4 notation, each parses as valid mermaid and renders as a diagram
+    (checked by any mermaid/C4 parse check and, since this product renders
+    mermaid, by opening docs/architecture.md in MarkdownViewer itself — a
+    dogfood check available for free, not a new product feature), and the
+    levels used fit the subject the document describes; later architecture
+    diagrams added anywhere in this repository's docs follow the same
+    convention (inspection). Honest limit on enforcement: the verification
+    gate as defined today — NFR-QA-001's six commands — lints no markdown and
+    syntax-checks no diagram, so whether a doc-mermaid check joins the gate is
+    a gate-definition decision for the system/architecture stage, like the
+    rest of NFR-QA-001's tool set; requirements defines no gate commands, and
+    this Oracle is an inspection check unless that stage wires it in.
+  - Interactions checked: C-001 (the docs live in this repository — the
+    diagrams are files there); C-005 (no new component — mermaid source is
+    text we write, nothing added to what we depend on, bundle or ship);
+    FR-003 (the dogfood check rides the product's existing mermaid rendering —
+    no runtime feature added); NFR-QA-001 (gate deferral as stated in the
+    Oracle).
 
 Assumptions (reasonable defaults taken from the owner's text; challenged in
 *Open questions* where they matter):
@@ -595,7 +722,7 @@ Assumptions (reasonable defaults taken from the owner's text; challenged in
 ## Acceptance Criteria
 
 Given/When/Then scenarios, one per functional and non-functional requirement
-(AC-001…AC-020 below, mapping 1:1 onto FR-001…FR-015 and the five NFRs).
+(AC-001…AC-021 below, mapping 1:1 onto FR-001…FR-016 and the five NFRs).
 Constraints and assumptions are checked via the Oracles stated alongside
 them rather than by separate scenarios; together, those scenarios and
 Oracles are what the verification stage at the end of the pipeline
@@ -690,6 +817,16 @@ executes.
   a valid document afterwards opens it; And checksums of all involved files are
   unchanged before and after every drop — a drop opens, it never writes, moves
   or imports.
+- **AC-021 (FR-016):** Given a document displayed in the windowed viewer, When
+  the user presses F11 (Windows/Linux; Ctrl+Cmd+F on macOS), Then the view
+  fills the screen with that document still displayed — no reload, no re-open,
+  the previously selected skin still applied — and When the user presses the
+  same chord again, Then the previous windowed size and position are restored
+  with the document still displayed; And repeating the enter→exit cycle at
+  least twice keeps the document displayed throughout, the exit is performed
+  with the chord alone (no title-bar or window-chrome button used or needed),
+  and relaunching starts windowed (fullscreen is not remembered — FR-014's
+  session rule and SW-007 unchanged).
 
 ## Open Questions
 

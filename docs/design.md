@@ -13,7 +13,11 @@ file's Wave-B pass) adds: the contract's **fourth** crossing message
 (`WriteClipboard`), three workflows (W7 search, W8 copy, W9 theme) with the
 copy-control placement this stage owns, the two watch items architecture
 routed down (diagram legibility over the dark surface, the native title
-bar), and an honest status pass over this file's own file markers.
+bar), and an honest status pass over this file's own file markers. The
+**O11 post-verdict round** (this file's fullscreen pass) adds no decision id:
+it amends **DS-002**'s capability floor by the one entry FR-016 itself
+authorizes and adds **W10**, the fullscreen toggle workflow, plus its test
+homes and oracle.
 
 - **Kind:** design definition (V-pipeline stage 4), artifact for
   **T-004** (basis: T-003, architecture DONE).
@@ -28,15 +32,15 @@ bar), and an honest status pass over this file's own file markers.
   two watch items are called).
 - **Input:** `docs/architecture.md` — the boundaries this document must
   **satisfy and never redraw** (components C1–C8, dependency rules D1–D7 with
-  their default-deny direction, the conformance table, AD-001…AD-007);
+  their default-deny direction, the conformance table, AD-001…AD-008);
   `docs/system.md` (stack verdict SW-001…SW-012, the confirmed envelope, the
   six-command gate, the external-interface table); `docs/requirements.md`
-  (19 ACs / 14 FRs in its post-amendment state, including FR-010 association,
-  FR-011 path-launch, O8's FR-012 search / FR-013 copy / FR-014 skins and
-  O9's C-005). Requirement ids (`FR-…`, `NFR-…`, `AC-…`), system
-  ids (`SW-…`, `P…`, `Q-…`) and architecture ids (`C…`, `D…`, `AD-…`) are
-  citations back to those files, which remain authoritative for *what* and
-  *why*.
+  (21 ACs / 16 FRs in its post-amendment state, including FR-010 association,
+  FR-011 path-launch, O8's FR-012 search / FR-013 copy / FR-014 skins, O9's
+  C-005 and O11's FR-016 fullscreen). Requirement ids (`FR-…`, `NFR-…`,
+  `AC-…`), system ids (`SW-…`, `P…`, `Q-…`) and architecture ids (`C…`,
+  `D…`, `AD-…`) are citations back to those files, which remain
+  authoritative for *what* and *why*.
 - **Related:** `docs/architecture.md` (upstream), software-implementation
   stage (downstream), `test-software-design` (verification of these
   component contracts).
@@ -58,8 +62,12 @@ adds none — find, skins and canvas rasterization are engine built-ins
 [known: HTML canvas, CSS custom properties, DOM]; the one new component
 anywhere is the clipboard plugin, which is architecture's own D1 + command-6
 row), **six commands stay six**, storage stays none-persist and the network
-stays none. File markers in this document read: **exists** = landed in the
-tree (checked on disk this round), **PENDING** = genuinely not created yet.
+stays none. The O11 round adds none either: W10's toggle is one
+already-granted getter plus one capability-gated core command — no new
+dependency in either tree, no contract type, no fifth message, storage and
+network unchanged, **six commands stay six**. File markers in this document
+read: **exists** = landed in the tree (checked on disk this round),
+**PENDING** = genuinely not created yet.
 
 ## Overview — inherited boundaries, chosen internals
 
@@ -72,8 +80,12 @@ writes nothing (SW-007). The two tensions are resolved as **DS-001**
 state the D-rules they respect. The O8/O9 round adds five more decisions in
 the same form — **DS-009…DS-013** (the fourth crossing message, the copy
 controls, search, skins plus watch item (a), and watch item (b)) — and none
-of them moves a line either: same D-rules, same capability floor, same six
-commands, same no-persistence and no-network scope.
+of them moves a line either: same D-rules, same six commands, same
+no-persistence and no-network scope. The **O11 round** likewise adds no
+decision id: it amends **DS-002**'s capability floor by exactly the one entry
+FR-016 authorizes (`core:window:allow-set-fullscreen`, architecture's
+Sec-Fullscreen) and adds **W10** below — no message, no dependency, the
+crossing set still four, same six commands.
 
 Physical layout — organization only; components are responsibilities, and
 architecture delegates package layout to this stage:
@@ -494,12 +506,14 @@ signals back.
 
 ```text
 imports:  @tauri-apps/api/event  (listen, emit)        // Tauri frontend API  — D5
+          @tauri-apps/api/window (isFullscreen, setFullscreen)  // O11 fullscreen chord — D5
           frontend/contract/*    (the TS mirror)        // C4 mirror           — D5
           render-surface         (only `present`)       // D5, literally one entry
 
 exports:  start(): void        // called once by the page's entry script; nothing else imports bridge
 
 DOM:      window keydown → F5 (explicit refresh)        // SW-004 / Q-002
+          window keydown → F11 / Ctrl+Cmd+F (fullscreen chord, since O11)  // FR-016 → W10
           document listener for "mv:block-error"        // C5's CustomEvent — not a module edge
           document listener for "mv:write-clipboard"    // C5's copy CustomEvent — not a module edge
 ```
@@ -518,11 +532,19 @@ DOM:      window keydown → F5 (explicit refresh)        // SW-004 / Q-002
   answer to; the third is fire-and-forget with the shell's clipboard write
   as its answer. The explicit re-open via File→Open remains available
   as well (SW-004 keeps it).
+- The fullscreen chord (O11, traced in W10) reads `isFullscreen()` and calls
+  `setFullscreen(!current)` — Tauri **core window commands** over IPC, gated
+  by DS-002's capability entry, deliberately *not* crossing messages: the
+  contract gains no type, and architecture measured the four-message set
+  unchanged (no fullscreen type anywhere in the contract or its mirror).
 - It may not: be imported by render-surface (D4's direction), export
   anything to it, contain parse or presentation logic, or open dialogs — the
   window holds no dialog permission at all (DS-002's capability), so the
-  crossing inventory cannot grow sideways. Its imports are unchanged this
-  round: the same three entries above, no fourth.
+  crossing inventory cannot grow sideways. Its imports grew by exactly one
+  line in O11 — `@tauri-apps/api/window`, which D4/D5 cover exactly as they
+  cover today's imports (architecture's Sec-Fullscreen: their rows read true
+  unchanged); three entries stood through O8, four stand now, and the
+  plugin's JS package stays out.
 
 ### C7 — bundle-config (build plane)
 
@@ -747,12 +769,47 @@ to review-only on that path.
   [known: Tauri configuration key] — set as an explicit `false` rather than
   left to whatever the default is, so the pin is a visible line in review
   and a flip is a visible diff. The capability file sits beside it
-  (`src-tauri/capabilities/default.json`): the window gets `core:default` —
-  the event surface the four messages use (since O8: `core:event:default`
-  carries both channels, the plugin is called Rust-side and needs no
-  frontend permission) — and **nothing else**: no
+  (`src-tauri/capabilities/default.json`): since O11 the window's
+  `permissions` array is
+  **`["core:default", "core:window:allow-set-fullscreen"]`** —
+  `core:default` stays the app capability (the event surface the four
+  messages use: since O8, `core:event:default` carries both channels, the
+  plugin is called Rust-side and needs no frontend permission) and the
+  fullscreen permission joins it per architecture's Sec-Fullscreen
+  authorization (FR-016 demands the window-state change itself; measured
+  there: `allow-set-fullscreen` exists in the manifest but is absent from
+  `core:window:default`). Everything else stays denied: no
   `dialog:*` (the dialog is Rust-side, C3), no `http:*` (Q-003: no network
-  capability), no frontend `fs:*` (file access is shell-owned, C3/D1).
+  capability), no frontend `fs:*` (file access is shell-owned, C3/D1) — and
+  the manifest's `allow-set-fullscreen-on-monitor` /
+  `allow-set-simple-fullscreen` deliberately stay out (one window, one
+  chord — architecture's no-invented-scope note).
+- **The O11 floor growth — config and expected set move in ONE round.**
+  Architecture's handoff is explicit: this design amends DS-002's floor
+  first, and implementation applies the config **and** the pin test together
+  (a review-visible policy change, like any capability diff, never a silent
+  flip). The pair, written out so neither side can be applied alone:
+  1. `src-tauri/capabilities/default.json` — `permissions` reads exactly
+     **`["core:default", "core:window:allow-set-fullscreen"]`** (the new
+     entry second; the file's own `description` line names the floor, so it
+     is rewritten with the array).
+  2. the command-4 config-pin test `capability_is_core_default_only` — its
+     EXPECTED SET grows from `["core:default"]` to exactly
+     **`["core:default", "core:window:allow-set-fullscreen"]`**, and its
+     assertion message ("must be exactly `core:default`") is reworded to
+     the new set.
+  Applied together they pass; applied apart — either direction — gate
+  command 4 fails, which is the pairing working. The deny-list meaning of
+  the pin is otherwise unchanged: *nothing but these two entries*.
+- **The contrast, stated once (architecture's reviewed text):** this entry
+  is no precedent for the still-declined `core:window:allow-set-theme`
+  (DS-013). Architecture's wording is the rule: "FR-014 asked for the
+  document-surface skin, which CSS delivers with no capability, while FR-016
+  asks for the *window state change itself*". The asymmetry is
+  requirement-demand: FR-016 demands the mechanism, so the minimal surface
+  that carries it sits inside the requirement's authorization (the same
+  argument that authorized FR-013's clipboard plugin) — while FR-014 never
+  demanded a capability, so `allow-set-theme` stays declined.
 - **Why the import denial stays enforceable:** with no global API,
   *importing the package is the only way for webview code to reach Tauri* —
   so the set of code that can touch Tauri is exactly the set ESLint can see,
@@ -775,17 +832,22 @@ to review-only on that path.
      seventh gate command exists to make it so (the six are system.md's).
 
 DS-002 also fixes the frontend's shape: with no dialog permission in the
-window and no global API, the webview's entire ability to affect the shell
-is the four contract messages — which is what keeps that set closed at
-architecture's four (O8's `WriteClipboard` rides the same event surface with
-`core:default` unchanged — architecture's capability statement, honored).
+window and no global API, everything the webview can do reaches the shell
+either as one of the four contract messages or — since O11 — as the single
+capability-gated core command `set_fullscreen` (W10), which adds no contract
+type at all. The message set therefore stays closed at architecture's four:
+O8's `WriteClipboard` rides the same event surface (`core:default` unchanged
+by that round), and O11's fullscreen rides Tauri's own IPC — not a fifth
+event (architecture measured the contract and its mirror free of any
+fullscreen type).
 
 ## DS-009 — the fourth crossing message: `WriteClipboard` (O8 copy, decided)
 
 **The tension.** Copy involves the shell (architecture AD-006: the plugin is
 called Rust-side only), so two of FR-013's three payloads must cross the
-boundary — while the set was closed at three, the capability sits at
-`core:default`, and D4/D5 deny the frontend every Tauri access outside the
+boundary — while the set was closed at three, the capability sat at
+`core:default` (O8's floor; the array's only later growth is DS-002's O11
+fullscreen entry), and D4/D5 deny the frontend every Tauri access outside the
 bridge.
 
 **Decision: one new variant, nothing else grows.** `WebviewToShell` gains
@@ -799,12 +861,14 @@ where it was:
 - **D4/D5:** no frontend module imports the plugin's JS package — the
   message *is* the only path to the clipboard, so the ESLint import denial
   still covers every frontend Tauri import, and bridge's import list does
-  not change (three entries, C6).
-- **Capability:** `core:default` unchanged — both channels ride
-  `core:event:default` (`allow-listen` / `allow-emit`, read this pass from
-  the scaffold's ACL manifest) and the plugin is invoked Rust-side, so its
-  `clipboard-manager:*` entries stay absent (architecture's capability
-  statement honored literally).
+  not change for this decision (three entries at O8; O11's
+  `@tauri-apps/api/window` is C6's, not copy's).
+- **Capability:** no entry added for copy — `core:default` carries both
+  channels (`core:event:default`: `allow-listen` / `allow-emit`, read this
+  pass from the scaffold's ACL manifest) and the plugin is invoked
+  Rust-side, so its `clipboard-manager:*` entries stay absent
+  (architecture's capability statement honored literally; the O11 growth in
+  DS-002 is not copy's).
 - **D1 / D2 / D6:** the contract only gains a serde enum (D6); mdcore never
   learns of it (D2); the plugin crate and tauri's `image-png` feature stay
   on shell's side of the edge (D1).
@@ -929,8 +993,9 @@ named.** In the order it resolves:
    shell cannot learn the *session* skin without a signal — the OS
    preference alone cannot distinguish "the user chose bright while the OS
    says dark". That signal would be a fifth crossing message (architecture's
-   four-count forbids exactly that), and capability growth is what
-   architecture declined to authorize.
+   four-count forbids exactly that), and capability growth *for the skin*
+   is what architecture declined to authorize (FR-014's boundary — the
+   asymmetry is stated once, in DS-002).
 3. **Route 2 — a webview-drawn title bar (`decorations: false`) — carries a
    measured cost the sketch did not.** Pure decoration is capability-free,
    but a *usable* borderless window needs the drag region
@@ -958,7 +1023,7 @@ file does, and the genuinely uncreated entries say so.
 | File | Component | Content shape (what it does) |
 |---|---|---|
 | `src-tauri/tauri.conf.json` | C7 | **exists** (T-005; read this pass): app identity (`productName` MarkdownViewer — the FR-009 name), window, `app.withGlobalTauri: false` (DS-002), `bundle.fileAssociations` — the **single** `.md` association declaration (ext, name, description, mimeType, role) feeding all three OS emitters (SW-006) — Windows `bundle.targets: ["nsis"]` (AD-002), `frontendDist: ../frontend`, `bundle.windows.nsis.installMode: currentUser`. **Still PENDING (part 2):** the `beforeBuildCommand` + built-static-tree `frontendDist` wiring (no bundler config exists yet — the row below), and architecture's O9 compliance pin `bundle.windows.nsis.compression: "zlib"` — **read this pass: the key is absent**, so the shipped compressor is still the LZMA default; applying the pin is this file's own part-2 change per architecture's handoff. |
-| `src-tauri/capabilities/default.json` | C3/C7 | **exists** (T-005; read this pass): `core:default` only — the event channel both directions use; explicitly no dialog, no HTTP, no frontend filesystem permission (DS-002, Q-003, D4). Unchanged by O8: the fourth message rides the same channel (DS-009). |
+| `src-tauri/capabilities/default.json` | C3/C7 | **exists** (T-005; read this pass): `core:default` only — the event channel both directions use; explicitly no dialog, no HTTP, no frontend filesystem permission (DS-002, Q-003, D4). Unchanged by O8: the fourth message rides the same channel (DS-009). **O11 decision, not yet applied:** `permissions` grows to `["core:default", "core:window:allow-set-fullscreen"]` and the file's floor-describing `description` line is rewritten with it — applied together with the pin test's expected set (DS-002's pair, architecture's handoff). |
 | `registration/register.ps1` | C7 | **exists** (T-005; read this pass): the bare-executable HKCU fallback, user-run, no admin rights [known: HKCU]: writes the `.md` extension key and its `OpenWithProgids` entry under `HKCU\Software\Classes`, the ProgId key (friendly name, icon) and `shell\open\command` = `"<path>\MarkdownViewer.exe" "%1"` — the same command line the installer's verb emits. Build-plane tooling; the runtime app never writes the registry (architecture's runtime boundary). |
 | `registration/unregister.ps1` | C7 | **exists** (T-005): the mirror — deletes exactly the keys `register.ps1` created and nothing else — the bare path's uninstall-cleanup counterpart (architecture's association table). |
 | frontend build config (bundler config) | C8/build | **PENDING — part 2** (no bundler config in the tree; `package.json` states the runtime JS dependencies — mermaid, katex, the bundler — arrive pinned with implementation part 2; read this pass). When created: transpiles the TypeScript tree (mirror, render-surface, bridge) into the static directory `tauri.conf.json` names, and copies the pinned `mermaid`/`katex` npm dist into the bundle (SW-003/Q-003: offline assets, pinned once in `package-lock.json`). No network imports; runs via `beforeBuildCommand`, i.e. under `tauri build`/`tauri dev` — not as a seventh gate command. |
@@ -970,7 +1035,8 @@ file does, and the genuinely uncreated entries say so.
 Ordered steps, each naming the types it touches. Every workflow's oracle is
 listed under *Verifiability* (W1 → AC-012, W2 → AC-016, W3 → AC-001/AC-002,
 W4 → AC-011, W5 → AC-016, W6 → AC-006 and AC-007) — and since the O8 round,
-W7 → AC-017, W8 → AC-018, W9 → AC-019 (the three new workflows below).
+W7 → AC-017, W8 → AC-018, W9 → AC-019 (the three new workflows below), and
+since O11, W10 → AC-021.
 
 ### W1 — cold start, no argument
 
@@ -982,8 +1048,9 @@ W7 → AC-017, W8 → AC-018, W9 → AC-019 (the three new workflows below).
    plugin registered; `webview-to-shell` listener attached; state =
    `ViewerState::Empty`.
 4. webview: loads the bundled static tree (offline, SW-003);
-   `bridge.start()` subscribes `shell-to-webview` and wires F5 plus the
-   `mv:block-error` and `mv:write-clipboard` listeners (C6). render-surface's
+   `bridge.start()` subscribes `shell-to-webview` and wires F5, the
+   fullscreen chord (W10), and the `mv:block-error` and `mv:write-clipboard`
+   listeners (C6). render-surface's
    chrome — find shortcut, skin control, launch-default `SkinState = System`
    — mounted when its module loaded (C5's mounting rule; W9 step 1).
 5. render-surface: the initial DOM is the empty state — `present` has not
@@ -1135,7 +1202,9 @@ containment rule:
 
 ### W7 — in-document search (FR-012, O8)
 
-1. The user presses Ctrl+F (Cmd+F on macOS). render-surface's document
+1. The user presses Ctrl+F (Cmd+F on macOS) — exactly one modifier held, so
+   the fullscreen chord's Ctrl+Cmd+F (W10) never opens the bar. render-surface's
+   document
    keydown handler — registered at module load (C5) — opens the find bar and
    focuses the query input. The handler consumes **only** this chord: native
    selection copy (Ctrl/Cmd+C) and the context-menu Copy stay untouched
@@ -1261,6 +1330,82 @@ switches ⇒ step 3; the live OS flip ⇒ step 2; relaunch-in-system ⇒ step 5 
 each observable as the document surface's computed background/text colors,
 which the skin set owns.
 
+### W10 — fullscreen toggle (FR-016, O11)
+
+The chord handling lives where architecture put it — the bridge (C6 owns the
+chord and its `set_fullscreen` call) — and the path crosses no contract type
+at any step. Ordered steps with the types they touch:
+
+1. **The chord.** The user presses the platform chord: **F11** on Windows
+   and Linux, **Ctrl+Cmd+F** on macOS (FR-016's exact bindings). A `keydown`
+   listener wired by `bridge.start()` (C6; W1 step 4) matches it —
+   `key === "F11"`, or `Ctrl && Cmd && key === "f"` on macOS — and
+   `preventDefault()`s it. The match is exact on modifiers: F11 involves
+   none, and the macOS chord requires *both* modifiers, while W7's find
+   binds exactly one (W7 step 1), so no keydown event matches both
+   handlers. The listener is **unconditional** — no `ViewerState` and no
+   document condition — so the chord behaves the same in the empty view
+   (FR-016's named-case note; architecture: "the listener is
+   unconditional").
+2. **Read, then toggle — one command both ways.** The bridge reads
+   `isFullscreen()` — already granted by `core:default` (measured in
+   architecture's ACL read: the default set carries
+   `allow-is-fullscreen`) — then invokes the core window command
+   `setFullscreen(!current)`: `true` enters, `false` exits, the *same*
+   command with a bool in both directions (architecture's Sec-Fullscreen).
+   The getter is authoritative state, so nothing can desync from an
+   OS-side state change; a local mirrored boolean was rejected for exactly
+   that reason — it can only drift, and the cycle-twice oracle would then
+   see a wrong second toggle.
+3. **The crossing — a capability-gated core command, not a message.** Both
+   calls run over Tauri's own IPC from the bridge, the one frontend module
+   D4/D5 allow to reach Tauri (`@tauri-apps/api/window`, C6's fourth import
+   entry), and the write is gated by `core:window:allow-set-fullscreen`
+   (DS-002's amended floor; measured: absent from `core:window:default`,
+   present in the manifest — architecture's Sec-Fullscreen). The shell runs
+   no listener on this path and the contract gains no type: architecture
+   measured the contract and its mirror free of any fullscreen type — **the
+   crossing set stays FOUR**, and the C4 round-trip row ("all four
+   messages") is untouched.
+4. **Window state only; geometry on exit is the platform's.** The window
+   enters or leaves fullscreen; on exit the platform's own un-fullscreen
+   behavior restores the pre-fullscreen size and position (architecture:
+   not measured in its stage — AC-021's three-OS oracle observes it, and a
+   platform that fails to restore sends the answer up, never silent geometry
+   bookkeeping in the shell).
+5. **The document stays displayed.** This path touches neither
+   `ViewerState`, nor the read / parse / `to_payload` pipeline, nor
+   `present`: no reload, no re-open, no re-render. FR-016's stability
+   clause carries FR-014's existing rule ("the current document stays
+   displayed - no reload and no file re-open"), whose oracle across a
+   surface switch is AC-019 — AC-021 re-checks the same rule on the
+   toggle, twice over.
+6. **Skins and search are untouched across the toggle.** Nothing in steps
+   1–4 writes `SkinState`, `data-skin`, `FindState` or `FindIndex` — W9's
+   skin switch works in fullscreen exactly as in the windowed view, and
+   W7's find runs unchanged (FR-016's skins/search clauses): the toggle
+   changes no document text and no skin variable.
+7. **Nothing else grows.** No new message, no new type, no capability
+   beyond DS-002's one entry, no dependency, no menu entry, no new number
+   (FR-016: no new time or size budget — NFR-PERF-001/-002's triggers are
+   not re-armed and nothing launches), and fullscreen is never remembered —
+   there is nothing to persist (SW-007), so a relaunch starts windowed
+   (AC-021's last leg).
+
+**Discoverability is not designed here, on purpose.** FR-016 as written
+requires only the chord — requirements leaves how a reader *finds* the
+feature *unguaranteed* (a View/menu entry is not required by FR-016 as
+written) — so this design invents none; the deferred note lives under
+*Open questions*.
+
+Traces: chord entry and exit ⇒ steps 1–2; the exit carried by the chord
+alone, with no title-bar or window-chrome button involved ⇒ steps 1–2
+(the chord path consults no chrome — DS-013's deferred native title bar
+does not participate); document still displayed ⇒ step 5; skin and search
+unchanged across the toggle ⇒ step 6; no new numbers, relaunch windowed ⇒
+step 7 — all under **AC-021**, whose legs (enter, restore, cycle twice,
+chord-alone exit, relaunch windowed) are the oracle.
+
 ## Error handling (condition → expected behaviour)
 
 | Condition | Expected behaviour | Trace |
@@ -1280,6 +1425,7 @@ which the skin set owns.
 | Diagram rasterization fails (`toBlob` yields null / the SVG will not decode) | no `mv:write-clipboard` event, no message, no crash; the control no-ops and no error UI is invented | FR-013 has no failure oracle; Q-006 discipline; W8's containment note |
 | Clipboard write fails in the shell (plugin `Err`, decode failure) | `ClipboardError` logged, workflow ends; document and files untouched | FR-013 (write-only, AD-006); Q-006 discipline |
 | Skin selected, then the OS preference flips (or the reverse) | the explicit `dark`/`bright` choice wins; `system` alone follows the OS — one computed skin at a time | FR-014, AC-019 |
+| `setFullscreen` rejects (capability absent, platform refuses) | the bridge logs it and the workflow ends; no message, no crash, no invented error UI; window state unchanged — a platform that fails the toggle or the geometry restore is a finding that carries up, never shell bookkeeping | FR-016 has no failure oracle; Q-006 discipline; architecture's fullscreen section |
 
 ## Verifiability — the component-test split this design implies
 
@@ -1301,6 +1447,7 @@ into cases; nothing below is written now.
 | `ViewerState` transitions | shell units | watcher armed only in `Document`; disarm on every exit from `Document`; `block_errors` reset per presentation | 4 |
 | contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror; drift fails — the sample set is **all four messages**, `write_clipboard` with both `text` and `image_png` included | 4 |
 | **`withGlobalTauri` pin (DS-002)** | shell unit reading `tauri.conf.json` | `app.withGlobalTauri == false` | 4 |
+| **capability-floor pin, expected set (DS-002, since O11)** | shell unit reading `capabilities/default.json` | the permissions array is exactly `["core:default", "core:window:allow-set-fullscreen"]` — no `dialog:*` / `http:*` / `fs:*` creeps in; the set change and the config land in one round, so this unit is what fails if either half moves alone | 4 |
 | **`ClipboardPort` write mapping (DS-009/DS-010)** | shell units with a recording fake port | `Text` ⇒ exactly one `write_text`; `ImagePng` ⇒ exactly one `write_image`; **no read call ever**; a tiny fixture PNG decodes through `Image::from_bytes` to its pinned width × height | 4 |
 | **`WriteClipboard` listener dispatch (C3)** | shell units over the deserialized message | a `{"write_clipboard": …}` payload reaches the port byte- and string-identical; unknown/garbled payloads never reach it (the enum is closed) | 4 |
 
@@ -1308,13 +1455,16 @@ into cases; nothing below is written now.
 global-API ban, as configuration of `eslint.config.js`, exactly where
 architecture's conformance table places them — and, since the gate-gap round
 landed the TypeScript parser, the same config lints the O8 code (W7's find,
-W9's skins, W8's controls and rasterizer) with **no seventh command**.
+W9's skins, W8's controls and rasterizer) and O11's chord handler (W10,
+incl. its `@tauri-apps/api/window` import inside `bridge/`) with **no
+seventh command**.
 
 **Honest limit (architecture's, restated so this design does not pretend
 otherwise):** the six-command gate has no JavaScript unit runner. The
 webview's own behaviour — badges, replacement, paint-first ordering, and
 since O8 the find walk (W7), the skin switch (W9) and the copy controls with
-their rasterization (W8) — is covered by that lint, by the fixture-driven
+their rasterization (W8), and since O11 the fullscreen chord handler (W10) —
+is covered by that lint, by the fixture-driven
 packaging and performance gates and by the test stages; keeping decision
 logic in Rust (QA-003, AD-004) is what keeps that gap small — `ClipboardPort`
 (DS-010) exists precisely so the clipboard edge does not sit in the gap.
@@ -1322,14 +1472,15 @@ End-to-end wiring (the right event names, the right payload shape —
 `write_clipboard` among them — in the real app) is exercised by those same
 fixture runs.
 
-**Webview-side homes — where W7/W8/W9 get checked, stated as homes (the
-no-JS-unit-runner limit stands):**
+**Webview-side homes — where W7/W8/W9 and W10 get checked, stated as homes
+(the no-JS-unit-runner limit stands):**
 
 | Behaviour | Test home (honest) | Gate lane |
 |---|---|---|
 | W7 find — indication, count N, document-order walk with wrap, zero-match | AC-017's fixture-driven run (planted term, known N); its non-regression clause = AC-010/AC-011 re-run with search present | 5 (lint of the TS), packaging/performance runs, test stages |
 | W8 copy — three payloads reaching the clipboard | AC-018's real-app run (selection text / diagram PNG / exact markup / checksum); the Rust seam (port mapping, listener dispatch) is command 4 above | 4 (Rust seam), 5 (lint), test stages |
 | W9 skins — launch = system, runtime switches, live OS flip, not-remembered | AC-019's run over the document surface's computed colors | 5 (lint), test stages |
+| W10 fullscreen — chord enters and exits (F11 / Ctrl+Cmd+F), chord-alone exit, document stays displayed, skin/search untouched | AC-021's real-app run on all three OSes (enter, restore geometry, cycle twice, relaunch windowed); the chord *handler* itself has no JS unit home — lint only | 5 (lint of the TS), test stages |
 | Find/skin/copy *control* code obeying D4/D5 + DS-002 | command 5's configuration (import denial, global-API ban) over the `.ts` tree — same rules, new files | 5 |
 | The figure-canvas rule (DS-012) holding across skins | visual/fixture review of the rendered diagram in each skin (contrast is the observable; no new number) | test stages |
 
@@ -1347,6 +1498,7 @@ no-JS-unit-runner limit stands):**
 | W7 in-document search | **AC-017** (FR-012: indication + count N, document-order walk with wrap, zero with a no-match indication) — and its non-regression clause is **AC-010 / AC-011** running unchanged with search present |
 | W8 copy, three payloads | **AC-018** (FR-013: selection text as plain text, diagram as image data with no mermaid source, exact `$$\int_0^1 x\,dx$$` markup; file checksum unchanged ⇒ C-003) |
 | W9 skins | **AC-019** (FR-014: OS-dark launch surface, runtime bright/dark/system switches with the document displayed, live OS flip, relaunch in system — not remembered) |
+| W10 fullscreen toggle | **AC-021** (FR-016: chord enters, the same chord alone exits with no title-bar/chrome button, document stays displayed with no reload, skin and search unaffected, geometry restored, cycle twice, relaunch windowed — no new numbers) |
 
 The gate's own zero/zero outcome remains **AC-014**'s and is not re-tested
 here.
@@ -1361,12 +1513,19 @@ longer among them: it is in scope as FR-014 and designed in W9/DS-012).
 Two micro-decisions are explicitly *implementation's* within these contracts
 rather than open questions: the badge and error strings (owned by
 render-surface, keyed by kind) and the concrete frontend build tool behind
-the bundler config named above. Two honest carriers, not open questions:
+the bundler config named above. Three honest carriers, not open questions:
 the **native title bar** is *decided* deferred (DS-013 — with its escalation
 path to requirements if the owner wants it), and architecture's O9 compliance
 pin `bundle.windows.nsis.compression: "zlib"` is **genuinely pending part-2
 implementation** in `tauri.conf.json` (read this pass: absent) — this
-document tracks it, it does not apply it.
+document tracks it, it does not apply it. The third is **fullscreen
+discoverability (O11)**: FR-016 as written requires only the platform chord,
+so requirements leaves how a reader *finds* the feature **unguaranteed** —
+a View-menu entry is *not* required, and W10 deliberately invents none. If
+the owner wants one, it is a requirements-round ask first (it would add menu
+chrome FR-016 never asked for, and architecture rejected exactly that as the
+chord-grab route); nothing in W10, DS-002 or AC-021's oracle depends on it.
+Deferred, not designed.
 
 ## Decision index (DS-ids)
 
@@ -1374,10 +1533,16 @@ document tracks it, it does not apply it.
   mdcore emits `RenderedDocument`, the shell converts in one tested
   function — respects D1/D2/D6 (and D4/D5); the round-trip test's subject
   does not move. Cost: one projection function and its unit test.
-- **DS-002** `withGlobalTauri: false` pinned explicitly, capability at
-  `core:default`; the flip is caught by a command-4 config-pin test, uses by
+- **DS-002** `withGlobalTauri: false` pinned explicitly; the capability
+  floor is `["core:default"]` and, since O11, exactly
+  `["core:default", "core:window:allow-set-fullscreen"]` — the growth
+  authorized by FR-016 itself (`set-theme` stays declined: FR-014 never
+  demanded a capability). The flip is caught by a command-4 config-pin
+  test, the expected set by its sibling pin test (config + test in one
+  round, per architecture's handoff), uses by
   command-5's global-API ban, and deletion of the guards only by review —
-  stated honestly. Cost: one test and two lint rules.
+  stated honestly. Cost: one test and two lint rules, plus the one
+  capability entry.
 - **DS-003** ipc-contract is a workspace crate plus TypeScript mirror, with
   one event channel per direction and a closed, externally tagged direction
   enum — D6 manifest-checkable, message set fixed at architecture's **four**
@@ -1406,7 +1571,8 @@ document tracks it, it does not apply it.
   `Text(String) | ImagePng(Vec<u8>)`, snake_case wire spelling, bytes as a
   number array (base64 CRATE rejected under D1/D6 default-deny); bridge
   forwards it from a DOM CustomEvent, the plugin's JS package is never
-  imported, and capability stays `core:default`. Cost: one variant pair,
+  imported, and copy needs no capability entry (`core:default`, O8's floor;
+  the array's only growth is DS-002's). Cost: one variant pair,
   one listener arm, one round-trip row — no fifth message.
 - **DS-010** copy controls live in render-surface with this stage's
   placement (diagram-figure corner on the fixed canvas, display-math corner,
@@ -1424,8 +1590,9 @@ document tracks it, it does not apply it.
   light-neutral canvas outside the skin set**, honoring FR-014's content
   fence while guaranteeing contrast in all three skins.
 - **DS-013** **watch item (b) decided: native OS title-bar theming is
-  deferred, out of scope** — the capability floor grants no `allow-set-theme`
-  or window-control permissions [measured: scaffold ACL manifest], the
+  deferred, out of scope** — the capability floor grants neither
+  `allow-set-theme` nor the chrome controls (`allow-start-dragging`,
+  `allow-minimize`, `allow-close`) [measured: scaffold ACL manifest], the
   session skin cannot reach the shell without a fifth message, and a
   webview-drawn bar would redesign window chrome (three capability grants,
   macOS traffic lights redrawn) for a requirement that asks for skins. The
