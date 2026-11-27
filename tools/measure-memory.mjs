@@ -361,7 +361,7 @@ async function main() {
     ticket: "T-016",
     ac: "AC1 / MEM-001 (NFR-MEM-001, AC-013)",
     method: "PowerShell process-tree working-set sampler (>=100 ms cadence, child map rebuilt each second) + CDP responsiveness probes + clean WM_CLOSE exit",
-    bound: { bytes: BOUND_BYTES, mb: 1600, scope: "MarkdownViewer process tree (main + webview children)" },
+    bound: { bytes: BOUND_BYTES, mb: BOUND_BYTES / (1024 * 1024), scope: "MarkdownViewer process tree (main + webview children)" },
     fixture: FIXTURE,
     fixtureBytes: existsSync(FIXTURE) ? statSync(FIXTURE).size : "missing",
     runs: [],
