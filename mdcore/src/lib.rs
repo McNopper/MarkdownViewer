@@ -280,13 +280,11 @@ where
             // The split below indexes the event's content at the source's
             // byte offsets — valid for raw text runs (content == source), not
             // for synthesized runs (entities). A synthesized run cannot carry
-            // a `$` in its source, so this is belt-and-suspenders: log the
-            // outcome and emit the text unchanged rather than guess.
+            // a `$` in its source, so this is belt-and-suspenders: emit the
+            // text unchanged rather than guess. Silent pass-through, not
+            // `unreachable!()`: the defense fires rather than crashes, keeping
+            // this renderer total (no panic, no stderr side effect).
             if text.as_bytes() != bytes {
-                eprintln!(
-                    "mdcore: text run at {position} is not source-aligned; \
-                     UnterminatedMath containment deferred for this run"
-                );
                 return Some(Event::Text(text));
             }
             let span = position..position + run;
