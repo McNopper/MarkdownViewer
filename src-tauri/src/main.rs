@@ -245,4 +245,34 @@ mod config_pin {
             Value::Array(vec![Value::String("md".into())])
         );
     }
+
+    /// T-019's uninstall-cleanup half (architecture's association table,
+    /// cleanup-ownership cell — the repo-owned NSIS hook): the bundler
+    /// compiles the hook into `installer.nsi` only while
+    /// `bundle.windows.nsis.installerHooks` names the file, and no other
+    /// gate command reads either half of that wiring — a dropped key or a
+    /// renamed file would silently bring back the three post-uninstall
+    /// residues T-016's F4 found (the `Markdown_backup` value, the empty
+    /// `.md` default, Explorer's `FileExts\.md\OpenWithProgids` entry).
+    /// So the wiring itself is pinned beside its two NSIS siblings: key
+    /// present, file present, uninstall hook point defined. Deleting this
+    /// pin is review-visible, exactly like the O9 compression pin's.
+    #[test]
+    fn nsis_uninstall_cleanup_hook_is_wired() {
+        let config = read_json_config("tauri.conf.json");
+        assert_eq!(
+            config["bundle"]["windows"]["nsis"].get("installerHooks"),
+            Some(&Value::String("nsis-hooks.nsh".to_string())),
+            "T-019: bundle.windows.nsis.installerHooks must name the repo-owned \
+             uninstall-cleanup hook file",
+        );
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("nsis-hooks.nsh");
+        let hooks = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+        assert!(
+            hooks.contains("!macro NSIS_HOOK_POSTUNINSTALL"),
+            "T-019: nsis-hooks.nsh must define NSIS_HOOK_POSTUNINSTALL (installer.nsi \
+             calls it after APP_UNASSOCIATE has restored the extension default)",
+        );
+    }
 }

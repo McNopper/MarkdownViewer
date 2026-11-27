@@ -32,7 +32,8 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "compression": "zlib"
+        "compression": "zlib",
+        "installerHooks": "nsis-hooks.nsh"
       }
     },
     "fileAssociations": [

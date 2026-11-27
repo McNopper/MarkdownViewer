@@ -383,7 +383,7 @@ by hope.** Each threshold has named owners among the components:
 | **2.0 s** first full render of 1 MB (NFR-PERF-001) | mdcore, render-surface | mdcore parses in one pass [estimate: tens of ms for 1 MB]; the webview does one layout pass over one payload with mermaid/KaTeX runs on their blocks only; single DOM copy of the document; no JS syntax-highlighting engine in v1 (system.md's carried trade-off 1 — CSS styles the code blocks). Association launches reuse this exact pipeline (no dialog, no second code path). |
 | **300 ms** re-render of 100 KB (NFR-PERF-002) | watcher, mdcore, bridge/render-surface | The 100 ms debounce is counted inside the budget (SW-004 decision); re-parse + payload swap + repaint follow; all triggers (file-watch, manual re-open, and the FR-015
 drop) run the same pipeline. |
-| **512 MB** peak RSS over the **process tree** on a 10 MB document (NFR-MEM-001) | render-surface, (non-)window policy | One DOM copy, `content-visibility` (or equivalent) for off-screen subtrees, no highlighter (system.md trade-off 1); the single-instance launch policy below is what keeps a stray second Open from doubling the webview's process-tree baseline. The gate/test stages measure the tree sum honestly; a breach escalates to requirements, never to a structural fudge. |
+| **1,600 MiB** peak RSS over the **process tree** on the composition-pinned 10 MB fixture (NFR-MEM-001; whole-run peak with the ~352 MiB idle baseline included — bound re-scoped from the former 512 MB at T-018) | render-surface, (non-)window policy | One DOM copy, `content-visibility` (or equivalent) for off-screen subtrees, no highlighter (system.md trade-off 1); the single-instance launch policy below is what keeps a stray second Open from doubling the webview's process-tree baseline. The gate/test stages measure the tree sum honestly; a breach escalates to requirements, never to a structural fudge. |
 
 **QA-002 — counted zero-diagnostics gate (NFR-QA-001, SW-008).** Every
 component carries its lint configuration; the six commands below count, never
@@ -443,7 +443,9 @@ default `.md` handler. Examined against that requirement:
 - **Build prerequisites are lighter.** MSI builds require Windows plus the
   VBScript optional Windows feature **[known]**; NSIS has neither constraint
   and cross-builds **[known]**.
-- **Uninstall cleanup is built in** — see the ownership statement below.
+- **Uninstall cleanup is built in** — the bundler's `APP_UNASSOCIATE` plus
+  the repo-owned uninstall hook (below, T-019) remove everything the install
+  wrote; see the ownership statement below.
 - **One format, one upgrade path.** Each format's uninstall/upgrade history
   stays on its own root — the NSIS installer's ARP (Add/Remove Programs)
   entry is written through `SHCTX` to
@@ -506,7 +508,7 @@ paths no bundler covers:
 
 | Platform / path | Registration material | Emitted by (owner) | How the user makes it *default* (FR-010) | Cleanup ownership |
 |---|---|---|---|---|
-| **Windows, installed** | Registry shell verbs + ProgId for `.md`, user scope (HKCU) | **Bundler config**: Tauri's NSIS installer generated from `fileAssociations` **[known]** | OS-owned UI: "Open with → Always" / Default apps (never self-appointed by the app) | **The installer's uninstall step** (bundler-generated `APP_UNASSOCIATE`; a repo-owned NSIS hook, if extra keys like the `Applications\…` Open-with entries are added, removes them in its own uninstall macro) |
+| **Windows, installed** | Registry shell verbs + ProgId for `.md`, user scope (HKCU) | **Bundler config**: Tauri's NSIS installer generated from `fileAssociations` **[known]** | OS-owned UI: "Open with → Always" / Default apps (never self-appointed by the app) | **The installer's uninstall step** (bundler-generated `APP_UNASSOCIATE` plus the repo-owned `NSIS_HOOK_POSTUNINSTALL` hook — wired via `bundle.windows.nsis.installerHooks` to `src-tauri/nsis-hooks.nsh`, landed at T-019 — deleting the association's side keys in its own uninstall macro: the `<ProgId>_backup` value, the empty `.md` default the restore writes when nothing was backed up, and the shell's `Explorer\FileExts\.md\OpenWithProgids` entry; command-4 pinned) |
 | **Windows, bare executable** (FR-009's `MarkdownViewer.exe`, no install) | HKCU-user-scope registration under `HKCU\Software\Classes` — no admin rights needed (system.md's stated fallback) | **Repo-owned registration files** (the install/uninstall script pair under `registration/`: `register.ps1` + `unregister.ps1`, landed with implementation part 1 — exists on disk, read this pass) | same OS-owned UI | **Its own unregister counterpart**, run explicitly by the user who ran the registration; the runtime app never writes the registry (runtime write-scope stays as system.md states it) |
 | **Linux** | `.desktop` entry carrying `MimeType=text/markdown;text/x-markdown;`, shipped beside the binary for the bare executable and bundled for package targets | **Bundler config** (the desktop entry derives from the same `fileAssociations` declaration **[known]**); the repo owns no second copy | **User action:** `xdg-mime default MarkdownViewer.desktop text/markdown` — Linux grants no application the right to self-appoint, which is exactly FR-010's "the user SHALL be able to make it the default" | Removing the `.desktop` file (and the binary) removes the registration; the OS resyncs its desktop database |
 | **macOS** | `CFBundleDocumentTypes` inside `MarkdownViewer.app`'s `Info.plist` | **Bundler config**, from the same declaration **[known]**; no hand-edited plist (FR-008: platform differences stay in packaging config) | Finder → Get Info → Open with → Change All (Launch Services registers the bundle on first launch) | Removing the `.app` unregisters it with Launch Services (OS-owned rescan) |
@@ -515,7 +517,18 @@ paths no bundler covers:
 stated flat: on the installed Windows path it lands in the installer's
 uninstall step**, because that is the same generator that wrote the verbs —
 the entity that registers, unregisters. The packaging gate's cleanup assert
-(above) proves it. The bare-executable path has no uninstaller, so its
+(above) proves it. T-016's packaging e2e (finding F4) showed the bundler's
+half stops at its own ProgId and leaves the association's side keys behind —
+the `<ProgId>_backup` value, the empty `.md` default the restore writes when
+no prior association existed, and the shell's `FileExts\.md\OpenWithProgids`
+entry — so the repo-owned hook the table above anticipates landed at T-019
+(`bundle.windows.nsis.installerHooks` → `src-tauri/nsis-hooks.nsh`,
+command-4 pinned) and removes exactly those three: the rerun's PostUninstall
+reports `fully-clean = True`, and a second PostUninstall snapshot 46 s
+later also shows no `OpenWithProgids` entry — consistent with a
+non-resurrecting uninstall (the direct re-resolve probe was run in-session
+but not logged: session-attested) — only the user's own Open-with MRU
+history, which pre-dates the install, remains. The bare-executable path has no uninstaller, so its
 registration carries its own repo-owned unregister counterpart; Linux and
 macOS need none because their registration *is* a file.
 
@@ -546,8 +559,8 @@ Reasoning:
    window from the OS) would be two behaviors for the same operation.
 2. **The memory budget prefers it.** Idle process-tree RSS is already in the
    ~150–300 MB class **[estimate]** (webview children); a fresh instance per
-   Open doubles that baseline per document and spends NFR-MEM-001's 512 MB
-   headroom on windows nobody requested. One instance, one DOM copy
+   Open doubles that baseline per document and spends NFR-MEM-001's 1,600 MiB
+   budget on windows nobody requested. One instance, one DOM copy
    (system.md's trade-off 1) is the structural enabler of the confirmed
    envelope.
 3. **The watcher model assumes it.** P4 watches *the current path*; a
@@ -1138,8 +1151,10 @@ system.md already declared (the HKCU fallback), not runtime features.
   load-bearing logic testable inside the gate and Tauri at the edges — cost:
   a little ceremony (contract mirror) at the IPC boundary.
 - **AD-002** Windows ships the **NSIS** installer only — emits the FR-010
-  registry verbs with user-scope registration and built-in uninstall cleanup,
-  no admin/VBScript prerequisites; MSI not built — cost: no enterprise/GP
+  registry verbs with user-scope registration and built-in uninstall cleanup
+  (the bundler's `APP_UNASSOCIATE` plus T-019's repo-owned uninstall hook for
+  the association's side keys), no admin/VBScript prerequisites; MSI not
+  built — cost: no enterprise/GP
   deployment story (never requested; Q-005's deferral list stands).
 - **AD-003** Single-instance launch; a second Open replaces the current view —
   one documented open pipeline, bounded process-tree memory; cost: no

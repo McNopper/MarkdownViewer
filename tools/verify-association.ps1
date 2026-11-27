@@ -276,7 +276,16 @@ public class T016A { [DllImport("user32.dll")] public static extern bool PostMes
         $clean.startmenu_gone = $snap.startMenu.Count -eq 0
         $clean.preexisting_foreign_progids_untouched = ($snap.mdProgIds | Where-Object { $_ -like "*HKCU*" }) -eq $null
         foreach ($claim in $clean.GetEnumerator()) { Log "  ASSERT $($claim.Key) -> $($claim.Value)" }
-        $blocking = @($clean.extension_key_shell_remains, $clean.fileExts_openwithprogids_gone) | Where-Object { $_ -eq $false }
+        # fully-clean: the two residue claims have OPPOSITE polarity -
+        # `extension_key_shell_remains` must be False (our `.md` shell gone)
+        # while `fileExts_openwithprogids_gone` must be True (the entry gone).
+        # The original filter marked every `False` as blocking for BOTH terms,
+        # so the flag could only read True while the shell residue still
+        # existed - i.e. exactly backwards for the first term (T-019's
+        # polarity fix; before/after quoted on the ticket).
+        $shellResiduePresent = $clean.extension_key_shell_remains -eq $true
+        $openWithEntryLeftBehind = $clean.fileExts_openwithprogids_gone -eq $false
+        $blocking = @($shellResiduePresent, $openWithEntryLeftBehind) | Where-Object { $_ }
         Log "  RESULT arch-cleanup-half (no OUR ProgId/verb keys, no files, no uninstall entry) = $($clean.our_progid_key_gone -and $clean.uninstall_entry_gone -and $clean.install_dir_gone -and $clean.startmenu_gone)"
         Log "  RESULT fully-clean = $($blocking.Count -eq 0)"
     }
