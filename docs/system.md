@@ -18,7 +18,11 @@ defines the concrete verification gate for NFR-QA-001.
 - **Input:** `docs/requirements.md` — read in its **post-amendment state**,
   i.e. including the owner's O7 amendment of 2026-11-27 ("this should become my
   default Markdown viewer…") with US-005, FR-010, FR-011, AC-015, AC-016 and the
-  re-disposed Q-005. This document never restates requirement text as its own;
+  re-disposed Q-005 — and, in this post-verdict round, the owner's O8 amendment
+  (US-006/US-007, FR-012/FR-013/FR-014, AC-017/AC-018/AC-019, the re-disposed
+  Q-006) and O9 (constraint **C-005**, free/open-source components only, with
+  its inventory-and-gate oracle). This document never restates requirement text
+  as its own;
   requirement ids (`FR-…`, `NFR-…`, `Q-…`, `AC-…`) are citations back to that
   file, which remains authoritative for *what* and *why*.
 - **Related:** `docs/requirements.md` (upstream), software-architecture stage
@@ -26,9 +30,11 @@ defines the concrete verification gate for NFR-QA-001.
 
 Evidence labels used below: **[measured]** = read from this dev machine during
 this stage; **[known]** = established fact from vendor documentation /
-long-standing public benchmarks carried in the author's knowledge (this stage
-ran with no network access, so such figures are *not* re-verified here — the
-gate turns the load-bearing ones into measurements); **[estimate]** = the
+long-standing public benchmarks carried in the author's knowledge (the original
+stage run had no network access, so such figures are *not* re-verified here —
+the gate turns the load-bearing ones into measurements; the post-verdict O8/O9
+round did have network and re-read its licensing facts live, carrying their own
+**[verified]** label in that subsection); **[estimate]** = the
 author's projection for this workload, explicitly not a citation.
 
 ## Overview
@@ -39,10 +45,14 @@ on Windows, Linux and macOS from one source tree. The system is a **Tauri 2
 application**: a small **Rust shell** (window, file intake, file reading,
 watching, Markdown parsing) hosting the OS's **system webview** as the render
 surface, where bundled, offline **mermaid.js** and **KaTeX** assets turn
-diagram fences and math delimiters into images and formulas. The stack is
-chosen for the owner's priorities in order: *load and rendering speed is key*
-(O4) → one codebase for three platforms (O1/O2) → zero-error, zero-warning lint
-gate (O5) → default-handler OS integration (O7).
+diagram fences and math delimiters into images and formulas. The reader can
+find text inside the open document, copy content out of it, and pick a dark,
+bright or system-following skin (O8: FR-012/FR-013/FR-014) — and every
+component the project selects, builds with, bundles or ships is free and open
+source (O9: C-005). The stack is chosen for the owner's priorities in order:
+*load and rendering speed is key* (O4) → one codebase for three platforms
+(O1/O2) → zero-error, zero-warning lint gate (O5) → default-handler OS
+integration (O7), with C-005 as a hard floor on all of them.
 
 ## Major Parts
 
@@ -50,15 +60,42 @@ gate (O5) → default-handler OS integration (O7).
 |---|---|---|---|
 | P1 | **App shell (Rust, Tauri runtime)** | Window + lifecycle, argv/path intake at cold start, native open-file dialog, read-only file access, process exit. No logic beyond orchestration. | FR-001, FR-006, FR-009, FR-011 |
 | P2 | **Markdown core (Rust library)** | Parse a document: GFM + footnotes + `$…$`/`$$…$$` math via pulldown-cmark → self-contained HTML payload with mermaid/math placeholders; containment for unreadable files and malformed fragments. Unit-testable headlessly. | FR-001, FR-004, FR-005, FR-006, FR-007 |
-| P3 | **Render surface (system webview)** | Display the HTML/CSS; run bundled mermaid.js on diagram fences and KaTeX on math placeholders; per-block error badges when a diagram/expression fails. | FR-001, FR-003, FR-004, FR-005, FR-007 |
+| P3 | **Render surface (system webview)** | Display the HTML/CSS; run bundled mermaid.js on diagram fences and KaTeX on math placeholders; per-block error badges when a diagram/expression fails; host the O8 affordances — find (FR-012), skins (FR-014), the copy surface (FR-013) — per the feasibility note below. | FR-001, FR-003, FR-004, FR-005, FR-007, FR-012, FR-013, FR-014 |
 | P4 | **Refresh pipeline** | File watcher (debounced) → re-read → P2 re-parse → IPC → repaint; also the explicit re-open path. | FR-002, NFR-PERF-002, Q-002 |
 | P5 | **Association & packaging layer** | Per-OS `.md` handler registration material generated from **one** declarative build config (bundle declarations); per-OS named deliverable. | FR-008, FR-009, FR-010, Q-005 |
-| P6 | **Verification gate tooling** | One driver script that runs build + lint + tests, counts diagnostics, enforces zero/zero. | NFR-QA-001, AC-014 |
+| P6 | **Verification gate tooling** | One driver script that runs build + lint + tests, counts diagnostics, enforces zero/zero, and enforces the C-005 license policy over both dependency trees (Cargo + npm). | NFR-QA-001, AC-014, C-005 |
 
 Parts are responsibilities, not folders — the physical layout (a Cargo project
 plus a static `frontend/` asset tree) is an organizational choice inherited by
 the architecture stage, per the skill's rule that package layout is not the
 system decomposition.
+
+### O8 feasibility note (FR-012 / FR-013 / FR-014) — where the new features run
+
+All three O8 features run **inside the webview, on content that is already
+loaded**; none adds an external dependency to the stack and none changes the
+six parts above:
+
+- **FR-012 search** = find over the **rendered DOM**: a webview-local
+  TypeScript find over the displayed text implementing FR-012's four elements
+  (query box, match indication, count, next/previous). No search library, no
+  Rust change, no new component — plain frontend code for gate command 5 to
+  lint: no new *command* is needed for it, but command 5's config first had to
+  be extended to TypeScript (config change plus a `typescript-eslint` parser —
+  see the O8 gate-coverage note below; that extension has since landed with
+  T-005's gate-gap round).
+- **FR-014 skins** = **CSS custom properties + `prefers-color-scheme`**
+  (webview-local): the three skins are a variable set over the payload already
+  on screen, and *system* follows OS preference changes live. No new
+  dependency; FR-014's session-only selection adds no persisted state, so
+  SW-007 stands (the requirement asks for exactly that).
+- **FR-013 copy** = the webview's clipboard surface (selection-copy already
+  exists on rendered text; the per-block controls emit text or image payloads).
+  The **mechanism** — the webview's own clipboard API versus a Tauri clipboard
+  plugin (a Rust dependency plus a capability declaration) — is
+  **architecture's decision, not this stage's**: this stage fixes only that
+  whichever mechanism is chosen must satisfy C-005 (free/open source) and pass
+  gate command 6's license check over both trees. See `docs/architecture.md`.
 
 ## Stack selection (AC1 + AC6)
 
@@ -82,7 +119,10 @@ per-OS deliverable names (FR-009) · C5 zero-errors/zero-warnings lint
 ecosystem, enforceable as a *counted* gate (NFR-QA-001) · C6 **OS integration
 (AC6)**: (i) file-association mechanisms on all three OSes, (ii) launch with
 file path, (iii) what packaging must deliver for "set as default markdown
-viewer" — all **from one build**.
+viewer" — all **from one build** · C7 **licensing (C-005/O9)**: every
+component the stack selects, builds with, bundles or ships is free and open
+source, enforced as a gate (checked in the licensing section below; the
+platform webview sits outside the boundary per requirements' reading).
 
 ### Candidate comparison
 
@@ -94,6 +134,10 @@ viewer" — all **from one build**.
 | **Qt 6** (Quick + WebEngine or WebView) | ✅ with WebEngine (bundled Chromium); ⚠️ with Qt WebView (system) — Linux adapter weak/immature [known] | WebEngine 0.5–1.5 s [estimate]; system-webview path uneven | WebEngine ~300–600 MB [estimate] | ~100–200 MB with WebEngine [estimate] | ⚠️ one CMake/QML tree, but per-OS deployment tooling (`windeployqt` etc.) and LGPL dynamic-linking obligations | ⚠️ qmllint/qmlformat fine; C++ zero-warning achievable but the toolchain is heavier | ⚠️ possible (qRegisterResourceSystem + manual registration) but no first-party one-config association story [estimate] | **loses C2 + C6**: heavy engine, licensing/deploy complexity, no bundled association mechanism |
 | **Flutter** (Dart + platform webview) | ⚠️ desktop webview is **not first-party**: Windows via third-party `webview_windows`, Linux via third-party WebKitGTK wrapper, macOS official [known] | ~0.3–0.8 s [estimate] | ~150–300 MB [estimate] | ~20–50 MB [estimate] | ✅ one tree builds 3 OSes | ✅ `flutter analyze` strict mode is solid | ⚠️ no first-party association/bundling story for desktop; manual per-OS work | **loses C1/C6**: the webview (the part mermaid depends on) is third-party on 2 of 3 OSes |
 | **Genuinely native: egui (pure Rust)** | ❌ **cannot render mermaid as required — stated plainly:** mermaid needs a JS engine *and* a browser-grade DOM (`getBBox`, SVG DOM). egui has neither. Math *could* be approximated only by running KaTeX inside an embedded JS engine and then displaying its HTML — which requires an HTML renderer we do not have (egui renders widgets, not arbitrary HTML). So FR-003 is out of reach without embedding a browser engine, at which point the app *is* a Tauri app with extra steps. | 0.05–0.2 s [estimate] | 30–100 MB [estimate] | 2–10 MB [estimate] | ✅ | ✅ clippy | ❌ no bundler, all association material hand-written ×3 | **rejected on C1** — the honest number: best startup/RSS, infeasible on the owner's central feature (O3) |
+
+C7 (O9 licensing) is not a column above because it eliminates **no** candidate —
+every one of them is FOSS-licensed — so it is scored per candidate in the
+licensing section immediately below instead.
 
 ### Winner: **Tauri 2 (Rust + system webview)** — decision SW-001
 
@@ -119,15 +163,20 @@ Why it wins, in requirement order:
    the dialog path.
 4. **NFR-QA-001 counted zero-diagnostics:** `cargo clippy -- -D warnings` and
    `cargo fmt --check` are deterministic, exit-code-honest, offline; eslint
-   covers the frontend with `--max-warnings=0`; `cargo deny` covers supply
-   chain. Strictness is a flag, not a fight.
+   covers the frontend's JS **and TypeScript** with `--max-warnings=0` (its
+   `*.ts`/`*.tsx` extension — config + parser — landed with T-005's gate-gap
+   round); `cargo deny` covers the Rust supply chain and step 6's npm
+   inventory SHALL cover the JS tree — both trees' licenses against one
+   approved list (gate section). Strictness is a flag, not a fight.
 5. **FR-009:** `tauri build` produces `MarkdownViewer.exe` (Windows), the
    `MarkdownViewer` binary (Linux) and `MarkdownViewer.app` (macOS) natively
    from the same config [known].
 
-**Costs accepted (honest ledger):** Rust toolchain must be installed on the
-reference machine (today it is **not** — `cargo`/`rustc` absent, Node
-v24.22.1/npm 11.19.1 present **[measured]**; one-time setup prerequisite);
+**Costs accepted (honest ledger):** Rust toolchain had to be installed on the
+reference machine (it was **absent** when this stage measured it —
+`cargo`/`rustc` absent, Node v24.22.1/npm 11.19.1 present **[measured]**; a
+one-time setup prerequisite, since taken: `cargo`/`rustc` 1.100.0 present
+**[measured at status pass]**, the prerequisite resolved by T-005's AC1);
 system-webview rendering varies by WebKitGTK version across Linux distros
 (mitigated by the Q-001 floors); the webview RSS floor is above a pure-native
 app (mitigated by NFR-MEM-001's measured gate).
@@ -141,6 +190,80 @@ app (mitigated by NFR-MEM-001's measured gate).
 | Qt 6 | C2: QWebEngine is a bundled Chromium (Electron-class weight); Qt WebView's Linux system path is immature [known] | licensing/deploy complexity; association wiring hand-rolled per OS |
 | Flutter | C1/C6: desktop webview not first-party on Windows/Linux — the owner's core feature rides on third-party wrappers | no first-party desktop association/bundling story |
 | egui (native) | C1: **cannot satisfy FR-003** — mermaid requires a JS engine plus browser DOM APIs that a native immediate-mode GUI does not provide; faking it (pre-rendering elsewhere, screenshot diagrams) would violate the "no hacks" doctrine and the oracle | wins the perf table but the owner's central feature (O3) is unreachable; association all hand-written |
+
+### Licensing re-validation (C-005 / O9) — the winner still passes
+
+*Evidence for this subsection: license fields marked **[verified]** were read
+live from the components' public registry metadata (crates.io API,
+registry.npmjs.org) during this post-verdict round on this dev machine — direct
+reads, not recall; unmarked license facts are **[known]**.*
+
+Inventory of every component this stage **selects**:
+
+| Component (tree) | Role | License | Evidence |
+|---|---|---|---|
+| `tauri`, `wry`, `tauri-plugin-single-instance` (Cargo) | shell, system-webview wrapper, single-instance plugin | `Apache-2.0 OR MIT` | [verified] |
+| `pulldown-cmark` (Cargo) | Markdown parser (P2) | `MIT` | [verified] |
+| `notify` (Cargo) | debounced file watcher (P4) | `CC0-1.0` | [verified] |
+| `serde` (Cargo) | IPC contract serialization (design D6) | `MIT OR Apache-2.0` | [verified] |
+| `mermaid` (npm) | diagram rendering (P3), bundled offline | `MIT` | [verified] |
+| `katex` (npm) | math rendering (P3), bundled offline | `MIT` | [verified] |
+| `@tauri-apps/api` (npm) | webview ⇄ shell API surface | `Apache-2.0 OR MIT` | [verified] |
+| `eslint`, `@eslint/js`, `globals` (npm) | gate command 5 | `MIT` | [verified] |
+| `typescript` (npm) | frontend build (design's TypeScript mirror) | `Apache-2.0` | [verified] |
+| frontend bundler, `tauri-plugin-clipboard-manager`-class plugin if architecture picks one, and **every transitive entry of `Cargo.lock` + `package-lock.json`** | build / runtime | not hand-enumerated here — the gate checks the complete trees as sets: Cargo-deny for Cargo, the step-6 npm inventory for JS (decided in the gate section; implemented in `tools/verify.mjs` since T-005's gate-gap round) | gate command 6 |
+
+**Every license in the table is on the approved free/open list recorded in the
+gate section, so C-005 holds for the selected set** — and it keeps holding for
+dependencies not yet pinned (runtime npm assets arrive with implementation; the
+lockfiles are the complete inventory, so nothing can enter a tree unseen by the
+gate section's checks — the npm half of which is decided there and has run in
+the gate driver since T-005's gate-gap round). The build toolchains (Rust,
+Node/npm) are themselves free/open [known] and are build-time infrastructure,
+not shipped components.
+
+**The platform-webview boundary.** WebView2 (Windows), WKWebView (macOS) and
+WebKitGTK (Linux) are platform-provided: the deliverables do not select, build
+with, bundle or ship them — Q-001 treats their presence as an OS floor. This
+stage **agrees** with requirements' C-005 boundary reading as stated — and for
+requirements' stated reason: the reading is **chosen on practicality, not as
+the sole option** (the OS-provided webview is not ours to select or ship, the
+platform itself is not ours to choose). Requirements also acknowledges the
+stricter project-scoped variant rather than dismissing it — exclude the
+platform itself, hold every runtime dependency of ours to the constraint, and
+bundle a FOSS webview (a CEF- or QtWebEngine-class engine) instead of the
+OS-provided one — and that variant satisfies O1 just as well, at the cost of a
+webview we bundle and ship ourselves; it is a real alternative the owner may
+prefer, and taking it would simply be requirements' interpretation overturned.
+This stage takes the boundary reading (Q-001's floors ride on it) and records
+the stricter variant as live and O1-compatible — nothing here forecloses it.
+Its one stated consequence binds us: if packaging ever **redistributes** a
+platform runtime (a WebView2 Evergreen bootstrapper embedded in the
+installer), that piece becomes a shipped component under C-005 — which is not
+free/open — so the installer's webview install mode (architecture's packaging
+call, Q-005-deferred) must stay on the non-redistributing paths (runtime
+already present [measured] on the reference machine; download-at-install) or
+escalate to requirements.
+
+**Ranking check — does O9 move any loser or the winner? Checked, not
+assumed:**
+
+- **Tauri (winner):** all selected components FOSS ✓ — SW-001 stands.
+- **Electron:** Electron is `MIT` and Chromium BSD-class [verified for Electron;
+  Chromium BSD-3-Clause [known]] — FOSS, so O9 does *not* disqualify it; it
+  still loses C2 exactly as before.
+- **Avalonia:** MIT [known] — FOSS; ranking unchanged, still loses C1/C6.
+- **Qt 6:** the open-source edition is LGPL [known] — *is* open source, so O9
+  does not newly disqualify it; its LGPL dynamic-linking obligations were
+  **already** recorded as a rejection factor, and this stage's copyleft policy
+  (gate section) treats that same obligation class as a cost. Still loses
+  C2 + C6 — unchanged.
+- **Flutter:** BSD-3-Clause [known] — FOSS; still loses C1/C6.
+- **egui:** `MIT OR Apache-2.0` [verified] — FOSS; still infeasible on C1.
+
+**Result: O9 changes no ranking and not the winner** — every candidate was
+already FOSS-licensed, so the constraint separates none of them; what O9
+changes is enforcement (both trees gate-checked below), not selection.
 
 ## OS integration (AC6, FR-010 / FR-011) — what the winner delivers
 
@@ -190,7 +313,7 @@ Measured on this dev machine during this stage:
 | OS | **Windows 11 Pro, 64-bit, version 10.0.26300 (build 26300)** **[measured]** |
 | Machine | Acer Predator PO5-660 **[measured]** |
 | WebView2 | Evergreen runtime **158.0.4370.33** **[measured]** |
-| Toolchains | Node v24.22.1, npm 11.19.1, PowerShell 7.7.0 **[measured]**; Rust **not installed** (setup prerequisite) **[measured]** |
+| Toolchains | Node v24.22.1, npm 11.19.1, PowerShell 7.7.0 **[measured]**; Rust **not installed** when measured (setup prerequisite) **[measured]** — installed since (`cargo`/`rustc` 1.100.0 **[measured at status pass]**, T-005's AC1) |
 
 All four thresholds below are measured **on this machine, on Windows**. FR-008
 build-success and FR-009/FR-010 per-OS checks run on their own platforms; the
@@ -208,16 +331,50 @@ perf *numbers* have exactly one home, here.
 No threshold was adjusted; the owner's "speed is key" was the tiebreaker in
 every CONFIRMED judgment above.
 
+### Amendment impact (O8) — the four thresholds do not move
+
+FR-012/FR-013/FR-014 introduce **no new numbers** (requirements says so
+explicitly) and move **no confirmed threshold**, for a structurally statable
+reason: all three run **webview-local on already-loaded content** — skins are a
+style-variable switch over the payload already on screen (no file or parse work
+added), copy fires only on a user action (outside both measured windows), and
+search reads the displayed text that FR-001 already put in the DOM.
+
+The one place honesty is required is **search over the 1 MB fixture**, where
+requirements' non-regression contract is the binding text: NFR-PERF-001 and
+NFR-PERF-002 SHALL still hold **with the find feature present** (AC-010/AC-011
+run unchanged; AC-017 asserts exactly this). What must therefore be true of the
+implementation — the mandate architecture inherits:
+
+1. **PERF-001 (2.0 s first frame):** no find work sits on the first-frame
+   critical path — the match index over the 1 MB document's displayed text is
+   built lazily (on first find invocation) or cheaply enough that the first
+   fully rendered frame still lands ≤ 2.0 s with the feature present.
+2. **PERF-002 (300 ms re-render):** a refresh does not re-walk the whole 1 MB
+   text synchronously inside the 300 ms window — a stale index is invalidated
+   and rebuilt on demand (or rebuilt incrementally with the swapped DOM), so
+   the measured refresh path is unchanged with search present.
+3. **MEM-001 (512 MB):** any index is one small additional structure over
+   already-counted text and must not duplicate the document (the single-DOM
+   mandate, trade-off 1), keeping the process-tree peak in budget.
+
+Skins and copy carry no fourth risk: no new budget applies to them and none is
+measured. **If any of the three statements fails at test time, the number goes
+back to requirements — thresholds are not moved here.** O9 moves no number
+either: it constrains which components may sit in the trees, not how long
+anything takes, and every selected component already qualifies (licensing
+section above).
+
 ## Resolved open questions (AC3)
 
 | Question | Decision | Rationale |
 |---|---|---|
-| **Q-001** OS floors | **Windows 10 1809+ (x64, WebView2 Evergreen required** — present by default on Win 11 and most Win 10; installer/first-run handles the rest**), macOS 12+, Linux x86_64 with glibc and WebKitGTK 4.1 available (Ubuntu 20.04+, Debian 11+, Fedora 34+ class)** | Floors = where the required system webviews exist and the OSes are still supported; all three are decisions this stage owns because they fix FR-008/FR-009's build matrix. |
+| **Q-001** OS floors | **Windows 10 1809+ (x64, WebView2 Evergreen required** — present by default on Win 11 and most Win 10; installer/first-run handles the rest, **in a non-redistributing mode per C-005's boundary clause (see the licensing section)** — plus macOS 12+, Linux x86_64 with glibc and WebKitGTK 4.1 available (Ubuntu 20.04+, Debian 11+, Fedora 34+ class) | Floors = where the required system webviews exist and the OSes are still supported; all three are decisions this stage owns because they fix FR-008/FR-009's build matrix. |
 | **Q-002** auto-reload | **DECIDED: automatic file watching.** The watcher (Rust `notify`-class, **100 ms debounce**, replaces/renames handled) re-renders the current document on disk change within NFR-PERF-002's 300 ms; explicit re-open remains available and FR-002 (switching documents) is untouched — the watch only ever refreshes the *currently displayed* path. | PERF-002 exists precisely for a change trigger; a viewer that must be manually re-opened after every editor save fails the owner's speed intent. FR-002's honesty: opening a *different* file still replaces the view through the normal open path. |
 | **Q-003** offline assets | **DECIDED: fully offline.** mermaid.js, KaTeX + its fonts are pinned as npm dependencies at build time and copied into the bundled assets; the runtime **denies network capability** (no HTTP scope in the Tauri capability config) — the app never fetches at render time. | Deterministic ≤2.0 s first render with no network in the loop; hermetic test oracles; air-gap correctness; supply chain pinned once, in `package-lock.json`. |
 | **Q-004** Markdown dialect | **DECIDED: GitHub-flavoured Markdown** — GFM tables, strikethrough, task lists + footnotes + `$…$`/`$$…$$` math — as implemented by pulldown-cmark's extension set (which also emits native math events, feeding KaTeX without string hackery). Plain-CommonMark documents must render identically (GFM ⊇ CommonMark) — fixtures cover both. | GFM is what real READMEs and docs use; one dependency gives the whole answer; fixtures and test expectations derive from this decision. |
 | **Q-005** packaging scope | **RE-DISPOSED per O7:** association registration material is **required** and ships with every platform's deliverable (mechanism classes fixed in the OS-integration section above). **DEFERRED to architecture, with reason:** installer format (NSIS vs MSI), distribution channels, package-manager packaging, auto-update — the owner asked for none of these, and no downstream stage needs those answers to build or verify FR-009/FR-010. | Reconciles AC3 with AC6: "bare deliverables only" is no longer true — deliverable = artifact + its association material. |
-| **Q-006** nice-to-haves | **DECIDED: none in scope.** Dark theme, TOC sidebar, PDF export, recent-files list all stay deferred; any of them needs a new requirement (C-003) before implementation touches it. | Requirements-only product; extras would also drag in state persistence (recent files) that this stage deliberately does not create. |
+| **Q-006** nice-to-haves | **RE-DISPOSED per O8:** the theme item is now **REQUIRED** — dark, bright and system skins, derived as **FR-014** (owner O8), so it is no longer a nice-to-have and no longer out of scope. **Still out:** TOC sidebar, PDF export and recent-files list — any of them needs a new requirement (C-003) before implementation touches it. | Reconciles AC3 with the O8 amendment, mirroring requirements' Q-006 re-disposal. The remaining extras would also drag in state persistence (recent files) that this stage deliberately does not create; FR-014 is session-only by requirement, so that decision (SW-007) survives the theme coming into scope. |
 
 ## Verification gate (AC4 — NFR-QA-001's concrete tool set)
 
@@ -234,7 +391,7 @@ warnings = 0**.
 | 3 | Build | `cargo build --release --workspace` | count rustc `^warning:` / `^error` lines |
 | 4 | Rust tests | `cargo test --workspace` | exit≠0 or `test result: FAILED` ⇒ error counted |
 | 5 | Frontend lint | `npx eslint . --max-warnings=0` (ESLint 9 flat config) | parse the summary `N problems (E errors, W warnings)`; both numbers must be 0; `--max-warnings=0` also fails the exit code |
-| 6 | Supply chain | `cargo deny check licenses bans sources` | any finding ⇒ counted as error (advisory-DB step is documented as *online-extended*, not part of the offline core) |
+| 6 | Supply chain | `cargo deny check licenses bans sources` | any finding ⇒ counted as error (advisory-DB step is documented as *online-extended*, not part of the offline core); **plus an npm license inventory that SHALL run inside this same step of the driver — no seventh command — counted the same way (decision + policy below; implemented in `tools/verify.mjs` since T-005's gate-gap round)** |
 
 **No suppression rule (NFR-QA-001):** the counting driver has **no
 message-text allow-list** — a diagnostic is never ignored by content. The only
@@ -242,6 +399,107 @@ exclusions are *path scopes declared up front* in the tool configs: vendored
 third-party assets (`mermaid.min.js`, `katex/…` dist files copied by the
 build) and `node_modules/` are third-party code, never project lint targets —
 they are governed by the pinned `package-lock.json` instead, not silenced.
+They are **not** out of scope for licensing: the npm inventory below *SHALL
+read* that same locked tree, so "not linted" never means "not license-checked".
+
+**Approved free/open-source license list (C-005 / O9 — the policy this stage
+records; requirements deliberately defined none).** One list, recorded once
+here, carried in two mechanisms:
+
+- **Cargo tree → `deny.toml` `[licenses] allow`** (the scaffolded config
+  mirrors this list; a change to either side is a visible policy diff, never
+  a quiet drop): `MIT`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`,
+  `BSD-3-Clause`, `0BSD`, `Zlib`, `Unicode-3.0`, `MPL-2.0`, `CC0-1.0`,
+  `MIT-0`, `Unlicense`, `ISC`, `BSD-2-Clause`, `Python-2.0` — fourteen ids.
+  *Handoff, fulfilled: the scaffold's `deny.toml` carried the original eleven
+  until T-005's gate-gap sync; the tree now holds the same fourteen (same ids
+  in the same order — read on disk at this pass). This stage never edited that
+  file; the sync was its scaffold file's own change, as routed.*
+- **npm/JS tree → the gate driver's inventory check**, a counted step inside
+  the existing driver (decision below; implemented in `tools/verify.mjs` since
+  T-005's gate-gap round), holding the **same fourteen SPDX ids**
+  as its approved list: every entry of the resolved `package-lock.json` tree
+  (`package.json` deps plus all transitives) SHALL have its license read from
+  `node_modules/<pkg>/package.json`; an `OR` expression passes if at least one
+  alternative is on the list (cargo-deny's rule), an `AND` expression requires
+  every part, and a missing, unparseable or non-approved license field SHALL
+  be **counted as an error** — by field value, never by message text.
+
+*Acceptance bar: **OSI-approved or equivalent free/open.** The permissive
+standards on the list (MIT, Apache-2.0, BSD-3-Clause, 0BSD, Zlib, Unlicense,
+MPL-2.0, ISC, BSD-2-Clause, Python-2.0) are OSI-approved [known]; `CC0-1.0` —
+needed because `notify` carries it — is a public-domain dedication outside
+OSI's catalogue, accepted here as *equivalent* free/open under O9's plain
+wording; `MIT-0` and `Unicode-3.0` are obligation-free grants admitted under
+the same "or equivalent" clause.*
+
+*Why exactly three additions — the current tree's scan, quoted: the resolved
+`package-lock.json` tree as it stands reads MIT 61, Apache-2.0 12,
+BSD-2-Clause 6, ISC 5, BSD-3-Clause 1, Python-2.0 1 [measured at rework — 86
+dependency entries, matching the scaffold review's scan]. MIT, Apache-2.0 and
+BSD-3-Clause were already on the list, so the only ids the inventory would
+fail on are `ISC`, `BSD-2-Clause` and `Python-2.0` — all three OSI-approved,
+permissive, none copyleft (the copyleft line below is untouched) — and no
+other id occurs anywhere in the current tree, so these three are the **only**
+additions needed. **The list is therefore closed against the current trees
+and extensible by reviewed addition only:** a future dependency carrying a new
+license id escalates here as a visible list change, never a quiet drop (part
+2's pinned assets — mermaid/katex, both MIT — add no id today).*
+
+*Copyleft handling (decided here in one line, as required — requirements
+deferred it):* **weak copyleft `MPL-2.0` stays on the list** because its
+file-level reciprocity attaches only to files we modify and never to the rest
+of the shipped binary, while **strong copyleft (LGPL/GPL/AGPL) stays off**
+because it would impose redistribution and source-disclosure obligations on the
+deliverable the owner has not taken on — the same obligation class that was
+already a Qt rejection factor; a future component needing one escalates to
+requirements as a new constraint, never in through a dependency.
+
+**Why the JS check lives inside the driver (the npm inventory — decided here,
+implemented there).** cargo-deny
+(command 6) enforces the Cargo tree only, while C-005's oracle requires both
+trees. An external license-checker package would itself be an unvetted npm
+dependency — with its own license to vet and its own suppression semantics —
+exactly the policy-layer risk NFR-QA-001 forbids; a seventh command would also
+break SW-008's six-command structure for a check that needs no external tool.
+The driver already parses tool output into counted diagnostics, so step 6
+SHALL gain the inventory as the same kind of step — no new command, no new
+dependency, the same iff-exit rule: any tree entry whose license is missing or
+off the list SHALL ⇒ 1 counted error ⇒ gate exit ≠ 0. **Implementation
+status:** decided here and landed in the gate driver (`tools/verify.mjs`) with
+the scaffold's gate work in T-005's gate-gap round — `npmLicenseInventory()`
+walks the resolved `package-lock.json` tree inside step 6 (the step carries
+`inventory: true`), reads each `node_modules/<pkg>/package.json` license,
+applies SPDX `OR`/`AND` semantics against the same fourteen ids, and adds one
+counted error per off-list or missing entry to step 6's total — so the driver
+runs both halves, cargo-deny **and** the npm inventory, in the one command.
+
+**O8 gate coverage — still no seventh command; the TypeScript config has
+landed, the CSS residual stands.** The code FR-012/FR-013/FR-014 add is
+frontend TypeScript (find, skin switching, copy controls), CSS, and — only if
+architecture's copy mechanism is a plugin — a bit of Rust. Command 5's
+whole-tree ESLint (`npx eslint .`, flat config, `--max-warnings=0`) covers the
+new TypeScript **with no new command** — the price was a config change, never
+a command: at authoring the flat config matched only `**/*.js|*.mjs|*.cjs` and
+carried no TypeScript parser, so directory runs silently skipped every `.ts`
+file (probe at rework: `--stdin-filename frontend/find.ts` → *File ignored
+because no matching configuration was supplied*; the `find.js` control lints
+normally). That config change has since landed with the scaffold's gate work
+(T-005's gate-gap round): `eslint.config.js` now imports `typescript-eslint`
+and matches `**/*.js`, `**/*.mjs`, `**/*.cjs`, `**/*.ts`, `**/*.tsx` — the
+same rule forms binding both file classes — so command 5 lints the TypeScript
+tree, still with no seventh command (post-landing probe at this pass:
+`--stdin-filename frontend/find.ts` → *2 errors, exit 1* — it no longer falls
+through as unconfigured). If the copy mechanism adds Rust, commands 1–4
+lint/build/test it and command 6's license gate covers the new crate
+automatically. **Stated
+residual — the one hole left, stated plainly:** **CSS** (the skin variable
+set) is not a target of any of the six commands — a pre-existing
+scope fact of this gate, not something O8 introduces (FR-001's styles were
+always review-scoped), and skins' *behavior* is the paired test oracle's job
+(AC-019), not lint's; adding a CSS linter would buy a new external tool plus a
+seventh command for a file class the gate never claimed — rejected, recorded
+as residual.
 
 **Packaging gate (FR-009/FR-010, per platform — separate from the fast loop):**
 `npx tauri build` produces the platform's named artifact **and** its
@@ -252,14 +510,18 @@ deterministically by `node tools/gen-fixtures.mjs` (seeded; size-asserted).
 
 **Prerequisites:** `cargo fetch --locked` and `npm ci` once (network), then
 the core gate runs offline. Rust toolchain installation is a documented
-setup step (missing on the reference machine today **[measured]**).
+setup step (it was missing on the reference machine at stage time
+**[measured]**; installed since — T-005's AC1, `cargo`/`rustc` 1.100.0
+**[measured at status pass]**).
 
 ## Data storage
 
 **The application persists no state.** It reads the opened `.md` file
 (read-only) and watches that path; it writes nothing to disk at runtime — no
 settings file, no cache, no recent-files list (Q-006 deferred), no database.
-File-system scope: *read* the opened document, *watch* its path; no writes
+The O8 amendment changes nothing here either: FR-014's skin selection is
+**session-only by requirement** (every launch starts in *system*), so skins add
+no persisted state and SW-007 stands. File-system scope: *read* the opened document, *watch* its path; no writes
 anywhere (consistent with C-003, viewer-only). If a future requirement adds
 persisted state (e.g. recent files), it lands in the OS-standard per-app
 config directory — that is an architecture decision *then*, not now.
@@ -273,6 +535,7 @@ Repository-side writes: generated fixtures and `gate-logs/` are gitignored.
 | **Native open-file dialog** (Tauri dialog) | in | user-selected file path (FR-001/FR-002); *this dialog is never shown on association launches* |
 | **File system** | read | file contents of the opened document; watcher events on that path. **No writes, no delete, no create** |
 | **Network** | — | **NONE.** No network capability is declared; rendering is fully offline (Q-003) |
+| **System clipboard** | out | FR-013 payloads, written on user action only: selected text as plain text, a rendered diagram as image data, math as its original markup. No file is ever modified (C-003); the *mechanism* (webview clipboard API vs Tauri plugin) is architecture's decision — O8 feasibility note above |
 | **OS registration surfaces** | out | Windows registry shell verbs (via installer/registration step), Linux `.desktop`/`xdg-mime`, macOS `Info.plist`/Launch Services — the material FR-010 needs to be set default |
 | **Shell ⇄ webview IPC** (internal, named because it crosses a process/language boundary) | both | render payload (HTML + placeholders), refresh triggers, per-block error signals from mermaid/KaTeX back to the shell for FR-007 badges |
 
@@ -302,6 +565,12 @@ No sockets, no services, no stdin protocols, no remote APIs.
 5. **Default-setting is user-mediated on every OS** (FR-010's own wording
    allows this): the app *registers*; the user *designates*. Nothing in the
    stack can or should bypass that.
+6. **Find vs the refresh path (O8).** The three statements under
+   *Amendment impact* — indexing off the first-frame critical path, no
+   synchronous full re-walk inside PERF-002, one single-copy index — are
+   architecture's mandate for FR-012; the binding contract is requirements'
+   non-regression (PERF-001/002 must hold with search present), so a breach
+   goes back to requirements, never to a looser local number.
 
 ## Decision index (SW-ids)
 
@@ -319,8 +588,25 @@ No sockets, no services, no stdin protocols, no remote APIs.
   artifact + association material (FR-010, Q-005).
 - **SW-007** No persisted application state (Data storage).
 - **SW-008** Gate: `node tools/verify.mjs`, six steps, counted zero/zero, no
-  message suppression (NFR-QA-001).
+  message suppression (NFR-QA-001); step 6 enforces the C-005 license policy
+  over **both** trees — cargo-deny against `deny.toml` for Cargo, and the npm
+  inventory against the same approved list for npm/JS (decided here;
+  implemented in `tools/verify.mjs` since T-005's gate-gap round).
 - **SW-009** Envelope: four thresholds CONFIRMED as stated, measured on the
-  pinned reference machine; measurement scope for MEM-001 = process tree.
+  pinned reference machine; measurement scope for MEM-001 = process tree; the
+  O8 set moves none of them (non-regression contract, envelope section).
 - **SW-010** Out of scope: installers-formats/channels/auto-update
-  (Q-005-deferred), all Q-006 extras, JS syntax highlighting in v1.
+  (Q-005-deferred); TOC sidebar, PDF export and recent-files list (Q-006 as
+  re-disposed by O8 — the theme is **in** scope as FR-014); JS syntax
+  highlighting in v1.
+- **SW-011** O8 features run webview-local on already-loaded content — search =
+  find over the rendered DOM, skins = CSS custom properties +
+  `prefers-color-scheme`; FR-013's clipboard *mechanism* (webview API vs Tauri
+  plugin) is architecture's decision (O8 feasibility note).
+- **SW-012** Licensing (C-005/O9): approved free/open list = the fourteen ids
+  recorded in the gate section, carried by `deny.toml` (Cargo; the scaffold's
+  file now holds the same fourteen — synced in T-005's gate-gap round) and by
+  the gate driver's npm inventory (JS; implemented in `tools/verify.mjs` since
+  that round); permissive +
+  MPL-2.0, strong copyleft off; the platform webview is platform-provided and
+  sits outside the shipped inventory; winner re-validated, no ranking change.
