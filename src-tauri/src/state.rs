@@ -279,6 +279,51 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Design's split table, `ViewerState` row: "disarm on **every** exit
+    /// from `Document`" — the second exit. The test above leaves `Document`
+    /// through `open_failed`; this one leaves through the wholesale switch to
+    /// a *different* path (W3 step 4 / W11 step 5: the old `WatchHandle` drops
+    /// with the replaced node, the previous document's watch released), and
+    /// asserts the OLD path delivers nothing more, ever.
+    #[test]
+    fn switching_to_a_different_document_disarms_the_previous_watch() {
+        let (dir, first) = temp_doc("switch");
+        let second = dir.join("second.md");
+        std::fs::write(&second, "# second\n").expect("second temp file");
+
+        let events = Arc::new(AtomicUsize::new(0));
+        let sink_events = Arc::clone(&events);
+        let armed = watcher::watch(&first, move |_| {
+            sink_events.fetch_add(1, Ordering::SeqCst);
+        })
+        .expect("register watch");
+
+        let mut state = ShellState::default();
+        state.open_succeeded(first.clone(), Some(armed));
+        thread::sleep(Duration::from_millis(200)); // let registration settle
+        std::fs::write(&first, "# changed\n").expect("write");
+        wait_until(|| events.load(Ordering::SeqCst) > 0, Duration::from_secs(3))
+            .expect("the presented document's watcher delivers");
+
+        // The exit under test: a successful open of a DIFFERENT path replaces
+        // the state wholesale — the old handle is dropped with the old node
+        // (the same-path carry rule never applies across paths).
+        state.open_succeeded(second.clone(), None);
+        assert_eq!(state.current_path().as_deref(), Some(second.as_path()));
+        // Settle the emission stream, then let the dropped watch wind down.
+        thread::sleep(Duration::from_millis(300));
+        let seen_at_switch = events.load(Ordering::SeqCst);
+        std::fs::write(&first, "# the old path changed again\n").expect("write");
+        thread::sleep(Duration::from_millis(700));
+        assert_eq!(
+            events.load(Ordering::SeqCst),
+            seen_at_switch,
+            "switching documents must disarm the replaced document's watch",
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn block_errors_reset_on_every_presentation() {
         let (dir, file) = temp_doc("errors");
