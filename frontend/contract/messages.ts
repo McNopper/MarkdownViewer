@@ -1,0 +1,205 @@
+// ipc-contract — the TypeScript mirror of the four crossing messages
+// (architecture component C4; design DS-003 / DS-009; D5's bridge-side import).
+//
+// This mirrors the Rust crate `ipc-contract` **variant-for-variant over the
+// same wire JSON**: serde's externally tagged form with snake_case variant
+// names, `RenderPayload` internally tagged on `state` — the types below ARE
+// the wire shapes (that is what makes this a mirror and not a second model).
+// The parse functions are this side's serde: they accept exactly those shapes
+// — every key, every tag, every arm, no extras — and throw on anything else,
+// so drift on either side fails the round-trip test in `ipc-contract` (gate
+// command 4, architecture's C4 conformance row).
+//
+// Types and parsing only: no behavior, no conversion, no Tauri (D4/D5 — the
+// bridge imports this and hands the parsed value to `present` unchanged;
+// DS-001's pass-through rule applies on this side too).
+
+/// Document-order id of a block (Rust `BlockId = u32`).
+export type BlockId = number;
+
+export type BlockKind = "mermaid" | "math_inline" | "math_display";
+
+export type DiagnosticKind = "unterminated_math";
+
+export type ReadErrorKind = "missing" | "permission_denied" | "not_text_file" | "io";
+
+export interface BlockDiagnostic {
+  block: BlockId;
+  kind: DiagnosticKind;
+}
+
+export interface DocumentPayload {
+  html: string;
+  diagnostics: BlockDiagnostic[];
+}
+
+export interface ReadError {
+  kind: ReadErrorKind;
+}
+
+export interface BlockError {
+  kind: BlockKind;
+  position: BlockId;
+}
+
+/** serde `#[serde(tag = "state")]`: `{"state":"document", …}` / `{"state":"unreadable", …}`. */
+export type RenderPayload =
+  | ({ state: "document" } & DocumentPayload)
+  | ({ state: "unreadable" } & ReadError);
+
+/** Externally tagged: `{"text": …}` / `{"image_png": [b…]}` (snake_case, bytes as a number array). */
+export type ClipboardWrite = { text: string } | { image_png: number[] };
+
+/** The `shell-to-webview` channel — one message. */
+export type ShellToWebview = { render: RenderPayload };
+
+/** The `webview-to-shell` channel — the other three; closed at four (DS-009). */
+export type WebviewToShell =
+  | "refresh"
+  | { block_error: BlockError }
+  | { write_clipboard: ClipboardWrite };
+
+function fail(message: string): never {
+  throw new Error(`ipc-contract: ${message}`);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Exact key set — the wire shape admits no extra and no missing key. */
+function exactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  return (
+    Object.keys(value).length === keys.length &&
+    keys.every((key) => Object.prototype.hasOwnProperty.call(value, key))
+  );
+}
+
+function describe(value: unknown): string {
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function checkBlockId(value: unknown, where: string): BlockId {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 0xffffffff) {
+    fail(`${where}: block id must be a u32, got ${describe(value)}`);
+  }
+  return value;
+}
+
+function checkBlockKind(value: unknown, where: string): BlockKind {
+  if (value !== "mermaid" && value !== "math_inline" && value !== "math_display") {
+    fail(`${where}: unknown block kind ${describe(value)}`);
+  }
+  return value;
+}
+
+function checkBlockDiagnostic(value: unknown): BlockDiagnostic {
+  if (!isRecord(value) || !exactKeys(value, ["block", "kind"])) {
+    fail(`block diagnostic must be {block, kind}, got ${describe(value)}`);
+  }
+  checkBlockId(value.block, "block diagnostic");
+  if (value.kind !== "unterminated_math") {
+    fail(`block diagnostic: unknown kind ${describe(value.kind)}`);
+  }
+  return value as unknown as BlockDiagnostic;
+}
+
+function checkRenderPayload(value: unknown): RenderPayload {
+  if (!isRecord(value)) {
+    fail(`render payload must be an object, got ${describe(value)}`);
+  }
+  if (value.state === "document") {
+    if (!exactKeys(value, ["state", "html", "diagnostics"])) {
+      fail(`document payload must be {state, html, diagnostics}, got ${describe(value)}`);
+    }
+    if (typeof value.html !== "string") {
+      fail(`document payload: html must be a string, got ${describe(value.html)}`);
+    }
+    if (!Array.isArray(value.diagnostics) || !value.diagnostics.every(checkBlockDiagnostic)) {
+      fail(`document payload: diagnostics must be block diagnostics, got ${describe(value.diagnostics)}`);
+    }
+    return value as unknown as RenderPayload;
+  }
+  if (value.state === "unreadable") {
+    if (!exactKeys(value, ["state", "kind"])) {
+      fail(`unreadable payload must be {state, kind}, got ${describe(value)}`);
+    }
+    if (
+      value.kind !== "missing" &&
+      value.kind !== "permission_denied" &&
+      value.kind !== "not_text_file" &&
+      value.kind !== "io"
+    ) {
+      fail(`unreadable payload: unknown ReadErrorKind ${describe(value.kind)}`);
+    }
+    return value as unknown as RenderPayload;
+  }
+  return fail(`render payload: unknown state ${describe(value.state)}`);
+}
+
+function checkBlockError(value: unknown): BlockError {
+  if (!isRecord(value) || !exactKeys(value, ["kind", "position"])) {
+    fail(`block error must be {kind, position}, got ${describe(value)}`);
+  }
+  checkBlockKind(value.kind, "block error");
+  checkBlockId(value.position, "block error");
+  return value as unknown as BlockError;
+}
+
+function checkClipboardWrite(value: unknown): ClipboardWrite {
+  if (!isRecord(value)) {
+    fail(`clipboard write must be an object, got ${describe(value)}`);
+  }
+  if (exactKeys(value, ["text"])) {
+    if (typeof value.text !== "string") {
+      fail(`clipboard text must be a string, got ${describe(value.text)}`);
+    }
+    return value as unknown as ClipboardWrite;
+  }
+  if (exactKeys(value, ["image_png"])) {
+    if (
+      !Array.isArray(value.image_png) ||
+      !value.image_png.every(
+        (byte) => typeof byte === "number" && Number.isInteger(byte) && byte >= 0 && byte <= 255,
+      )
+    ) {
+      fail(`clipboard image_png must be a u8 array, got ${describe(value.image_png)}`);
+    }
+    return value as unknown as ClipboardWrite;
+  }
+  return fail(`clipboard write must be {text} or {image_png}, got ${describe(value)}`);
+}
+
+/** Parse one `shell-to-webview` payload; throws on anything off-contract. */
+export function parseShellToWebview(value: unknown): ShellToWebview {
+  if (!isRecord(value) || !exactKeys(value, ["render"])) {
+    fail(`shell-to-webview payload must be {render}, got ${describe(value)}`);
+  }
+  checkRenderPayload(value.render);
+  return value as unknown as ShellToWebview;
+}
+
+/** Parse one `webview-to-shell` payload; throws on anything off-contract. */
+export function parseWebviewToShell(value: unknown): WebviewToShell {
+  if (typeof value === "string") {
+    if (value === "refresh") {
+      return value;
+    }
+    return fail(`webview-to-shell: unknown message ${describe(value)}`);
+  }
+  if (isRecord(value)) {
+    if (exactKeys(value, ["block_error"])) {
+      checkBlockError(value.block_error);
+      return value as unknown as WebviewToShell;
+    }
+    if (exactKeys(value, ["write_clipboard"])) {
+      checkClipboardWrite(value.write_clipboard);
+      return value as unknown as WebviewToShell;
+    }
+  }
+  return fail(`webview-to-shell: unknown message ${describe(value)}`);
+}
