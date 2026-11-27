@@ -6,7 +6,8 @@ This is the **architecture-stage definition** for MarkdownViewer: it decomposes
 the chosen Tauri 2 application (SW-001) into named components with explicit
 responsibilities, interfaces and dependency rules, decides the questions
 deferred to this stage (the installer format behind Q-005, the single-instance
-launch policy behind FR-011, and — in the O8/O9 post-verdict round — the
+launch policy behind FR-011, the FR-015 drag-and-drop mechanism behind O10,
+and — in the O8/O9 post-verdict round — the
 FR-013 copy mechanism, the FR-012/FR-014 component boundaries and the C-005
 licensing surface — and, in the O11/O12 post-verdict round, the FR-016
 fullscreen mechanism and C-006's mermaid+C4 diagram set), and states how the
@@ -20,7 +21,8 @@ boundary rules themselves are verified.
   **owner** (the owner-visible decisions live here: which installer format
   Windows ships, what a second Open does, and — since O8 — the copy
   mechanism behind FR-013 and, since O11, the fullscreen mechanism behind
-  FR-016).
+  FR-016 and, since O10's stale round, the drag-drop mechanism behind
+  FR-015).
 - **Input:** `docs/system.md` (stack verdict SW-001…SW-012, six parts P1…P6,
   the confirmed envelope, the six-command gate) and `docs/requirements.md`
   (21 ACs / 16 FRs — AC-001…AC-021 mapping 1:1 onto FR-001…FR-016, per
@@ -79,7 +81,7 @@ is not the decomposition.
 |---|---|---|---|---|
 | C1 | **mdcore** (Rust library crate) | Parse a document: GFM + footnotes + `$…$`/`$$…$$` math via pulldown-cmark into a self-contained HTML payload with mermaid/math placeholders; contain malformed fragments (FR-007) so the rest still renders. Pure functions over `&str` — no files, no windows, no Tauri. | P2 | pulldown-cmark, std only |
 | C2 | **watcher** (Rust library/module) | Watch the *currently open* path with a 100 ms debounce (SW-004), emit change events; handle replace/rename. Knows one path, never opens files. | P4 | notify-class crate, std |
-| C3 | **shell** (Rust binary crate, Tauri app) | Window + lifecycle, argv/path intake at cold start and on instance-forward, native open-file dialog, read-only file read, orchestration: path → mdcore → IPC; the clipboard writes of FR-013 through the Tauri clipboard plugin (the only component that touches the system clipboard); process exit. No logic beyond orchestration. The only component allowed to import Tauri APIs. | P1 | C1, C2, C4, Tauri, `tauri-plugin-clipboard-manager` |
+| C3 | **shell** (Rust binary crate, Tauri app) | Window + lifecycle, argv/path intake at cold start and on instance-forward, native open-file dialog, the FR-015 drag-drop intake (native drop events, handled Rust-side — drop section), read-only file read, orchestration: path → mdcore → IPC; the clipboard writes of FR-013 through the Tauri clipboard plugin (the only component that touches the system clipboard); process exit. No logic beyond orchestration. The only component allowed to import Tauri APIs. | P1 | C1, C2, C4, Tauri, `tauri-plugin-clipboard-manager` |
 | C4 | **ipc-contract** (Rust module + TypeScript mirror) | The message types crossing the shell ⇄ webview boundary: render payload, refresh trigger, per-block error signals (FR-007), and the write-clipboard payload (FR-013 — O8's **fourth** crossing message, see the copy section). Types only — no behavior. | P1/P3 edge | serde (Rust side) |
 | C5 | **render-surface** (webview frontend) | Display the HTML/CSS; run bundled offline mermaid.js on diagram fences and KaTeX on math placeholders (SW-003); per-block error badges (FR-007); hold the single DOM copy of the document; host the in-document find bar (FR-012), the three skins (FR-014) and the per-block copy controls including the canvas rasterization of a diagram to PNG (FR-013). | P3 | C4 mirror, bundled assets |
 | C6 | **bridge** (webview frontend) | The **only** module in the frontend that may import Tauri APIs (`@tauri-apps/api`); delivers payloads from IPC into render-surface and sends error signals — and the FR-013 write-clipboard message — back. | P3 edge | Tauri frontend API, C4, C5 |
@@ -94,27 +96,41 @@ and is false now. Checked on disk this pass:
 
 - **Exists today** — implementation part 1 (T-005, done: scaffold + configs +
   live gate): `mdcore/`, the C1 crate with a real `render_document` over
-  pulldown-cmark and **5 unit tests** (`mdcore/src/lib.rs`); `src-tauri/`, the
+  pulldown-cmark and **5 unit tests** at part 1 (**16** since part 2a's full
+  pipeline, `mdcore/src/lib.rs`); `src-tauri/`, the
   C3 shell as a compilable Tauri 2 skeleton that opens the window
   (`src/main.rs`, carrying 2 DS-002 config-pin tests), plus C7's
   `tauri.conf.json` (with the `bundle.fileAssociations` declaration),
-  `capabilities/default.json` (exactly `core:default`) and the icons;
-  `frontend/` (an `index.html` placeholder for C5/C6); `registration/`, C7's
+  `capabilities/default.json` (exactly `core:default` when this check ran;
+  since O11's application exactly `["core:default",
+  "core:window:allow-set-fullscreen"]`) and the icons;
+  `frontend/` (the C5/C6 tree: `index.html` was a placeholder at part 1,
+  wired since part 2b); `registration/`, C7's
   `register.ps1` / `unregister.ps1` pair; `tools/verify.mjs` +
   `tools/gen-fixtures.mjs` (C8) with the generated `fixtures/` set (basic,
   mermaid, math, malformed, 100 KB, 1 MB, 10 MB); the build-plane configs
-  (`Cargo.toml` workspace over `mdcore` + `src-tauri`, `package.json`,
+  (`Cargo.toml` workspace over `mdcore` + `src-tauri` at part 1, four
+  members since parts 2a/2b as the note below lists, `package.json`,
   `eslint.config.js`, `deny.toml`, `.gitignore`); and this repo's `AGENTS.md`.
   The gate itself runs: the last `gate-logs/summary.json` on disk reads
   `"ok": true`, `errors: 0`, `warnings: 0` over the six steps.
+- **Landed since (implementation parts 2a/2b/2c - verified on disk this
+  pass):** the full render pipeline - mdcore's mermaid/math placeholders and
+  contained diagnostics (`mdcore/src/lib.rs`, 16 tests including
+  `mermaid_fence_becomes_placeholder_carrying_its_source` and the
+  contained-diagnostic units); the `watcher` (C2) and `ipc-contract` (C4)
+  crates - the root `Cargo.toml` now reads
+  `members = ["mdcore", "ipc-contract", "watcher", "src-tauri"]`
+  (`ipc-contract` added by 9e5d049, `watcher` by 2f7aaa5); the
+  render-surface/bridge code (`frontend/render-surface/render-surface.ts`,
+  `frontend/bridge/bridge.ts`, `frontend/contract/messages.ts`, behind the now
+  wired `frontend/index.html`); and path-launch behavior
+  (`src-tauri/src/launch.rs`: the single-instance forward and argv intake of
+  the path-launch section).
 - **Still implementation part 2's** (the core-feature division T-005's scope
-  line describes; not landed): the full render pipeline — mdcore's mermaid/math
-  placeholders and contained diagnostics, which its own crate docs state are
-  empty until part 2; the `watcher` (C2) and `ipc-contract` (C4) crates, absent
-  from the workspace `members`; the render-surface/bridge code behind the
-  `frontend/index.html` placeholder; path-launch behavior (the single-instance
-  forward and argv intake of the path-launch section); and the performance /
-  association end-to-end runs.
+  line describes; verified this pass): only the performance / association
+  end-to-end runs - no perf/e2e file exists in the tree (`git ls-files` this
+  pass) and the six-command gate runs no such step.
 
 Sections below describe boundaries and interfaces — that is this stage's job —
 and wherever a file named in them has since landed, its marker now reads
@@ -133,12 +149,17 @@ stage's to write; what is fixed here is the shape and the direction.
   never a panic, never a whole-document failure.
 - **shell open path:** `open_path(path) -> Result<RenderPayload, ReadError>`.
   Read-only file access; `ReadError` maps to FR-006's visible, non-fatal error
-  message. This path is used by *both* entry points (dialog pick and argv) —
-  there is exactly one open pipeline.
+  message. This path is used by *all three* entry points (dialog pick, argv and
+  the FR-015 drop) — there is exactly one open pipeline.
 - **shell argv intake:** `argv -> Option<PathBuf>` — first positional argument
   is the file path; zero arguments means the empty viewer (PERF-003's oracle).
   No flags are consumed in v1; association launches never route through the
   dialog (FR-011).
+- **shell drag-drop intake:** `DragDropEvent::Drop { paths }` (Rust-side,
+  FR-015) — the shell filters the dropped paths against the dialog's accepted
+  set (`.md`, one rule for both routes) and re-enters `open_path`; a rejected
+  drop surfaces as the existing `RenderPayload::Unreadable` state (FR-006).
+  **No crossing message** — see the drag-drop section.
 - **watcher → shell:** `watch(path) -> WatchHandle`, emitting a debounced
   `Changed` event for that path only; the explicit re-open path stays
   available (SW-004 / Q-002).
@@ -152,6 +173,8 @@ stage's to write; what is fixed here is the shape and the direction.
   was **three** messages (C4 + design's enums); it is **four** now and no
   other O8/O9 item adds a fifth — design's amendment round amends its enums
   to exactly these four (the precise type and serde spelling is design's).
+  The O10 drag-drop round re-measured the same way: its shell-side intake
+  adds no fifth message (drag-drop section).
   Both sides serialize through the same type definitions; the Rust side is
   the source of truth, the TypeScript mirror is checked against it by a
   round-trip test (see Conformance).
@@ -193,7 +216,10 @@ allowed edges, with direction:
   webview→shell event-payload listener deserializes the contract message out
   of Tauri's event payload — declared in the shell's manifest for exactly this
   edge, the edge T-008's review follow-up 1 confirmed declared and justified),
-  Tauri APIs, and the Tauri clipboard plugin (`tauri-plugin-clipboard-manager` — FR-013's
+  Tauri APIs, and the three Tauri plugin crates the shell manifest declares:
+  `tauri-plugin-dialog` (the native open dialog, Rust-side per the copy
+  section's pattern), `tauri-plugin-single-instance` (FR-011's
+  instance-forward, AD-003), and `tauri-plugin-clipboard-manager` (FR-013's
   copy mechanism, called **Rust-side only**, see the copy section).
   **Nothing may depend on shell** (it is a binary crate; it is not
   importable by construction **[known: Rust crate kinds]**).
@@ -249,8 +275,14 @@ tokenizer (`/^(?:C4Context\b)/` through `/^(?:C4Deployment\b)/`, plus
 `System_Boundary`, `Container_Boundary`, `Component`, `Rel`...), and **zero
 dynamic `import(` calls in the whole 3,572,661-byte file** - the UMD bundle
 inlines every diagram module, so the offline render (SW-003) fetches no chunk
-at diagram time. The package's ESM core build (`mermaid.core.mjs`) lazy-loads
-the same C4 chunk from its own `dist/chunks/mermaid.core/`, i.e. **C4 is part
+at diagram time. Precisely attributed [measured: both builds, read this
+pass]: the package's ESM core build (`mermaid.core.mjs`) registers the C4
+plugin as `{ id, detector, loader }` whose loader `await import()`s
+`./chunks/mermaid.core/c4Diagram-7LVT6UL2.mjs` from its own
+`dist/chunks/mermaid.core/`, while the shipped UMD inlines that same plugin
+as the literal `{id:"c4", detector, loader}` — its loader resolving an
+inlined module through `Promise.resolve()` rather than any chunk fetch —
+i.e. **C4 is part
 of the core bundle of the pinned package, not a separate plugin package**;
 every fence below parsed with that package's own C4 parser during this round
 [measured]. That is C-006's Oracle dogfood half standing on a measurement:
@@ -349,7 +381,8 @@ by hope.** Each threshold has named owners among the components:
 |---|---|---|
 | **1.5 s** cold start, window interactive (NFR-PERF-003) | shell, render-surface, bridge | The shell does no document work before the window shows; the webview loads only bundled offline assets (SW-003, no network capability, Q-003); argv intake is a string parse, not a scan. Applies unchanged to FR-011 cold launches. |
 | **2.0 s** first full render of 1 MB (NFR-PERF-001) | mdcore, render-surface | mdcore parses in one pass [estimate: tens of ms for 1 MB]; the webview does one layout pass over one payload with mermaid/KaTeX runs on their blocks only; single DOM copy of the document; no JS syntax-highlighting engine in v1 (system.md's carried trade-off 1 — CSS styles the code blocks). Association launches reuse this exact pipeline (no dialog, no second code path). |
-| **300 ms** re-render of 100 KB (NFR-PERF-002) | watcher, mdcore, bridge/render-surface | The 100 ms debounce is counted inside the budget (SW-004 decision); re-parse + payload swap + repaint follow; both triggers (file-watch and manual re-open) run the same pipeline. |
+| **300 ms** re-render of 100 KB (NFR-PERF-002) | watcher, mdcore, bridge/render-surface | The 100 ms debounce is counted inside the budget (SW-004 decision); re-parse + payload swap + repaint follow; all triggers (file-watch, manual re-open, and the FR-015
+drop) run the same pipeline. |
 | **512 MB** peak RSS over the **process tree** on a 10 MB document (NFR-MEM-001) | render-surface, (non-)window policy | One DOM copy, `content-visibility` (or equivalent) for off-screen subtrees, no highlighter (system.md trade-off 1); the single-instance launch policy below is what keeps a stray second Open from doubling the webview's process-tree baseline. The gate/test stages measure the tree sum honestly; a breach escalates to requirements, never to a structural fudge. |
 
 **QA-002 — counted zero-diagnostics gate (NFR-QA-001, SW-008).** Every
@@ -553,6 +586,160 @@ hidden behavior.
    From here the **watcher** may attach to the new path (SW-004), and the
    refresh loop covers it like any other opened document.
 
+## Drag-and-drop mechanism (FR-015) — decided here (O10's deferral)
+
+**Decision: option (a) — Tauri's native drag-drop, handled shell-side (C3).
+`dragDropEnabled` stays at its default `true` (the scaffold's `tauri.conf.json`
+carries no such key — config untouched), the shell listens for the runtime's
+drag-drop events Rust-side, and a dropped path re-enters the existing open
+pipeline. The HTML5 `dataTransfer` route (b) and the hybrid (c) are rejected;
+the reasoning follows. No crossing message is added: the contract stays FOUR.**
+
+What FR-015 demands (requirements' final text, read this pass): the drop is
+"a second *route* into FR-001's rendered state, not a second open pipeline";
+the accepted set is exactly File → Open's (`.md` — one rule for both routes);
+the drop switches under FR-002 and **the watch follows the dropped path**
+(Q-002); AC-020 adds a visible FR-006 error for a `.png` or folder drop and
+checksums unchanged (a drop opens, never writes). The datum all of this needs
+is the **absolute path** — the shell's `open_path` and the watcher both work
+on paths, never on file contents.
+
+**Why the native route, judged from Tauri's own source and docs:**
+
+- **The flag is a window config, default true, and it consumes the gesture on
+  Windows.** `drag_drop_enabled` is a `WindowConfig` field —
+  `#[serde(default = "default_true", ...)] pub drag_drop_enabled: bool` — with
+  the doc comment: *"Whether the drag and drop handlers used internally to
+  generate `DragDropEvent`s are enabled on the webview. By default it is
+  enabled. Disabling it is required to use HTML5 drag and drop on the frontend
+  on Windows since we replace the drag drop handler of WebView2."* **[known:
+  tauri-utils `config.rs`, fetched this pass; the field maps to
+  `WebviewBuilder::disable_drag_drop_handler`]**
+- **Enabled (the default), the runtime installs the native handler and
+  delivers paths Rust-side.** `tauri-runtime-wry` gates the wry handler on
+  `webview_attributes.drag_drop_handler_enabled` and maps wry's drag-drop
+  events onto `tauri::DragDropEvent` **[measured: local cargo registry,
+  `tauri-runtime-wry-2.12.5/src/lib.rs:4786-4808`]**, whose `Drop` variant
+  carries `paths: Vec<PathBuf>` (plus `Enter { paths, position }`, `Over`,
+  `Leave`) **[measured: docs.rs tauri 2.12.7 `DragDropEvent`]**. The official
+  Rust-side listener is the builder callback whose own doc example matches
+  exactly this shape — `tauri::WebviewEvent::DragDrop(event) => …` under
+  `Builder::on_webview_event` **[measured: `tauri-2.12.7/src/app.rs`, example
+  verbatim]**. The shell registers it, filters the dropped paths against the
+  dialog's accepted set, and re-enters `open_path` — the same intake owner as
+  argv and the dialog.
+
+**Option (b) — HTML5 `dataTransfer` + a bridge path — rejected on two facts:**
+
+- **No path datum exists on any of the three engines.** `dataTransfer.files`
+  yields `File` objects; the standard File API exposes `name`, `size`, `type`
+  and `lastModified` — **no absolute path** on WebView2, WebKitGTK or WKWebView
+  **[known: HTML File API; the industry witness is Electron, which ships
+  `webUtils.getPathForFile` because its own `File.path` augmentation had to be
+  superseded — "This method superseded the previous augmentation to the `File`
+  object with the `path` property" (Electron web-utils docs, fetched this
+  pass)]**. Without a path the shell's watcher cannot follow the dropped file
+  (FR-015's own clause) and `open_path` has nothing to open; reading the file
+  in the webview instead would be exactly the **second open pipeline FR-015
+  forbids**, and shipping contents to the shell would be a **fifth crossing
+  message** — rejected by the count discipline the contract pins ("Closed set:
+  no fifth message exists", `ipc-contract/src/lib.rs`).
+- **On Windows it does not even reach the webview without a config flip.**
+  With the default `dragDropEnabled: true`, Tauri *replaces WebView2's
+  drag-drop handler* (doc quote above), so HTML5 drop events never arrive on
+  the platform this product ships on first; option (b) therefore requires
+  flipping the config away from its default — a change made for a mechanism
+  that still lacks the path datum. **[known: same config doc]**
+
+**Option (c) — hybrid — rejected:** the flag is one boolean, so the two
+routes cannot both be live on one build (FR-008): enabled consumes the
+gesture on Windows, disabled surrenders the native `paths` event everywhere.
+A hybrid that keeps native paths and adds webview-side reading inherits (b)'s
+two failures (no path for the watch; content reading = second pipeline). One
+mechanism, exactly as the copy decision argued.
+
+**Crossing-message impact — measured, none; the set stays FOUR.** The contract
+on disk is exactly `ShellToWebview::Render` plus
+`WebviewToShell::{Refresh, BlockError, WriteClipboard}` with the crate-level
+doc *"The message set is closed at FOUR … no fifth message"*, and grep for
+`drag`/`drop` over `ipc-contract/` returns zero hits (both read this pass).
+The drop itself never crosses: it is shell-side intake, like argv. FR-006's
+rejection surface already crosses — `RenderPayload::Unreadable(ReadError)`
+rides the existing `render` message (*"FR-006's visible, non-fatal read
+failure — a contract type (it crosses inside `RenderPayload`; D2 keeps it out
+of mdcore, DS-004 keeps it out of the message set)"* — `ipc-contract/src/lib.rs`,
+read this pass), which is what AC-020's visible error uses. Design amends no
+enum for the drop.
+
+**Capability/ACL impact — measured, none: the drag-drop decision needs no
+capability entry; the file's current value, since O11's application, is
+exactly `["core:default", "core:window:allow-set-fullscreen"]` (it read
+exactly `["core:default"]` before that - the repository-state note and the
+fullscreen section record the same two-era truth).** `dragDropEnabled` is a
+window config field, not a
+permission (above); the generated catalog's only `drag` tokens are
+`core:window:allow-start-dragging` / `allow-start-resize-dragging` — window
+move/resize commands, unrelated to file drag-drop — in
+`gen/schemas/acl-manifests.json` and both schema files (grep, read this
+pass); **no drag-drop permission exists to add**, and the Rust-side builder
+callback is not ACL-gated (the same fact the fullscreen section used for
+Rust-side calls). `src-tauri/capabilities/default.json` therefore needs no
+change and the `capability_is_core_default_only` pin test keeps passing
+untouched — contrast AD-008, which grew one entry. For the record: if design
+ever wants drag-over polish, frontend listening to Tauri's core
+`tauri://drag-enter/over/drop/leave` events (emitted to the webview by the
+runtime — `tauri-2.12.7/src/manager/window.rs:36-39`, read this pass) is
+already covered by `core:default` → `core:event:default` (`allow-listen`,
+`allow-unlisten`, `allow-emit`, `allow-emit-to` — measured in the same
+catalog) and adds **no ipc-contract type**: core events are Tauri's surface,
+not C4's. Named here for completeness - the JS-side facility behind those
+events is Tauri v2's `getCurrentWebview().onDragDropEvent()` (built on exactly
+the `tauri://drag-enter/over/drop/leave` subscriptions above), and it delivers
+the **paths payload**: `DragDropEvent`'s `enter` and `drop` variants carry
+`paths: string[]` (`over`/`leave` carry none) **[measured:
+`node_modules/@tauri-apps/api/webview.d.ts` - `type DragDropEvent` at :47-69,
+`onDragDropEvent` at :538 - and `event.d.ts`'s `TauriEvent` (`DRAG_DROP =
+"tauri://drag-drop"` at :124), read this pass]** - so the webview does receive
+the dropped paths even though the File API gives none. Relaying them
+webview → shell is still rejected **on the count**: a path is app data outside
+the four typed messages, i.e. the fifth crossing the contract closes ("Closed
+set: no fifth message exists", `ipc-contract/src/lib.rs`); and the fs/content
+route (the webview reading the file itself) hits DS-002's no-frontend-`fs:*`
+floor ("no frontend `fs:*` (file access is shell-owned, C3/D1)") plus FR-015's
+second-pipeline ban. Completeness of the (b)-rejection above, not a change of
+decision: option (a) stays as minimal as stated.
+
+**Which component owns the drop target: C3, the shell — reasoned from the
+D-rules.** The gesture lands on the native window/webview and is consumed by
+the runtime handler (D1: the shell is the only component allowed to touch
+Tauri; the listener is a Rust-side builder callback where `open_path` already
+lives). D4 forbids render-surface from importing Tauri at all — so C5 owns no
+drop handler (there is no HTML5 `drop` listener to own on Windows anyway);
+D5 makes the bridge the sole frontend Tauri importer, and the bridge route
+needs the rejected path/content relay (fifth crossing).
+C5's role stays downstream: it presents the `render` payload that already
+crosses, error state included. FR-015 demands no mid-drag visual feedback
+(AC-020 observes only the drop's outcome; the OS supplies the standard drag
+cursor); a drag-over highlight, if wanted, is a **design-stage polish item**
+reading the core events above — stated, not invented here.
+
+**Envelope: no new numbers.** The drop re-enters `open_path` and rides the
+same parse → paint pipeline as every other route (system's O10 row already
+records this), so the confirmed envelope and the QA table stand unchanged —
+the 300 ms row's trigger list above now names all three triggers.
+
+**Handoffs.** **Design** writes the W-workflow for the drop after this
+decision. FR-015 decides the outcome (multi-item → FR-006 visible error); the
+workflow detail (count check + error kind) is design's - along with the
+gesture sequence and whether to spend the polish item: workflows are design's,
+per this document's interface rule. **System** — its external-interfaces row still
+reads "the *mechanism* — shell-side drag-drop events vs a webview
+`dataTransfer` + path bridge, i.e. whether this adds an IPC message — is
+architecture's decision, as with the clipboard row"; this section is that
+decision (shell-side native events, no fifth message), and the row's deferral
+clause retires whenever system's lane next touches the row — the exact
+clipboard pattern, no other system change owed.
+
 ## Copy mechanism (FR-013) — decided here (O8's amendment)
 
 **Decision: one mechanism for every clipboard write the application performs —
@@ -732,12 +919,14 @@ read this pass - the DS-013 round read the same file the same way]:
 
 So there is no no-capability path for the required mechanism: **one permission
 entry is required - `core:window:allow-set-fullscreen`** - as the second entry
-of `src-tauri/capabilities/default.json`'s permissions array (today exactly
-`["core:default"]`, re-read this pass; the repository-state snapshot above
-still describes today's file - the entry below is this round's decision, not
-yet applied: no fullscreen code exists in the tree [measured: grep over
-`*.rs`/`*.ts`/`*.json` outside the generated schemas and node_modules, zero
-hits]).
+of `src-tauri/capabilities/default.json`'s permissions array (at this round's
+decision time the array was exactly `["core:default"]`, and **since APPLIED by
+implementation's O11 round**: the array on disk now reads exactly
+`["core:default", "core:window:allow-set-fullscreen"]`, the floor-describing
+`description` line was rewritten with it, the fullscreen path now exists in
+the tree (the bridge's chord + the capability-gated core command), and
+`capability_is_core_default_only` asserts the two-entry set - config and
+expected set applied in ONE motion).
 
 **Authorization - within FR-016, argued the way O8 argued the clipboard
 plugin.** The requirement *demands* the mechanism (the SHALL-enter / SHALL-exit
@@ -745,8 +934,13 @@ text above, with AC-021's chord-alone exit and no title-bar button), so the
 minimal surface that can carry it sits inside the requirement's authorization:
 one named entry, and nothing else grows. The contrast with the declined
 `core:window:allow-set-theme` entry (O8 round) is exactly the requirement's
-boundary: FR-014 asked for the document-surface skin, which CSS delivers with
-no capability, while FR-016 asks for the *window state change itself*. The
+boundary, stated without compressing FR-014: this document does not re-scope
+the requirement — FR-014's own text applies the skin *to the whole window:
+title bar/chrome, document background, text, and controls*, and where that
+scope lands (the native title bar CSS cannot reach) is design's **DS-013** to
+decide; the capability question itself is unchanged — FR-014 never demanded a
+capability, so `allow-set-theme` stays declined — while FR-016 asks for
+the *window state change itself*. The
 chord arrives as webview keyboard input (F11 / Ctrl+Cmd+F), so without the
 entry the webview has nothing legal to invoke.
 
@@ -782,11 +976,12 @@ which is already the sole legal frontend Tauri importer (D4/D5 cover
 `@tauri-apps/api/window` exactly as they cover today's imports - their rows
 read true unchanged), and no conformance row enumerates capabilities, so no row
 changes. The one implementation touchpoint is `src-tauri/src/main.rs`'s
-config-pin test `capability_is_core_default_only`, which asserts the
-permissions array is exactly `["core:default"]` (read this pass): applying the
-entry is a capability-file change *and* that test's expected set, in one round -
-handoff: design's O11 round amends DS-002's floor first, implementation applies
-both together (a review-visible policy change, like any capability diff, never a
+config-pin test `capability_is_core_default_only`, which at this round's
+authoring asserted the single-entry array `["core:default"]` (read this
+pass); the handoff has since been **fulfilled in one round** - design's O11
+round amended DS-002's floor first, and implementation applied the
+capability-file entry *and* that test's new two-entry expected set together
+(a review-visible policy change, like any capability diff, never a
 silent flip). FR-016's own guarantees hold structurally: the mechanism is pure
 window state - no pipeline, no document, no reload (the listener is
 unconditional, so the chord behaves the same in the empty view, per FR-016's
@@ -804,13 +999,13 @@ mechanism — and honestly, which part stays review-enforced:
 | Rule | Mechanism | Where it runs |
 |---|---|---|
 | **D2 — mdcore has no Tauri (or filesystem/dialog) dependency** | **Two halves, two mechanisms.** *Tauri half — Cargo-enforced:* mdcore's `Cargo.toml` declares only pulldown-cmark and std; an undeclared `use tauri…` or dialog API (the `tauri`/`rfd` crate APIs) fails to compile **[known: Rust resolution]**, while a *declared* crate of that class passes compile and is caught by the manifest read. The declared-dependency list itself is small and read during review — a manifest-lint *step* beyond the six commands would be new scope, so the manifest check is review-enforced on purpose. *Filesystem half — review/test-enforced:* `std::fs` needs no manifest entry, so **no command ever fails** on filesystem use in mdcore — that absolute is scoped to std alone; what covers this half is the review source read of mdcore (the boundary the test stages verify against this document), backed by command 4 exercising mdcore purely through `&str` inputs. Dialog APIs are **not** part of that exception: they are `tauri`/`rfd` crate APIs and fold into the Tauri half (declared → manifest review; undeclared → compile failure on commands 3/4). | commands 3 and 4 (Tauri half, dialog APIs included); review + test stages (filesystem half, std only) |
-| **D1 — nothing imports shell; shell is the only Tauri importer (Rust side)** | Cargo-enforced: shell is a binary crate, not importable; Tauri APIs, **serde_json** (the shell's event-payload listener - D1's declared edge, named here per T-008's review follow-up) **and the clipboard plugin** (`tauri-plugin-clipboard-manager`, O8's copy decision) appear only in its manifest — same manifest-review as above: a declared entry is read at review, an undeclared `use` (tauri, rfd, serde_json, or the plugin crate) fails resolution on commands 3/4 **[known: Rust resolution]**. Command 6 separately checks this manifest's supply chain (licenses/bans/sources) as part of the Rust set — see the six-command map and the Licensing section. | commands 3, 4; review (manifest); command 6 (supply chain as a set) |
+| **D1 - nothing imports shell; shell is the only Tauri importer (Rust side)** | Cargo-enforced: shell is a binary crate, not importable; Tauri APIs, **serde_json** (the shell's event-payload listener - D1's declared edge, named here per T-008's review follow-up) **and all three declared plugins** (`tauri-plugin-dialog`, `tauri-plugin-single-instance`, `tauri-plugin-clipboard-manager` - O8's copy decision) appear only in its manifest - same manifest-review as above: a declared entry is read at review, an undeclared `use` (tauri, serde_json, or any of the three plugin crates) fails resolution on commands 3/4 **[known: Rust resolution]** (rfd is named nowhere in this row: it is not a shell dependency at all - the dialog rides `tauri-plugin-dialog`). Command 6 separately checks this manifest's supply chain (licenses/bans/sources) as part of the Rust set - see the six-command map and the Licensing section. | commands 3, 4; review (manifest); command 6 (supply chain as a set) |
 | **D3 — watcher depends on notify-class + std only; no mdcore, no Tauri** | **Split, like D2.** *Tauri half — Cargo-enforced:* an undeclared `use tauri…` in the watcher crate fails to compile **[known: Rust resolution]**. *The rest — no `mdcore` entry, no other crate — review-enforced:* an added manifest entry compiles, so **no command enforces this per-component list** — command 6 could still fail *incidentally* on such an added dep (a git source, a non-allow-listed license or a duplicate version trips cargo-deny's sources/licenses/bans checks), but it never checks "notify + std only"; std needs no entry at all, and the watcher's manifest and source are read at review. | commands 3, 4 (Tauri half); review (manifest/source; command 6 incidental only, never this list) |
 | **D4/D5 — frontend: no Tauri import outside bridge; bridge is sole importer** | **ESLint-enforced:** the flat config carries `no-restricted-imports` rules blocking `@tauri-apps/*` for every path except `bridge/` (and the bridge's own surface rules). This is configuration *of gate command 5*, exactly like the existing declared path scopes — not a seventh command. Unchanged by O8: the clipboard plugin's JS package is never imported anywhere (the plugin is reached Rust-side through the `write-clipboard` message), so the rule still covers every frontend Tauri import. | command 5 |
 | **D6 — ipc-contract depends on serde only; no behavior on either side** | **Review-enforced.** Adding a dependency to the contract crate compiles, so **no command checks the serde-only claim** — command 6 may fail *incidentally* on such an added dep (git source, non-allow-listed license, duplicate version), but it never enforces a per-component crate list; "no business logic" is a design property that no lint in the six commands asserts. The nearest command check is the C4 round-trip below — it fails on *type drift*, not on added behavior. The contract crate's manifest and source are read at review. | review (command 4 covers drift only, not this rule; command 6 incidental only) |
 | **D7 — bundle-config and gate-tooling live on the build plane, never imported by runtime code** | **Review-enforced.** These are configuration and scripts, not linkable modules; nothing in the six commands watches who reads or writes them (ESLint restricts only `@tauri-apps/*`, per D4/D5), so no command fails on a violation. The separation is a design property — held by review, and structurally supported by keeping runtime code out of the build plane's directories. | review |
 | **C4 — ipc-contract stays one contract** | Round-trip unit test: the same sample payloads deserialize on the Rust side and parse against the TypeScript mirror; drift fails the test. Since O8 the set it pins is **all four messages** (render, refresh, block-error, write-clipboard). | command 4 |
-| **C1/C2/C3 behavior (parse containment, debounce, argv intake, open pipeline)** | Component test split: mdcore owns the bulk (fixture-level units for FR-001…FR-007 at the parse level), watcher owns debounce-timing units, shell owns argv/open-path units — all headless Rust inside command 4. | command 4 |
+| **C1/C2/C3 behavior (parse containment, debounce, argv intake, open pipeline)** | Component test split: mdcore owns the bulk (fixture-level units for FR-001…FR-007 at the parse level), watcher owns debounce-timing units, shell owns argv/open-path/drop-intake units (the FR-015 filter rule rides the same headless lane) — all headless Rust inside command 4. | command 4 |
 | **C5/C6 webview behavior (badges, replacement, presentation — and since O8: find, skins, copy controls)** | Honest limit: the six-command gate has no JavaScript unit-test runner — the frontend fast lane is lint (command 5) plus this architecture's *thin-webview* rule; behavior over real fixtures (mermaid/math badges, replacement, and the FR-012/FR-013/FR-014 behaviors behind AC-017…AC-019) is exercised by the fixture-driven packaging and performance gates and the test stages. Keeping logic in Rust (QA-003) is what keeps this gap small. | commands 5, packaging gate, test stages |
 
 **Storage and external interfaces:** no persisted application state, read-only
@@ -820,10 +1015,14 @@ facts this document pins, on top of system.md's own round (which added the
 output is **write-only, plugin-mediated, and never read**, and the
 shell ⇄ webview IPC row's crossing set becomes **four** messages (render,
 refresh, block-error, write-clipboard) — design's amendment round follows.
-The rest of system.md's table stands as written (argv in, dialog in, file
-read, OS registration out); the registration scripts named above are
-build-plane tooling for mechanisms system.md already declared (the HKCU
-fallback), not runtime features.
+And system's *Drag-and-drop onto the view* row (added by its
+stale-verification round) has its answer here: **shell-side native drag-drop
+events, no fifth message** (drag-drop section above) — the same
+deferred-to-here pattern as the clipboard row, its deferral clause retiring
+on system's next touch of the row. The rest of system.md's table stands as
+written (argv in, dialog in, file read, OS registration out); the
+registration scripts named above are build-plane tooling for mechanisms
+system.md already declared (the HKCU fallback), not runtime features.
 
 ## Licensing surface (C-005 / O9) — how this round lands on the gate
 
@@ -831,15 +1030,16 @@ fallback), not runtime features.
    and command 6 enforces it by construction.** `tauri-plugin-clipboard-manager`
    is `Apache-2.0 OR MIT`, and its clipboard backend `arboard` is
    `MIT OR Apache-2.0` **[known: docs.rs crate pages for both, read during
-   this pass]** - both alternatives sit on system.md's recorded fourteen-id
+   this pass]** - both alternatives sit on system.md's recorded sixteen-id
    approved list (the scaffolded `deny.toml` in the working tree carried the
    original eleven until T-005's gate-gap sync - bringing it to the fourteen
    was that scaffold file's own change, routed to T-005's post-verdict AC and
-   landed there; the deny.toml in the tree now carries the same fourteen,
-   mirroring the list the gate section still owns; that same fourteen is
+   landed there; the deny.toml in the tree now carries the same sixteen
+   (BSL-1.0 admitted by T-011, BlueOak-1.0.0 by T-006's advisory round),
+   mirroring the list the gate section still owns; that same sixteen is
    what the gate section's `deny.toml` `[licenses] allow` and the driver's
-   npm inventory now hold, the inventory landed in the same T-005 round -
-   both read this pass). Enforcement is **gate command 6,
+   npm inventory now hold - inventory code from the same T-005 round, id set
+   grown in lockstep, all three mirrors read at this pass). Enforcement is **gate command 6,
    `cargo deny check licenses bans sources`**: the plugin and its transitives
    enter `Cargo.lock` like every other Rust dependency, and command 6 checks
    them as part of the tree it checks as a set — no new command. System.md's
@@ -857,7 +1057,7 @@ fallback), not runtime features.
    **includes an npm license inventory inside that same driver step -
    explicitly "no seventh command", counted the same way as any tool
    diagnostic (a tree entry with a missing, unparseable or off-list license =
-   one counted error)**, holding the **same fourteen SPDX ids** as the
+   one counted error)**, holding the **same sixteen SPDX ids** as the
    approved list over the resolved `package-lock.json` tree (system.md,
    gate section + SW-008/SW-012). **Implementation status: landed in T-005's
    gate-gap round** - it now sits in the scaffold's gate driver
@@ -880,7 +1080,7 @@ fallback), not runtime features.
    outside both inventoried trees; for the record it is open source, and its
    compression modules are licensed per module **[known: nsis-dev/NSIS
    `COPYING`, read this pass]**: the zlib module is zlib/libpng-licensed
-   (SPDX `Zlib`, on the approved fourteen), while *"The LZMA compression
+   (SPDX `Zlib`, on the approved sixteen), while *"The LZMA compression
    module for NSIS is licensed under the Common Public License version 1.0"*
    (CPL-1.0, **off** that list - the same `COPYING` grants a linking
    exception, but that keeps *our* code out of CPL without re-licensing the
@@ -891,21 +1091,26 @@ fallback), not runtime features.
    comment *"Set the compression algorithm. We default to LZMA."* sitting
    over `SetCompressor /SOLID "{{compression}}"`
    **[known: tauri-bundler `installer.nsi`, both read this pass]**; the
-   scaffold's `tauri.conf.json` sets no `nsis.compression` (read this
-   pass), so the installer delivered today embeds the CPL-1.0 LZMA module.
+   scaffold's `tauri.conf.json` carried no `nsis.compression` key when this
+   decision was taken; implementation part 2b has since **applied the pin**
+   (`bundle.windows.nsis.compression: "zlib"`, 2f7aaa5), so the installer
+   delivered today embeds the zlib module, not the CPL-1.0 LZMA one.
    **Compliance decision (O9): pin `bundle.windows.nsis.compression` to
-   `zlib`.** *Handoff:* architecture decides here; the config change itself
-   is the IMPLEMENTATION stage's to apply in `tauri.conf.json` (the pin
+   `zlib`.** *Handoff:* architecture decided here; the config change itself
+   was the IMPLEMENTATION stage's to apply in `tauri.conf.json` (the pin
    appears in no T-005 AC; T-005's gate-gap round leaves `tauri.conf.json`
-   alone). **Status this pass: genuinely still pending, part-2 scope** —
-   checked on disk: `tauri.conf.json` carries no `nsis.compression` key (mtime
-   unchanged since T-005's original round), and T-005 has since closed **done**
-   without the pin, so the change lands with the next implementation ticket.
+   alone) - **fulfilled by implementation part 2b (2f7aaa5)**.
+   **Status this pass: the pin has LANDED** —
+   checked on disk this pass: `tauri.conf.json` reads
+   `"compression": "zlib"` under `bundle.windows.nsis` - the key added by
+   2f7aaa5 together with the fail-on-flip command-4 config-pin test
+   `nsis_compression_is_pinned_to_zlib_and_associations_stay_intact` - so the
+   handoff above is fulfilled and no implementation ticket still owes it.
    Under the pin the shipped compression module is the zlib one,
-   `Zlib` - already one of the approved fourteen: **zero new licenses, the
+   `Zlib` - already one of the approved sixteen: **zero new licenses, the
    approved list unchanged**. The rejected alternative - keep the LZMA
    default and add CPL-1.0 as an approved-license policy row - would edit
-   the list system owns while its rework is landing the fourteen-id list
+   the list system owns while its rework is landing the sixteen-id list
    now, and put a copyleft license into the deliverable, all to buy
    compression ratio; CPL-1.0 *is* OSI-approved **[known: opensource.org
    `licenses/CPL-1.0`, read this pass]** and sits in the weak-copyleft
@@ -957,7 +1162,8 @@ fallback), not runtime features.
 - **AD-007** Search (FR-012) and skins (FR-014) stay inside render-surface —
   DOM find with system.md's three-part index mandate; CSS custom properties
   + `prefers-color-scheme` — no contract message, no capability growth
-  (`core:default` exactly); cost: the native OS title bar only follows the
+  (`core:default` at decision time; AD-008's entry is the only growth
+  since); cost: the native OS title bar only follows the
   platform preference unless design chooses a webview-drawn chrome (its
   watch item, together with diagram legibility over the dark surface).
 - **AD-008** Fullscreen (FR-016) is one core window command from the bridge -
@@ -967,6 +1173,15 @@ fallback), not runtime features.
   new Rust dependency; cost: the capability floor grows by that one entry and
   the capability config-pin test's expected set grows with it (design +
   implementation handoff, fullscreen section above).
+- **AD-009** Drag-and-drop (FR-015) uses Tauri's native drag-drop events,
+  handled shell-side (`dragDropEnabled` at its default `true`, config
+  untouched) — the only route that delivers the absolute path the single open
+  pipeline and the watcher need, on all three OSes from one build (the
+  webview `dataTransfer` route rejected: no path datum on WebView2/WebKitGTK/
+  WKWebView, and Windows consumes the gesture while the native handler is on);
+  cost: none measurable — no crossing message (contract stays FOUR), no
+  capability entry, no config change; the optional drag-over highlight is
+  design's polish call on Tauri's core drag events (drop section).
 
 ## Open questions
 
