@@ -1,0 +1,25 @@
+[package]
+name = "markdownviewer"
+description = "MarkdownViewer shell — window, lifecycle and orchestration (architecture component C3)."
+version.workspace = true
+edition.workspace = true
+publish = false
+
+# FR-009: the Windows deliverable is MarkdownViewer.exe (Linux: MarkdownViewer).
+[[bin]]
+name = "MarkdownViewer"
+path = "src/main.rs"
+
+[dependencies]
+# D1: the shell may depend on mdcore, watcher, ipc-contract and Tauri APIs.
+# mdcore/watcher/ipc-contract edges are declared when the open pipeline uses
+# them (implementation part 2); Tauri is the only runtime dependency now.
+tauri = { version = "2", features = [] }
+
+[dev-dependencies]
+# DS-002 catcher 1's config-pin test parses tauri.conf.json — test-only,
+# not a runtime dependency edge of the shell.
+serde_json = "1"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }

@@ -1,0 +1,13 @@
+# MarkdownViewer workspace — the four crate lanes of docs/design.md (DS-008).
+# Crate-per-component: the manifest is the dependency declaration (D2/D3/D6),
+# shell is the binary crate nothing may import (D1).
+# NOTE: watcher/ and ipc-contract/ arrive with implementation part 2 (T-006);
+# part 1 (T-005) scaffolds mdcore + the src-tauri shell.
+
+[workspace]
+resolver = "2"
+members = ["mdcore", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"

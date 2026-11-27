@@ -1,0 +1,18 @@
+{
+  "name": "markdownviewer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "MarkdownViewer build-plane tooling (gate command 5). Runtime JS dependencies (mermaid, katex, the frontend bundler) arrive pinned with implementation part 2.",
+  "scripts": {
+    "gate": "node tools/verify.mjs",
+    "fixtures": "node tools/gen-fixtures.mjs",
+    "lint": "eslint . --max-warnings=0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "8.56.0"
+  }
+}

@@ -1,0 +1,16 @@
+# Rust build output (workspace target dir)
+target/
+
+# Node
+node_modules/
+dist/
+
+# Gate output + generated fixtures (system.md: repository-side writes are gitignored)
+gate-logs/
+/fixtures/*
+!/fixtures/.gitkeep
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp

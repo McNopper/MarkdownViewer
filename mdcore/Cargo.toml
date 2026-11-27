@@ -1,0 +1,9 @@
+[package]
+name = "mdcore"
+description = "Pure Markdown render core (architecture component C1) — no files, no windows, no Tauri (D2)."
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+pulldown-cmark = "0.13"

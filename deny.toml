@@ -1,0 +1,109 @@
+# cargo-deny configuration — gate command 6 of docs/system.md:
+#     cargo deny check licenses bans sources
+# Policy is declared HERE, up front (system.md's no-suppression rule): the gate
+# driver counts findings, it never filters them by message text. A change to
+# this file is a visible policy diff, not a quiet diagnostic drop.
+#
+# HANDOFF: docs/system.md's gate section OWNS the approved free/open list
+# (C-005/O9); this [licenses] allow MIRRORS it verbatim — system records,
+# deny enforces, tools/verify.mjs's npm inventory holds the same ids for the
+# JS tree. Three files, one list: a policy change is a visible diff in all
+# three, never a quiet drop.
+
+[graph]
+# FR-008: one source tree for three platforms — no target filter, so the graph
+# covers every target triple in Cargo.lock, not just this machine's host.
+
+[licenses]
+confidence-threshold = 0.8
+# The list MIRRORS docs/system.md's fourteen ids verbatim, so three of them
+# (ISC, BSD-2-Clause, Python-2.0) are npm-tree-only today: the Cargo graph
+# never encounters them. cargo-deny's default `warn` on such mirror entries
+# would be a finding the gate must count (system.md counts ANY finding), which
+# would make an honest, complete mirror fail the gate. Declared up front here —
+# a lint level in the policy file, not a message-text filter: off-list crate
+# licenses still fail exactly as before.
+unused-allowed-license = "allow"
+# Sync point: docs/system.md gate section owns this list (see header).
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "0BSD",
+    "Zlib",
+    "Unicode-3.0",
+    "MPL-2.0",
+    "CC0-1.0",
+    "MIT-0",
+    "Unlicense",
+    "ISC",
+    "BSD-2-Clause",
+    "Python-2.0",
+]
+
+[licenses.private]
+# Workspace members are application crates that are never published
+# (publish = false); the project's own license is the owner's decision and is
+# not this gate's to make. External crates are always checked.
+ignore = true
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+highlight = "all"
+workspace-default-features = "allow"
+external-default-features = "allow"
+allow = []
+deny = []
+skip = [
+    { crate = "base64@0.21.7", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.23.1 kept" },
+    { crate = "bit-set@0.8.0", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.11.1 kept" },
+    { crate = "bit-vec@0.8.0", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.10.2 kept" },
+    { crate = "bitflags@1.3.2", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 2.13.2 kept" },
+    { crate = "block-buffer@0.10.4", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.12.1 kept" },
+    { crate = "cpufeatures@0.2.17", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.3.1 kept" },
+    { crate = "crypto-common@0.1.7", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.2.2 kept" },
+    { crate = "cssparser@0.37.0", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.38.0 kept" },
+    { crate = "digest@0.10.7", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.11.3 kept" },
+    { crate = "dom_query@0.28.0", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.30.0 kept" },
+    { crate = "getrandom@0.3.4", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.4.3 kept" },
+    { crate = "hashbrown@0.12.3", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.17.2 kept" },
+    { crate = "heck@0.4.1", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.5.0 kept" },
+    { crate = "html5ever@0.39.0", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.40.1 kept" },
+    { crate = "indexmap@1.9.3", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 2.14.2 kept" },
+    { crate = "markup5ever@0.39.0", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.40.0 kept" },
+    { crate = "miniz_oxide@0.8.9", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.9.1 kept" },
+    { crate = "phf@0.13.1", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.14.0 kept" },
+    { crate = "phf_codegen@0.13.1", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.14.0 kept" },
+    { crate = "phf_generator@0.13.1", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.14.0 kept" },
+    { crate = "phf_macros@0.13.1", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.14.0 kept" },
+    { crate = "phf_shared@0.13.1", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.14.0 kept" },
+    { crate = "proc-macro-crate@1.3.1", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 3.5.0 kept" },
+    { crate = "proc-macro-crate@2.0.2", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 3.5.0 kept" },
+    { crate = "r-efi@5.3.0", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 6.0.0 kept" },
+    { crate = "selectors@0.38.0", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.41.0 kept" },
+    { crate = "serde_spanned@0.6.9", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 1.1.3 kept" },
+    { crate = "servo_arc@0.4.3", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.5.0 kept" },
+    { crate = "sha2@0.10.9", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.11.2 kept" },
+    { crate = "string_cache@0.9.0", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.11.0 kept" },
+    { crate = "string_cache_codegen@0.6.1", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.11.2 kept" },
+    { crate = "syn@1.0.109", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 3.0.10 kept" },
+    { crate = "syn@2.0.119", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 3.0.10 kept" },
+    { crate = "thiserror@1.0.69", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 2.0.21 kept" },
+    { crate = "thiserror-impl@1.0.69", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 2.0.21 kept" },
+    { crate = "toml@0.8.2", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 1.2.3+spec-1.1.0 kept" },
+    { crate = "toml_datetime@0.6.3", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 1.1.3+spec-1.1.0 kept" },
+    { crate = "toml_edit@0.19.15", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.25.21+spec-1.1.0 kept" },
+    { crate = "toml_edit@0.20.2", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.25.21+spec-1.1.0 kept" },
+    { crate = "web_atoms@0.2.6", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.3.0 kept" },
+    { crate = "windows-sys@0.45.0", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.61.2 kept" },
+    { crate = "winnow@0.5.40", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 1.0.5 kept" },
+]
+skip-tree = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

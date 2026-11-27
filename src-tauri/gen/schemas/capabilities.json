@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Main window capability: core:default (the shell-to-webview / webview-to-shell event channel) and nothing else — no dialog:*, no http:*, no fs:* (DS-002).","local":true,"windows":["main"],"permissions":["core:default"]}}
