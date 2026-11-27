@@ -1,12 +1,13 @@
-//! `open_path` and `to_payload` — the shell's single open pipeline and
-//! DS-001's conversion (design C3; architecture: "there is exactly one open
-//! pipeline", shared by argv intake, the File→Open dialog, the
-//! single-instance forward and the watcher's re-read — which is what lets
-//! FR-001, FR-002 and FR-011 land on identical behavior).
+//! `open_path`, `drop_intake` and `to_payload` — the shell's single open
+//! pipeline, the FR-015 drop's acceptance gate ahead of it, and DS-001's
+//! conversion (design C3; architecture: "there is exactly one open pipeline",
+//! shared by argv intake, the File→Open dialog, the single-instance forward,
+//! the watcher's re-read and the drop — which is what lets FR-001, FR-002,
+//! FR-011 and FR-015 land on identical behavior).
 
 use std::fs;
 use std::io::ErrorKind as IoErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ipc_contract::{BlockDiagnostic, DocumentPayload, ReadError, ReadErrorKind, RenderPayload};
 use mdcore::RenderedDocument;
@@ -33,6 +34,54 @@ fn read_error(kind: IoErrorKind) -> ReadError {
             _ => ReadErrorKind::Io,
         },
     }
+}
+
+/// FR-015's acceptance gate (design W11 step 3, architecture AD-009): the
+/// dropped `paths` are checked **before any file access** — exactly one item,
+/// a file rather than a directory, and the dialog's `.md` accepted set
+/// restated, nothing added ("drag-and-drop introduces no new accepted type").
+///
+/// Pure `Vec<PathBuf>` → `Result<PathBuf, ReadError>` (gate command 4 tests it
+/// headlessly beside [`open_path`]): every rejection is
+/// [`ReadErrorKind::NotTextFile`] — "not a single accepted document" — one
+/// deterministic kind on every platform, which is exactly what reading a
+/// folder cannot give (`fs::read` on a directory maps to a different
+/// `std::io::ErrorKind` per platform). A `.md` path that *passes* the gate
+/// and then fails to read keeps the kind [`open_path`] gives it (missing /
+/// permission / I/O): the gate looks only at shape and extension — never at
+/// existence or content — and it never reads and never writes.
+///
+/// Case is part of the accepted set (FR-015: "the dialog's filter and the
+/// drop cannot disagree about what counts as a document"): File→Open filters
+/// `*.md` through the platform's native picker, whose extension match is
+/// case-insensitive on Windows, so the drop accepts `report.MD` as well —
+/// pinned by `the_accepted_set_matches_the_dialog_filter_including_case`.
+pub fn drop_intake(paths: Vec<PathBuf>) -> Result<PathBuf, ReadError> {
+    let not_a_document = || ReadError {
+        kind: ReadErrorKind::NotTextFile,
+    };
+    // The count check first: a multi-item (or empty) drop is refused without
+    // touching the filesystem at all (W11 step 3 — the gate sits ahead of
+    // `open_path`, so `NotTextFile` is decided before any read could map a
+    // path to `Missing` / `PermissionDenied` / `Io`).
+    if paths.len() != 1 {
+        return Err(not_a_document());
+    }
+    let path = paths.into_iter().next().expect("checked: exactly one item");
+    // File, not directory — before the extension, so a folder that carries a
+    // `.md` name is still refused and `open_path` is never handed a directory.
+    if path.is_dir() {
+        return Err(not_a_document());
+    }
+    // The dialog's accepted set, restated case-insensitively (see above).
+    let accepted = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("md"));
+    if !accepted {
+        return Err(not_a_document());
+    }
+    Ok(path)
 }
 
 /// DS-001's one conversion, shell-owned because the shell is the only
@@ -99,11 +148,18 @@ mod tests {
     impl TempFile {
         fn new(tag: &str, bytes: &[u8]) -> Self {
             static COUNTER: AtomicUsize = AtomicUsize::new(0);
-            let path = std::env::temp_dir().join(format!(
+            let file_name = format!(
                 "mv-open-{tag}-{}-{}.md",
                 std::process::id(),
                 COUNTER.fetch_add(1, Ordering::SeqCst)
-            ));
+            );
+            Self::with_name(&file_name, bytes)
+        }
+
+        /// A temp file under a caller-chosen name (the drop-gate tests need
+        /// extensions the dialog's set is judged by: `.MD`, `.png`, …).
+        fn with_name(file_name: &str, bytes: &[u8]) -> Self {
+            let path = std::env::temp_dir().join(file_name);
             fs::write(&path, bytes).expect("temp test file");
             TempFile { path }
         }
@@ -112,6 +168,31 @@ mod tests {
     impl Drop for TempFile {
         fn drop(&mut self) {
             let _ = fs::remove_file(&self.path);
+        }
+    }
+
+    /// A temp *directory* (the file-not-directory rule needs one that really
+    /// exists). Deliberately creatable with a `.md` name — see the folder test.
+    struct TempFolder {
+        path: PathBuf,
+    }
+
+    impl TempFolder {
+        fn new(tag: &str) -> Self {
+            static COUNTER: AtomicUsize = AtomicUsize::new(0);
+            let path = std::env::temp_dir().join(format!(
+                "mv-drop-folder-{tag}-{}-{}.md",
+                std::process::id(),
+                COUNTER.fetch_add(1, Ordering::SeqCst)
+            ));
+            fs::create_dir_all(&path).expect("temp test folder");
+            TempFolder { path }
+        }
+    }
+
+    impl Drop for TempFolder {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.path);
         }
     }
 
@@ -176,6 +257,138 @@ mod tests {
         let after = fs::read(&path).expect("fixture bytes after");
         assert_eq!(before, after, "open_path must not modify the document");
         assert!(!document.html.is_empty());
+    }
+
+    // ------------------------------------------------------------------
+    // drop_intake acceptance gate (W11; design's split-table row: one path
+    // only, file-not-directory, `.md` extension ⇒ accepted set identical to
+    // the dialog filter; every rejection ⇒ NotTextFile *before any read*;
+    // gate never writes).
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn a_single_markdown_file_is_accepted_unchanged() {
+        let file = TempFile::new("drop-accept", b"# drop me\n");
+        let accepted = drop_intake(vec![file.path.clone()]).expect("a single .md file is accepted");
+        assert_eq!(
+            accepted, file.path,
+            "the gate hands back exactly the path that was dropped",
+        );
+    }
+
+    /// FR-015: "the dialog's filter and the drop cannot disagree about what
+    /// counts as a document." File→Open filters `*.md` through the platform's
+    /// native picker, whose extension match is case-insensitive on Windows —
+    /// so `REPORT.MD` opens by dialog and must be accepted as a drop too, or
+    /// the two routes would disagree about the very same file. The pin: the
+    /// accepted set ignores case, and ignores *only* case (`x.mdx` stays out).
+    #[test]
+    fn the_accepted_set_matches_the_dialog_filter_including_case() {
+        let upper = TempFile::with_name(
+            &format!("mv-drop-upper-{}.MD", std::process::id()),
+            b"# upper\n",
+        );
+        assert_eq!(
+            drop_intake(vec![upper.path.clone()])
+                .expect(".MD opens through the dialog, so the drop accepts it too"),
+            upper.path,
+        );
+
+        // Case folding must not widen the set: an extension that merely ends
+        // in "md" is not the dialog's `*.md` either.
+        let near_miss = drop_intake(vec![upper.path.with_file_name("report.mdx")])
+            .expect_err("x.mdx is outside the dialog's *.md set as well");
+        assert_eq!(near_miss.kind, ReadErrorKind::NotTextFile);
+    }
+
+    /// Count check before any read (W11 step 3): both paths are *missing*, so
+    /// reaching `open_path` would map them to `Missing` — `NotTextFile` can
+    /// only come from the gate firing first, with no filesystem access at all.
+    #[test]
+    fn a_multi_item_drop_is_rejected_by_the_count_check_before_any_read() {
+        let error = drop_intake(vec![
+            PathBuf::from("no-such-directory/one.md"),
+            PathBuf::from("no-such-directory/two.md"),
+        ])
+        .expect_err("two dropped items are never one document");
+        assert_eq!(error.kind, ReadErrorKind::NotTextFile);
+
+        // Zero items is a count failure too — the gate is total, no panic.
+        let error = drop_intake(Vec::new()).expect_err("an empty drop is not a document");
+        assert_eq!(error.kind, ReadErrorKind::NotTextFile);
+    }
+
+    /// File-not-directory, isolated: this folder deliberately carries the
+    /// `.md` extension, so the extension check alone would accept it — only
+    /// the directory rule refuses it, and with the one deterministic kind
+    /// (`open_path` on a directory would be platform-dependent).
+    #[test]
+    fn a_folder_is_rejected_even_when_it_carries_the_md_extension() {
+        let folder = TempFolder::new("drop");
+        let error = drop_intake(vec![folder.path.clone()])
+            .expect_err("a folder is not a single accepted document");
+        assert_eq!(error.kind, ReadErrorKind::NotTextFile);
+
+        // The ordinary extensionless folder is refused the same way — one
+        // honest kind for every rejected drop.
+        let error = drop_intake(vec![std::env::temp_dir()])
+            .expect_err("a plain folder is not a document either");
+        assert_eq!(error.kind, ReadErrorKind::NotTextFile);
+    }
+
+    /// Wrong type (AC-020's `.png` leg) plus the extensionless shape — the
+    /// accepted set is the dialog's `*.md`, nothing added.
+    #[test]
+    fn a_file_outside_the_accepted_set_is_rejected() {
+        let png = TempFile::with_name(
+            &format!("mv-drop-wrong-{}.png", std::process::id()),
+            b"\x89PNG\r\n\x1a\n",
+        );
+        let error = drop_intake(vec![png.path.clone()]).expect_err("a .png is not a document");
+        assert_eq!(error.kind, ReadErrorKind::NotTextFile);
+
+        let extensionless = TempFile::with_name(
+            &format!("mv-drop-noext-{}", std::process::id()),
+            b"# no extension\n",
+        );
+        let error = drop_intake(vec![extensionless.path.clone()])
+            .expect_err("a file without the .md extension is not a document");
+        assert_eq!(error.kind, ReadErrorKind::NotTextFile);
+    }
+
+    /// Design's row: "gate never writes" — and, being shape/extension only,
+    /// it never reads either. Accepted or refused, bytes on disk are
+    /// untouched and nothing new appears (FR-015: drop = open, nothing else;
+    /// AC-020's checksum leg is what wraps this at the test stages).
+    #[test]
+    fn the_gate_never_touches_any_file() {
+        let file = TempFile::new("drop-readonly", b"# unchanged\n");
+        let before = fs::read(&file.path).expect("bytes before");
+        drop_intake(vec![file.path.clone()]).expect("the file is accepted");
+
+        let refused_path = file.path.with_file_name("not-markdown.png");
+        let refused =
+            drop_intake(vec![refused_path.clone()]).expect_err("a wrong-type drop is refused");
+        assert_eq!(refused.kind, ReadErrorKind::NotTextFile);
+
+        let after = fs::read(&file.path).expect("bytes after");
+        assert_eq!(before, after, "the gate must not modify any file");
+        assert!(
+            !refused_path.exists(),
+            "the gate must not create what it refuses",
+        );
+    }
+
+    /// The gate is shape-only: a `.md` path that does not exist still passes,
+    /// so the failure kind stays `open_path`'s — design W11 step 4: "a `.md`
+    /// path that passes the gate and then fails to read keeps the kind
+    /// `open_path` gives it in step 5 (missing / permission / I/O)".
+    #[test]
+    fn a_missing_markdown_path_passes_the_gate_so_open_path_maps_the_kind() {
+        let missing = PathBuf::from("no-such-directory/no-such-file.md");
+        let accepted = drop_intake(vec![missing.clone()])
+            .expect("the gate checks shape and extension, never existence");
+        assert_eq!(accepted, missing);
     }
 
     // ------------------------------------------------------------------

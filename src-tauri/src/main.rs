@@ -2,7 +2,8 @@
 
 //! MarkdownViewer's shell (architecture component C3): window + lifecycle,
 //! argv intake at cold start and on instance-forward, the native File→Open
-//! dialog, the `webview-to-shell` listener and the presentation gate. The
+//! dialog, the FR-015 drag-drop intake (native drop events, Rust-side), the
+//! `webview-to-shell` listener and the presentation gate. The
 //! pipelines themselves live in [`launch`], [`open`], [`state`] and
 //! [`pipeline`]; this file is the wiring Tauri owns.
 
@@ -20,7 +21,9 @@ use tauri::{Listener, Manager};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use launch::LaunchArgs;
-use pipeline::{flush_pending_after_page_load, handle_webview_message, run_open, WEBVIEW_TO_SHELL};
+use pipeline::{
+    flush_pending_after_page_load, handle_webview_message, run_drop, run_open, WEBVIEW_TO_SHELL,
+};
 use state::ShellState;
 
 fn main() {
@@ -54,6 +57,23 @@ fn main() {
         // webview has loaded (design C3).
         .on_page_load(|window, _payload| {
             flush_pending_after_page_load(window.app_handle());
+        })
+        // W11 steps 1–2 (FR-015, architecture AD-009): the native drag-drop
+        // gesture arrives shell-side — `dragDropEnabled` stays at its default
+        // (the scaffold's config carries no such key, so nothing is flipped),
+        // the runtime's native handler consumes the gesture on all three OSes
+        // and delivers `DragDropEvent::Drop { paths }` here, where `open_path`
+        // and the dialog already live (C3 is the one intake owner). The
+        // webview never sees a path — relaying one would be the fifth crossing
+        // message — and nothing is shown mid-drag: `Enter`/`Over`/`Leave` are
+        // the OS cursor's job (FR-015/AC-020 observe only the drop's outcome;
+        // design deliberately spends no drag-over highlight). An HTML5 drop
+        // cannot arrive either: on Windows the native handler replaces
+        // WebView2's, so no frontend listener exists to write (AD-009).
+        .on_webview_event(|webview, event| {
+            if let tauri::WebviewEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                run_drop(webview.app_handle(), paths.clone());
+            }
         })
         .run(tauri::generate_context!())
         .expect("error while running MarkdownViewer");

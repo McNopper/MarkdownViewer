@@ -1,18 +1,19 @@
 //! The open pipeline's shell glue (architecture component C3): the one
 //! `open_path → to_payload → state → render` path that W2 steps 4–6, W3
-//! steps 3–4, W4 step 3 and W6(a) all share, plus the `webview-to-shell`
+//! steps 3–4, W4 step 3, W6(a) and W11's accepted drop all share, the
+//! drag-drop intake's gate routing (FR-015), plus the `webview-to-shell`
 //! dispatch. Decision logic lives in [`crate::open`] and [`crate::state`]
 //! (headless, gate command 4); this module only wires them to the Tauri
 //! handles (QA-003: keep the testable logic out of the framework glue).
 
 use std::path::{Path, PathBuf};
 
-use ipc_contract::{RenderPayload, ShellToWebview, WebviewToShell};
+use ipc_contract::{ReadError, RenderPayload, ShellToWebview, WebviewToShell};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::clipboard::{self, PluginClipboard};
-use crate::open::{open_path, to_payload};
-use crate::state::{SharedShellState, Staged};
+use crate::open::{drop_intake, open_path, to_payload};
+use crate::state::{SharedShellState, ShellState, Staged};
 
 /// Design C4's two event channels, one per direction.
 pub const SHELL_TO_WEBVIEW: &str = "shell-to-webview";
@@ -23,8 +24,9 @@ pub const WEBVIEW_TO_SHELL: &str = "webview-to-shell";
 /// it emits now or flushes at page load).
 ///
 /// Callers: cold-start argv intake, the single-instance forward, the
-/// File→Open dialog, the F5 refresh, and the watcher's re-read — there is
-/// exactly one place a document enters the app (architecture).
+/// File→Open dialog, the F5 refresh, the watcher's re-read, and the accepted
+/// drag-drop (W11 step 5) — there is exactly one place a document enters the
+/// app (architecture).
 pub fn run_open(app: &AppHandle, path: &Path) {
     let result = open_path(path);
     // Arm the watcher only for a document that will be presented, and only
@@ -61,13 +63,54 @@ pub fn run_open(app: &AppHandle, path: &Path) {
         RenderPayload::Unreadable(error) => Some(*error),
         RenderPayload::Document(_) => None,
     };
-
-    let staged = {
-        let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
-        match unreadable {
+    present(
+        app,
+        |shell| match unreadable {
             None => shell.open_succeeded(path.to_path_buf(), watch),
             Some(error) => shell.open_failed(error),
-        }
+        },
+        payload,
+    );
+}
+
+/// W11 steps 3–6 (FR-015, architecture AD-009): the drag-drop intake — the
+/// shell-side route the native `DragDropEvent::Drop { paths }` feeds from
+/// main.rs's builder callback (the webview never holds a path, so the drop
+/// never crosses the contract). [`drop_intake`] decides **before any file
+/// access**: an accepted single document re-enters the one open pipeline —
+/// [`run_open`], where the old `WatchHandle` drops with the replaced state
+/// and `watcher::watch` re-arms on the dropped path (step 5) — while a
+/// rejected drop reaches `Unreadable` with no read behind it (step 4).
+pub fn run_drop(app: &AppHandle, paths: Vec<PathBuf>) {
+    match drop_intake(paths) {
+        Ok(path) => run_open(app, &path),
+        Err(error) => run_rejected_drop(app, error),
+    }
+}
+
+/// W11 step 4: present a gate refusal — FR-006's one failure rule for drop
+/// and dialog alike. The error replaces whatever is displayed (the state
+/// moves to `Unreadable`, releasing the old document's watch — W6(a) step 2)
+/// and rides the existing `render` message to `present`. No `open_path`, no
+/// watcher registration: the gate already decided, so nothing here reads,
+/// writes or arms anything.
+fn run_rejected_drop(app: &AppHandle, error: ReadError) {
+    present(
+        app,
+        |shell| shell.open_failed(error),
+        to_payload(Err(error)),
+    );
+}
+
+/// The state-transition + presentation tail [`run_open`] and the rejected
+/// drop share: apply the transition, stage the payload, hand it to the
+/// presentation gate (emit now or hold until page load — design C3). One
+/// tail for both routes is what keeps FR-015's "one operation, one failure
+/// rule" literal: accepted and refused differ only in the transition.
+fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: RenderPayload) {
+    let staged = {
+        let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
+        transition(&mut shell);
         shell.stage(payload)
     };
     if let Staged::Emit(payload) = staged {
