@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use ipc_contract::{RenderPayload, ShellToWebview, WebviewToShell};
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::clipboard::{self, PluginClipboard};
 use crate::open::{open_path, to_payload};
 use crate::state::{SharedShellState, Staged};
 
@@ -84,10 +85,13 @@ fn watcher_sink(app: AppHandle, path: PathBuf) -> impl Fn(watcher::WatchEvent) +
     move |_event| run_open(&app, &path)
 }
 
-/// Deliver one `webview-to-shell` message (the bridge's three fire-and-
-/// forget signals).
+/// Deliver one `webview-to-shell` message (the bridge's fire-and-forget
+/// signals; four messages since O8 — DS-009). Matching on the borrowed
+/// message keeps `message` itself available to the clipboard arm, which
+/// hands the whole message to [`clipboard::deliver`] — the same function
+/// gate command 4 drives with a recording fake.
 pub fn handle_webview_message(app: &AppHandle, message: WebviewToShell) {
-    match message {
+    match &message {
         WebviewToShell::Refresh => {
             // F5 / explicit re-open (SW-004): only meaningful with a
             // current path — Empty and Unreadable are a no-op (W4 step 5),
@@ -112,17 +116,17 @@ pub fn handle_webview_message(app: &AppHandle, message: WebviewToShell) {
             let recorded = shell_state(app)
                 .lock()
                 .expect("shell state lock poisoned")
-                .record_block_error(error);
+                .record_block_error(*error);
             if !recorded {
                 eprintln!("shell: block-error signal arrived for no presented document; ignored");
             }
         }
         WebviewToShell::WriteClipboard(_) => {
-            // O8's fourth message crosses with the contract already (DS-009),
-            // but its shell arm — ClipboardPort + the plugin — lands with
-            // implementation part 2c (T-009). Until then the surface has no
-            // copy control either, so nothing legitimate reaches this arm.
-            eprintln!("shell: write-clipboard received before part 2c wired the clipboard port");
+            // O8's fourth message (DS-009) — W8 step 6: the one arm with an
+            // outside side effect, routed through `ClipboardPort` to the
+            // plugin (AD-006). Nothing else in this function touches state,
+            // so AC-018's "no file changes" leg holds by construction.
+            clipboard::deliver(&message, &PluginClipboard::new(app));
         }
     }
 }

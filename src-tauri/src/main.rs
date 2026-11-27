@@ -6,6 +6,7 @@
 //! pipelines themselves live in [`launch`], [`open`], [`state`] and
 //! [`pipeline`]; this file is the wiring Tauri owns.
 
+mod clipboard;
 mod launch;
 mod open;
 mod pipeline;
@@ -34,6 +35,13 @@ fn main() {
         // DS-006: the dialog API is shell-side; the capability floor keeps
         // the webview without any dialog permission.
         .plugin(tauri_plugin_dialog::init())
+        // O8's copy (architecture AD-006 / DS-009): the application's one
+        // clipboard mechanism, registered **Rust-side only**. The webview
+        // never invokes it — it only sends the `write-clipboard` contract
+        // message — so the plugin's `clipboard-manager:*` permission entries
+        // stay absent from `capabilities/default.json`, which keeps
+        // `core:default` exactly as DS-002 pins it (command 4's config pin).
+        .plugin(tauri_plugin_clipboard_manager::init())
         .manage(Mutex::new(ShellState::default()))
         .setup(|app| {
             build_open_menu(app)?;
@@ -175,7 +183,7 @@ mod config_pin {
     }
 
     /// Architecture's O9 compliance handoff, pinned beside its two siblings:
-    /// the NSIS compressor is `zlib` (the approved-fourteen module), never
+    /// the NSIS compressor is `zlib` (the approved-fifteen module), never
     /// the LZMA default (CPL-1.0, off the list) — and the FR-010 association
     /// declaration stays the single `.md` source alongside it.
     #[test]

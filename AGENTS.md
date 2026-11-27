@@ -111,7 +111,7 @@ NFR-QA-001 — a red gate is always FAIL.
 **Step 6 covers BOTH dependency trees** (C-005/O9): cargo-deny against
 `deny.toml` for Cargo, plus the driver's built-in npm license inventory for the
 JS tree — the resolved `package-lock.json` walked, each `node_modules`
-package's license field read and matched against the **fourteen approved SPDX
+package's license field read and matched against the **fifteen approved SPDX
 ids** recorded in `docs/system.md`'s gate section (system owns the list;
 `deny.toml` and the driver's inventory mirror it). A missing, unparseable or
 off-list license is a counted error — **by license id, never by package name**

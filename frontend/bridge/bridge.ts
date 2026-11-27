@@ -9,22 +9,33 @@
 //   DOM:      window keydown → F5 (explicit refresh, SW-004 / Q-002)
 //             document listener for "mv:block-error" (C5's CustomEvent — not
 //             a module edge; DS-007)
+//             document listener for "mv:write-clipboard" (C5's copy
+//             CustomEvent — not a module edge; DS-009's second use of the
+//             DS-007 pattern)
 //
 // `start()` routes `ShellToWebview.Render` to `present` with no
 // interpretation and no conversion (DS-001 puts conversion on the Rust side;
 // the mirror type is the same type on both sides — the payload passes
-// through the parse unmodified).
+// through the parse unmodified). The bridge never inspects the clipboard
+// payload either: it forwards it unchanged, and it never imports the
+// plugin's JS package — the message *is* the only path to the clipboard
+// (D4/D5, architecture's copy section).
 
 import { emit, listen } from "@tauri-apps/api/event";
 
-import { parseShellToWebview, type BlockError, type WebviewToShell } from "../contract/messages";
+import {
+  parseShellToWebview,
+  type BlockError,
+  type ClipboardWrite,
+  type WebviewToShell,
+} from "../contract/messages";
 import { present } from "../render-surface/render-surface";
 
 /** Design C4's two channels — the same literal names the shell emits on. */
 const SHELL_TO_WEBVIEW = "shell-to-webview";
 const WEBVIEW_TO_SHELL = "webview-to-shell";
 
-/** Wire the page once: subscription, F5, and the block-error forward. */
+/** Wire the page once: subscription, F5, and the two CustomEvent forwards. */
 export function start(): void {
   // shell → webview: the closed one-message channel (design C4). The parse
   // is this side's serde (the mirror's contract): anything off-contract
@@ -48,6 +59,15 @@ export function start(): void {
   document.addEventListener("mv:block-error", (event) => {
     const detail = (event as CustomEvent<BlockError>).detail;
     const message: WebviewToShell = { block_error: detail };
+    void emit(WEBVIEW_TO_SHELL, message);
+  });
+
+  // O8's fourth message (W8 step 5): C5's `mv:write-clipboard` CustomEvent →
+  // `WebviewToShell.WriteClipboard`, forwarded unchanged — no inspection, no
+  // conversion, no plugin import (DS-009 / D4/D5 literal).
+  document.addEventListener("mv:write-clipboard", (event) => {
+    const detail = (event as CustomEvent<ClipboardWrite>).detail;
+    const message: WebviewToShell = { write_clipboard: detail };
     void emit(WEBVIEW_TO_SHELL, message);
   });
 }

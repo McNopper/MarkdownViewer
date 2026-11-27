@@ -11,9 +11,11 @@
     <style>
       /* FR-001's presentation: styled headings, lists, links, emphasis,
          tables and code blocks — CSS only, no syntax-highlighting engine in
-         v1 (system.md's carried trade-off 1). The surface owns the document
-         colors until the O8 skins land their variable set. */
+         v1 (system.md's carried trade-off 1). Since O8 the surface carries
+         FR-014's skin variable sets as well (W9 / DS-012). */
       :root {
+        /* The bright palette — the default, and what `bright` and a
+           light-preference `system` resolve to (W9 step 1). */
         color-scheme: light dark;
         --mv-text: #1f2328;
         --mv-bg: #ffffff;
@@ -24,6 +26,48 @@
         --mv-badge-bg: #fff1f0;
         --mv-badge-border: #d1242f;
         --mv-badge-text: #a40e26;
+        /* DS-012's figure canvas: a fixed light-neutral value declared ONCE,
+           deliberately OUTSIDE the skin set below — no skin rule re-declares
+           it, so diagram contrast can never move with a skin (FR-014's
+           content fence: the pixels are content, the surface under them is
+           what the skins own). */
+        --mv-figure-canvas: #f6f8fa;
+      }
+
+      /* FR-014's three skins, exactly three: `data-skin` holds the SELECTION
+         (`dark` / `bright` / `system`, launch = `system` — set by
+         render-surface at module load, W9 step 1). `system` resolves through
+         the media query below, so a live OS flip restyles the window with no
+         JavaScript and no reload (W9 step 2). Nothing here reads or writes
+         storage: the skin is session-only by construction (SW-007). */
+      [data-skin="bright"] {
+        color-scheme: light;
+      }
+      [data-skin="dark"] {
+        color-scheme: dark;
+        --mv-text: #e6edf3;
+        --mv-bg: #0d1117;
+        --mv-muted: #8b949e;
+        --mv-border: #30363d;
+        --mv-code-bg: #161b22;
+        --mv-link: #58a6ff;
+        --mv-badge-bg: #3d1418;
+        --mv-badge-border: #f85149;
+        --mv-badge-text: #ffb3ad;
+      }
+      @media (prefers-color-scheme: dark) {
+        [data-skin="system"] {
+          color-scheme: dark;
+          --mv-text: #e6edf3;
+          --mv-bg: #0d1117;
+          --mv-muted: #8b949e;
+          --mv-border: #30363d;
+          --mv-code-bg: #161b22;
+          --mv-link: #58a6ff;
+          --mv-badge-bg: #3d1418;
+          --mv-badge-border: #f85149;
+          --mv-badge-text: #ffb3ad;
+        }
       }
       * {
         box-sizing: border-box;
@@ -121,15 +165,25 @@
 
       /* mdcore's placeholders: display math rides a <span> (mdcore cannot
          emit a <div> in inline context) — the surface makes it block-level
-         here (mdcore crate docs' handoff note). */
+         here (mdcore crate docs' handoff note). `position: relative` is
+         W8/DS-010's corner button anchor for display-math copy. */
       span[data-mv-kind="math_display"] {
         display: block;
+        position: relative;
         margin: 0.75rem 0;
         text-align: center;
       }
       div[data-mv-kind="mermaid"] {
         overflow-x: auto;
         margin: 1rem 0;
+        /* W8/DS-010: the diagram figure — anchor for its corner copy button,
+           and the fixed light-neutral canvas DS-012 decided (declared once
+           under `:root`, outside the skin set, so all three skins show the
+           same surface under mermaid's pixels). */
+        position: relative;
+        background: var(--mv-figure-canvas);
+        border-radius: 6px;
+        padding: 0.5rem;
       }
       div[data-mv-kind="mermaid"] svg {
         max-width: 100%;
@@ -157,9 +211,160 @@
         padding: 1rem 1.25rem;
         font-size: 1.05rem;
       }
+
+      /* ------------------------------------------------------------------
+         O8 chrome (C5's mounting rule, W1 step 4): one strip at the top of
+         the viewport carrying the find bar (W7) and the three-way skin
+         segment (W9). It is in flow — `position: sticky` — so the document
+         starts below it with no offset to keep in sync, and it exists
+         before any document does.
+         ------------------------------------------------------------------ */
+      #mv-chrome {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.4rem 0.75rem;
+        background: var(--mv-code-bg);
+        border-bottom: 1px solid var(--mv-border);
+        color: var(--mv-text);
+        font-size: 0.95rem;
+      }
+      #mv-find {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex: 1;
+        min-width: 0;
+      }
+      /* `display: flex` above would otherwise defeat the UA's [hidden]. */
+      #mv-find[hidden] {
+        display: none;
+      }
+      #mv-find-query {
+        font: inherit;
+        width: 16rem;
+        max-width: 45vw;
+        padding: 0.15rem 0.4rem;
+        border: 1px solid var(--mv-border);
+        border-radius: 5px;
+        background: var(--mv-bg);
+        color: var(--mv-text);
+      }
+      #mv-find-count {
+        min-width: 7rem;
+        color: var(--mv-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      #mv-find-count.mv-no-match {
+        color: var(--mv-badge-text);
+      }
+      #mv-chrome button {
+        font: inherit;
+        font-size: 0.85rem;
+        padding: 0.15rem 0.5rem;
+        border: 1px solid var(--mv-border);
+        border-radius: 5px;
+        background: var(--mv-bg);
+        color: var(--mv-text);
+        cursor: pointer;
+      }
+      #mv-chrome button:hover {
+        border-color: var(--mv-link);
+      }
+      #mv-skins {
+        display: flex;
+        gap: 0.25rem;
+        margin-left: auto;
+      }
+      #mv-skins button[aria-pressed="true"] {
+        background: var(--mv-text);
+        border-color: var(--mv-text);
+        color: var(--mv-bg);
+      }
+
+      /* W7's indication layer: rectangles drawn from the match ranges'
+         client rects, absolutely positioned in document coordinates so they
+         scroll with the text they mark. `pointer-events: none` keeps the
+         document's own selection working right through them — the overlay
+         never touches the presented DOM (DS-011). */
+      #mv-find-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        pointer-events: none;
+        z-index: 10;
+      }
+      .mv-hit {
+        position: absolute;
+        border-radius: 2px;
+        background: rgba(255, 205, 66, 0.45);
+      }
+      .mv-hit-active {
+        background: rgba(255, 145, 0, 0.6);
+        box-shadow: 0 0 0 1px rgba(255, 145, 0, 0.9);
+      }
+
+      /* W8's copy affordances (DS-010): plain `button`s, revealed on hover
+         of their block, persistent on focus — so keyboard users always see
+         the focused one. Corner placement sits on the fixed figure canvas;
+         the inline chip rides the text flow. */
+      .mv-copy {
+        font: inherit;
+        font-size: 0.8rem;
+        padding: 0.1rem 0.45rem;
+        border: 1px solid var(--mv-border);
+        border-radius: 5px;
+        background: var(--mv-bg);
+        color: var(--mv-text);
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity 0.12s ease-in;
+      }
+      [data-mv-kind]:hover > .mv-copy,
+      .mv-copy:focus {
+        opacity: 1;
+      }
+      .mv-copy-corner {
+        position: absolute;
+        top: 0.35rem;
+        right: 0.35rem;
+      }
+      .mv-copy-chip {
+        margin-left: 0.3rem;
+        vertical-align: middle;
+      }
     </style>
   </head>
   <body>
+    <!-- O8 chrome (design C5's mounting rule, W1 step 4): the find bar and
+         the three-way skin segment, static markup wired by render-surface
+         at module load. The find section starts hidden; the skin segment
+         starts on `system`, which render-surface also applies as the
+         launch-default `data-skin` (W9 step 1). -->
+    <header id="mv-chrome">
+      <div id="mv-find" hidden>
+        <input
+          id="mv-find-query"
+          type="search"
+          placeholder="Find in document"
+          aria-label="Find in document"
+        />
+        <span id="mv-find-count" aria-live="polite"></span>
+        <button type="button" data-mv-find="prev">Previous</button>
+        <button type="button" data-mv-find="next">Next</button>
+        <button type="button" data-mv-find="close">Close</button>
+      </div>
+      <div id="mv-skins" role="group" aria-label="Skin">
+        <button type="button" data-mv-skin="dark" aria-pressed="false">Dark</button>
+        <button type="button" data-mv-skin="bright" aria-pressed="false">Bright</button>
+        <button type="button" data-mv-skin="system" aria-pressed="true">System</button>
+      </div>
+    </header>
+
     <!-- The single DOM copy of the document lives in this element; its
          children are replaced wholesale on every present (FR-002). -->
     <main id="mv-document" class="mv-empty">
@@ -168,6 +373,11 @@
         <small>Open a Markdown file (Ctrl+O) to get started.</small>
       </p>
     </main>
+
+    <!-- W7's find indication layer: empty until a query matches. It is
+         outside the document element, so the find index never walks it and
+         `present` never replaces it (DS-011). -->
+    <div id="mv-find-overlay" aria-hidden="true"></div>
 
     <!-- The UMD bundles expose the globals render-surface resolves against
          (window.mermaid / window.katex) before the module entry runs; the

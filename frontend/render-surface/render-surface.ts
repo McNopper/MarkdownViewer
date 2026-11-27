@@ -4,10 +4,18 @@
 // badges (FR-007), and the visible FR-006 error state — presented by
 // replacement, never merged (FR-002).
 //
+// Since O8 it also hosts the three reading affordances **inside this
+// boundary**: the find bar (FR-012 / W7), the skin control (FR-014 / W9)
+// and the per-block copy controls with their canvas rasterization (FR-013 /
+// W8). All three are contract-free except the single copy message, which
+// leaves as a DOM CustomEvent the bridge forwards.
+//
 // Imports: the TypeScript mirror and the DOM only (D4 — no `@tauri-apps/*`,
-// no bridge). The one shell-bound emission is a DOM CustomEvent
-// (`mv:block-error`, DS-007): a DOM hop is not a module edge, so the bridge
-// can forward it without this module ever importing Tauri APIs.
+// no bridge, no plugin JS package: the `write-clipboard` message *is* the
+// only path to the clipboard, DS-009). The shell-bound emissions are DOM
+// CustomEvents (`mv:block-error`, DS-007; `mv:write-clipboard`, DS-009): a
+// DOM hop is not a module edge, so the bridge can forward them without this
+// module ever importing Tauri APIs.
 //
 // The placeholder elements this module resolves are mdcore's handoff
 // contract (mdcore/src/lib.rs crate docs — "C5 reads these"):
@@ -15,12 +23,13 @@
 //   <span data-mv-block="N" data-mv-kind="math_inline"  data-mv-source="$…$"></span>
 //   <span data-mv-block="N" data-mv-kind="math_display" data-mv-source="$$…$$"></span>
 // `data-mv-source` round-trips byte-faithfully through getAttribute, which
-// is also what FR-013(iii)'s exact-makeup copy will read later (O8).
+// is also what FR-013(iii)'s exact-markup copy reads (W8 step 3).
 
 import type {
   BlockError,
   BlockId,
   BlockKind,
+  ClipboardWrite,
   DiagnosticKind,
   ReadErrorKind,
   RenderPayload,
@@ -53,6 +62,13 @@ const BLOCK_BADGE_COPY: Record<BlockKind, string> = {
   math_display: "This formula could not be rendered.",
 };
 
+/** W8's copy labels — static text, `textContent` only (same rule as above). */
+const COPY_LABEL = "Copy";
+const COPY_ARIA: Record<"diagram" | "math", string> = {
+  diagram: "Copy diagram as image",
+  math: "Copy formula markup",
+};
+
 /** Why the bundled renderers are globals, not imports (D4: the mirror and
  *  the bundled static assets only). The scripts in index.html load the UMD
  *  builds before the module entry runs. */
@@ -74,8 +90,8 @@ declare global {
 
 /** Presentation epoch: `present` bumps it, so an in-flight resolution from a
  *  superseded payload stops before touching the DOM or signalling the shell
- *  (the design's epoch pattern — the O8 `FindState.epoch` invariant applied
- *  to block resolution). */
+ *  (the design's epoch pattern — the O8 `FindState.epoch` / `FindIndex.epoch`
+ *  invariant applied to block resolution). */
 let epoch = 0;
 
 /** Unique mermaid render ids per attempt (a retry after a failed render must
@@ -101,6 +117,10 @@ export function present(payload: RenderPayload): void {
   }
 
   epoch += 1;
+  // W7 step 6: every presentation invalidates the find state and drops the
+  // index — O(1), before the swap, so no find work lands inside PERF-002's
+  // 300 ms window (system.md's mandate 2).
+  invalidateFind();
   root.classList.remove("mv-empty");
 
   if (payload.state === "unreadable") {
@@ -169,6 +189,10 @@ async function resolveBlock(
       const svg = await renderDiagram(source, block);
       if (currentEpoch !== epoch) return; // a newer document owns this block
       slot.innerHTML = svg;
+      // W8 step 2: the diagram's copy affordance, on the resolved figure
+      // (the payload is the SVG now in this block — the source attribute is
+      // never touched, so no mermaid source can reach the clipboard).
+      attachCopyControl(slot, kind);
       return;
     }
 
@@ -183,6 +207,11 @@ async function resolveBlock(
       throwOnError: true,
       displayMode: kind === "math_display",
     });
+    // W8 step 2: the formula's copy affordance. The placeholder keeps
+    // `data-mv-source` (its children were replaced, its attributes were
+    // not), so the payload is one getAttribute away — no lookup outside
+    // `present`'s output (design C5).
+    attachCopyControl(slot, kind);
   } catch (error) {
     if (currentEpoch !== epoch) {
       return; // stale failure: no badge, no signal for a replaced document
@@ -222,6 +251,623 @@ function replaceWithBadge(slot: Element, text: string): void {
 function dispatchBlockError(detail: BlockError): void {
   document.dispatchEvent(new CustomEvent<BlockError>("mv:block-error", { detail }));
 }
+
+// ===========================================================================
+// O8 — the three reading affordances, all C5-internal. Nothing below crosses
+// the boundary except `mv:write-clipboard` (W8 step 4), which the bridge
+// forwards as the contract's fourth message (DS-009).
+// ===========================================================================
+
+// ---------------------------------------------------------------------------
+// W9 — skins (FR-014): `Skin = Dark | Bright | System`, launch = System,
+// session-only. `SkinState` is one enum in memory; the attribute is applied
+// to the surface root and the palette swap is CSS's (design DS-012).
+// ---------------------------------------------------------------------------
+
+type Skin = "dark" | "bright" | "system";
+
+interface SkinState {
+  skin: Skin;
+}
+
+/** W9 step 1: the launch value, in memory only — nothing is read at startup
+ *  and nothing is ever written anywhere (SW-007: the no-memory rule is a
+ *  *requirement*, FR-014; the absence of persistence code is greppable). */
+const skinState: SkinState = { skin: "system" };
+
+/** Apply one skin: the selection, the root attribute, the control's pressed
+ *  state. No `present`, no re-read, no reload — a variable swap is a style
+ *  recalc, so no parse work enters either PERF window (W9 step 3). */
+function applySkin(skin: Skin): void {
+  skinState.skin = skin;
+  document.documentElement.dataset.skin = skin;
+  for (const control of document.querySelectorAll<HTMLButtonElement>("[data-mv-skin]")) {
+    control.setAttribute("aria-pressed", String(control.dataset.mvSkin === skin));
+  }
+}
+
+/** W9 step 2: the live OS flip, observed in exactly one place and applied
+ *  only while the selection is `System` — a `dark`/`bright` choice must
+ *  never follow the OS (FR-014). Under the CSS mechanism of step 1 the
+ *  palette has already swapped by the time this runs, so the re-application
+ *  is deliberately idempotent: this listener is where the preference change
+ *  is *seen*, guarded to the one selection that follows it. */
+function onSystemColorSchemeChange(): void {
+  if (skinState.skin !== "system") return;
+  applySkin("system");
+}
+
+// ---------------------------------------------------------------------------
+// W7 — in-document search (FR-012): `FindState` + a lazily built, single-copy
+// `FindIndex` + an overlay that never touches the presented DOM (DS-011).
+// ---------------------------------------------------------------------------
+
+/** A live text node plus the offset its segment starts at (design's
+ *  `TextSegment`): a reference, never a copy of the text (mandate 3). */
+interface TextSegment {
+  node: Text;
+  start: number;
+}
+
+/** One end of a match: a live node and a node-relative offset. */
+interface NodeOffset {
+  node: Text;
+  offset: number;
+}
+
+interface MatchRange {
+  start: NodeOffset;
+  end: NodeOffset;
+}
+
+/** The index: built once per presentation, on the first find invocation
+ *  only, and dropped by `present` (design's `FindIndex`). */
+interface FindIndex {
+  segments: TextSegment[];
+  epoch: number;
+}
+
+interface FindState {
+  open: boolean;
+  query: string;
+  matches: MatchRange[];
+  current: number | null;
+  epoch: number;
+}
+
+/** Where a character sits in the index, before it becomes a `NodeOffset`. */
+interface SegmentPos {
+  segment: number;
+  offset: number;
+}
+
+/** The chrome strip's elements, once mounted (index.html's static markup). */
+interface FindChrome {
+  bar: HTMLElement;
+  query: HTMLInputElement;
+  count: HTMLElement;
+  overlay: HTMLElement;
+}
+
+const findState: FindState = {
+  open: false,
+  query: "",
+  matches: [],
+  current: null,
+  epoch: 0,
+};
+
+/** Mandate 1/2/3 in one variable: `null` until the first find invocation,
+ *  `null` again at every `present`, and never a text copy while it exists. */
+let findIndex: FindIndex | null = null;
+let findChrome: FindChrome | null = null;
+let overlayRedrawScheduled = false;
+
+/** W7 step 6 (system.md's mandate 2): any presentation clears the find state
+ *  and **drops** the index — O(1), no synchronous re-walk of the 1 MB text
+ *  inside PERF-002's 300 ms window. The next Ctrl+F rebuilds lazily from the
+ *  swapped DOM (mandate 1). */
+function invalidateFind(): void {
+  findIndex = null;
+  findState.open = false;
+  findState.query = "";
+  findState.matches = [];
+  findState.current = null;
+  findState.epoch = epoch;
+
+  const chrome = findChrome;
+  if (chrome !== null) {
+    chrome.bar.hidden = true;
+    chrome.query.value = "";
+    chrome.count.textContent = "";
+    chrome.count.classList.remove("mv-no-match");
+    chrome.overlay.replaceChildren();
+  }
+}
+
+/** Mandate 1: the index is built **here** — the first find invocation — and
+ *  nowhere else; `present` only drops it. Mandate 3: every entry is a live
+ *  node reference plus an offset, so the document text exists once, in the
+ *  DOM (MEM-001's single-DOM rule). */
+function currentFindIndex(): FindIndex {
+  const existing = findIndex;
+  if (existing !== null && existing.epoch === epoch) return existing;
+
+  const segments: TextSegment[] = [];
+  const root = document.getElementById(ROOT_ID);
+  if (root !== null) collectTextSegments(root, segments);
+  const built: FindIndex = { segments, epoch };
+  findIndex = built;
+  return built;
+}
+
+/** The ordered text segments of the presented document, in document order.
+ *
+ *  `[data-mv-kind]` subtrees are skipped on purpose: a rendered diagram is
+ *  an image and contributes no searchable text (FR-012's own reading), and
+ *  KaTeX's hidden MathML carries the formula's original markup — which
+ *  FR-004/FR-005 keep out of view. Neither is "the text as displayed", so
+ *  neither is indexed; every other text node is taken whole (`start` is its
+ *  offset inside the node), and no text is copied anywhere.
+ */
+function collectTextSegments(node: Node, segments: TextSegment[]): void {
+  for (const child of node.childNodes) {
+    if (child instanceof Text) {
+      segments.push({ node: child, start: 0 });
+    } else if (child instanceof Element && !child.hasAttribute("data-mv-kind")) {
+      collectTextSegments(child, segments);
+    }
+  }
+}
+
+/** Plain, case-insensitive literal matching with the query-length tail
+ *  carried across adjacent segments (W7 step 3): a phrase split across two
+ *  text nodes still matches, and the carry costs O(query), never
+ *  O(document). No regex, no wildcards, no case toggle, no replace —
+ *  FR-012's floor and C-003's line. */
+function findMatches(index: FindIndex, query: string): MatchRange[] {
+  const needle = query.toLowerCase();
+  const length = needle.length;
+  if (length === 0) return [];
+
+  const matches: MatchRange[] = [];
+  const carryLength = length - 1;
+  let carry = "";
+  let carryStart: SegmentPos = { segment: 0, offset: 0 };
+
+  for (let segment = 0; segment < index.segments.length; segment += 1) {
+    const entry = index.segments[segment];
+    // The tail of everything seen so far, prepended: this is the carry that
+    // lets a phrase spanning two text nodes match.
+    const scanned = carry + entry.node.data.toLowerCase();
+
+    for (let at = scanned.indexOf(needle); at !== -1; at = scanned.indexOf(needle, at + length)) {
+      const end = at + length;
+      // A match ending inside the carry was already recorded when that
+      // segment was the current one — only a match reaching into this
+      // segment is new (that is what keeps the carry from double-counting).
+      if (end > carry.length) {
+        const start = positionAt(carry, carryStart, segment, at, index.segments);
+        const stop = positionAt(carry, carryStart, segment, end, index.segments);
+        matches.push({
+          start: materialize(start, index.segments),
+          end: materialize(stop, index.segments),
+        });
+      }
+    }
+
+    if (carryLength === 0 || scanned.length === 0) {
+      carry = "";
+      carryStart = { segment, offset: entry.start };
+      continue;
+    }
+    const keep = Math.min(carryLength, scanned.length);
+    const from = scanned.length - keep;
+    const origin = positionAt(carry, carryStart, segment, from, index.segments);
+    carry = scanned.slice(from);
+    carryStart = origin;
+  }
+
+  return matches;
+}
+
+/** Map an index inside `previousCarry + currentSegmentText` back to a
+ *  position in the index. Inside the carry the walk is bounded by the carry
+ *  itself — O(query length), never O(document); inside the current segment
+ *  it is a direct index (W7 step 3's carry rule). */
+function positionAt(
+  previousCarry: string,
+  previousStart: SegmentPos,
+  segment: number,
+  at: number,
+  segments: TextSegment[],
+): SegmentPos {
+  if (at < previousCarry.length) return advance(previousStart, at, segments);
+  return { segment, offset: segments[segment].start + (at - previousCarry.length) };
+}
+
+/** Walk `characters` forward from a position, crossing segment boundaries —
+ *  bounded by the caller's carry, so never a document-length walk. */
+function advance(from: SegmentPos, characters: number, segments: TextSegment[]): SegmentPos {
+  let { segment, offset } = from;
+  let remaining = characters;
+  while (remaining > 0 && segment < segments.length) {
+    const available = segments[segment].node.length - offset;
+    if (remaining < available) {
+      offset += remaining;
+      remaining = 0;
+    } else {
+      remaining -= available;
+      segment += 1;
+      offset = 0;
+    }
+  }
+  return { segment, offset };
+}
+
+/** Turn an index position into the (node, offset) pair a `Range` speaks —
+ *  still a reference to the live node, never a copy of its text. */
+function materialize(position: SegmentPos, segments: TextSegment[]): NodeOffset {
+  const entry = segments[position.segment];
+  return { node: entry.node, offset: position.offset };
+}
+
+/** The index pair behind one match (design's `MatchRange`). */
+function rangeOf(match: MatchRange): Range {
+  const range = document.createRange();
+  range.setStart(match.start.node, match.start.offset);
+  range.setEnd(match.end.node, match.end.offset);
+  return range;
+}
+
+/** W7 step 4: draw the indication — one rectangle per client rect of each
+ *  match range, in an overlay that **never mutates the presented DOM**
+ *  (replace-never-merge and the single-DOM copy stay literal; KaTeX and
+ *  mermaid subtrees are untouched). The active match takes the stronger
+ *  class, which is FR-012's "navigated to distinguishable from the others".
+ */
+function drawOverlay(): void {
+  const chrome = findChrome;
+  if (chrome === null) return;
+  // `FindState.epoch` ties the indication to the presentation that produced
+  // it: a state from a superseded document draws nothing (design's field).
+  if (!findState.open || findState.epoch !== epoch || findState.matches.length === 0) {
+    chrome.overlay.replaceChildren();
+    return;
+  }
+
+  const range = document.createRange();
+  const fragment = document.createDocumentFragment();
+  for (let position = 0; position < findState.matches.length; position += 1) {
+    const match = findState.matches[position];
+    range.setStart(match.start.node, match.start.offset);
+    range.setEnd(match.end.node, match.end.offset);
+    const rects = range.getClientRects();
+    for (let index = 0; index < rects.length; index += 1) {
+      const rect = rects[index];
+      const hit = document.createElement("div");
+      hit.className = position === findState.current ? "mv-hit mv-hit-active" : "mv-hit";
+      // Document coordinates: the overlay is absolutely positioned at the
+      // document origin, so the rectangles scroll with the text they mark.
+      hit.style.left = `${rect.left + window.scrollX}px`;
+      hit.style.top = `${rect.top + window.scrollY}px`;
+      hit.style.width = `${rect.width}px`;
+      hit.style.height = `${rect.height}px`;
+      fragment.appendChild(hit);
+    }
+  }
+  chrome.overlay.replaceChildren(fragment);
+}
+
+/** W7 step 4's count: `current+1 / matches.len()`, or the no-match
+ *  indication at zero — FR-012's third element. An empty query reports
+ *  nothing: there is nothing to count yet. */
+function updateCount(): void {
+  const chrome = findChrome;
+  if (chrome === null) return;
+  if (findState.query === "") {
+    chrome.count.textContent = "";
+    chrome.count.classList.remove("mv-no-match");
+    return;
+  }
+  if (findState.matches.length === 0) {
+    chrome.count.textContent = "no matches";
+    chrome.count.classList.add("mv-no-match");
+    return;
+  }
+  chrome.count.classList.remove("mv-no-match");
+  chrome.count.textContent = `${(findState.current ?? 0) + 1} / ${findState.matches.length}`;
+}
+
+/** Recompute the matches for the current query (W7 step 3 → step 4). */
+function recomputeMatches(): void {
+  findState.matches = findMatches(currentFindIndex(), findState.query);
+  findState.current = findState.matches.length > 0 ? 0 : null;
+  findState.epoch = epoch;
+  drawOverlay();
+  updateCount();
+}
+
+/** W7 step 5: move through the matches with wrap in **both** directions,
+ *  then bring the active one into view and redraw (its rects may only exist
+ *  now that it is on screen — `content-visibility` lays out on demand). */
+function moveCurrent(delta: number): void {
+  const total = findState.matches.length;
+  if (total === 0 || findState.epoch !== epoch) return;
+  const from = findState.current ?? 0;
+  findState.current = (((from + delta) % total) + total) % total;
+  scrollCurrentIntoView();
+  drawOverlay();
+  updateCount();
+}
+
+/** Scroll the active match's rect into view, clear of the sticky chrome
+ *  strip (W7 step 5: "scrolling the active rect into view"). */
+function scrollCurrentIntoView(): void {
+  const position = findState.current;
+  if (position === null) return;
+  const match = findState.matches[position];
+  const rect = rangeOf(match).getClientRects().item(0);
+
+  if (rect === null) {
+    // The match's top-level block has not been laid out yet (an off-screen
+    // `content-visibility: auto` subtree): scroll to the block's flow
+    // position instead, which is laid out, and the redraw picks the real
+    // rectangle up once the block renders.
+    const block = match.start.node.parentElement?.closest(`#${ROOT_ID} > *`);
+    if (!(block instanceof HTMLElement)) return;
+    scrollByMargin(block.getBoundingClientRect());
+    return;
+  }
+  scrollByMargin(rect);
+}
+
+function scrollByMargin(rect: DOMRect): void {
+  const margin = 96; // the sticky chrome strip plus breathing room
+  let offset = 0;
+  if (rect.top < margin) offset = rect.top - margin;
+  else if (rect.bottom > window.innerHeight - margin) {
+    offset = rect.bottom - (window.innerHeight - margin);
+  }
+  if (offset !== 0) window.scrollBy(0, offset);
+}
+
+/** W7 step 1: the find bar opens on the platform-standard chord and the
+ *  query input takes focus. **Only this chord is consumed** — Ctrl/Cmd+C and
+ *  the context-menu Copy stay the engine's native selection copy
+ *  (FR-013(i) / W8 step 1: never intercepted). */
+function onDocumentKeyDown(event: KeyboardEvent): void {
+  const findChord =
+    (event.ctrlKey || event.metaKey) &&
+    !event.shiftKey &&
+    !event.altKey &&
+    event.key.toLowerCase() === "f";
+  if (!findChord) return;
+  event.preventDefault();
+  openFind();
+}
+
+function openFind(): void {
+  const chrome = findChrome;
+  if (chrome === null) return;
+  findState.open = true;
+  chrome.bar.hidden = false;
+  currentFindIndex(); // mandate 1: the first invocation pays the walk
+  recomputeMatches();
+  chrome.query.focus();
+}
+
+function closeFind(): void {
+  const chrome = findChrome;
+  if (chrome === null) return;
+  findState.open = false;
+  chrome.bar.hidden = true;
+  chrome.overlay.replaceChildren();
+}
+
+/** The query box: every keystroke re-derives the matches (W7 step 3). */
+function onQueryInput(): void {
+  const chrome = findChrome;
+  if (chrome === null) return;
+  findState.query = chrome.query.value;
+  recomputeMatches();
+}
+
+/** Enter → next, Shift+Enter → previous, Esc → close (W7 step 5's four
+ *  elements on their standard bindings). */
+function onQueryKeyDown(event: KeyboardEvent): void {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    moveCurrent(event.shiftKey ? -1 : 1);
+    return;
+  }
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeFind();
+  }
+}
+
+/** Scrolling can reveal matches whose rectangles did not exist at the last
+ *  draw (`content-visibility` lays out on demand) — redraw once per frame,
+ *  and only while there is an indication to keep correct. */
+function onScrollRedraw(): void {
+  if (!findState.open || findState.matches.length === 0 || overlayRedrawScheduled) return;
+  overlayRedrawScheduled = true;
+  window.requestAnimationFrame(() => {
+    overlayRedrawScheduled = false;
+    drawOverlay();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// W8 — copy (FR-013): the per-block affordances, payload assembly and the
+// single `mv:write-clipboard` emission. Selection copy (i) runs nowhere in
+// this file — the engine owns it.
+// ---------------------------------------------------------------------------
+
+/** W8 step 2: one control per resolved block — a corner button on the
+ *  diagram figure and on a display-math block, an adjacent chip on an inline
+ *  `$…$` run (DS-010's placement). Hover-revealed, focus-persistent and
+ *  keyboard-operable by construction: it is a plain `button`. */
+function attachCopyControl(slot: HTMLElement, kind: BlockKind): void {
+  const control = document.createElement("button");
+  control.type = "button";
+  control.className = kind === "math_inline" ? "mv-copy mv-copy-chip" : "mv-copy mv-copy-corner";
+  control.dataset.mvCopy = kind === "mermaid" ? "diagram" : "math";
+  control.textContent = COPY_LABEL;
+  control.setAttribute("aria-label", COPY_ARIA[kind === "mermaid" ? "diagram" : "math"]);
+  slot.appendChild(control);
+}
+
+/** W8 step 3 → step 4: assemble the payload from the presented DOM and
+ *  dispatch it. The bridge forwards it unchanged as
+ *  `WebviewToShell.WriteClipboard` — this module imports nothing but the
+ *  mirror (D4), and the plugin's JS package is never imported anywhere
+ *  (D4/D5, DS-009). */
+async function copyFrom(control: HTMLElement): Promise<void> {
+  const slot = control.closest<HTMLElement>("[data-mv-source]");
+  if (slot === null) return; // its block is gone: no payload, no message
+
+  if (slot.dataset.mvKind === "mermaid") {
+    // FR-013(ii): the *rendered* diagram as image data. The source attribute
+    // is never read here, so mermaid source cannot reach the clipboard.
+    const svg = slot.querySelector("svg");
+    if (svg === null) return;
+    const bytes = await rasterize(svg);
+    if (bytes === null) return; // no event, no message, no crash (W8's null leg)
+    dispatchWriteClipboard({ image_png: Array.from(bytes) });
+    return;
+  }
+
+  // FR-013(iii): the formula's markup exactly as written, `$…$` / `$$…$$`
+  // delimiters included — one getAttribute, no rendering round-trip.
+  const markup = slot.getAttribute("data-mv-source");
+  if (markup === null) return;
+  dispatchWriteClipboard({ text: markup });
+}
+
+/** W8 step 3, diagram half: the block's resolved mermaid SVG → PNG bytes,
+ *  engine built-ins only (no npm dependency enters either tree — C-005's JS
+ *  side gains nothing). `null` on any failure, contained at the control. */
+async function rasterize(svg: SVGSVGElement): Promise<Uint8Array | null> {
+  try {
+    const size = naturalSize(svg);
+    if (size === null) return null;
+
+    // The clone states the natural size explicitly: an SVG sized in
+    // percentages has no intrinsic pixel size for `Image` to decode at.
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute("width", String(size.width));
+    clone.setAttribute("height", String(size.height));
+
+    const image = new Image();
+    image.src =
+      "data:image/svg+xml;charset=utf-8," +
+      encodeURIComponent(new XMLSerializer().serializeToString(clone));
+    await image.decode();
+
+    const canvas = document.createElement("canvas");
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const context = canvas.getContext("2d");
+    if (context === null) return null;
+    context.drawImage(image, 0, 0, size.width, size.height);
+
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(resolve, "image/png");
+    });
+    if (blob === null) return null;
+    return new Uint8Array(await blob.arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+/** The diagram's natural pixel size: its own viewBox when it has one,
+ *  otherwise the rendered box — never an upscale (C4's payload-size stance,
+ *  DS-009's `toBlob('image/png')` at natural size). */
+function naturalSize(svg: SVGSVGElement): { width: number; height: number } | null {
+  const viewBox = svg.viewBox.baseVal;
+  if (viewBox.width > 0 && viewBox.height > 0) {
+    return { width: Math.round(viewBox.width), height: Math.round(viewBox.height) };
+  }
+  const rect = svg.getBoundingClientRect();
+  const width = Math.round(rect.width);
+  const height = Math.round(rect.height);
+  return width > 0 && height > 0 ? { width, height } : null;
+}
+
+/** The DS-007 pattern a second time: a DOM hop is not a module edge, so the
+ *  bridge can forward `mv:write-clipboard` while this module stays free of
+ *  every Tauri import (D4). */
+function dispatchWriteClipboard(detail: ClipboardWrite): void {
+  document.dispatchEvent(new CustomEvent<ClipboardWrite>("mv:write-clipboard", { detail }));
+}
+
+// ---------------------------------------------------------------------------
+// Mounting (design C5): the module registers its handlers at load — the
+// entry script's import of `present` is what loads this module, so the
+// chrome and the launch-default skin exist before any document does (W1
+// step 4), and `present` stays this module's only export (D5's edge).
+// ---------------------------------------------------------------------------
+
+function mountFindChrome(): void {
+  const bar = document.getElementById("mv-find");
+  const query = document.getElementById("mv-find-query");
+  const count = document.getElementById("mv-find-count");
+  const overlay = document.getElementById("mv-find-overlay");
+  if (
+    !(bar instanceof HTMLElement) ||
+    !(query instanceof HTMLInputElement) ||
+    !(count instanceof HTMLElement) ||
+    !(overlay instanceof HTMLElement)
+  ) {
+    // Shipped-mismatched markup: logged where it happens, find stays unwired
+    // and every other affordance keeps working.
+    console.error("render-surface: find chrome missing from index.html — find unwired");
+    return;
+  }
+  findChrome = { bar, query, count, overlay };
+  query.addEventListener("input", onQueryInput);
+  query.addEventListener("keydown", onQueryKeyDown);
+}
+
+/** One delegated click handler for every control (design C5's mounting rule):
+ *  the skin segment, the find bar's buttons and the per-block copy controls
+ *  — the last are dynamic, so delegation is the only shape that sees them. */
+function onDocumentClick(event: MouseEvent): void {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+
+  const skinControl = target.closest<HTMLElement>("[data-mv-skin]");
+  if (skinControl !== null) {
+    const selected = skinControl.dataset.mvSkin;
+    if (selected === "dark" || selected === "bright" || selected === "system") {
+      applySkin(selected);
+    }
+    return;
+  }
+
+  const findControl = target.closest<HTMLElement>("[data-mv-find]");
+  if (findControl !== null) {
+    if (findControl.dataset.mvFind === "prev") moveCurrent(-1);
+    else if (findControl.dataset.mvFind === "next") moveCurrent(1);
+    else if (findControl.dataset.mvFind === "close") closeFind();
+    return;
+  }
+
+  const copyControl = target.closest<HTMLElement>("[data-mv-copy]");
+  if (copyControl !== null) void copyFrom(copyControl);
+}
+
+mountFindChrome();
+// W9 step 1: launch in `System`, in memory only — no storage read or written.
+applySkin(skinState.skin);
+document.addEventListener("keydown", onDocumentKeyDown);
+document.addEventListener("click", onDocumentClick);
+window.addEventListener("scroll", onScrollRedraw, { passive: true });
+// W9 step 2: the live OS follow, while `System` is selected.
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", onSystemColorSchemeChange);
 
 // The launch default: an explicit, rendering-only mermaid initialization —
 // no auto-run of any document class (our placeholders are data-attribute

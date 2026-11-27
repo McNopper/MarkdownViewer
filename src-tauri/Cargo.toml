@@ -16,12 +16,23 @@ path = "src/main.rs"
 mdcore = { path = "../mdcore", version = "0.1.0" }
 watcher = { path = "../watcher", version = "0.1.0" }
 ipc-contract = { path = "../ipc-contract", version = "0.1.0" }
-tauri = { version = "2", features = [] }
+# `image-png` is the optional feature DS-009/C3 rides for
+# `tauri::image::Image::from_bytes` — a feature of an already-allowed
+# dependency (D1's "Tauri APIs"), not a new edge: the manifest gains no
+# dependency, only a flag on one it already declares (design C3).
+tauri = { version = "2", features = ["image-png"] }
 # Tauri's own dialog API (W3/DS-006: the native open dialog is Rust-side —
 # the capability floor deliberately carries no dialog:*) and the
 # single-instance forward of FR-011/AD-003 (W2's warm leg).
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
+# O8's copy mechanism (architecture AD-006 / D1, design C3): the one system
+# clipboard the application writes through, invoked **Rust-side only** — its
+# JS package is never imported by any frontend module (D4/D5) and it is the
+# only component that touches the clipboard (write-only, never read).
+# License: `Apache-2.0 OR MIT`, both on system.md's approved fifteen -
+# enforced by gate command 6 (`cargo deny check licenses bans sources`).
+tauri-plugin-clipboard-manager = "2"
 # The `webview-to-shell` listener deserializes the contract message out of
 # Tauri's event payload — design's split table pins that dispatch as "shell
 # units over the deserialized message", so parsing JSON is part of using the
