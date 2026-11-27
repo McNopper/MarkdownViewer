@@ -17,12 +17,18 @@ bar), and an honest status pass over this file's own file markers. The
 **O11 post-verdict round** (this file's fullscreen pass) adds no decision id:
 it amends **DS-002**'s capability floor by the one entry FR-016 itself
 authorizes and adds **W10**, the fullscreen toggle workflow, plus its test
-homes and oracle.
+homes and oracle. The **W11 drop round** (architecture's drag-drop decision,
+AD-009, committed) adds no decision id either: it writes **W11**, the
+gesture route's workflow, with the shell-side count check and rejected-drop
+kind architecture routed down ("the workflow detail (count check + error
+kind) is design's"), plus its test home and the AC-020 oracle — no message,
+no capability, no config.
 
 - **Kind:** design definition (V-pipeline stage 4), artifact for
   **T-004** (basis: T-003, architecture DONE).
 - **Read by:** the **implementation** stage (it writes code to these
-  contracts, creates the files this document marks **PENDING**, and finishes
+  contracts, creates any file this document marks **PENDING** — none does
+  since part 2 landed every file one listed — and finishes
   what the landed files marked **exists** still lack), the **test-design**
   stage (the component-test split in *Verifiability* is the skeleton it turns
   into cases — nothing here is a test), and the **owner** (DS-001, DS-002
@@ -32,7 +38,7 @@ homes and oracle.
   two watch items are called).
 - **Input:** `docs/architecture.md` — the boundaries this document must
   **satisfy and never redraw** (components C1–C8, dependency rules D1–D7 with
-  their default-deny direction, the conformance table, AD-001…AD-008);
+  their default-deny direction, the conformance table, AD-001…AD-009);
   `docs/system.md` (stack verdict SW-001…SW-012, the confirmed envelope, the
   six-command gate, the external-interface table); `docs/requirements.md`
   (21 ACs / 16 FRs in its post-amendment state, including FR-010 association,
@@ -65,9 +71,14 @@ row), **six commands stay six**, storage stays none-persist and the network
 stays none. The O11 round adds none either: W10's toggle is one
 already-granted getter plus one capability-gated core command — no new
 dependency in either tree, no contract type, no fifth message, storage and
-network unchanged, **six commands stay six**. File markers in this document
-read: **exists** = landed in the tree (checked on disk this round),
-**PENDING** = genuinely not created yet.
+network unchanged, **six commands stay six**. The W11 drop round adds none
+either: the native events already arrive shell-side (AD-009) — no contract
+type, no fifth message, no capability, no config change, no dependency, no
+new number, storage and network unchanged, **six commands stay six**. File
+markers in this document read: **exists** = landed in the tree (checked on
+disk this round), **PENDING** = genuinely not created yet — and no marker
+reads PENDING today: part 2 landed every file one listed (see *Landed vs
+pending* in the Overview).
 
 ## Overview — inherited boundaries, chosen internals
 
@@ -85,7 +96,11 @@ no-persistence and no-network scope. The **O11 round** likewise adds no
 decision id: it amends **DS-002**'s capability floor by exactly the one entry
 FR-016 authorizes (`core:window:allow-set-fullscreen`, architecture's
 Sec-Fullscreen) and adds **W10** below — no message, no dependency, the
-crossing set still four, same six commands.
+crossing set still four, same six commands. The **W11 drop round** takes the
+same shape: **W11** below plus the drop-intake gate in C3's contract — the
+mechanism is architecture's (AD-009: native events, shell-side), so this
+round adds no message (the set stays four), no capability, no config change,
+no dependency, same six commands.
 
 Physical layout — organization only; components are responsibilities, and
 architecture delegates package layout to this stage:
@@ -103,19 +118,25 @@ MarkdownViewer/
     bridge/                C6
     …                      entry script, index markup, bundled assets
   registration/            C7 repo-owned bare-exe scripts (exists — T-005)
-  tools/                   C8 (verify.mjs, gen-fixtures.mjs — exists — T-005)
+  tools/                   C8 (verify.mjs, gen-fixtures.mjs — exists — T-005;
+                           build-frontend.mjs — exists since part 2, 2f7aaa5)
   fixtures/                generated test inputs (gitignored)
   docs/
 ```
 
 **Landed vs pending, read on disk this round:** exists — `mdcore/`,
-`src-tauri/` (main.rs with the two DS-002 pin tests, `tauri.conf.json`,
-`capabilities/`, icons), `frontend/index.html`, `registration/`, `tools/`,
-`fixtures/`, plus the build-plane configs (`Cargo.toml` workspace, root
-`eslint.config.js`, `deny.toml`); **PENDING (part 2)** — the `watcher/` and
-`ipc-contract/` crates (absent from the workspace `members`), the
-`frontend/{contract,render-surface,bridge}` sources behind the `index.html`
-placeholder, and the bundler wiring (Files table below).
+`watcher/` and `ipc-contract/` (the workspace `members` line reads exactly
+the four crates: mdcore, ipc-contract, watcher, src-tauri), `src-tauri/`
+(main.rs with the two DS-002 pin tests, `tauri.conf.json`, `capabilities/`,
+icons), `frontend/` (`index.html` from part 1; `contract/`, `render-surface/`
+and `bridge/` sources plus `entry.ts` since part 2), `registration/`,
+`tools/`, `fixtures/`, plus the build-plane configs (`Cargo.toml` workspace,
+root `eslint.config.js`, `deny.toml`, `package.json` + lock, `tsconfig.json`);
+**PENDING** — none. Part 2 landed every entry this block once listed as
+pending — 9e5d049 brought `ipc-contract/` and the TS mirror, 2f7aaa5 brought
+`watcher/`, the frontend sources and the bundler wiring (Files table below)
+— so this snapshot and the Files table's "exists since part 2" read one
+truth.
 
 Crate-per-component where architecture says "module" is a deliberate choice:
 the manifest *is* the dependency declaration, so D2/D3/D6 become checkable
@@ -207,7 +228,8 @@ WatchEvent = Changed | Removed            // for the watched path only — no pa
 ### C3 — shell (the orchestrator)
 
 Responsibility (architecture C3, part P1): window and lifecycle, argv
-intake at cold start and on instance-forward, the native open dialog,
+intake at cold start and on instance-forward, the native open dialog, the
+FR-015 drag-drop intake (native drop events, Rust-side),
 read-only file read, the single open pipeline, process exit — the only
 component allowed to import Tauri APIs (D1), and nothing may depend on it.
 
@@ -219,6 +241,8 @@ LaunchArgs { path: Option<PathBuf> }        // first argument only; no flag gram
 
 shell::open_path(path: &Path) -> Result<RenderedDocument, ReadError>
 shell::to_payload(result: Result<RenderedDocument, ReadError>) -> RenderPayload   // DS-001
+
+shell::drop_intake(paths: Vec<PathBuf>) -> Result<PathBuf, ReadError>   // FR-015 gate: one .md file (W11)
 
 enum ViewerState {                          // the shell's state machine
     Empty,
@@ -238,9 +262,10 @@ enum ViewerState {                          // the shell's state machine
   (Q-006).
 - `open_path` is the **one** open pipeline architecture mandates: read-only
   bytes → UTF-8 decode → `render_document`. It is shared by argv intake, the
-  File→Open dialog, the single-instance forward and the watcher's re-read —
-  there is exactly one place a document enters the app, which is what lets
-  FR-001, FR-002 and FR-011 all land on identical behavior.
+  File→Open dialog, the single-instance forward, the watcher's re-read and
+  the drop (W11) — there is exactly one place a document enters the app,
+  which is what lets FR-001, FR-002, FR-011 and FR-015 all land on identical
+  behavior ("a second route, not a second pipeline").
 - `to_payload` is the DS-001 conversion — shell-owned because the shell is
   the only component that may depend on both mdcore and ipc-contract (D1).
 - `ViewerState` governs side effects, not display: a watcher exists only in
@@ -257,6 +282,23 @@ refresh trigger, block-error, and since O8 the clipboard write), and a
 webview "Open" button would have been a fifth message *and* a dialog
 permission the capability floor already denies (DS-002). The dialog filters
 `*.md` (FR-001); cancelling it changes nothing.
+
+**Drag-and-drop intake (FR-015, architecture AD-009).** The native drop
+events arrive Rust-side: the shell registers the runtime listener
+(`Builder::on_webview_event`, the callback architecture measured) where
+`open_path` already lives, so the drop joins argv and the dialog as intake
+owned by C3 — `dragDropEnabled` stays at its default `true` and no config
+key exists to touch. `drop_intake` is the **count check**, and it runs
+*here, before any open*: the `paths: Vec<PathBuf>` payload is first held in
+this callback (D1 — the shell is the only component that may touch Tauri,
+and the webview receives no path at all, since relaying one would be the
+fifth crossing message), file access is shell-owned (C3; DS-002's no
+frontend `fs:*` floor), and a render-side check would need a path it can
+never hold. Its rejection kind is the existing `NotTextFile` — "not a single
+accepted document" — so the contract, its mirror and the round-trip sample
+set grow **nothing** for the drop (architecture measured the `Unreadable`
+surface as AC-020's error and says design amends no enum for it). W11 walks
+the gesture, the gate and the rejected-drop path in order.
 
 **Presentation gate.** Tauri events are not replayed to late listeners
 [known: Tauri event semantics], and the first payload can finish before the
@@ -1019,9 +1061,12 @@ Closed here so the watch item carries a decision instead of drifting.
 
 ## Files — landed state and content shape
 
-Status read on disk this round: T-005's scaffold **landed**, so most entries
-below now read **exists** rather than pending; each cell states what the
-file does, and the genuinely uncreated entries say so.
+Status read on disk this round: **every** entry below reads **exists** —
+T-005's scaffold plus part 2 (9e5d049 brought `ipc-contract/` and the TS
+mirror; 2f7aaa5 brought `watcher/`, the frontend sources, the bundler wiring
+and the zlib pin) — each cell states what the file does, and no entry is
+uncreated, so none of them is pending (the Overview's *Landed vs pending*
+block reads the same truth).
 
 | File | Component | Content shape (what it does) |
 |---|---|---|
@@ -1038,8 +1083,8 @@ file does, and the genuinely uncreated entries say so.
 Ordered steps, each naming the types it touches. Every workflow's oracle is
 listed under *Verifiability* (W1 → AC-012, W2 → AC-016, W3 → AC-001/AC-002,
 W4 → AC-011, W5 → AC-016, W6 → AC-006 and AC-007) — and since the O8 round,
-W7 → AC-017, W8 → AC-018, W9 → AC-019 (the three new workflows below), and
-since O11, W10 → AC-021.
+W7 → AC-017, W8 → AC-018, W9 → AC-019 (the three new workflows below), since
+O11, W10 → AC-021, and since the drop round, W11 → AC-020.
 
 ### W1 — cold start, no argument
 
@@ -1409,6 +1454,106 @@ unchanged across the toggle ⇒ step 6; no new numbers, relaunch windowed ⇒
 step 7 — all under **AC-021**, whose legs (enter, restore, cycle twice,
 chord-alone exit, relaunch windowed) are the oracle.
 
+### W11 — drag-and-drop open (FR-015, AD-009)
+
+Architecture fixed the mechanism — option (a), Tauri's native drag-drop
+handled shell-side — and routed the rest here: "the workflow detail (count
+check + error kind) is design's". The drop is a **second route into FR-001's
+rendered state, not a second open pipeline** (FR-015; system.md's *Drag-and-
+drop onto the view* row — its mechanism deferral is answered by
+architecture's drop section, the clause retiring on system's next touch of
+the row). Ordered steps with the types they touch:
+
+1. **The gesture.** The user drags a file over the window and drops it. With
+   `dragDropEnabled` at its default `true` — the scaffold's config carries no
+   such key, so nothing is flipped (AD-009) — the runtime's native handler
+   consumes the gesture on all three OSes, and no HTML5 `drop` event reaches
+   the webview (on Windows the native handler *replaces* WebView2's —
+   architecture's measured config quote). The OS supplies the standard drag
+   cursor; this design shows nothing of its own mid-drag — FR-015/AC-020
+   observe only the drop's outcome — so architecture's offered drag-over
+   highlight ("design's polish call") is deliberately **not spent**: no
+   listener, no highlight, nothing invented the requirement does not ask for
+   (Q-006 discipline, the same stance DS-013 takes).
+2. **Native paths arrive shell-side.** The runtime delivers
+   `tauri::DragDropEvent::Drop { paths: Vec<PathBuf> }` to the shell's
+   builder callback (`Builder::on_webview_event`, the exact listener
+   architecture measured — C3, where `open_path` and the dialog already
+   live). The webview never sees a path: relaying one would be the fifth
+   crossing message, and reading the file webview-side would be the second
+   open pipeline — both rejected in architecture's drop section, which also
+   measured the contract grep-clean of `drag`/`drop` types.
+3. **The count check — shell, before any open.** `drop_intake(paths)` runs
+   the acceptance gate: exactly one item (`paths.len() == 1`), the item is a
+   file rather than a directory, and its extension is `.md` — the dialog's
+   accepted set restated, nothing added (FR-015: one rule for both routes,
+   "drag-and-drop introduces no new accepted type"). The gate sits ahead of
+   `open_path` because the paths are *first held* in this shell callback (D1:
+   only the shell may touch Tauri), file access is shell-owned (C3, DS-002's
+   no frontend `fs:*` floor), and the render side holds no path to count
+   against — a check there would require the fifth message the contract
+   closes. Checking shape and extension *before* the read is also what keeps
+   the rejection deterministic: `fs::read` on a folder maps to different
+   `std::io::ErrorKind`s per platform (IsADirectory on Unix,
+   PermissionDenied on Windows) **[known: std::fs on a directory]**, while
+   the gate yields one kind everywhere. It is a pure
+   `Vec<PathBuf>` → `Result<PathBuf, ReadError>` function, so gate command 4
+   tests it headlessly beside the
+   `LaunchArgs::parse`/`open_path` units — architecture's conformance row
+   already parks "the FR-015 filter rule" in shell's drop-intake lane.
+4. **Rejected ⇒ W6(a), unchanged.** The gate's `Err` is
+   `ReadError { kind: NotTextFile }` — this design's kind for "not a single
+   accepted document", which covers multi-item, folder and wrong type with
+   one honest word; a `.md` path that passes the gate and then fails to read
+   keeps the kind `open_path` gives it in step 5 (missing / permission /
+   I/O), exactly as today. No new kind and no enum change: `Diagnostic` is mdcore's
+   parse-level machinery (FR-007) and never runs on this route, and
+   architecture measured the existing surface as AC-020's error — the
+   rejected drop rides `ViewerState::Unreadable(e)` → `to_payload(Err(e))` →
+   `RenderPayload::Unreadable` → visible message keyed by kind. The error
+   becomes what is displayed, exactly as a rejected File→Open pick does —
+   FR-015's one-operation-one-failure-rule clause — so any current
+   `Document` is replaced by it and its `WatchHandle` drops with the state
+   (W6(a) step 2); the window stays responsive, and a later valid drop or
+   dialog pick recovers (AC-020).
+5. **Accepted ⇒ the same open path as W3.** `drop_intake(Ok(path))` hands the
+   path to `open_path` → `mdcore::render_document` → `to_payload` — W3 step 3
+   verbatim, the *one* pipeline (FR-015's core sentence) — and the state
+   transition is W3 step 4's: the old `WatchHandle` drops (the previous
+   document's watch released) and `watcher::watch(path)` arms on the dropped
+   path, so the watch follows what is now displayed (FR-015's watch rule,
+   Q-002). `Err` from `open_path` ⇒ W6(a); a `watch` `Err` ⇒ C2's accepted
+   edge, document presented without auto-refresh.
+6. **Present the switch.** Emit `ShellToWebview.Render` → bridge →
+   `present`: B replaces A wholesale — none of A's content or badges
+   survives (FR-002 as AC-020 states it). From here W4 covers the dropped
+   path: a disk change to B refreshes into the view, which is AC-020's
+   watch-follow leg. `ViewerState::Empty` and `Unreadable` take the same
+   route with nothing to replace (FR-015's empty-view clause).
+7. **Nothing else grows.** No file is written, moved, copied, imported or
+   renamed — the gate and `open_path` are read-only, so every involved file
+   keeps its checksum (C-003; AC-020's last leg). **No fifth message**: the
+   drop never crosses — architecture measured the set at FOUR and grep-clean
+   of drop types, so C4's enums and the round-trip row's "all four messages"
+   are untouched. **No capability**: architecture measured no drag-drop
+   permission to add (the only `drag` tokens in the catalog are the window
+   move/resize commands), so DS-002's floor stays exactly
+   `["core:default", "core:window:allow-set-fullscreen"]` and the pin tests
+   keep passing untouched. No config change, no dependency, no new number
+   (drop-to-render rides the confirmed envelope's existing 300 ms row), and
+   nothing persisted (SW-007).
+
+Traces: the gesture and the native shell-side delivery ⇒ steps 1–2
+(architecture AD-009 + drop section); the count check and its D-rule
+placement ⇒ step 3 (D1/C3, DS-002's file-access floor, architecture's
+drop-intake conformance row); the rejected drop as FR-006 with one failure
+rule for drop and dialog ⇒ step 4; the switch with the watch following the
+dropped path ⇒ steps 5–6 (FR-002, FR-015, Q-002); drop = open, nothing else
+⇒ step 7 (C-003) — all under **AC-020** (verified in requirements: "AC-020
+(FR-015)"), whose legs — B replaces A, a change to B refreshes, `.png` or
+folder drop shows a visible FR-006 error with a responsive window and a
+later valid drop opening it, checksums unchanged — are the oracle.
+
 ## Error handling (condition → expected behaviour)
 
 | Condition | Expected behaviour | Trace |
@@ -1422,6 +1567,7 @@ chord-alone exit, relaunch windowed) are the oracle.
 | Atomic save (rename + create burst) | debounced to one `Changed`, one re-render | SW-004, NFR-PERF-002 |
 | `watch` registration fails | document stays presented; auto-refresh unavailable for that path; manual refresh and File→Open still work; no invented error UI | Q-006 discipline; SW-004 keeps explicit re-open |
 | Second instance launched | path forwarded to the running instance; same pipeline; no second window | FR-011, AD-003 |
+| Rejected drop — more than one item, a folder, or a non-`.md` file | `drop_intake` fails before any read ⇒ `NotTextFile` → the same `Unreadable` path: the visible error replaces the current document, window responsive, the old watch released; a later valid drop or File→Open recovers | FR-015, AC-020, FR-006 (W11 step 4) |
 | First payload finishes before the webview subscribes | buffered in `pending`, flushed at page load | Tauri event semantics [known]; architecture's `render` message |
 | `Refresh` with no current path | no-op | SW-004 (refresh only matters with a document) |
 | Find query matches nothing | count reads zero with a no-match indication; the bar stays open — a result, not an error | FR-012, AC-017 |
@@ -1446,6 +1592,7 @@ into cases; nothing below is written now.
 | debounce and path discipline | watcher units, timing assertions | one `Changed` per burst, ≥ 100 ms after the last event; re-arm keeps the same path; `Removed` only after sustained absence | 4 |
 | `LaunchArgs::parse` | shell units | 0 args ⇒ `None`; first argument wins; OsString-safe; no flag grammar | 4 |
 | `open_path` error mapping | shell units | missing / permission / non-UTF-8 / I/O ⇒ the right `ReadErrorKind`; read-only | 4 |
+| **`drop_intake` acceptance gate (W11)** | shell units, the FR-015 filter rule's lane | one path only, file-not-directory, `.md` extension ⇒ accepted set identical to the dialog filter; every rejection ⇒ `NotTextFile` before any read; gate never writes | 4 |
 | **`to_payload` (DS-001)** | shell units | field-by-field projection; both `RenderPayload` arms; span dropped, block id preserved; enum variants equal across crates | 4 |
 | `ViewerState` transitions | shell units | watcher armed only in `Document`; disarm on every exit from `Document`; `block_errors` reset per presentation | 4 |
 | contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror; drift fails — the sample set is **all four messages**, `write_clipboard` with both `text` and `image_png` included | 4 |
@@ -1475,8 +1622,9 @@ End-to-end wiring (the right event names, the right payload shape —
 `write_clipboard` among them — in the real app) is exercised by those same
 fixture runs.
 
-**Webview-side homes — where W7/W8/W9 and W10 get checked, stated as homes
-(the no-JS-unit-runner limit stands):**
+**Webview-side homes — where W7/W8/W9 and W10 get checked (and why W11's
+drop has no webview home at all), stated as homes (the no-JS-unit-runner
+limit stands):**
 
 | Behaviour | Test home (honest) | Gate lane |
 |---|---|---|
@@ -1484,6 +1632,7 @@ fixture runs.
 | W8 copy — three payloads reaching the clipboard | AC-018's real-app run (selection text / diagram PNG / exact markup / checksum); the Rust seam (port mapping, listener dispatch) is command 4 above | 4 (Rust seam), 5 (lint), test stages |
 | W9 skins — launch = system, runtime switches, live OS flip, not-remembered | AC-019's run over the document surface's computed colors | 5 (lint), test stages |
 | W10 fullscreen — chord enters and exits (F11 / Ctrl+Cmd+F), chord-alone exit, document stays displayed, skin/search untouched | AC-021's real-app run on all three OSes (enter, restore geometry, cycle twice, relaunch windowed); the chord *handler* itself has no JS unit home — lint only | 5 (lint of the TS), test stages |
+| W11 drag-and-drop open — switch, watch follows the dropped path, rejected drop visible, recovery, checksums unchanged | AC-020's real-app run (drag fixtures onto the view; native events are consumed shell-side, so there is **no frontend file to lint or unit** — that absence is the architecture decision, AD-009); the gate itself is the command-4 shell unit above | 4 (Rust gate), test stages |
 | Find/skin/copy *control* code obeying D4/D5 + DS-002 | command 5's configuration (import denial, global-API ban) over the `.ts` tree — same rules, new files | 5 |
 | The figure-canvas rule (DS-012) holding across skins | visual/fixture review of the rendered diagram in each skin (contrast is the observable; no new number) | test stages |
 
@@ -1502,6 +1651,7 @@ fixture runs.
 | W8 copy, three payloads | **AC-018** (FR-013: selection text as plain text, diagram as image data with no mermaid source, exact `$$\int_0^1 x\,dx$$` markup; file checksum unchanged ⇒ C-003) |
 | W9 skins | **AC-019** (FR-014: OS-dark launch surface, runtime bright/dark/system switches with the document displayed, live OS flip, relaunch in system — not remembered) |
 | W10 fullscreen toggle | **AC-021** (FR-016: chord enters, the same chord alone exits with no title-bar/chrome button, document stays displayed with no reload, skin and search unaffected, geometry restored, cycle twice, relaunch windowed — no new numbers) |
+| W11 drag-and-drop open | **AC-020** (FR-015: B replaces A with none of A's content or badges left, a change to B on disk refreshes — the watch follows the dropped path, a `.png` or folder drop shows a visible FR-006 error with a responsive window and no silent swallow, a later valid drop opens it, checksums unchanged before and after) |
 
 The gate's own zero/zero outcome remains **AC-014**'s and is not re-tested
 here.

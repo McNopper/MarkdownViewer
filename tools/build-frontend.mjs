@@ -1,10 +1,11 @@
 // tools/build-frontend.mjs — the frontend bundler config (design's Files
-// row: "frontend build config (bundler config) | C8/build | PENDING part 2"
-// — "transpiles the TypeScript tree (mirror, render-surface, bridge) into
-// the static directory tauri.conf.json names, and copies the pinned
-// mermaid/katex npm dist into the bundle (SW-003/Q-003: offline assets,
-// pinned once in package-lock.json). No network imports; runs via
-// beforeBuildCommand").
+// row: "frontend build config (bundler config) | C8/build | exists since
+// part 2 (2f7aaa5; read this pass)" — "typechecks the TypeScript tree
+// (`tsc --noEmit`), transpiles it (mirror, render-surface, bridge) with the
+// pinned `esbuild-wasm` into the static directory `tauri.conf.json` names
+// (`dist/`), and copies the pinned `mermaid`/`katex` npm dist into the
+// bundle (SW-003/Q-003: offline assets, pinned once in `package-lock.json`).
+// No network imports; runs via `beforeBuildCommand`").
 //
 // Invoked by `npm run build` = tauri.conf.json's beforeBuildCommand /
 // beforeDevCommand — not a seventh gate command (design's own note). The
