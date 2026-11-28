@@ -2420,20 +2420,29 @@ execute earlier.
 - **AC-031 (FR-016):** Given a document displayed in the windowed viewer,
   When the user opens the View menu and chooses the fullscreen toggle, Then
   the view fills the screen with that document still displayed — no reload,
-  no re-open, the previously selected skin still applied — and When that
-  toggle is chosen again, Then the previous windowed size and position are
-  restored with the document still displayed; And when enter→exit cycles
-  alternate the two routes (menu in, chord out, chord in, menu out), Then
-  every step reaches the same window state with the document displayed
-  throughout — both routes drive one and the same toggle — while relaunching
-  starts windowed as AC-021 states (fullscreen is still not remembered).
+  no re-open, the previously selected skin still applied — **with the menu
+  bar GONE (File/View/Help absent)** — and When that toggle is chosen again,
+  Then the previous windowed size and position are restored with the
+  document still displayed **and the menu bar RESTORED**; And when
+  enter→exit cycles alternate the two routes (menu in, chord out, chord in,
+  menu out), Then every step reaches the same window state with the document
+  displayed throughout — both routes drive one and the same toggle — **the
+  menu bar following every step (gone on each entry, restored on each exit,
+  on both routes)** — while relaunching starts windowed as AC-021 states
+  (fullscreen is still not remembered).
   Headless legs, named: source-level checks behind the gate (lint and
   TypeScript checks counted zero) assert the menu-building source declares
   the fullscreen entry in the View menu's second group and that its handler
-  is a shell-side window call (no message crossing added for the route) —
-  there is no JS unit runner, so every runtime observation above is the
-  owner-run step, last stage: perform the menu route in the live
-  application, read the window state and the document's presence, and note
+  is a shell-side window call (no message crossing added for the route),
+  **and assert the menu-hide sync the clause above observes: the shell's
+  window-event handler re-derives menu visibility from the two authoritative
+  getters on both the resize and the move observable and applies it directly
+  at the menu route's toggle — stateless (no stored state, no mirror), no
+  polling (no timer) and no message crossing of its own** — there is no JS
+  unit runner, so every runtime observation above is the owner-run step,
+  last stage: perform the menu route in the live application, read the
+  window state, the document's presence and the menu bar's visibility on
+  each step (gone on entry, restored on exit, on both routes), and note
   whether design gave the entry a mark or made it a plain action (FR-016's
   flagged question) and whether the mark — if any — stayed true after a
   chord-driven change. This is FR-016's second scenario: AC-021 covers the
