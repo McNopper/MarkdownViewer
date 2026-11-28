@@ -21,6 +21,11 @@
 // and the layout mode (FR-019 / DS-016 → DS-020: one attribute, no control
 // and no store here — this surface applies whatever `view` the render
 // message carries, and the shell is the single writer of the layout value).
+// Since O29/O30 (DS-025) it also PLACES the pagination pass: the A4-only
+// splitter lives beside this module (`paginator.ts`) and is scheduled here —
+// after the swap, after the blocks-after phase, after the first painted
+// frame — with the find integration (epoch redraw, page-first scroll, the
+// W7 step 6 index drop) pushed into it through its hooks.
 //
 // Imports: the TypeScript mirror and the DOM only (D4 — no `@tauri-apps/*`,
 // no bridge, no plugin JS package: the `write-clipboard` message *is* the
@@ -49,6 +54,17 @@ import type {
   ZoomCommand,
 } from "../contract/messages";
 import { highlightCodeBlocks } from "./highlight";
+import {
+  anchorRecord,
+  anchorRestore,
+  installPrintPageRule,
+  invalidate,
+  PAGE_CLASS,
+  removePrintPageRule,
+  scrollPageIntoView,
+  setPaginationHooks,
+  unpaginate,
+} from "./paginator";
 
 /** The element that holds the one DOM copy (index.html's initial empty state). */
 const ROOT_ID = "mv-document";
@@ -220,6 +236,18 @@ export function present(view: RenderView): void {
   // untouched; the whole pass is presentation, so nothing crosses (no
   // message, no capability, no BlockKind growth).
   highlightCodeBlocks(root);
+
+  // DS-025's placement of the pagination pass — POST-present (after the
+  // swap) and POST-blocks-after (this line, the phase's last statement), and
+  // — paint-first, literally — two frames out: frame N's rAF callback runs
+  // BEFORE frame N paints the new content, frame N+1's runs AFTER it, so
+  // the first frame never waits on the pass (PERF-001's structural support).
+  // A4-only inside `invalidate`: with no `data-layout` nothing is scheduled
+  // (infinite: no pass, no container, no width), and any settle/mode/zoom
+  // landing before the frames fire coalesces into this ONE pass.
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => invalidate("present"));
+  });
 }
 
 /** Resolve one placeholder; every failure ends in that block's badge. */
@@ -240,6 +268,10 @@ async function resolveBlock(
       // (the payload is the SVG now in this block — the source attribute is
       // never touched, so no mermaid source can reach the clipboard).
       attachCopyControl(slot, kind);
+      // DS-025 step 7: an async settle re-frames an A4 document's sheets —
+      // coalesced (a burst of settles causes ONE trailing pass, never one
+      // per block); in infinite mode `invalidate` schedules nothing.
+      invalidate("settle");
       return;
     }
 
@@ -259,6 +291,7 @@ async function resolveBlock(
     // not), so the payload is one getAttribute away — no lookup outside
     // `present`'s output (design C5).
     attachCopyControl(slot, kind);
+    invalidate("settle"); // DS-025 step 7: the settled height re-frames sheets
   } catch (error) {
     if (currentEpoch !== epoch) {
       return; // stale failure: no badge, no signal for a replaced document
@@ -267,6 +300,7 @@ async function resolveBlock(
     console.warn(`render-surface: block ${block} failed to resolve:`, error);
     replaceWithBadge(slot, badgeCopy);
     dispatchBlockError({ kind, position: block });
+    invalidate("settle"); // the badge's height re-frames sheets too (coalesced)
   }
 }
 
@@ -660,24 +694,55 @@ function moveCurrent(delta: number): void {
 }
 
 /** Scroll the active match's rect into view, clear of the sticky chrome
- *  strip (W7 step 5: "scrolling the active rect into view"). */
+ *  strip (W7 step 5: "scrolling the active rect into view"). Since O29/O30
+ *  it runs PAGE-FIRST (DS-025's invariant 3 (iii)): in a paginated mode the
+ *  match's top-level frame is the `.mv-page` box, whose rect is exact even
+ *  while its contents are culled (fixed size) — scrolling THAT into view
+ *  first un-culls the match's subtree, the range rectangle below is read
+ *  after it, and when the rect has no geometry yet (the in-between frame)
+ *  FR-019's quoted flow-position fallback covers the moment and the
+ *  following frame reads and lands on the real rectangle. In infinite mode
+ *  the frame is the block itself and every step is today's, unchanged. */
 function scrollCurrentIntoView(): void {
   const position = findState.current;
   if (position === null) return;
   const match = findState.matches[position];
-  const rect = rangeOf(match).getClientRects().item(0);
+  const frame = match.start.node.parentElement?.closest<HTMLElement>(`#${ROOT_ID} > *`);
+  const paginated = frame instanceof HTMLElement && frame.classList.contains(PAGE_CLASS);
+  if (paginated) scrollPageIntoView(frame);
 
+  const rect = rangeOf(match).getClientRects().item(0);
   if (rect === null) {
-    // The match's top-level block has not been laid out yet (an off-screen
-    // `content-visibility: auto` subtree): scroll to the block's flow
-    // position instead, which is laid out, and the redraw picks the real
-    // rectangle up once the block renders.
-    const block = match.start.node.parentElement?.closest(`#${ROOT_ID} > *`);
-    if (!(block instanceof HTMLElement)) return;
-    scrollByMargin(block.getBoundingClientRect());
+    // The match's frame has not laid out its contents yet (an off-screen
+    // `content-visibility` subtree): fall back to the frame's flow position
+    // — laid out by construction (the page box has an exact rect) — and
+    // land on the match itself on the frame below.
+    if (frame instanceof HTMLElement) scrollByMargin(frame.getBoundingClientRect());
+    scheduleOverlayRedraw();
+    if (paginated) scrollCurrentNextFrame();
     return;
   }
   scrollByMargin(rect);
+}
+
+/** The following frame's pass over the same match: the page scrolled in
+ *  above has laid out its contents by now, so the real rectangle exists and
+ *  the landing on the match completes (FR-012: next/previous still lands ON
+ *  the match with the indication on it, in any mode). One frame only — a
+ *  still-missing rectangle falls back to the overlay redraw, never loops. */
+function scrollCurrentNextFrame(): void {
+  requestAnimationFrame(() => {
+    const position = findState.current;
+    if (position === null || !findState.open) return;
+    const match = findState.matches[position];
+    const rect = rangeOf(match).getClientRects().item(0);
+    if (rect === null) {
+      scheduleOverlayRedraw();
+      return;
+    }
+    scrollByMargin(rect);
+    drawOverlay();
+  });
 }
 
 function scrollByMargin(rect: DOMRect): void {
@@ -801,16 +866,23 @@ function onQueryKeyDown(event: KeyboardEvent): void {
   }
 }
 
-/** Scrolling can reveal matches whose rectangles did not exist at the last
- *  draw (`content-visibility` lays out on demand) — redraw once per frame,
- *  and only while there is an indication to keep correct. */
-function onScrollRedraw(): void {
-  if (!findState.open || findState.matches.length === 0 || overlayRedrawScheduled) return;
+/** Redraw the overlay once per frame (the dedupe flag makes every trigger —
+ *  scroll, a pagination pass, find's in-between frame — share ONE draw). */
+function scheduleOverlayRedraw(): void {
+  if (overlayRedrawScheduled) return;
   overlayRedrawScheduled = true;
   window.requestAnimationFrame(() => {
     overlayRedrawScheduled = false;
     drawOverlay();
   });
+}
+
+/** Scrolling can reveal matches whose rectangles did not exist at the last
+ *  draw (`content-visibility` lays out on demand) — redraw once per frame,
+ *  and only while there is an indication to keep correct. */
+function onScrollRedraw(): void {
+  if (!findState.open || findState.matches.length === 0) return;
+  scheduleOverlayRedraw();
 }
 
 // ---------------------------------------------------------------------------
@@ -1016,12 +1088,21 @@ function applyZoom(): void {
     console.error(`render-surface: #${ROOT_ID} missing from the document`);
     return;
   }
+  // DS-025: a zoom step invalidates the pass WITH W15 step 4's anchor
+  // applied — recorded here, BEFORE the scale lands, so the pass restores
+  // the reader's place across the scale change and the re-split together
+  // (infinite keeps no pass: the anchor is simply not consumed).
+  const anchor = anchorRecord(root);
   root.style.zoom = String(zoomPercent / 100);
   // DS-017's zoom × find compose: the overlay's rects are drawn from live
   // nodes this same property just rescaled — redraw so the highlight boxes
   // keep sharing the scaled visual space. No index rebuild: the index holds
   // node references, which zoom cannot invalidate (DS-011's invariant).
   if (findState.open) drawOverlay();
+  // DS-017 × DS-025 (zoom × pagination): the split is MEASURED in the
+  // active zoom's geometry, so every zoom step re-derives the breaks at the
+  // scaled geometry — content never crosses a page end at any zoom.
+  invalidate("zoom", anchor);
 }
 
 /** W14 step 4, restore half — called once at module load (DS-020 startup
@@ -1073,44 +1154,20 @@ function persistZoom(): void {
 }
 
 // ---------------------------------------------------------------------------
-// W15 — layout modes (FR-019 / DS-016): `data-layout` on the document
-// container plus the A4 CSS in index.html. The presented DOM is the same in
-// both modes — bands are backgrounds, no wrapper element, no DOM mutation —
-// and since FR-024 / DS-020 the mode VALUE arrives with every message
-// (`view.layout`, stamped by the shell on document renders and on the View
-// menu's view-only click alike): this surface keeps no layout store and no
-// layout control (the native View menu is the selector of record — W12 step
-// 3b; the header's `#mv-layout` button retired with it, AC-029's markup pin).
+// W15 — layout modes (FR-019 / DS-016, as O29/O30 re-frames them — DS-025):
+// `data-layout` on the document container plus the A4 CSS in index.html. The
+// presented DOM is still the SAME single copy in every mode; what O29
+// releases for the A4 modes is the wrapper prohibition and DOM mutation —
+// the pagination pass beside this module moves the blocks into runtime
+// `.mv-page` sheet boxes (A4 only; infinite gets no pass, no container and
+// no width), and the one-DOM-copy guarantee it does NOT release stands:
+// the pass moves, never copies. Since FR-024 / DS-020 the mode VALUE arrives
+// with every message (`view.layout`, stamped by the shell on document
+// renders and on the View menu's view-only click alike): this surface keeps
+// no layout store and no layout control (the native View menu is the
+// selector of record — W12 step 3b; the header's `#mv-layout` button retired
+// with it, AC-029's markup pin).
 // ---------------------------------------------------------------------------
-
-/** W15 step 4's anchor: the topmost visible block and its pixel offset at
- *  the top of the view — transient, live only across the re-scroll. */
-interface LayoutAnchor {
-  block: Element;
-  top: number;
-}
-
-/** W15 step 4, record half: the content region at the top of the view — the
- *  first presented block still reaching into the viewport, with its offset
- *  from the viewport top — captured BEFORE the attribute flips. */
-function recordAnchor(root: HTMLElement): LayoutAnchor | null {
-  for (const block of root.children) {
-    const rect = block.getBoundingClientRect();
-    if (rect.bottom > 0) return { block, top: rect.top };
-  }
-  return null; // empty state: there is no content region to keep
-}
-
-/** W15 step 4, restore half: after the attribute flips, reading the same
- *  block's rect forces the reflow, and scrolling by the delta puts the view
- *  back on that content region — A4 → infinite → A4 lands where it left,
- *  nothing lost, nothing duplicated (the same nodes through one layout
- *  change — FR-019's round-trip sentence). */
-function restoreAnchor(anchor: LayoutAnchor | null): void {
-  if (anchor === null || !anchor.block.isConnected) return;
-  const delta = anchor.block.getBoundingClientRect().top - anchor.top;
-  if (delta !== 0) window.scrollBy(0, delta);
-}
 
 /**
  * W15 step 2/4 + C5's "applies `view` first": set `data-layout` to the mode's
@@ -1125,14 +1182,30 @@ function restoreAnchor(anchor: LayoutAnchor | null): void {
  * resets the other). The mode the surface already SHOWS is compared, not
  * re-applied: no attribute write, no anchor re-scroll (the invariant that
  * keeps DS-022's zoom delivery from moving anything but the scale).
+ *
+ * Since O29/O30 (DS-025's step 7), a flip also crosses the page model: the
+ * A4 arm installs the mode-scoped `@page` print rule and schedules the
+ * re-split (the pass re-records its anchor and restores through
+ * block → page), while the infinite arm removes the rule and FLATTENS the
+ * sheets first — `unpaginate`, then the very same anchor restore, so the
+ * round trip lands on the same content node-for-node.
  */
 function applyLayout(root: HTMLElement, mode: LayoutMode, keepDom: boolean): void {
   const next = mode === "infinite" ? undefined : mode;
   if (root.dataset.layout === next) return; // unchanged: nothing to flip
-  const anchor = keepDom ? recordAnchor(root) : null;
+  const anchor = keepDom ? anchorRecord(root) : null;
   if (next === undefined) delete root.dataset.layout;
   else root.dataset.layout = next;
-  if (keepDom) restoreAnchor(anchor);
+  if (next === undefined) {
+    // Infinite: no injection and no boxes — its print path and its rendered
+    // output are byte-unchanged (the anti-creep edge, literally).
+    removePrintPageRule();
+    unpaginate(root);
+  } else {
+    installPrintPageRule(next); // A4 only — the dialog preselects A4 (AC-034)
+    invalidate("mode"); // coalesced, post-frame: the pass re-splits sheets
+  }
+  if (keepDom) anchorRestore(anchor);
 }
 
 // ---------------------------------------------------------------------------
@@ -1187,6 +1260,22 @@ function onDocumentClick(event: MouseEvent): void {
 }
 
 mountFindChrome();
+// DS-025's find integration, pushed into the paginator (it imports nothing,
+// so this module wires its half here): every COMPLETED pass either drops the
+// find state — the text-split case, W7 step 6 exactly as `present()` does it
+// (O(1), the next invocation rebuilds) — or, ordinary, redraws the overlay
+// against the moved content's NEW rectangles on the next frame
+// (`PaginatorState.epoch`'s discipline: a stale indication cannot outlive a
+// reflow).
+setPaginationHooks({
+  onPass: (result) => {
+    if (result.textSplit) {
+      invalidateFind();
+      return;
+    }
+    if (findState.open) scheduleOverlayRedraw();
+  },
+});
 // W14 step 4 (FR-025): the stored zoom restores at module load — content can
 // only arrive via a `render`, so every observable paint carries the stored
 // scale (DS-020 startup step 5); empty/absent ⇒ 100 % (FR-025's default),

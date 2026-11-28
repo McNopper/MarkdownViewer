@@ -126,93 +126,98 @@
       }
 
       /* ------------------------------------------------------------------
-         DS-016 / W15 (FR-019), as O26 redraws it (DS-023 (a)): the A4
-         presentation is CSS over the SAME nodes — TWO values on ONE
-         attribute, and nothing else. Everything here is scoped to
-         `[data-layout]`, so the default (attribute absent) keeps the box,
-         styling and continuous scroll it always had: no sheet element exists
-         in the markup, no wrapper is inserted into the DOM, and the base
-         `#mv-document` rule above is untouched (AC-024's static leg — source
-         inspection finds no wrapper and no fixed page width in the default
-         styles).
+         DS-016 / W15 (FR-019), as O26 redraws it (DS-023 (a)) and O29/O30
+         re-frames it (DS-025): the A4 presentation is REAL PAGE CONTAINERS —
+         content ENDS at the sheet's bottom edge and resumes on the next
+         sheet, and the SAME boxes feed print (W16 step 5's same-model arm).
 
-         The two value selectors set the figures of record as custom
-         properties — portrait: sheet 210 mm, band pitch 297 mm; landscape:
-         sheet 297 mm, band pitch 210 mm (the same vertical sheet stack with
-         the geometry swapped) — and ONE parameterized rule consumes them, so
-         the stylesheet body is written once and each figure lives in exactly
-         two places. The columns ARE the sheets, and the separators are
-         background bands one sheet height apart: no box fences the content,
-         so nothing can be clipped at a sheet edge by construction, and
-         `content-visibility` below keeps culling off-screen blocks exactly
-         as before (bands are backgrounds, not contain boundaries).
-         T-049 strengthens that SAME band for FR-019's "visible separation"
-         at the owner's live bar (CLEARLY visible): a 10 px edge band in
-         `--mv-border` carrying a 2 px rule in the skin's `--mv-muted` ink —
-         measured against the page background `--mv-bg`, the rule reads
-         6.11:1 (bright) and 6.15:1 (dark), where the old 1 px `--mv-border`
-         hairline read 1.43:1 / 1.55:1 (under the 3:1 non-text floor).
-         T-050 answers the owner's screenshot of that strengthened rule
-         running THROUGH body text (the reviewer's follow-up 3 predicted it
-         exactly): the mark is now painted ONLY IN THE SHEET'S SIDE MARGIN —
-         the tile is sized to the container's side padding (1.5rem) and
-         repeated on the vertical axis alone, so it covers [0, 1.5rem) of
-         the padding box while the content box begins at 1.5rem: the
-         geometry stops the strike-through instead of a lucky gap, and the
-         ink never moved, so 6.11:1 / 6.15:1 against `--mv-bg` stand as
-         measured (mark vs page, never mark behind glyph). Still
-         ONE `background-image` on the ONE container: no box, no border, no
-         shadow, no wrapper, no DOM mutation — W15 step 3's three constraints
-         hold, and W16 step 5's single `background-image: none` still
-         neutralizes the whole separator for print.
-         Screen-scoped: print re-derives its own column and neutralizes both
-         values in one rule (W16). The bands scale with the CSS `zoom` on this
-         same element, so the sheets keep their A4 proportions at any zoom
-         (DS-017's zoom × mode compose).
+         The band layer left in the same motion pagination shipped — its
+         supersession quoted (W15's O29/O30 block / DS-025): `--mv-band-pitch`
+         and the `repeating-linear-gradient` "are superseded by real page
+         containers, and its two numbers return as the sheet's own second
+         dimension … spelled `--mv-sheet-height` (portrait 210 mm × 297 mm,
+         landscape 297 mm × 210 mm)", and "the separator IS the page
+         boundary, and the gap between boxes is the visible separation".
+         T-049's strengthened edge band (the 10 px `--mv-border` edge with its
+         centered 2 px `--mv-muted` rule) and T-050's margins-only tile (the
+         1.5rem `background-size` coupled to this rule's side padding) stood
+         as the INTERIM until pagination landed — that interim ends HERE:
+         one `background-image` on the container goes with them, and
+         clip-prevention moves from "no edge exists" to DS-025's binning
+         guarantee (content never crosses a page end; never silently
+         clipped).
+
+         Everything stays scoped to `[data-layout]`, so the default
+         (attribute absent) keeps the box, styling and continuous scroll it
+         always had: no sheet element exists IN THE MARKUP — the containers
+         are created at RUNTIME by the paginator pass, only inside an A4 mode
+         (AC-024's static leg still finds no wrapper), and the base
+         `#mv-document` rule above is untouched (the no-cap source pin).
+
+         The two value selectors keep the figures of record — portrait:
+         sheet 210 mm × 297 mm; landscape: 297 mm × 210 mm (the same stack
+         with the geometry swapped) — and ONE parameterized rule consumes
+         them. The STACK's own padding is zero (T-050's tile/padding coupling
+         left with the bands: the sheet boxes carry the content inset
+         themselves, so the box IS the full 210/297 mm sheet), and the
+         container's background shows only in the gap between boxes —
+         sheet-versus-gap contrast ≥ 3:1 on both skins (T-049's measured bar
+         carried over with its method and its ink: the `--mv-muted` gap
+         against the `--mv-bg` sheet is the pair T-049 measured at 6.11:1
+         bright / 6.15:1 dark).
+
+         `.mv-page` — NEVER in the markup: runtime only, direct children of
+         the container, one layer, a page existing only when it holds a
+         block (the empty-tail rule). It is the sheet box: fixed height =
+         the sheet, the content inset it now carries itself, the sheet
+         surface, and the 10 px gap between boxes as the separation. Its
+         height is a border-box height because `* { box-sizing: border-box }`
+         above applies — the exact-fit chain (sheet height + zeroed print
+         margin = exactly one A4 page) rides that shipped rule.
          ------------------------------------------------------------------ */
       #mv-document[data-layout="a4_portrait"] {
         --mv-sheet-width: 210mm;
-        --mv-band-pitch: 297mm;
+        --mv-sheet-height: 297mm;
       }
       #mv-document[data-layout="a4_landscape"] {
         --mv-sheet-width: 297mm;
-        --mv-band-pitch: 210mm;
+        --mv-sheet-height: 210mm;
       }
       #mv-document[data-layout] {
         width: var(--mv-sheet-width);
-        /* T-049: the separator is one repeating band, strengthened within
-           W15's constraints - 10 px edge band (`--mv-border`) with a centered
-           2 px rule (`--mv-muted`, 6.11:1 / 6.15:1 vs `--mv-bg`) instead of
-           the 1 px hairline (1.43:1 / 1.55:1). Geometry inside one repeat:
-           band [pitch-10, pitch), rule [pitch-6, pitch-4) = 4 + 2 + 4 px.
-           T-050: WHERE that mark is painted is now the SHEET'S SIDE MARGIN —
-           the tile is 1.5rem wide (the base rule's side padding) and repeats
-           down the padding box alone, so the band spans [0, 1.5rem)
-           horizontally and stops exactly where the content box (and the
-           text) begins: no glyph is ever crossed. Same stops, same ink, same
-           contrast — only the painted extent changed. */
-        background-image: repeating-linear-gradient(
-          to bottom,
-          transparent 0,
-          transparent calc(var(--mv-band-pitch) - 10px),
-          var(--mv-border) calc(var(--mv-band-pitch) - 10px),
-          var(--mv-border) calc(var(--mv-band-pitch) - 6px),
-          var(--mv-muted) calc(var(--mv-band-pitch) - 6px),
-          var(--mv-muted) calc(var(--mv-band-pitch) - 4px),
-          var(--mv-border) calc(var(--mv-band-pitch) - 4px),
-          var(--mv-border) var(--mv-band-pitch)
-        );
-        background-size: 1.5rem var(--mv-band-pitch);
-        background-repeat: repeat-y;
-        background-position: left top;
+        padding: 0;
+        background: var(--mv-muted);
+      }
+      #mv-document[data-layout] .mv-page {
+        width: 100%;
+        height: var(--mv-sheet-height);
+        padding: 2rem 1.5rem 4rem;
+        background: var(--mv-bg);
+      }
+      #mv-document[data-layout] .mv-page + .mv-page {
+        margin-top: 10px;
       }
 
       /* One layout pass over the single DOM copy; off-screen top-level
          subtrees render on demand (QA-001 / NFR-MEM-001's off-screen
          strategy — a progressive enhancement: engines without the property
-         simply render everything, which is the pre-existing behaviour). */
+         simply render everything, which is the pre-existing behaviour).
+         DS-025's re-derivation changed WHAT this selector reaches, not the
+         selector: after a pass the container's direct children ARE the
+         pages, so the same unchanged rule culls at PAGE granularity (a
+         culled page's footprint is exact — fixed box — so the scroll
+         extent cannot collapse). */
       #mv-document > * {
         content-visibility: auto;
+      }
+
+      /* DS-025's one measurement exception: the pass lifts culling for its
+         measure phase ("a paginating layout must MEASURE content against
+         the sheet in order to break it"), transient — added and removed in
+         the same pass — so steady state is ALWAYS culling on (the failure
+         NFR-MEM-001 names — NO culling — cannot occur). */
+      #mv-document.mv-measuring > * {
+        content-visibility: visible;
       }
 
       /* Styled document content (FR-001). */
@@ -567,15 +572,37 @@
           -webkit-print-color-adjust: exact;
         }
 
-        /* W16 step 5 — pagination is the browser's natural fragmentation:
-           the column is re-derived at page width, W14's inline screen zoom
-           is pinned back to 1 so the screen scale never leaks into the
-           sheets, the A4 screen bands are neutralized for BOTH orientation
-           values (one shared `[data-layout]` rule — DS-023 (a) — so they
-           never double-print as separators) and the screen-only off-screen
-           culling is lifted so no block is ever dropped at a page break. No
-           fixed print heights, no break-inside games — Q-006 discipline: the
-           layout invents no fragmentation the requirement didn't ask for. */
+        /* W16 step 5, O29/O30 supersession (DS-025, FR-020's print-match
+           clause) — quoted OLD → NEW. OLD: "pagination is the browser's
+           natural fragmentation: the column is re-derived at page width …
+           the A4 screen bands are neutralized for BOTH orientation values"
+           (the rule `#mv-document[data-layout] { width: auto;
+           background-image: none; }`) — print chained its OWN breaks while
+           the screen showed bands. NEW, in an A4 mode: THE SCREEN'S PAGE
+           BOXES ARE THE PRINTED PAGES, one page model for both media —
+           each `.mv-page` box prints as one sheet (break-after: page, last
+           box auto), the screen's inter-sheet gap is zeroed on paper, the
+           sheet width STANDS (the box IS the sheet — no `width: auto`, no
+           `background-image: none`: neither has a referent once the boxes
+           exist; the band-era flattening is GONE), and the mode-scoped
+           `@page { size: A4 <orientation>; margin: 0 }` is injected by the
+           paginator while — and only while — an A4 mode is active (the
+           dialog preselects A4; no user-agent margin can push a 297 mm box
+           onto a second sheet ⇒ no blank, no double-paginated sheets).
+           KEPT: the container flattening (`max-width: none`, `margin: 0`,
+           `padding: 0`), `zoom: 1 !important` — deliberately: the split is
+           measured under the uniform zoom, so the zoom:1 sheet carries the
+           SAME block set the screen sheet carried (same N, same breaks at
+           any screen zoom) — and `content-visibility: visible` VERBATIM
+           (AC-025's no-culling leg stays exactly as it is; after the split
+           it un-culls precisely what prints: the direct children ARE the
+           pages). The old comment "pagination is the browser's natural
+           fragmentation" is replaced by FR-020's guarantee: in an A4 mode
+           the printed pages match the on-screen sheets; OUTSIDE an A4 mode
+           nothing changes — no boxes, no injection, the browser's own
+           fragmentation owns that output. Still no `break-inside`, still no
+           fixed print heights (Q-006): a break-after between whole boxes
+           invents no fragmentation. */
         #mv-document {
           display: block;
           max-width: none;
@@ -586,9 +613,12 @@
         #mv-document > * {
           content-visibility: visible;
         }
-        #mv-document[data-layout] {
-          width: auto;
-          background-image: none;
+        #mv-document[data-layout] .mv-page {
+          break-after: page;
+          margin: 0;
+        }
+        #mv-document[data-layout] .mv-page:last-of-type {
+          break-after: auto;
         }
       }
     </style>

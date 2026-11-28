@@ -906,7 +906,9 @@ mod print_stylesheet_pin {
     /// The `@media print` body from the COMMENT-STRIPPED sheet (the prose
     /// above the rule deliberately names it, so the raw search would land
     /// inside commentary) — the pin's own view of the print declarations.
-    fn print_rules() -> Vec<(String, String)> {
+    /// `pub(super)` since T-054: the re-derived pagination pins read the
+    /// same region (one parser, one truth for every rule-level pin).
+    pub(super) fn print_rules() -> Vec<(String, String)> {
         rules_of(&at_rule_body(
             &strip_comments(&stylesheet()),
             "@media print",
@@ -916,7 +918,9 @@ mod print_stylesheet_pin {
     /// The stylesheet with its `@media print` at-rule removed — the screen
     /// region the print rules must leave untouched (comments stripped first,
     /// for the same reason as above: the cut must fall on declarations).
-    fn screen_rules() -> Vec<(String, String)> {
+    /// `pub(super)` since T-054 (the re-derived A4 pin parses the screen
+    /// region with this parser, like the print pin beside it).
+    pub(super) fn screen_rules() -> Vec<(String, String)> {
         let sheet = strip_comments(&stylesheet());
         let start = sheet
             .find("@media print")
@@ -973,7 +977,10 @@ mod print_stylesheet_pin {
             .collect()
     }
 
-    fn body_with_selector<'a>(rules: &'a [(String, String)], needle: &str) -> Vec<&'a str> {
+    pub(super) fn body_with_selector<'a>(
+        rules: &'a [(String, String)],
+        needle: &str,
+    ) -> Vec<&'a str> {
         rules
             .iter()
             .filter(|(selector, _)| selector.contains(needle))
@@ -983,7 +990,7 @@ mod print_stylesheet_pin {
 
     /// The first rule body whose selector carries `needle`, with the
     /// "must exist" expectation built in.
-    fn first_body(rules: &[(String, String)], needle: &str, must: &str) -> String {
+    pub(super) fn first_body(rules: &[(String, String)], needle: &str, must: &str) -> String {
         body_with_selector(rules, needle)
             .first()
             .unwrap_or_else(|| panic!("{must}"))
@@ -1097,15 +1104,27 @@ mod print_stylesheet_pin {
         );
     }
 
-    /// W16 step 5's pagination half: the browser's natural fragmentation
-    /// only — the screen scale never leaks in (`zoom: 1` pinned over W14's
-    /// inline style), the A4 screen bands are neutralized (never
-    /// double-printing as separators), the screen-only off-screen culling
-    /// never drops a block from the printed pages, and the block invents no
-    /// fragmentation of its own: no `break-inside`, no fixed print heights
-    /// (Q-006 discipline; the live multipage pass is the owner-run step).
+    /// W16 step 5's pagination half — RE-DERIVED IN PLACE by T-054 on
+    /// FR-020's print-match clause (DS-025's transcription, quoted old →
+    /// new). OLD (the assertions this test carried): the band-era NATURAL
+    /// fragmentation — "`[data-layout]` carries `background-image: none` and
+    /// `width: auto`" (the A4 bands neutralized on paper; print chained its
+    /// OWN breaks while the screen showed bands). NEW: in an A4 mode the
+    /// screen's page boxes ARE the printed pages — the A4 arm addresses
+    /// `.mv-page` with `break-after: page` (`:last-of-type` ⇒ `auto`) and
+    /// zeroes the inter-sheet gap, and NO `width: auto` /
+    /// `background-image: none` flatten remains there (the sheet width
+    /// stands — the box IS the sheet; neither declaration has a referent
+    /// once the boxes exist). The kept half stands EXACTLY as written:
+    /// `zoom: 1` (the screen scale never leaks into pagination — and because
+    /// the split is measured under the uniform zoom, the zoom:1 sheet
+    /// carries the same block set as the screen sheet), `max-width: none`
+    /// (container flattening), print serializes every block
+    /// (`content-visibility: visible`), and no fragmentation is invented (no
+    /// `break-inside`, no fixed print heights — Q-006: a break-after
+    /// between whole boxes invents none).
     #[test]
-    fn the_print_pagination_stays_natural_and_screen_scale_never_leaks_in() {
+    fn the_print_arm_reconciles_with_pagination_and_screen_scale_never_leaks_in() {
         let rules = print_rules();
         let document = body_with_selector(&rules, "#mv-document")
             .first()
@@ -1118,35 +1137,59 @@ mod print_stylesheet_pin {
         );
         assert!(
             document.contains("max-width: none"),
-            "W16 step 5: the column is re-derived at page width",
+            "W16 step 5: the column is re-derived at page width (kept — DS-025)",
         );
 
-        // DS-023 (a): the print neutralization covers BOTH orientation values
-        // through ONE shared selector — `#mv-document[data-layout]` — so the
-        // pin re-cut from `[data-layout="a4"]` to the shared form keeps
-        // pinning what W16 step 5 promises (bands never double-print) for
-        // portrait AND landscape alike.
-        let sheets = first_body(
+        // DS-025 / FR-020's reconciliation of the band-era flattening: the
+        // A4 arm is addressed in print (both orientation values through the
+        // shared selectors), and what it carries is the break-after arm —
+        // never the old `width: auto` / `background-image: none` flatten.
+        let sheets = body_with_selector(&rules, "[data-layout]");
+        assert!(
+            !sheets.is_empty(),
+            "DS-025: the A4 arm is addressed in print (the .mv-page break-after rules)",
+        );
+        for body in &sheets {
+            assert!(
+                !body.contains("width: auto") && !body.contains("background-image"),
+                "FR-020/DS-025: the band-era flattening is reconciled on the A4 arm — \
+                 the sheet width stands on paper and no band is left to neutralize \
+                 (got body: {body})",
+            );
+        }
+        let page = first_body(
             &rules,
-            "[data-layout]",
-            "the A4 screen bands (both orientation values) are addressed in print (W16 step 5)",
+            "#mv-document[data-layout] .mv-page",
+            "DS-025: each .mv-page box prints as one sheet (break-after: page, gap zeroed)",
         );
         assert!(
-            sheets.contains("background-image: none") && sheets.contains("width: auto"),
-            "W16 step 5: the A4 bands are neutralized for both values — they never double-print",
+            page.contains("break-after: page") && page.contains("margin: 0"),
+            "DS-025/W16 step 5: the screen's page boxes ARE the printed pages — \
+             break-after: page, and the screen's inter-sheet gap is zeroed on paper \
+             (got body: {page})",
+        );
+        let last = first_body(
+            &rules,
+            ".mv-page:last-of-type",
+            "DS-025: the last box must not force an empty sheet after it",
+        );
+        assert!(
+            last.contains("break-after: auto"),
+            "DS-025: the last .mv-page carries break-after: auto — no blank trailing \
+             sheet (got body: {last})",
         );
 
-        let print_text = format!("{:?}", rules);
+        let print_text = format!("{rules:?}");
         assert!(
             print_text.contains("content-visibility: visible"),
             "FR-020: print serializes every block — the screen's off-screen \
              culling (NFR-MEM-001) is screen-scoped and may never drop content \
-             at a page break",
+             at a page break (kept verbatim — DS-025)",
         );
         assert!(
             !print_text.contains("break-inside") && !print_text.contains("height:"),
             "W16 step 5 / Q-006: no fragmentation invention and no fixed print \
-             heights — the browser's own pagination decides",
+             heights — a break-after between whole boxes invents nothing",
         );
     }
 }
@@ -1239,28 +1282,76 @@ mod window_width_base_pin {
 }
 
 // ---------------------------------------------------------------------------
-// T-049's headless source pin (FR-019's A4 leg - "visibly separated sheets";
-// the owner's live bar from the checklist run: CLEARLY visible page starts and
-// ends), UPDATED by T-050 (the owner's screenshot: the strengthened rule ran
-// THROUGH body text - the reviewer's follow-up 3 predicted exactly that): the
-// separator ships as the SAME strengthened band - a 10 px `--mv-border` edge
-// band carrying a centered 2 px rule in the skin's `--mv-muted` ink (6.11:1
-// bright / 6.15:1 dark against `--mv-bg`; T-050 moved only the painted EXTENT,
-// so those numbers stand) - now tiled 1.5rem wide from the padding box's top
-// left and repeated on the vertical axis alone: the mark covers the sheet's
-// side margin [0, 1.5rem) and the content box begins at 1.5rem, so the
-// reading flow is never crossed (geometry, not a lucky gap). It stays exactly
-// what W15 step 3 allows: ONE `background-image` on the ONE container. No box
-// property may fence the content, no wrapper element enters the markup, and
-// the culling rule is untouched. Negative controls: revert the band stops to
-// the 1 px hairline (or drop `var(--mv-muted)`) => this test fails; drop
-// `background-size` / `background-repeat: repeat-y`, or widen the tile past
-// the side padding => the mark paints across the full sheet and strikes
-// through body text again => this test fails; restore either form => green.
+// T-049's headless source pin — RE-DERIVED IN PLACE by T-054. FR-019's
+// instruction, quoted: the band-era source pins "must be **re-derived to the
+// new truth in the same motion**, never left behind asserting a mechanism
+// this requirement no longer describes" — and DS-025 cites them "in full so
+// the re-derivation is a transcription, not a judgment". The module keeps
+// its name (`a4_page_edge_pin`); the assertions below are the transcription.
+//
+// OLD ASSERTIONS (band-era, quoted): the shared `[data-layout]` body
+// contains `background-image: repeating-linear-gradient(`, `var(--mv-muted)`,
+// `var(--mv-border)`, `background-size:` coupled to the base rule's side
+// padding (`padding: 2rem {strip} 4rem;`), `background-repeat: repeat-y`
+// with `background-position: left top`; NO BOX PROPERTY
+// (`box-shadow`/`border:`/`border-`/`outline` FORBIDDEN); one `<main>` and
+// no sheet wrapper in the markup (`id="mv-sheet"`, `class="mv-sheet"`,
+// `class="sheet"` absent); `content-visibility: auto` present.
+//
+// NEW ASSERTIONS (the pagination truth — every one is an assertion in the
+// test below):
+//   1. the band declarations are ABSENT from `[data-layout]` — a
+//      `repeating-linear-gradient` there now FAILS the pin, so the negative
+//      controls' direction flips (re-introducing the band is the
+//      regression) — while `--mv-sheet-width` + `--mv-sheet-height` carry
+//      the figures in BOTH value selectors (210 × 297 mm / 297 × 210 mm)
+//      and the `.mv-page` sheet rule exists (fixed height = the sheet, the
+//      content inset the boxes now carry themselves, the sheet surface, and
+//      the inter-sheet GAP as the ≥ 3:1 separation — T-049's bar carried
+//      over with its method and its ink: `--mv-muted` gap against `--mv-bg`
+//      sheet is the pair T-049 measured at 6.11:1 bright / 6.15:1 dark);
+//   2. the print arm carries `break-after: page` for `.mv-page` with
+//      `break-after: auto` on the last and carries NO `width: auto` /
+//      `background-image: none` flatten for `[data-layout]` (FR-020's
+//      reconciliation), plus the mode-scoped `@page { size: A4 …; margin: 0 }`
+//      present in the shipped source (the injection is runtime, mode-scoped,
+//      print-scoped — so the pin reads the paginator's source for it);
+//   3. `content-visibility: auto` still present (reaching the page
+//      containers through `#mv-document > *`); still ONE `<main>` and still
+//      no STATIC sheet wrapper in the markup — the containers are runtime,
+//      AC-024's leg unchanged (`class="mv-page"` may never appear in
+//      index.html);
+//   4. PLUS the new move-only pin: `cloneNode` absent from
+//      `frontend/render-surface/paginator.ts`, with `appendChild` present
+//      (the move verb) — FR-019's one-DOM-copy invariant made checkable;
+//   5. THE FORKED ASSERTION (T-052's review follow-up (a)) — DECIDED HERE,
+//      stated, never silent: the old "no box property (`box-shadow`/
+//      `border:`/`border-`/`outline` forbidden)" is **RE-PINNED, not
+//      retired** — the check keeps its old home (the `[data-layout]` body)
+//      AND takes the new sheet box (`.mv-page`) under it. WHY: FR-019
+//      released exactly TWO constraints for the A4 modes — "no wrapper
+//      elements" and "no DOM mutation" — the no-box assertion was not among
+//      them, so "retired with the wrapper release" would be a release
+//      requirements never made; its duty transfers to the box that now
+//      structures the content: a drawn edge on the sheet breaks the
+//      exact-fit chain either way (inside border-box it shrinks the content
+//      box ⇒ content crosses the page end; outside it, it grows the outer
+//      box ⇒ a 297 mm sheet pushed onto a second sheet = double
+//      pagination — exactly what AC-034's preview oracle must never see),
+//      and DS-025's separation is the GAP between boxes — background ink,
+//      never a drawn edge (the reference's own `.page { box-shadow: none }`
+//      says the same).
+//
+// The census delta (this pin re-derived in place + the new splitter units
+// beside it) is recorded on the ticket — updated in place vs. added units,
+// never a silent swap.
 // ---------------------------------------------------------------------------
 #[cfg(test)]
 mod a4_page_edge_pin {
-    use super::print_stylesheet_pin::{read_repo_file, strip_comments, stylesheet};
+    use super::print_stylesheet_pin::{
+        body_with_selector, first_body, print_rules, read_repo_file, screen_rules, strip_comments,
+        stylesheet,
+    };
     use super::window_width_base_pin::screen_sheet;
 
     /// The shared `#mv-document[data-layout]` rule's body - the ONE rule both
@@ -1281,79 +1372,387 @@ mod a4_page_edge_pin {
     }
 
     #[test]
-    fn the_a4_page_edge_is_a_strengthened_background_band_and_never_a_box() {
-        let body = shared_layout_rule_body();
+    fn the_a4_sheet_stack_is_real_page_boxes_not_a_band_or_a_drawn_edge() {
+        let screen = screen_rules();
+        let shared = shared_layout_rule_body();
 
-        assert!(
-            body.contains("background-image: repeating-linear-gradient("),
-            "T-049/FR-019: the page edge is still ONE repeating background band (W15 step 3's \
-             mechanism - separators are backgrounds, never boxes) (got body: {body})",
-        );
-        assert!(
-            body.contains("var(--mv-muted)"),
-            "T-049: the strengthened 2 px page-edge rule rides the skin's `--mv-muted` ink \
-             (6.11:1 / 6.15:1 vs `--mv-bg`); dropping it reverts the separator to the 1.43:1 / \
-             1.55:1 hairline the owner called too subtle (got body: {body})",
-        );
-        assert!(
-            body.contains("var(--mv-border)"),
-            "T-049: the 10 px edge band keeps the skin's `--mv-border` beside the rule \
-             (got body: {body})",
-        );
-        // T-050: WHERE that mark is painted. The tile is the sheet's side
-        // margin wide and repeats down the padding box alone, so the band
-        // stops at the content box - the owner's screenshot of the rule
-        // running THROUGH body text (the reviewer's follow-up 3 predicted it)
-        // cannot come back as long as this holds.
-        let size_at = body
-            .find("background-size: ")
-            .unwrap_or_else(|| panic!("the page-edge tile declares its width (T-050)"))
-            + "background-size: ".len();
-        let size_end = body[size_at..]
-            .find(" var(--mv-band-pitch)")
-            .unwrap_or_else(|| panic!("the page-edge tile is sized to the band pitch (T-050)"))
-            + size_at;
-        let side_padding = &body[size_at..size_end];
-        assert!(
-            body.contains("background-repeat: repeat-y")
-                && body.contains("background-position: left top"),
-            "T-050/FR-019: the page-edge mark repeats on the VERTICAL axis alone, anchored at \
-             the padding box's top left - a horizontal repeat or a full-width tile paints the \
-             rule straight through body text (got body: {body})",
-        );
-        // The tile's width IS the base rule's side padding: `side_padding` of
-        // margin beside `side_padding` of padding means the mark ends exactly
-        // where the content box - and the text - begins. Coupled, so a
-        // padding change without a matching tile (or the reverse) fails here.
-        assert!(
-            screen_sheet().contains(&format!("padding: 2rem {side_padding} 4rem;")),
-            "T-050: the mark's width ({side_padding}) must equal the container's side padding, \
-             so the band stops at the content box where the text flows (the strike-through \
-             regression)",
-        );
-        for forbidden in ["box-shadow", "border:", "border-", "outline"] {
+        // (1a) THE BAND IS GONE — the negative controls flipped direction
+        // with the supersession: re-introducing ANY band declaration in the
+        // shared rule is now the regression.
+        for band in [
+            "repeating-linear-gradient",
+            "--mv-band-pitch",
+            "background-size:",
+            "background-repeat:",
+            "background-position:",
+        ] {
             assert!(
-                !body.contains(forbidden),
-                "W15 step 3: the separator may never grow a box - no `{forbidden}` may fence the \
-                 content (got body: {body})",
+                !shared.contains(band),
+                "DS-025/FR-019: the band declarations left [data-layout] — a `{band}` \
+                 there is the superseded mechanism back (got body: {shared})",
             );
         }
 
-        // W15 step 3's other two constraints: the markup still carries NO
-        // sheet/wrapper element, and the screen's off-screen culling is
-        // untouched by the strengthened band.
+        // (1b) The band-pitch numbers returned as the SHEET's own geometry —
+        // both value selectors, both figures (FR-019: "real DIN A4 sheets
+        // (210 × 297 mm)" in the orientation each mode names).
+        for (value, width, height) in [
+            ("a4_portrait", "210mm", "297mm"),
+            ("a4_landscape", "297mm", "210mm"),
+        ] {
+            let selector = format!("#mv-document[data-layout=\"{value}\"]");
+            let bodies = body_with_selector(&screen, &selector);
+            let body = bodies.first().unwrap_or_else(|| {
+                panic!("DS-023 (a): the `{selector}` value selector must exist")
+            });
+            assert!(
+                body.contains(&format!("--mv-sheet-width: {width}"))
+                    && body.contains(&format!("--mv-sheet-height: {height}")),
+                "DS-025: `{value}` declares the sheet's geometry — {width} × {height}, the \
+                 band pitch re-spelled as the sheet's second dimension (got body: {body})",
+            );
+        }
+
+        // (2a) THE `.mv-page` SHEET RULE (screen): the fixed box geometry,
+        // the content inset the boxes carry themselves (T-050's tile/padding
+        // coupling left with the bands), the sheet surface the gap contrasts
+        // against.
+        let page = first_body(
+            &screen,
+            "#mv-document[data-layout] .mv-page",
+            "DS-025: the runtime .mv-page sheet rule exists on screen",
+        );
+        assert!(
+            page.contains("height: var(--mv-sheet-height)") && page.contains("width: 100%"),
+            "DS-025: a sheet box IS the sheet's fixed geometry (height = the sheet, \
+             width = the stack) (got body: {page})",
+        );
+        assert!(
+            page.contains("padding: 2rem 1.5rem 4rem") && page.contains("background: var(--mv-bg)"),
+            "DS-025: the boxes carry the content inset themselves and paint the SHEET \
+             surface (`--mv-bg`) the gap contrasts against (got body: {page})",
+        );
+        assert!(
+            shared.contains("padding: 0"),
+            "T-050's tile/padding coupling left with the bands: the stack's own padding \
+             is zero — the box IS the full sheet (got body: {shared})",
+        );
+
+        // (2b) THE GAP IS THE SEPARATION — the sibling rule carries the 10 px
+        // inter-sheet gap (T-049's separation width carried over), and the
+        // two sides hold T-049's ink: gap `--mv-muted` against sheet
+        // `--mv-bg` — the pair T-049's method measured at 6.11:1 bright /
+        // 6.15:1 dark, comfortably over the ≥ 3:1 bar the supersession keeps.
+        let gap = first_body(
+            &screen,
+            ".mv-page + .mv-page",
+            "DS-025: the gap between boxes is the visible separation",
+        );
+        assert!(
+            gap.contains("margin-top: 10px"),
+            "DS-025: the inter-sheet gap is the separation, 10 px on screen \
+             (got body: {gap})",
+        );
+        assert!(
+            shared.contains("background: var(--mv-muted)"),
+            "T-049's method carried over: the gap ink is the skin's `--mv-muted`, the \
+             measured 6.11:1 / 6.15:1 partner of `--mv-bg` (got body: {shared})",
+        );
+
+        // (3) THE FORKED ASSERTION — RE-PINNED, never retired (the ruling
+        // quoted in this module's header: FR-019 released only "no wrapper"
+        // and "no DOM mutation"; the no-box duty transfers to the box that
+        // now structures the content — a drawn edge breaks the exact-fit
+        // chain either way, and the separation is a gap, never ink). Its old
+        // home keeps the check AND the new sheet box takes it.
+        for body in [&shared, &page] {
+            for forbidden in ["box-shadow", "border:", "border-", "outline"] {
+                assert!(
+                    !body.contains(forbidden),
+                    "W15 step 3 / T-052's review follow-up (a): the sheet structure never \
+                     grows a drawn box — no `{forbidden}` may fence the content \
+                     (got body: {body})",
+                );
+            }
+        }
+
+        // (4) THE PRINT ARM (the supersession's new text): each box prints
+        // as one sheet, the last forces no sheet after it, the screen gap is
+        // zeroed on paper, and NO band-era flatten survives on the A4 arm.
+        let print = print_rules();
+        let print_page = first_body(
+            &print,
+            "#mv-document[data-layout] .mv-page",
+            "DS-025: the A4 print arm addresses the boxes (the same-model route)",
+        );
+        assert!(
+            print_page.contains("break-after: page") && print_page.contains("margin: 0"),
+            "W16 step 5 / DS-025: the screen's page boxes ARE the printed pages, and \
+             the inter-sheet gap is zeroed on paper (got body: {print_page})",
+        );
+        let print_last = first_body(
+            &print,
+            ".mv-page:last-of-type",
+            "DS-025: the last box carries break-after: auto",
+        );
+        assert!(
+            print_last.contains("break-after: auto"),
+            "FR-020/AC-034: no blank trailing sheet on paper (got body: {print_last})",
+        );
+        for body in body_with_selector(&print, "[data-layout]") {
+            assert!(
+                !body.contains("width: auto") && !body.contains("background-image"),
+                "FR-020's reconciliation: the A4 arm carries NO band-era flatten — the \
+                 sheet width stands on paper (got body: {body})",
+            );
+        }
+
+        // (4b) THE MODE-SCOPED `@page` RULE — injected at runtime, so the
+        // pin reads the shipped source: present, print-scoped, keyed to BOTH
+        // orientations, and removed on the infinite arm.
+        let paginator = read_repo_file("../frontend/render-surface/paginator.ts");
+        assert!(
+            paginator.contains("@media print { @page { size: A4 ")
+                && paginator.contains("margin: 0; }"),
+            "DS-025: the mode-scoped `@page {{ size: A4 …; margin: 0 }}` rule exists, \
+             print-scoped — injected while an A4 mode is active",
+        );
+        assert!(
+            paginator.contains("\"portrait\"")
+                && paginator.contains("\"landscape\"")
+                && paginator.contains("installPrintPageRule")
+                && paginator.contains("removePrintPageRule"),
+            "AC-034: the injection keys to BOTH orientations and the infinite arm \
+             removes it (never in infinite)",
+        );
+
+        // (5) CULLING STILL STANDS — the unchanged selector now reaches the
+        // page containers (invariant 2: the spelling's referent moved, the
+        // behavior never relaxed).
+        assert!(
+            strip_comments(&stylesheet()).contains("content-visibility: auto"),
+            "NFR-MEM-001: the screen's off-screen culling is present — at page \
+             granularity through the unchanged `#mv-document > *` selector",
+        );
+
+        // (6) THE MARKUP + THE MOVE-ONLY PIN: still ONE <main>, still no
+        // STATIC sheet wrapper (the boxes are runtime — AC-024's leg
+        // unchanged), and the pagination source MOVES nodes only.
         let html = read_repo_file("../frontend/index.html");
         assert!(
             html.matches("<main").count() == 1
                 && !html.contains("id=\"mv-sheet\"")
                 && !html.contains("class=\"mv-sheet")
-                && !html.contains("class=\"sheet"),
-            "W15 step 3 / AC-024's static leg: still ONE <main> and no sheet wrapper in the markup",
+                && !html.contains("class=\"sheet")
+                && !html.contains("mv-page\""),
+            "W15 step 3 / AC-024's static leg: still ONE <main> and no sheet wrapper in \
+             the markup — .mv-page boxes are created at RUNTIME (class=\"mv-page\" may \
+             never appear in index.html)",
         );
         assert!(
-            strip_comments(&stylesheet()).contains("content-visibility: auto"),
-            "W15 step 3 / NFR-MEM-001: the screen's off-screen culling is untouched by the \
-             strengthened band",
+            !paginator.contains("cloneNode") && paginator.contains("appendChild"),
+            "FR-019's one-DOM-copy made checkable: the pagination source MOVES nodes \
+             (appendChild) and never copies them (cloneNode absent) — exactly one copy \
+             of the content exists before, during and after any pass",
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// T-054's added units (the census delta beside the re-derived pin above) —
+// the SPLITTER PATH pins DS-025's headless legs that live in the shipped
+// frontend source (AC-034's named headless legs; the honest limit stands:
+// this project has no JS unit runner and no browser harness, so what pins
+// headlessly is SOURCE):
+//   * the pagination path for BOTH A4 values with `unpaginate` on the
+//     infinite arm, the four invalidation reasons wired at their call sites,
+//     the pass guarded to `data-layout`, and the mode-scoped print rule
+//     installed/removed — the "both values, A4-only" leg;
+//   * the PLACEMENT ORDER (AC2's required unit/source pin): the pass is
+//     scheduled from `present` AFTER the swap's blocks-after phase
+//     (`highlightCodeBlocks`) and two frames out — paint-first literal;
+//   * the FIND integration: the epoch-redraw hook, page-first scroll, and
+//     the W7 step 6 index drop on a text split.
+// ---------------------------------------------------------------------------
+#[cfg(test)]
+mod pagination_source_pin {
+    use super::print_stylesheet_pin::read_repo_file;
+
+    fn surface() -> String {
+        read_repo_file("../frontend/render-surface/render-surface.ts")
+    }
+
+    fn paginator() -> String {
+        read_repo_file("../frontend/render-surface/paginator.ts")
+    }
+
+    /// The body of `present` — from its declaration to the next top-level
+    /// function (`resolveBlock`) — so the placement pin reads exactly the
+    /// region it claims about (Q-006: no parser, first-declaration slicing).
+    fn present_body(surface: &str) -> String {
+        let start = surface
+            .find("export function present(")
+            .expect("the surface carries present (design C5's contract)");
+        let end = surface[start..]
+            .find("async function resolveBlock(")
+            .expect("present ends where resolveBlock begins")
+            + start;
+        surface[start..end].to_string()
+    }
+
+    #[test]
+    fn the_shipped_source_carries_the_pagination_path_for_both_a4_values() {
+        let surface = surface();
+        let paginator = paginator();
+
+        // The pass is keyed to BOTH A4 values (the mode vocabulary it
+        // paginates) and guarded to `data-layout`: no attribute ⇒ no pass,
+        // no container, no width (anti-creep edge (b), literally).
+        for value in ["a4_portrait", "a4_landscape"] {
+            assert!(
+                paginator.contains(&format!("\"{value}\"")),
+                "AC-034/DS-025: the shipped source carries the pagination path for \
+                 `{value}` (the pass keys to both A4 values)",
+            );
+        }
+        assert!(
+            paginator.contains("root.dataset.layout === undefined"),
+            "DS-025: the pass runs ONLY while data-layout is present — infinite \
+             schedules nothing (no pass, no container, no width)",
+        );
+
+        // The four invalidation reasons, each at its call site: present
+        // (post-swap scheduling — asserted for ORDER by the pin below),
+        // settle (async block settlement), mode (the attribute flip) and
+        // zoom (the scale step, carrying the anchor).
+        for reason in [
+            "invalidate(\"present\")",
+            "invalidate(\"settle\")",
+            "invalidate(\"mode\")",
+            "invalidate(\"zoom\", anchor)",
+        ] {
+            assert!(
+                surface.contains(reason),
+                "DS-025's workflow: the surface wires `{reason}` — reason ∈ \
+                 {{present, settle, mode, zoom}}",
+            );
+        }
+
+        // `unpaginate` on the infinite arm: a switch to infinite flattens
+        // instead of re-splitting (DS-025 step 7).
+        assert!(
+            surface.contains("unpaginate(root)"),
+            "DS-025: a switch to infinite calls unpaginate — the flatten restores the \
+             continuous column",
+        );
+
+        // The mode-scoped print rule follows the same arm both ways.
+        assert!(
+            surface.contains("installPrintPageRule(") && surface.contains("removePrintPageRule()"),
+            "DS-025/W16: the `@page` rule is installed for an A4 mode and removed on \
+             the infinite arm (never in infinite)",
+        );
+
+        // MEM-001's slice profile in the shipped source: the measure phase
+        // yields to the event loop between batches (one forced reflow per
+        // slice, then read-only rect loops) — the mechanism, no number
+        // attached to it.
+        assert!(
+            paginator.contains("MEASURE_SLICE_BLOCKS")
+                && paginator.contains("setTimeout(resolve, 0)"),
+            "NFR-MEM-001's responsiveness clause: the pass yields to the event loop \
+             between measurement batches (slice-yielding — the window can be scrolled \
+             and closed during a big pass)",
+        );
+        assert!(
+            paginator.contains("state.epoch += 1"),
+            "DS-025: every completed pass bumps PaginatorState.epoch (the overlay \
+             redraw keys off it)",
+        );
+    }
+
+    #[test]
+    fn the_pass_runs_post_swap_post_blocks_after_and_after_the_first_frame() {
+        let surface = surface();
+        let body = present_body(&surface);
+
+        let blocks_after = body
+            .find("highlightCodeBlocks(root);")
+            .expect("present runs the blocks-after phase (DS-018) as its last work");
+        let scheduled = body
+            .find("invalidate(\"present\")")
+            .expect("present schedules the A4 pass (DS-025's placement)");
+        assert!(
+            blocks_after < scheduled,
+            "AC2/DS-025: the pass is scheduled POST-present and POST-blocks-after — \
+             `highlightCodeBlocks(root)` is the phase before it (got present's body: \
+             {body})",
+        );
+
+        // Paint-first, literally: the scheduling goes through TWO frames —
+        // frame N's callback runs before frame N paints the swap, frame
+        // N+1's runs after it — so the first frame never waits on the pass.
+        let head = &body[..scheduled];
+        assert!(
+            head.matches("requestAnimationFrame").count() >= 2,
+            "AC2/DS-025: paint-first — the present scheduling nests two \
+             requestAnimationFrame calls, so the pass starts after the first painted \
+             frame (got present's body: {body})",
+        );
+    }
+
+    #[test]
+    fn find_integrates_with_pagination() {
+        let surface = surface();
+        let paginator = paginator();
+
+        // (i) Refs survive the move by construction (move-only, pinned in
+        // the re-derived a4_page_edge_pin) — so the index needs no rebuild;
+        // what the surface wires is the EPOCH REDRAW: every completed pass
+        // redraws the overlay against the new rectangles on the next frame.
+        assert!(
+            surface.contains("setPaginationHooks({") && surface.contains("onPass: (result) => {"),
+            "DS-025 invariant 3 (ii): the surface registers its onPass hook with the \
+             paginator",
+        );
+        assert!(
+            surface.contains("if (findState.open) scheduleOverlayRedraw();"),
+            "DS-025 invariant 3 (ii): an ordinary pass redraws the find overlay on the \
+             next frame (the moved content's rectangles)",
+        );
+
+        // (ii) The ONE reference-destroying event — a text split — drops the
+        // find index exactly as present() does (W7 step 6: O(1), the next
+        // invocation rebuilds).
+        assert!(
+            paginator.contains("textSplit = true") && surface.contains("if (result.textSplit)"),
+            "DS-025 invariant 3 (iv): a text-node split reports itself",
+        );
+        let hook = surface
+            .find("if (result.textSplit)")
+            .expect("the surface consumes the textSplit flag");
+        assert!(
+            surface[hook..hook + 200].contains("invalidateFind();"),
+            "W7 step 6 / DS-025 invariant 3 (iv): the split drops the find state \
+             exactly as present() does — no stale refs can be drawn",
+        );
+
+        // (iii) Page-first scroll: next/previous scrolls the match's page
+        // into view first (exact rect even while culled), the rectangle is
+        // read after it, and the following frame lands on the match.
+        assert!(
+            surface.contains("scrollPageIntoView(frame)"),
+            "DS-025 invariant 3 (iii): find scrolls the match's PAGE into view first",
+        );
+        assert!(
+            surface.contains("function scrollCurrentNextFrame()"),
+            "DS-025 invariant 3 (iii): the range rectangle is drawn/scrolled on the \
+             following frame, today's in-between fallback covering the moment",
+        );
+        assert!(
+            paginator.contains("export function scrollPageIntoView("),
+            "DS-025 invariant 3 (iii): the page-first helper is the paginator's (the \
+             page boxes are its containers)",
         );
     }
 }
