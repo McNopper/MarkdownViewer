@@ -688,6 +688,15 @@ function onDocumentKeyDown(event: KeyboardEvent): void {
   // (File→Print is its shell-side sibling, W16 step 2). Exactly ONE modifier
   // held, like find's below: the zoom set carries no `p`, so this arm can
   // never match it or either bridge chord (F5 / Ctrl+R).
+  //
+  // Outcome logging, the same convention bridge's fullscreen arm follows
+  // (success `console.log`, failure `console.error`): T-030 added this arm
+  // with a bare `window.print()`, so a throwing or missing print entry
+  // escaped the listener unlogged and a fired chord left no trace — the
+  // chord then looked identical to one that never matched, which is how
+  // T-033's owner report came in. The log states the ARM FIRING (it is
+  // written before the call, which can block until the dialog closes); the
+  // dialog itself stays the owner-run observable (W16's owner-run leg).
   const printChord =
     (event.ctrlKey !== event.metaKey) &&
     !event.shiftKey &&
@@ -695,7 +704,12 @@ function onDocumentKeyDown(event: KeyboardEvent): void {
     event.key.toLowerCase() === "p";
   if (printChord) {
     event.preventDefault();
-    window.print();
+    console.log("render-surface: print chord matched - invoking window.print()");
+    try {
+      window.print();
+    } catch (error) {
+      console.error("render-surface: window.print() threw:", error);
+    }
     return;
   }
 

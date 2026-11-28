@@ -86,6 +86,16 @@ export function start(): void {
   // it cannot be a devtools-ish variant of it; every other key — and every
   // other modifier combination — falls through untouched, including find's
   // and zoom's chords (render-surface's handler) and the fullscreen pair.
+  //
+  // Outcome logging, the SAME convention the fullscreen arm below already
+  // follows (success `console.log`, failure `console.error`): T-030 added
+  // this arm as a bare `void emit(...)`, so a rejected emit was an unhandled
+  // rejection with no log at the failure site and a fired chord left no
+  // trace — the reload route was then indistinguishable from a dead one in
+  // devtools, which is how T-033's owner report came in. The log records the
+  // CHORD FIRING and the emit's outcome; what the shell answers with (a
+  // silent `NoOp` for the empty view, an identical `Render` for an unchanged
+  // file) is shell-side state and stays unlogged here (C6's surface).
   window.addEventListener("keydown", (keyboardEvent) => {
     const reloadChord =
       keyboardEvent.key === "F5" ||
@@ -96,7 +106,13 @@ export function start(): void {
     if (!reloadChord) return;
     keyboardEvent.preventDefault();
     const message: WebviewToShell = "refresh";
-    void emit(WEBVIEW_TO_SHELL, message);
+    void emit(WEBVIEW_TO_SHELL, message)
+      .then(() => {
+        console.log("bridge: reload chord -> refresh emitted");
+      })
+      .catch((error) => {
+        console.error("bridge: reload chord emit failed:", error);
+      });
   });
 
   // O11 fullscreen chord (W10 step 1, FR-016): F11 on Windows/Linux,
