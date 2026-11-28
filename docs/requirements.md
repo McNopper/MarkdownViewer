@@ -625,9 +625,11 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
 
   Mechanism — cited, not solved: the menu lives in the shell while the skins
   live in the webview's CSS, so how a menu selection reaches the view is one
-  design decision inside architecture's closed set of **four crossing
-  messages** — no fifth crossing — and ONE mechanism decision can serve every
-  menu-driven feature of this family: these View selections, and the print
+  design decision inside architecture's closed set of **five crossing
+  messages** (four until AR-1's grant at T-039, which added the field-less
+  `OpenDialog` as the fifth) — no crossing beyond that set — and ONE
+  mechanism decision can serve every menu-driven feature of this family:
+  these View selections, and the print
   and reload entries (FR-020, FR-021 — required since O22's visibility
   demand, where this text once read "if design adds them"). The layout
   entries of FR-024 join this same menu, but their selection must REACH the
@@ -711,7 +713,8 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     decision — and because native menu accelerators do not dispatch under
     page focus (T-023), no zoom shortcut may depend on one; the frontend
     chord is the keyboard route. These chords are in-page key handling: no
-    message crosses and no capability is touched — the four-message set and
+    message crosses and no capability is touched — the five-message set
+    (four until AR-1's grant, T-039) and
     the two-entry capability floor stay as they are.
   - Source: O14 — "feature: zoom in and out for the markdown"; the chords
     come from O18's directive — "use typical shortcuts like in a web
@@ -795,8 +798,8 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   print entry point is actually available on every target webview —
   WebKitGTK on Linux under Q-001's floors is the named unknown — and
   where it is not, design says so with the evidence and this requirement
-  falls to the menu route above (still no fifth crossing if it rides
-  FR-017's mechanism), never to a hack.
+  falls to the menu route above (still no crossing beyond the five since
+  AR-1's grant at T-039, if it rides FR-017's mechanism), never to a hack.
   The File → Print menu entry is **required**, not optional — this round's
   judgment on O22: the shortcut is demanded to be discoverable, and an entry
   that does not exist can show nothing. Its label carries the chord as text
@@ -863,8 +866,9 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   trigger stay exactly as they are); reload is the user pulling the same
   re-read on demand. The mechanism is design's pick, cited not solved: the
   chords can emit the existing refresh message the application already
-  answers with a re-read — zero new messages, the four-message set stays at
-  four — or the menu item can re-read shell-side with zero crossing. The
+  answers with a re-read — zero new messages, the five-message set stays
+  at five (four until AR-1's grant, T-039) — or the menu item can re-read
+  shell-side with zero crossing. The
   menu entry's label carries the chord as text — "Reload — Ctrl+R" — per
   FR-017's menu-label rule (label text, not an accelerator; T-023), and the
   live firing of Ctrl+R and F5 is bug T-033's subject (implementation):
@@ -962,11 +966,14 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   `deny.toml`, `system.md` and `tools/verify.mjs` in ONE motion — the gate
   counts every dependency's license, the sixteen-id list O9's rule
   produced), then cancels the in-app navigation: no message, no capability,
-  no fifth crossing.
+  no crossing beyond the five since AR-1's grant (T-039).
   (b) The **frontend click handler plus a path-carrying crossing** is the
-  class already rejected in T-003 — application data carried across the
-  closed set is a fifth crossing, architecture's territory — rejected here
-  by reference. If (a)'s surface does not exist, design says so with the
+  class already rejected in T-003 and still rejected after AR-1's grant —
+  application data carried across the closed set is a crossing beyond it,
+  a fifth before that grant (T-039) and a sixth after it — architecture's
+  territory, rejected here by reference: that grant's fifth message is the
+  field-less `OpenDialog`, not a path-carrying relay. If (a)'s surface does
+  not exist, design says so with the
   registry quote and falls back to (b) only WITH an architecture question
   attached: no hack, no reusing the clipboard message, no script evaluation
   tricks.
@@ -1101,8 +1108,10 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   design (with architecture where needed): **(a)** extending an existing
   message's payload — the same message with a changed shape, which is a
   contract change carrying its mirrors and the round-trip test; **(b)** an
-  architecture amendment — a fifth message, architecture's call and not
-  design's; **(c)** the plugin Channel class — the shell→webview delivery
+  architecture amendment — a further message, a sixth since AR-1's grant at
+  T-039 (which added the fifth, the field-less `OpenDialog`) —
+  architecture's call and not design's; **(c)** the plugin Channel class —
+  the shell→webview delivery
   of app data outside the closed event channel that DS-014 already
   rejected (the same class as T-003's rejected relay). Never a hack: no
   eval, no script tricks, no silent reuse of another message. Design picks
