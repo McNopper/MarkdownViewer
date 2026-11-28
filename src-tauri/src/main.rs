@@ -151,6 +151,14 @@ fn main() {
                     run_drop(window.app_handle(), paths.clone());
                 }
             }
+            // DS-026 TRIGGER 1 (W10 step 4a): both fullscreen routes resize
+            // the window, so menu visibility re-derives here — the SAME
+            // stateless action the menu route applies directly (its body
+            // carries the disclosed residual's wording). Equal state ⇒ no-op
+            // fixed point, so no event can start a loop; no message crosses.
+            if let tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Moved(_) = event {
+                sync_menu_bar(window);
+            }
         })
         .run(tauri::generate_context!())
         .expect("error while running MarkdownViewer");
@@ -634,6 +642,67 @@ fn persist_view_settings(app: &tauri::AppHandle, record: StoredSettings) {
     }
 }
 
+/// DS-026 / W10 step 4a — the fullscreen MENU-BAR sync: a **stateless ACTION
+/// with zero stored state**, called from both of DS-026's triggers — the
+/// `Resized`/`Moved` window-event arms (the route the chord can have) and, on
+/// the menu route, directly after a successful `set_fullscreen` (state-first:
+/// tao writes the fullscreen state before any geometry call, so the getter
+/// already reads the NEW value when `set_fullscreen` returns — entry and exit
+/// alike).
+///
+/// Derivation, in full: read `is_fullscreen()` then `is_menu_visible()`; a
+/// fullscreen window with a visible bar ⇒ `hide_menu()`, a windowed window
+/// with a hidden bar ⇒ `show_menu()`, every pair that already matches the mode
+/// ⇒ **no-op** — the fixed point, so no event can start a loop (DS-026 (c)).
+/// Nothing is stored between calls: T-051's drift half cannot bite because no
+/// value persists, and a getter or apply error is logged where it happens and
+/// ends the call — W10's error row ("logged, workflow ends; window state
+/// unchanged") — with the failure surface a *visible menu bar*, fail-visible
+/// to the owner, never a stored value that lies.
+///
+/// Visibility level, NOT `remove_menu`: `remove_menu` takes the window's menu
+/// lock and drops the manager stash entry, disturbing `window()` readers such
+/// as the skin theme pin (DS-026 (c)).
+///
+/// **macOS — no cfg branch here, by design:** tauri's three menu APIs already
+/// carry `#[cfg(not(target_os = "macos"))]` bodies, so on macOS `hide_menu` /
+/// `show_menu` compile to no-ops and `is_menu_visible()` falls through to a
+/// constant `Ok(false)` — the action is inert there (a no-op raises no event,
+/// a constant cannot drift), and the bar's fullscreen behavior belongs to
+/// AppKit's native fullscreen Space: platform behavior [known] → owner-run /
+/// platform note (DS-026 (c), Open-questions flag 5).
+///
+/// **Disclosed residual (Windows, the monitor-sized edge).** The chord route has no shell entry point, so when a window's outer frame already covers the monitor exactly - on entry, *and* on exit, where the saved placement equals the current rectangle - the bounds step's rectangle equals the window's current one and the shell may receive *neither* `Resized` (Microsoft's change-conditioned `WM_SIZE`; tao's style step passes `SWP_NOSIZE`) *nor* `Moved` (if Windows normalizes `SWP_NOMOVE`). In that case the menu bar stays wrong **on the F11 route only** - visible in fullscreen, hidden after exit - until the next resize or move re-derives it. It is not silent: the state is fail-visible (a bar where the design says none), the owner-run P-corner probe measures the corner on every acceptance round, and closing it for good costs one of DS-021's escalation list (a sixth message, a timer, or a command/capability) - a requirements-round ask, never a quiet implementation choice. (W10's wording, quoted — DS-026 (d).)
+fn sync_menu_bar(window: &tauri::Window<tauri::Wry>) {
+    let fullscreen = match window.is_fullscreen() {
+        Ok(fullscreen) => fullscreen,
+        Err(error) => {
+            eprintln!("shell: fullscreen menu sync could not read is_fullscreen: {error}");
+            return;
+        }
+    };
+    let visible = match window.is_menu_visible() {
+        Ok(visible) => visible,
+        Err(error) => {
+            eprintln!("shell: fullscreen menu sync could not read is_menu_visible: {error}");
+            return;
+        }
+    };
+    if fullscreen && visible {
+        if let Err(error) = window.hide_menu() {
+            eprintln!("shell: fullscreen menu sync could not hide the menu bar: {error}");
+        }
+    } else if !fullscreen && !visible {
+        if let Err(error) = window.show_menu() {
+            eprintln!("shell: fullscreen menu sync could not show the menu bar: {error}");
+        }
+    }
+    // The two remaining pairs already match the mode — the fixed point: a
+    // repeat call for the same state finds them and no-ops, so a `SetMenu`
+    // raised `WM_SIZE` (buffered by tao, dispatched after this handler)
+    // derives the same decision and changes nothing.
+}
+
 /// W12 step 3c (O24 → DS-021): the fullscreen entry's arm — the SAME
 /// read-then-toggle the chord performs (W10 step 2), executed as plain Rust:
 /// read `Window::is_fullscreen()` (the authoritative getter), then
@@ -653,6 +722,17 @@ fn toggle_fullscreen(app: &tauri::AppHandle) {
         Ok(current) => {
             if let Err(error) = window.set_fullscreen(!current) {
                 eprintln!("shell: View→Full Screen failed: {error}");
+            } else {
+                // DS-026 TRIGGER 2 — the direct apply (menu route, both
+                // directions): state-first, so the sync's getter already
+                // reads the NEW value — and on the monitor-sized edge this
+                // is what guarantees the menu route outright. The later
+                // `Resized`/`Moved` finds the fixed point and no-ops. The
+                // sync takes the `&Window` the event arm hands it — this
+                // `WebviewWindow` wraps exactly that window (its own
+                // fullscreen/menu calls all delegate to it), so unwrap it
+                // once, here.
+                sync_menu_bar(&window.as_ref().window());
             }
         }
         Err(error) => eprintln!("shell: View→Full Screen could not read the window state: {error}"),
@@ -1550,6 +1630,141 @@ mod menu_dispatch {
         }
     }
 
+    /// DS-026 / W10 step 4a — THE MENU-HIDE SYNC: the positive pin plus the
+    /// design's three negatives in ONE source pin (pin plan (e), the name it
+    /// proposes). POSITIVE: the window-event arm matches BOTH `Resized` and
+    /// `Moved` and calls the sync (T-032's trace probe rides the same
+    /// closure, its logging pinned beside it by T-035's pin); the sync body
+    /// derives from the two authoritative getters and acts at the VISIBILITY
+    /// level; `toggle_fullscreen` applies the same sync AFTER
+    /// `set_fullscreen` (state-first); and exactly TWO call sites exist — the
+    /// chord route can have none (a shell entry point for it would cost a
+    /// crossing, DS-026 (b) option 3), so the frontend bridge stays out of
+    /// this by construction. NEGATIVES: (n1) no mirror — no stored
+    /// fullscreen/menu boolean anywhere on the path; (n2) no timer — no
+    /// interval/timeout polling cadence (DS-021's new-number fence in source
+    /// form); (n3) no crossing — no `.emit(` / `emit_to(` / `invoke(` in the
+    /// sync or the toggle, with the window-event ARMS covered for `invoke(`
+    /// too by the extended `drop_arms_add_no_new_crossing_route` (T-053's
+    /// review follow-up (3): no existing pin scanned `invoke(` inside those
+    /// arms).
+    #[test]
+    fn menu_fullscreen_sync() {
+        let source = menu_source_without_tests();
+
+        // TRIGGER 1 — both observables on the existing arm.
+        let arm = region(
+            &source,
+            ".on_window_event(|",
+            ".run(tauri::generate_context!())",
+        );
+        assert!(
+            arm.contains("tauri::WindowEvent::Resized")
+                && arm.contains("tauri::WindowEvent::Moved"),
+            "DS-026 TRIGGER 1: the window-event arm must match BOTH `Resized` and `Moved` — \
+             the two observables the narrowed residual leaves (got: {arm})",
+        );
+        assert!(
+            arm.contains("sync_menu_bar(window)"),
+            "DS-026 TRIGGER 1: the arm re-derives through the one stateless sync ({arm})",
+        );
+        assert!(
+            arm.contains("trace_drag(\"on_window_event\""),
+            "T-032/T-035: the trace probe keeps riding this arm — its logging stays put \
+             beside the new sync (got: {arm})",
+        );
+
+        // The sync body: derives from BOTH getters, acts at visibility level.
+        let sync = region(
+            &source,
+            "fn sync_menu_bar(window: &tauri::Window<tauri::Wry>",
+            "/// W12 step 3c",
+        );
+        for call in [
+            "is_fullscreen()",
+            "is_menu_visible()",
+            "hide_menu()",
+            "show_menu()",
+        ] {
+            assert!(
+                sync.contains(call),
+                "DS-026 (c): the sync must derive from `{call}` (got: {sync})",
+            );
+        }
+        assert!(
+            !sync.contains("remove_menu"),
+            "DS-026 (c): visibility level, NOT `remove_menu` — removal would disturb the \
+             menu object the skin theme pin reads (got: {sync})",
+        );
+
+        // TRIGGER 2 — the menu route's direct apply, AFTER `set_fullscreen`.
+        let toggle = region(&source, "fn toggle_fullscreen", "const CREDITS");
+        let set_at = toggle
+            .find("set_fullscreen(!current)")
+            .expect("DS-021: the menu route still toggles through the authoritative getter");
+        let sync_at = toggle
+            .find("sync_menu_bar(")
+            .expect("DS-026 TRIGGER 2: the menu route applies the sync directly");
+        assert!(
+            set_at < sync_at,
+            "DS-026 (a): state-first — the sync call follows `set_fullscreen`, so the getter \
+             already reads the NEW value (set@{set_at}, sync@{sync_at})",
+        );
+        assert_eq!(
+            source.matches("sync_menu_bar(").count(),
+            3,
+            "DS-026 (c): the definition plus EXACTLY TWO call sites — the window-event arm \
+             and the menu toggle; the chord route gets none (it would cost a crossing, \
+             option 3)",
+        );
+
+        // n1 (no mirror) + n2 (no timer): nothing on the path stores state or
+        // polls. n3's arm half rides the extended drop_arms pin; its sync and
+        // toggle halves are checked here.
+        for (name, path) in [
+            ("the sync body", sync),
+            ("toggle_fullscreen", toggle),
+            ("the window-event arm", arm),
+        ] {
+            for token in [
+                "static",
+                "AtomicBool",
+                "Mutex<bool>",
+                "OnceLock",
+                "once_cell",
+            ] {
+                assert!(
+                    !path.contains(token),
+                    "DS-026 (e) negative control 1 — no MIRROR: {name} stores nothing \
+                     between calls — `{token}` must not appear (got: {path})",
+                );
+            }
+            for token in [
+                "setInterval",
+                "setTimeout",
+                "std::time",
+                "sleep",
+                "Duration",
+                "interval",
+            ] {
+                assert!(
+                    !path.contains(token),
+                    "DS-026 (e) negative control 2 — no TIMER: {name} polls nothing — \
+                     `{token}` must not appear (got: {path})",
+                );
+            }
+        }
+        for (name, path) in [("the sync body", sync), ("toggle_fullscreen", toggle)] {
+            for token in [".emit(", "emit_to(", "invoke("] {
+                assert!(
+                    !path.contains(token),
+                    "DS-026 (e) negative control 3 — no CROSSING: {name} reaches the \
+                     frontend through no route — `{token}` must not appear (got: {path})",
+                );
+            }
+        }
+    }
+
     /// W12 step 3d / DS-022 — the three zoom entries: plain `MenuItem`s (no
     /// mark: "the scale is never reported shell-side") whose arm emits the
     /// one-shot step through the shell's ONE render emit path. The ids carry
@@ -1987,7 +2202,11 @@ mod drop_listener {
     /// crossing messages are pinned where they are declared (command 4's
     /// ipc-contract lane); what is pinned here is that no further `emit`/`invoke`
     /// route appeared in the drop path: both arms reach `run_drop`, and
-    /// `run_drop` is the module that already owned the chain.
+    /// `run_drop` is the module that already owned the chain. T-055 extends
+    /// the scan to `invoke(` — the doc comment below always named it, the
+    /// assertion only ever checked the two emits (T-053's review follow-up
+    /// (3): no pin scanned `invoke(` inside the window-event arms), and the
+    /// DS-026 sync now rides those arms.
     #[test]
     fn drop_arms_add_no_new_crossing_route() {
         let source = builder_source();
@@ -1997,9 +2216,10 @@ mod drop_listener {
         ] {
             let arm = arm_body(&source, start, end);
             assert!(
-                !arm.contains("emit_to(") && !arm.contains(".emit("),
-                "T-035/AD-009: a drop arm must not reach the frontend — the drop \
-                 re-enters `run_drop` only (contract stays FIVE)",
+                !arm.contains("emit_to(") && !arm.contains(".emit(") && !arm.contains("invoke("),
+                "T-035/AD-009 (invoke( extension: T-053's review follow-up (3) / T-055): a \
+                 drop arm must not reach the frontend — no `.emit(`, `emit_to(` or `invoke(` \
+                 route; the drop re-enters `run_drop` only (contract stays FIVE)",
             );
         }
     }
