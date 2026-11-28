@@ -222,7 +222,9 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   requirements round first (no requirement currently demands the chord)".
   This is that round: design proposes and architecture decides (dialog
   capability and/or a fifth message, or another architecture-approved
-  route), and a dialog capability would move the two-entry capability floor
+  route) — the deciding is done: AR-1 granted flag 4's option (iii), the
+  field-less `OpenDialog` (granted at T-039; implemented at T-041) — and a
+  dialog capability would move the two-entry capability floor
   — architecture's call, not a quiet one — under the standing never-a-hack
   rule: no eval, no script tricks, no accelerator the platform will not
   dispatch. The chord is shown on File → Open…'s label as text, per the
@@ -1115,7 +1117,9 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   of app data outside the closed event channel that DS-014 already
   rejected (the same class as T-003's rejected relay). Never a hack: no
   eval, no script tricks, no silent reuse of another message. Design picks
-  and states its choice; architecture decides what an amendment needs.
+  and states its choice — design picked candidate (a) at T-034, recorded
+  as DS-020: the `render` message's payload extension (`RenderView`) —
+  and architecture decides what an amendment needs.
 
   - Source: O20 — "layout also goes to the menu. layout - Infinite or
     Dina4."
