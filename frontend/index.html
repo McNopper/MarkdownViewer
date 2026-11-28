@@ -151,7 +151,16 @@
          `--mv-border` carrying a 2 px rule in the skin's `--mv-muted` ink —
          measured against the page background `--mv-bg`, the rule reads
          6.11:1 (bright) and 6.15:1 (dark), where the old 1 px `--mv-border`
-         hairline read 1.43:1 / 1.55:1 (under the 3:1 non-text floor). Still
+         hairline read 1.43:1 / 1.55:1 (under the 3:1 non-text floor).
+         T-050 answers the owner's screenshot of that strengthened rule
+         running THROUGH body text (the reviewer's follow-up 3 predicted it
+         exactly): the mark is now painted ONLY IN THE SHEET'S SIDE MARGIN —
+         the tile is sized to the container's side padding (1.5rem) and
+         repeated on the vertical axis alone, so it covers [0, 1.5rem) of
+         the padding box while the content box begins at 1.5rem: the
+         geometry stops the strike-through instead of a lucky gap, and the
+         ink never moved, so 6.11:1 / 6.15:1 against `--mv-bg` stand as
+         measured (mark vs page, never mark behind glyph). Still
          ONE `background-image` on the ONE container: no box, no border, no
          shadow, no wrapper, no DOM mutation — W15 step 3's three constraints
          hold, and W16 step 5's single `background-image: none` still
@@ -175,7 +184,13 @@
            W15's constraints - 10 px edge band (`--mv-border`) with a centered
            2 px rule (`--mv-muted`, 6.11:1 / 6.15:1 vs `--mv-bg`) instead of
            the 1 px hairline (1.43:1 / 1.55:1). Geometry inside one repeat:
-           band [pitch-10, pitch), rule [pitch-6, pitch-4) = 4 + 2 + 4 px. */
+           band [pitch-10, pitch), rule [pitch-6, pitch-4) = 4 + 2 + 4 px.
+           T-050: WHERE that mark is painted is now the SHEET'S SIDE MARGIN —
+           the tile is 1.5rem wide (the base rule's side padding) and repeats
+           down the padding box alone, so the band spans [0, 1.5rem)
+           horizontally and stops exactly where the content box (and the
+           text) begins: no glyph is ever crossed. Same stops, same ink, same
+           contrast — only the painted extent changed. */
         background-image: repeating-linear-gradient(
           to bottom,
           transparent 0,
@@ -187,6 +202,9 @@
           var(--mv-border) calc(var(--mv-band-pitch) - 4px),
           var(--mv-border) var(--mv-band-pitch)
         );
+        background-size: 1.5rem var(--mv-band-pitch);
+        background-repeat: repeat-y;
+        background-position: left top;
       }
 
       /* One layout pass over the single DOM copy; off-screen top-level

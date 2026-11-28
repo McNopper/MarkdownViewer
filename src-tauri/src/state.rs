@@ -1241,15 +1241,22 @@ mod window_width_base_pin {
 // ---------------------------------------------------------------------------
 // T-049's headless source pin (FR-019's A4 leg - "visibly separated sheets";
 // the owner's live bar from the checklist run: CLEARLY visible page starts and
-// ends): the separator ships as the STRENGTHENED band - a 10 px `--mv-border`
-// edge band carrying a centered 2 px rule in the skin's `--mv-muted` ink
-// (6.11:1 bright / 6.15:1 dark against `--mv-bg`, where the superseded 1 px
-// hairline measured 1.43:1 / 1.55:1, i.e. under the 3:1 non-text floor) - and
-// it stays exactly what W15 step 3 allows: ONE `background-image` on the ONE
-// container. No box property may fence the content, no wrapper element enters
-// the markup, and the culling rule is untouched. Negative control: revert the
-// band stops to the 1 px hairline (or drop `var(--mv-muted)`) => this test
-// fails => restore the strengthened stops => green.
+// ends), UPDATED by T-050 (the owner's screenshot: the strengthened rule ran
+// THROUGH body text - the reviewer's follow-up 3 predicted exactly that): the
+// separator ships as the SAME strengthened band - a 10 px `--mv-border` edge
+// band carrying a centered 2 px rule in the skin's `--mv-muted` ink (6.11:1
+// bright / 6.15:1 dark against `--mv-bg`; T-050 moved only the painted EXTENT,
+// so those numbers stand) - now tiled 1.5rem wide from the padding box's top
+// left and repeated on the vertical axis alone: the mark covers the sheet's
+// side margin [0, 1.5rem) and the content box begins at 1.5rem, so the
+// reading flow is never crossed (geometry, not a lucky gap). It stays exactly
+// what W15 step 3 allows: ONE `background-image` on the ONE container. No box
+// property may fence the content, no wrapper element enters the markup, and
+// the culling rule is untouched. Negative controls: revert the band stops to
+// the 1 px hairline (or drop `var(--mv-muted)`) => this test fails; drop
+// `background-size` / `background-repeat: repeat-y`, or widen the tile past
+// the side padding => the mark paints across the full sheet and strikes
+// through body text again => this test fails; restore either form => green.
 // ---------------------------------------------------------------------------
 #[cfg(test)]
 mod a4_page_edge_pin {
@@ -1292,6 +1299,37 @@ mod a4_page_edge_pin {
             body.contains("var(--mv-border)"),
             "T-049: the 10 px edge band keeps the skin's `--mv-border` beside the rule \
              (got body: {body})",
+        );
+        // T-050: WHERE that mark is painted. The tile is the sheet's side
+        // margin wide and repeats down the padding box alone, so the band
+        // stops at the content box - the owner's screenshot of the rule
+        // running THROUGH body text (the reviewer's follow-up 3 predicted it)
+        // cannot come back as long as this holds.
+        let size_at = body
+            .find("background-size: ")
+            .unwrap_or_else(|| panic!("the page-edge tile declares its width (T-050)"))
+            + "background-size: ".len();
+        let size_end = body[size_at..]
+            .find(" var(--mv-band-pitch)")
+            .unwrap_or_else(|| panic!("the page-edge tile is sized to the band pitch (T-050)"))
+            + size_at;
+        let side_padding = &body[size_at..size_end];
+        assert!(
+            body.contains("background-repeat: repeat-y")
+                && body.contains("background-position: left top"),
+            "T-050/FR-019: the page-edge mark repeats on the VERTICAL axis alone, anchored at \
+             the padding box's top left - a horizontal repeat or a full-width tile paints the \
+             rule straight through body text (got body: {body})",
+        );
+        // The tile's width IS the base rule's side padding: `side_padding` of
+        // margin beside `side_padding` of padding means the mark ends exactly
+        // where the content box - and the text - begins. Coupled, so a
+        // padding change without a matching tile (or the reverse) fails here.
+        assert!(
+            screen_sheet().contains(&format!("padding: 2rem {side_padding} 4rem;")),
+            "T-050: the mark's width ({side_padding}) must equal the container's side padding, \
+             so the band stops at the content box where the text flows (the strike-through \
+             regression)",
         );
         for forbidden in ["box-shadow", "border:", "border-", "outline"] {
             assert!(
