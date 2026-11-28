@@ -31,26 +31,55 @@ bridge emits the existing `Refresh` as a startup request once its
 subscription resolves; the shell re-derives the presentation from state) —
 no message, no capability, no config.
 
+The **O13–O19 design round** (this file's amendment pass, FR-017…FR-023 /
+AC-022…AC-028) adds six decisions — **DS-014…DS-019** — and five workflows —
+**W12…W16** — answering the mechanism questions requirements cited-not-solved:
+the **one menu dispatch decision** that serves every menu entry (skins reach
+the page through Tauri's window-theme surface into the `prefers-color-scheme`
+listener **shipped with O8** — zero new messages; print through the shell-side
+`Webview::print()`; reload through the existing `Render` re-emit), shell-side
+**navigation interception** with source-document relative-href resolution
+(DS-015), the **frontend A4 sheet presentation** (DS-016), **CSS-`zoom`
+scaling** (DS-017), the **`highlight.js` pick** (DS-018), and the **print +
+reload designs** — the refresh arm gains a retained retry target and
+T-017's "no path held" premise retires under FR-021 (DS-019 + amended
+DS-005). It adds **no contract variant, no capability entry, no eval and no
+config change**: the message set stays at architecture's **four**, the floor
+stays at **two entries** (`core:default` + `core:window:allow-set-fullscreen`,
+main.rs:217 pin), six commands stay six, storage stays none, network stays
+none. One dependency is named for **implementation** — the npm
+`highlight.js` asset — whose license (BSD-3-Clause) is already on the
+approved sixteen in all three mirrors, so it enters under O9's one-motion
+rule with the gate still counted zero; the shell-side link opener uses
+`std::process` only, **no crate at all**.
+
 - **Kind:** design definition (V-pipeline stage 4), artifact for
-  **T-004** (basis: T-003, architecture DONE).
+  **T-004** (basis: T-003, architecture DONE); the **O13–O19 round** of this
+  document lands under **T-025** (T-001's design division, basis T-001).
 - **Read by:** the **implementation** stage (it writes code to these
   contracts, creates any file this document marks **PENDING** — none does
   since part 2 landed every file one listed — and finishes
   what the landed files marked **exists** still lack), the **test-design**
   stage (the component-test split in *Verifiability* is the skeleton it turns
-  into cases — nothing here is a test), and the **owner** (DS-001, DS-002
-  and — since this round — DS-009…DS-013 are decisions with owner-visible
-  effect: how the payload crosses, the configuration that keeps the webview
-  walled off, where copy/search/theme live inside the surface, and how the
-  two watch items are called).
+  into cases — nothing here is a test), and the **owner** (DS-001, DS-002,
+  DS-009…DS-013 and — since the O13–O19 round — DS-014…DS-019 are decisions
+  with owner-visible effect: how the payload crosses, the configuration that
+  keeps the webview walled off, where copy/search/theme live inside the
+  surface, how the two watch items are called, how a menu selection reaches
+  the view, how links are routed and resolved, how zoom/A4/print/reload
+  behave).
 - **Input:** `docs/architecture.md` — the boundaries this document must
   **satisfy and never redraw** (components C1–C8, dependency rules D1–D7 with
   their default-deny direction, the conformance table, AD-001…AD-009);
   `docs/system.md` (stack verdict SW-001…SW-012, the confirmed envelope, the
   six-command gate, the external-interface table); `docs/requirements.md`
-  (21 ACs / 16 FRs in its post-amendment state, including FR-010 association,
+  (28 ACs / 23 FRs in its post-amendment state — requirements.md:1211
+  "(AC-001…AC-028 below, mapping 1:1 onto FR-001…FR-023 and the five
+  NFRs)" — including FR-010 association,
   FR-011 path-launch, O8's FR-012 search / FR-013 copy / FR-014 skins, O9's
-  C-005 and O11's FR-016 fullscreen). Requirement ids (`FR-…`, `NFR-…`,
+  C-005, O11's FR-016 fullscreen, and O13–O19's FR-017 menu skins / FR-018
+  zoom / FR-019 layout / FR-020 print / FR-021 reload / FR-022 links /
+  FR-023 highlighting with AC-022…AC-028). Requirement ids (`FR-…`, `NFR-…`,
   `AC-…`), system ids (`SW-…`, `P…`, `Q-…`) and architecture ids (`C…`,
   `D…`, `AD-…`) are citations back to those files, which remain
   authoritative for *what* and *why*.
@@ -85,6 +114,20 @@ new number, storage and network unchanged, **six commands stay six**. The first-
 either: it reuses the existing `Refresh` as the bridge's startup request —
 no contract type, no fifth message, no capability, no config change, no
 dependency, storage and network unchanged, **six commands stay six**.
+The **O13–O19 round** adds none either: W12–W16 build FR-017…FR-023 with **no
+new contract message** (skins reach the page through Tauri's window-theme
+surface into O8's existing `prefers-color-scheme` listener, print through the
+shell-side `Webview::print()`, reload through the existing `Render` re-emit,
+links through a shell-side navigation hook), **no capability entry** — every
+menu action is a Rust-side call, so the floor stays exactly
+`["core:default", "core:window:allow-set-fullscreen"]` — no eval, no config
+change, **six commands stay six**, storage stays none-persist, the network
+stays none. The one dependency named for **implementation** is the npm
+`highlight.js` asset (FR-023): its BSD-3-Clause license is already on all
+three sixteen-id mirrors — system.md's recorded list, `deny.toml`'s
+`[licenses] allow` and `tools/verify.mjs`'s `APPROVED_LICENSES` — so O9's
+one-motion entry lands with the gate still counted zero; the shell-side
+external-link opener is `std::process` only (no crate, no license row).
 File markers in this document read: **exists** = landed in the tree (checked on
 disk this round), **PENDING** = genuinely not created yet — and no marker
 reads PENDING today: part 2 landed every file one listed (see *Landed vs
@@ -116,6 +159,14 @@ gains a replay through the existing `Refresh` (the bridge's startup
 request, answered state-side) — and the rows that quote it; no message (the
 set stays four), no capability, no config change, no dependency, same six
 commands.
+
+The **O13–O19 round** breaks that "adds no decision id" pattern on purpose:
+it answers genuine mechanism questions over five new requirements
+(FR-017…FR-023), so it adds **DS-014…DS-019** and **W12…W16** — while
+still moving no line: no contract variant (the set stays four, restated in
+C4), no capability entry (every menu action it designs is a Rust-side call),
+no eval, no config change, no Rust dependency, same six commands, same
+no-persistence and no-network scope.
 
 Physical layout — organization only; components are responsibilities, and
 architecture delegates package layout to this stage:
@@ -262,8 +313,16 @@ shell::drop_intake(paths: Vec<PathBuf>) -> Result<PathBuf, ReadError>   // FR-01
 enum ViewerState {                          // the shell's state machine
     Empty,
     Document { path: PathBuf, watch: Option<WatchHandle>, block_errors: Vec<BlockError> },
-    Unreadable(ReadError),
+    Unreadable { error: ReadError, retry: Option<UnreadableRetry> },   // DS-019: path retention for FR-021
 }
+
+enum UnreadableRetry {                      // WHAT a reload retries (DS-019):
+    Open(PathBuf),                          // an open-path failure → re-run the open path
+    Gated(PathBuf),                         // a drop-gate rejection → re-run the gate (kind stays stable)
+}
+// `None` only where no single document was ever named (multi-item drop): a
+// reload then re-presents the recorded error — there is no "that document"
+// to try again (FR-021's matrix is about a document that could not be read).
 ```
 
 - `LaunchArgs::parse` is generic over `Into<OsString>` because both intake
@@ -285,8 +344,9 @@ enum ViewerState {                          // the shell's state machine
   the only component that may depend on both mdcore and ipc-contract (D1).
 - `ViewerState` governs side effects, not display: a watcher exists only in
   `Document`; refresh eligibility falls out of the states too — `Document`
-  re-reads, `Unreadable` re-presents its recorded reason (no path to
-  re-read), only `Empty` is a no-op (nothing to present) — since the
+  re-reads, `Unreadable` re-runs its recorded retry entry (DS-019 — FR-021's
+  matrix; `retry: None` re-presents the recorded reason), only `Empty` is a
+  no-op (nothing to present) — since the
   first-render fix, whose `Refresh` arm answers state, not F5 alone;
   every successful open replaces state wholesale, so FR-002's
   "replace, never merge" holds at the state level as well as in the DOM.
@@ -300,6 +360,107 @@ refresh trigger, block-error, and since O8 the clipboard write), and a
 webview "Open" button would have been a fifth message *and* a dialog
 permission the capability floor already denies (DS-002). The dialog filters
 `*.md` (FR-001); cancelling it changes nothing.
+
+**Menu dispatch — the O13–O19 crossing decision (FR-017/020/021, DS-014).**
+The round's menu grows the shell-built menu from one item to two submenus —
+**File → Open…/Print/Reload** and **View → Dark/Bright/System** — and the one
+question is how a menu selection reaches the view. Candidates were verified in
+the local registry, not recalled; the table below is the disposition:
+
+| Candidate surface | Registry quote | Disposition |
+|---|---|---|
+| `Webview::eval` | `tauri-2.12.7/src/webview/mod.rs:2173` `pub fn eval(&self, js: …)` | **Rejected** — eval is the banned class (this ticket's constraint; T-003's rejected relay): app data pushed through JS is exactly the hack the four-message set exists to prevent |
+| A fifth `ShellToWebview` variant (e.g. `Menu(…)`) | contract test pins `ipc-contract/src/lib.rs:174-175` `UNKNOWN_FIFTH_MESSAGE = r#"{"open":null}"#`, `:267` "four out-of-contract payloads must be rejected" | **Rejected without the amendment** — the closed-set test would reject it today; growing the enum is architecture's, not this round's (AC1's rule: no fifth message without the amendment) |
+| Payload extension of `Render` | requirements FR-022 mechanism (c): "extending an existing message's payload … is the same count problem in a different shape — not a way around it" | **Rejected** — same count problem, quoted by reference |
+| Frontend-invoked `plugin:window\|set_theme` | `tauri-2.12.7/src/window/plugin.rs:102,296` + permission `core:window:allow-set-theme` (auto-generated reference.md:1795), absent from the floor (main.rs:217 pin) | **Rejected** — wrong direction (the menu event originates *shell*-side; the frontend cannot know the user clicked) and it would grow the capability floor |
+| Frontend-built menus via `@tauri-apps/api/menu` | `node_modules/@tauri-apps/api/menu.js:19` "Menus live on the Rust side, the frontend only holds handles"; `core:menu:default` ∈ `core:default` (acl-manifests measured — capability is **not** the blocker); the pinned API *does* wire the click back to the frontend: `menu/base.js:14-18` `const handler = new Channel(); handler.onmessage = i.action` (same in `newMenu`, `base.js:51-57`), registered shell-side (`tauri-2.12.7/src/menu/plugin.rs:137,161-168`, `handler: Channel<MenuId>` at `:364-365,464`) and fed by the click (`plugin.rs:903-913` `if let RunEvent::MenuEvent(e) = e { … channel.send(e.id.clone()) }`) | **Rejected** — that Channel is a shell→webview delivery of app data **outside the closed event channel**: the four-message set counts only `core:event:default`'s two directions, so the click's answer rides a path the contract does not count — the T-003 rejected-relay / FR-022(c) fifth-crossing class wearing a plugin Channel instead of a fifth variant |
+| **`Window::set_theme` (Rust-side) → theme → media query → O8's listener** | `tauri-2.12.7/src/window/mod.rs:1996` `pub fn set_theme(&self, theme: Option<Theme>)`; Windows chain: `tao-0.37.3/platform_impl/windows/window.rs:945` `set_theme` → `CHANGE_THEME_MSG` (`event_loop.rs:621,2211`) → `update_theme` → `WindowEvent::ThemeChanged` (`event_loop.rs:2249`) → `tauri-runtime-wry-2.12.5/lib.rs:4243-4254` (cfg windows) `webview.set_theme(theme)` → `wry-0.57.4/webview2/mod.rs:2053-2061` `COREWEBVIEW2_PREFERRED_COLOR_SCHEME_{DARK,LIGHT,AUTO}`; wry's own doc `wry-0.57.4/lib.rs:1816` "This affects things like `prefers-color-scheme`"; macOS: `tao macos/window_delegate.rs:360` `set_ns_theme` → `NSAppearanceNameDarkAqua/Aqua` on `NSApplication` (app-wide: `tauri webview_window.rs:2420` "Linux / macOS: Theme is app-wide"); Linux: `tao linux/event_loop.rs:976-985` `set_gtk_application_prefer_dark_theme`, "None means *follow the system*" | **Chosen** — zero messages, zero capability (a plain Rust call — capabilities gate frontend IPC only), no eval; the receiving end is **already shipped**: `frontend/render-surface/render-surface.ts:874` `matchMedia("(prefers-color-scheme: dark)").addEventListener("change", onSystemColorSchemeChange)` (W9 step 2) |
+
+So the **one decision**: *menu actions execute shell-side; the single
+shell→view state push they need (the skin) rides Tauri's window-theme surface
+into the media query the frontend already observes; everything else —
+print and reload — completes in the shell without any view-facing message.*
+Concretely, the dispatch in `on_menu_event` (the `build_open_menu` pattern,
+main.rs:92) routes by id: **skin ids** update the menu mark
+(`CheckMenuItem::set_checked`, `tauri menu/check.rs:126`; items built with
+`check.rs:49 with_id` — no radio type exists in this Tauri's menu module, so
+mutual exclusion is three checks the handler keeps exclusive) and then calls
+`Window::set_theme` — `Some(Dark)` / `Some(Light)` / `None` (system = follow
+OS, the Linux handler's own wording); **print** calls
+`WebviewWindow::print()` (`webview_window.rs:2430-2435`, a plain Rust action
+— registry note: wry implements it per backend as
+`webview2/mod.rs:1932-1937` (in-page `window.print()`), `webkitgtk/mod.rs:781`
+(GTK `PrintOperation::run_dialog`) and `wkwebview/mod.rs:949`
+(`printOperationWithPrintInfo`) — the *design* calls Tauri's API, not eval);
+**reload** re-runs the pipeline shell-side and re-emits the **existing**
+`Render` (FR-021's own words: "re-read entirely shell-side, with no crossing
+at all"). The contract stays at four (C4's note restates the accounting), the
+floor stays at two entries, and `tauri.conf.json` carries **no `theme` key**
+(measured), so a launch starts at OS-default = **system** and `set_theme` is
+runtime window state only — never written (SW-007) — which is exactly
+FR-014's "the choice is not remembered".
+
+**Why the theme chain satisfies FR-014's rules without a message (measured).**
+The media query becomes the *single* effective-skin signal the frontend reads;
+the shell owns the *choice* (menu mark + pin): (a) *immediate* —
+`PreferredColorScheme` changes the page's `prefers-color-scheme` evaluation,
+the existing change listener fires, `data-skin` swaps, variables restyle
+(a style recalc — no `present`, no parse, no envelope re-armed); (b) *explicit
+wins over the OS flip* — Windows returns early on `WM_SETTINGCHANGE` while a
+preference is pinned: `tao event_loop.rs:2239-2241`
+`if from_settings_change_event && preferred_theme.is_some() { return; }`;
+macOS pins `NSApplication`'s appearance; Linux pins the GTK prefer-dark flag —
+(c) *system follows the OS live* — unpinned, the same flip events re-drive the
+chain (Linux `None means follow the system`, quoted above); (d) *mark* —
+shell-side `set_checked`, no crossing; (e) *relaunch = system* — nothing
+persisted (above). Platform honesty: the Windows chain is registry-verified
+end-to-end; the macOS/Linux webview-media steps are app-wide platform
+behavior (`set_ns_theme` / GTK flag measured, propagation to WebKit's media
+query = [known] vendor behavior) — flagged for the **owner-run leg AC-022**
+on the reference machine and the FR-008 matrix legs elsewhere. One deliberate
+**side effect to disclose, not hide**: on Windows the same call refreshes the
+native title bar (`tao-0.37.3/platform_impl/windows/dark_mode.rs` —
+`try_window_theme` `:118`, `refresh_titlebar_theme_color` called `:134`,
+defined `:165`) and the menu bar
+(`tauri window/mod.rs:2007` `menu.inner().set_theme_for_hwnd(…)`), and it
+re-skins the page's **native scrollbars and form controls** — they ride
+`prefers-color-scheme` with the content, arguably inside FR-014's stated
+"controls" scope — so the native chrome follows the session skin where the
+platform allows it — *more* of FR-014's stated "title bar/chrome" scope,
+delivered with **no
+capability** (DS-013's declined `allow-set-theme` stays declined — this is a
+Rust-side call, not the frontend command it declined); platforms where it
+does not propagate keep DS-013's recorded boundary unchanged.
+
+**T-023's family, folded in (the accelerator record this round must honor).**
+Menu items are **mouse-reachable**: T-023 evidenced the popup opening on
+click, but its single item-click attempt was confounded by an external actor,
+so *item-dispatch was never cleanly observed* — **AC-022's owner-run step
+verifies that leg end-to-end** (step 1 of T-023's mapping; step 2, the
+title-bar-focus discriminator, stays carried to T-020). **Both sub-causes of
+the accelerator gap stay live** in this design's record: (i) *child-HWND
+refusal* — the win32u rule T-023 quoted verbatim delivers a matched
+`WM_COMMAND` to `msg.hwnd`, the WebView2 child, which ignores it, with muda
+subclassing only the top-level hwnd
+(`muda-0.20.0/mod.rs:278,305` `attach_menu_subclass_for_hwnd`, accel tables
+registered for the subtree at `mod.rs:811`), and (ii) *empty-at-runtime
+`HACCEL`* — the tauri hook itself is a best-effort scan,
+`tauri-2.12.7/src/app.rs:2471-2473` `TranslateAcceleratorW((*msg).hwnd,
+HACCEL(menu.inner().haccel() as _), msg)` returning 0 when no table matches.
+Neither is chosen here (T-023's required stop), because **no menu feature in
+this round depends on an accelerator**: the shortcut rule is the
+**frontend-chord class** per O18's browser-typical directive — Ctrl+R/F5 →
+the existing `Refresh`, Ctrl+P → in-page print, Ctrl++/Ctrl+-/Ctrl+0 → zoom
+(DS-017) — exactly the class find (Ctrl+F) and fullscreen (F11) already ride.
+`File → Open…` keeps its declared Ctrl+O/Cmd+O accelerator as-is (dispatch
+remains platform-uncertain under webview focus — the honest T-023 record);
+its mouse route is guaranteed, and a frontend chord for Open would need a
+dialog capability *and* a fifth message (T-023 confirmed both are out of
+contract) — so no keyboard-open is designed; requirements do not demand one.
+A future menu feature whose view effect cannot ride the surfaces above (a
+zoom menu entry is the named example — DS-017 declines it) would be the point
+to write an **explicit architecture-amendment request** — never a fifth
+message without it, never capability growth without the decision.
 
 **Drag-and-drop intake (FR-015, architecture AD-009).** The native drop
 events arrive Rust-side: the shell registers the runtime listener
@@ -328,9 +489,21 @@ second half: once the bridge's `listen()` subscription resolves, the bridge
 emits the existing `WebviewToShell.Refresh` as a **startup request**, which
 the shell's `Refresh` arm answers by re-deriving the presentation from
 state — `Document` ⇒ re-run the one open pipeline (W2 steps 4–6),
-`Unreadable` ⇒ re-present the recorded `ReadError` as the same
-`RenderPayload::Unreadable` (no path is held, so no re-read; recovery stays
-File→Open — W6(a)), `Empty` ⇒ silent no-op (nothing was ever held). The
+`Unreadable` ⇒ re-run the arm's **retry rule** (DS-019: re-run the recorded
+entry — `Open(path)` / `Gated(path)` — so a still-broken file re-presents
+the same `RenderPayload::Unreadable` and a file that became readable in the
+interim replaces it, the Document leg's "newer read wins" idiom applied
+uniformly; `retry: None` ⇒ re-present the recorded error, no document to
+name), `Empty` ⇒ silent no-op (nothing was ever held). **T-017's "no path is
+held, so no re-read" retires here**: its premise (path-less `Unreadable`)
+was removed by FR-021's mandated retention — the delivery guarantee T-017
+bought is untouched, because every branch above still *emits* whenever the
+state holds a presentation. Startup and manual reload ride **one**
+state-derived rule because they *cannot* be told apart within the closed set
+— `Refresh` carries no fields, and extending its payload is the same count
+problem requirements already rejected (FR-022 mechanism (c)) — and one rule
+serves both intents: at startup the retry re-derives what state says, under
+a manual reload it is exactly FR-021's retry. The
 answer comes from *state*, not from `pending`, so it also repairs any other
 emission that raced ahead of the subscription (a watcher re-read landing
 during startup). Both halves are shell/bridge wiring over existing
@@ -400,7 +573,10 @@ rows are amended here, in this fix. Crossing impact: **none** — no variant,
 no wire spelling (`"refresh"` unchanged), no round-trip sample change, no
 capability entry, no fifth message; only `Refresh`'s *trigger* semantics
 widen (F5 **or** the startup request), which the C4 restatement, the
-W-rows and the risk rows carry.
+W-rows and the risk rows carry. *(The O13–O19 round widens the trigger set
+once more — Ctrl+R and the File→Reload menu item — and retires the
+"path-less `Unreadable`" premise this record's arm carried, under FR-021's
+mandated retry retention: DS-019 and the amended rows above.)*
 
 **Single instance** (architecture AD-003): the shell registers
 `tauri-plugin-single-instance` at setup [known]; its callback re-enters
@@ -479,9 +655,19 @@ handle, and today that set is exactly architecture's **four** messages
 (render payload, refresh trigger, block-error, write-clipboard —
 architecture's C4 row and copy section; three before this round, and no
 other O8/O9 item adds a fifth — the first-render fix adds none either, it
-*reuses* `Refresh`). `Refresh` is webview→shell because it carries the
-explicit re-open — the user's F5, and since the first-render fix the
-bridge's post-subscription startup request (C3, W2 step 9), both answered
+*reuses* `Refresh`). The **O13–O19 round adds no variant either** (DS-014's
+candidate table): menu effects ride the window-theme surface, the shell-side
+`Webview::print()` and the existing `Render` re-emit; links ride a
+shell-side navigation hook (DS-015); zoom, A4 and highlighting are frontend
+presentation. The closed set is *tested*, not just stated — the
+round-trip test pins all four samples and rejects unknown payloads:
+`ipc-contract/src/lib.rs:174-175` pins `"open"` and `{"open":null}` as
+out-of-contract, `:267` "four out-of-contract payloads must be rejected" —
+so a fifth message could not land silently even if one were attempted
+without the amendment. `Refresh` is webview→shell because it carries the
+explicit re-open — the user's F5 (and since W4's FR-021 widening, Ctrl+R),
+and since the first-render fix the
+bridge's post-subscription startup request (C3, W2 step 9), all answered
 by the same state-derived arm; the trigger widening adds no variant and no
 spelling, so the set stays four. The file-watch trigger never crosses — it
 lives watcher→shell in-process (D3).
@@ -557,10 +743,18 @@ Notes that matter:
 Responsibility (architecture C5, part P3): hold the single DOM copy of the
 document, run bundled offline mermaid.js and KaTeX on the placeholders
 (SW-003), draw per-block error badges (FR-007), present by replacement —
-never merge (FR-002) — and, since O8, host the three reading affordances
-**inside this boundary**: the find bar (FR-012), the skin control (FR-014)
+never merge (FR-002) — and, since O8, host the reading affordances
+**inside this boundary**: the find bar (FR-012)
 and the per-block copy controls with their canvas rasterization (FR-013),
-all contract-free except the single copy message the bridge forwards.
+all contract-free except the single copy message the bridge forwards. The
+O13–O19 round adds no control and no contract: it makes this surface the
+home of the **highlight post-pass** (FR-023), the **zoom scale** (FR-018,
+W14), the **A4 attribute + anchor re-scroll** (FR-019, W15) and the
+`@media print` stylesheet's chrome list (FR-020, W16) — four presentation
+concerns, each frontend-local: no message, no capability, no dependency.
+The skin *control* left this boundary under FR-017 (the `#mv-skins` row
+moved into the native View menu — W12 owns selection; this surface only
+derives `data-skin` from the media query — W9).
 
 **Contract (type-level):**
 
@@ -571,10 +765,16 @@ present(payload: RenderPayload): void
 - Synchronously replaces the document DOM — the `Document` arm swaps `html`
   in one operation (single DOM copy, NFR-MEM-001; replace-never-merge,
   FR-002/AC-002) — then resolves placeholders per block: KaTeX over the math
-  sources, mermaid.run over the diagram sources, each block independent.
-  Paint-first, blocks-after is what keeps the first frame inside
-  NFR-PERF-001's budget (architecture QA-001: one layout pass; blocks
-  resolve on their own). The swap also **invalidates the find state**:
+  sources, mermaid.run over the diagram sources, each block independent; and
+  — **since FR-023** — runs the highlight post-pass (DS-018): for each
+  `pre > code[class^="language-"]` whose tag `hljs.getLanguage` knows,
+  wrap its tokens in the engine's spans; an unknown or absent tag leaves the
+  block plain (no badge — FR-023's rule). Highlighting joins the
+  blocks-after phase, so paint-first still holds — architecture QA-001: one
+  layout pass, blocks resolve on their own — and the first frame never
+  waits on it (PERF-001's structural support extends; PERF-001/002 re-measure
+  with the feature ON — FR-023's non-regression). The swap also
+  **invalidates the find state**:
   `FindState` clears and `FindIndex` drops — O(1), no text re-walk inside
   NFR-PERF-002's 300 ms window (system.md's mandate 2, carried structurally
   in W7).
@@ -597,30 +797,41 @@ present(payload: RenderPayload): void
   below).
 - Imports: the TypeScript mirror, the bundled static assets. It may not
   import `@tauri-apps/*` (D4). Since O8 it **does** host interactive
-  controls — the find bar, the skin control and the per-block copy
+  controls — the find bar and the per-block copy
   affordances — and every one of them stays inside the surface: controls
-  either change local state only (find, skins — contract-free, exactly
-  architecture's search/skins sections) or dispatch a DOM CustomEvent the
+  either change local state only (find — contract-free, exactly
+  architecture's search section; skin derivation is passive observation of
+  the media query, W9) or dispatch a DOM CustomEvent the
   **bridge** forwards (`mv:write-clipboard`, the DS-007 pattern applied a
   second time). No control reaches the shell except through the bridge —
   architecture C5's rule stands: its "only shell-bound emission … sent
-  through the bridge".
+  through the bridge". The FR-018/FR-019/FR-020/FR-023 additions change
+  *presentation only* — a style property, an attribute, stylesheet rules and
+  token spans over existing classes — so this import list and D4's denial
+  stand untouched.
 
-**The O8 surface — three controls, one mounting rule:**
+**The O8 surface — controls, one mounting rule:**
 
 - **Mounting:** render-surface's module *self-mounts* — it registers its
-  document-level keydown (Ctrl/Cmd+F, FR-012's platform-standard shortcut)
-  and a delegated click handler for its controls at module load. The entry
+  document-level keydown (Ctrl/Cmd+F, FR-012's platform-standard shortcut;
+  since FR-018/FR-020 the same handler also owns the zoom chords
+  Ctrl/Cmd+`+`/`=`/`-`/`0` and Ctrl/Cmd+P — W14/W16, all view-local, all
+  `preventDefault()`ed) and a delegated click handler for its controls at module load. The entry
   script imports bridge, bridge imports `present`, and that import is what
   loads the module — so **no second export appears** on render-surface and
   D5's edge stays literally the `present` entry, while the chrome (and the
-  launch-default skin, W9) exists before any document does (W1).
+  launch-default skin derivation, W9) exists before any document does (W1).
 - **Find bar** (W7): a chrome strip across the top of the document viewport —
   query input, match count, previous/next, close — owning `FindState`
   (Data structures). It never crosses the boundary.
-- **Skin control** (W9): a three-way segment at that strip's right end —
-  dark | bright | system, exactly FR-014's three skins — owning
-  `SkinState`. It never crosses the boundary either.
+- **Skin control — removed this round (FR-017):** the `#mv-skins` row left
+  the header; the native View menu is the selector of record (W12/DS-014),
+  and this surface holds no skin control and no session skin — it derives
+  `data-skin` from `prefers-color-scheme` only (W9 step 2). The row's
+  absence from the markup is AC-022's headless source check.
+- **Layout toggle (W15, since FR-019):** a small header control switching
+  `data-layout` between infinite and A4 — frontend-local state, no crossing
+  (the same contract-free class find has).
 - **Copy affordances** (W8): **placement is this stage's** (FR-013
   delegates it — "its placement and appearance belong to the design stage"):
   one control per rendered diagram and one per rendered formula, all plain
@@ -653,7 +864,7 @@ imports:  @tauri-apps/api/event  (listen, emit)        // Tauri frontend API  �
 
 exports:  start(): void        // called once by the page's entry script; nothing else imports bridge
 
-DOM:      window keydown → F5 (explicit refresh)        // SW-004 / Q-002
+DOM:      window keydown → F5 / Ctrl+R (explicit refresh)        // SW-004 / Q-002, FR-021
           window keydown → F11 / Ctrl+Cmd+F (fullscreen chord, since O11)  // FR-016 → W10
           document listener for "mv:block-error"        // C5's CustomEvent — not a module edge
           document listener for "mv:write-clipboard"    // C5's copy CustomEvent — not a module edge
@@ -668,7 +879,9 @@ DOM:      window keydown → F5 (explicit refresh)        // SW-004 / Q-002
   replays through (W2 step 9) — and a rejected `listen` is logged
   console-local with no retry loop (Q-006: a page no listener can reach
   cannot be told anything).
-- F5 emits `WebviewToShell.Refresh` (the user's trigger; the startup
+- F5 **or Ctrl+R** emits `WebviewToShell.Refresh` (the user's trigger —
+  Ctrl+R joins F5 in the same listener since FR-021, browser-typical per
+  O18, same message and spelling: no variant, the set stays four; the startup
   request above is the same message from the second, startup trigger); the
   `mv:block-error` listener emits
   `WebviewToShell.BlockError`; the `mv:write-clipboard` listener (O8)
@@ -798,7 +1011,12 @@ parse never panics, OsString end to end.
 `WatchHandle`, held only in `Document` (`None` there exactly when
 registration failed); `block_errors` accumulates only for the currently
 presented document and is discarded on every replacement — in memory only,
-nothing persisted (SW-007).
+nothing persisted (SW-007); since FR-021 (DS-019) `Unreadable` also carries
+`retry: Option<UnreadableRetry>` — `Some` exactly when a single document
+path was named at failure, the entry kind (`Open` | `Gated`) preserved so a
+retry re-yields the same `ReadErrorKind`, `None` only for the multi-item
+drop; the retry path never crosses (C4's no-path rule covers the payload,
+which is unchanged) and is never persisted either (SW-007).
 
 **`render-surface::FindState` / `FindIndex` (O8 search — C5-internal, no
 contract type):**
@@ -820,7 +1038,7 @@ no synchronous re-walk inside PERF-002's 300 ms window (mandate 2);
 `matches` is derived per query and lives in memory only (SW-007 — no search
 state is ever persisted).
 
-**`render-surface::SkinState` (O8 skins — C5-internal):**
+**`render-surface::SkinState` (O8 skins — C5-internal; amended by FR-017):**
 
 ```text
 SkinState { skin: Skin },   Skin = Dark | Bright | System   // exactly FR-014's three
@@ -833,6 +1051,22 @@ memory and is never written anywhere; the diagram figure's canvas
 (`--mv-figure-canvas`) is deliberately **outside** the skin variable set, so
 switching skins can never move figure contrast (FR-014's content fence —
 DS-012, watch item (a)).
+**Since FR-017 (DS-014/W9):** the *session* half of this state moved
+shell-side — the View menu mark and the `set_theme` pin hold the choice;
+what remains frontend-side is the derivation only (`data-skin` from
+`prefers-color-scheme`, the listener now unconditional) — the explicit-choice
+branch and the header control are removed with the `#mv-skins` row. The
+three-value `Skin` shape above stays as the *requirement's* vocabulary
+(menu items, oracles); the DOM carries the derived effective skin. Nothing
+crosses for it (DS-014), nothing persists (unchanged).
+
+**`render-surface` view scalars (since FR-018/FR-019 — two numbers/flags, no
+structure):** `zoom: number` (the CSS `zoom` value on `#mv-document`; clamp
+50–300 %, steps of 10 %, reset exactly to 1 — DS-017) and
+`layout: "infinite" | "a4"` (the `data-layout` attribute — DS-016). Both are
+frontend module state, both session-only (SW-007 — relaunch = zoom 1 +
+infinite), neither ever crosses; the anchor record for a mode switch (topmost
+block + offset) is transient, live only across the re-scroll.
 
 **Badge and error copy** — deliberately *not* a data structure: user-facing
 strings for `ReadErrorKind`, `DiagnosticKind` and `BlockKind` live in
@@ -1098,6 +1332,18 @@ made the no-memory rule a *requirement*, so this is compliance, not a gap).
 No contract message, no capability, no dependency (architecture's skins
 section).
 
+**Amended by the O13–O19 round (FR-017 → DS-014):** the *choice* moved
+shell-side — the native View menu is the selector of record, the shell pins
+it with `set_theme`, and the media query carries it — so `SkinState`'s
+explicit-choice branch and the header control are gone (C5's removed-control
+bullet); what remains here is exactly the part this decision always owned:
+the **variable sets**, the `data-skin` attribute driven **unconditionally**
+by the `matchMedia` listener (the old "only while `skin == System`" gate
+retires with the frontend-held choice), the launch-is-system rule, and
+nothing-persisted. Watch item (a)'s figure canvas is untouched. The
+crossing accounting is DS-014's; this decision's CSS mechanism and its
+"no contract message, no capability, no dependency" line stand unchanged.
+
 **Watch item (a) — diagram legibility over the dark surface: the call is a
 legible canvas.** Of the three options architecture recorded (legible canvas
 / neutral diagram theme / explicit scope-out), the choice is **the fixed
@@ -1137,18 +1383,27 @@ named.** In the order it resolves:
    CSS variable set — the surface the session skin controls end to end. The
    native OS title bar is platform chrome CSS cannot reach (architecture's
    honest boundary, final).
-2. **Route 1 — shell-side theme set — cannot work inside the fixed
-   boundary.** A `set_theme` call needs `core:window:allow-set-theme`,
+2. **Route 1 — shell-side theme set — failed at O9 on its *signal* half;
+   FR-017 dissolves both halves (amended by DS-014).** As recorded, the
+   route faced two blockers: the *frontend-invoked* `set_theme` command
+   needs `core:window:allow-set-theme`,
    which `core:window:default` does not grant **[measured: the scaffold's
    `src-tauri/gen/schemas/acl-manifests.json` — the default set carries the
    window getters, `allow-theme` among them, plus
-   `allow-internal-toggle-maximize`, and not `allow-set-theme`]**; and the
+   `allow-internal-toggle-maximize`, and not `allow-set-theme`]** — that
+   half still holds for a *frontend* invoke (ACL gates IPC; a plain
+   Rust-side `Window::set_theme` call needs no permission — the same
+   Rust-side-vs-capability split the clipboard plugin runs on, DS-009 and
+   main.rs's own manifest comment); and **the load-bearing half**: the
    shell cannot learn the *session* skin without a signal — the OS
    preference alone cannot distinguish "the user chose bright while the OS
    says dark". That signal would be a fifth crossing message (architecture's
    four-count forbids exactly that), and capability growth *for the skin*
    is what architecture declined to authorize (FR-014's boundary — the
-   asymmetry is stated once, in DS-002).
+   asymmetry is stated once, in DS-002). **O13 changed the premise: the
+   selector moved into the shell's own menu (FR-017), so the menu event *is*
+   the signal** — no crossing, no capability — which is exactly DS-014's
+   chosen mechanism (W12).
 3. **Route 2 — a webview-drawn title bar (`decorations: false`) — carries a
    measured cost the sketch did not.** Pure decoration is capability-free,
    but a *usable* borderless window needs the drag region
@@ -1159,13 +1414,434 @@ named.** In the order it resolves:
    all three platforms that FR-014 never asked for (it asks for skins).
 4. **Therefore:** the app's own chrome — top strip, controls, find bar,
    document surface — *is* skinned (that is the "title bar/chrome" a reader
-   sees inside the window), and the **native** title bar follows the
-   platform preference, which is platform behavior. If the owner reads
-   FR-014 as demanding the native bar too, that is a requirements-round
+   sees inside the window), and the **native** title bar stays outside the
+   *designed* deliverable: it follows the platform preference, which is
+   platform behavior, unless the incidental propagation DS-014 discloses
+   moves it (W12 step 5: the skin's `set_theme` refreshes the Windows title
+   bar, menu bar and the page's native scrollbars/form controls as a
+    *side effect*, macOS/Linux follow app-wide
+   appearance — disclosed, not designed, no oracle rests on it). If the
+   owner reads FR-014 as *demanding* the native bar track the skin on every
+   platform, that is a requirements-round
    decision with the two routes' costs above on the table — an escalation,
    never a hidden capability bolted on during implementation.
 
 Closed here so the watch item carries a decision instead of drifting.
+The O13–O19 amendment to route 1 does not reopen the item: it supplies the
+signal FR-014 lacked *without* a message or a capability (DS-014), leaves
+route 2 declined unchanged, and leaves the deliverable-deferred call above
+intact — the watch carries its decision and this round's side-effect
+disclosure instead of drifting.
+
+## DS-014 — menu dispatch: shell-side actions, theme as the one shell→view signal (O13/O16/O17, decided)
+
+**The tension.** FR-017 puts the skin selector in a native **View** menu
+(shell-built, muda) while the skins live in the webview's CSS — so a menu
+selection must reach the view, inside architecture's closed set of **four**
+crossing messages and the **two-entry** capability floor (main.rs:217 pins
+`["core:default", "core:window:allow-set-fullscreen"]`; the contract test
+pins `{"open":null}` out-of-contract — `ipc-contract/src/lib.rs:174-175`,
+`:267` "four out-of-contract payloads must be rejected"). FR-020/FR-021 add
+optional File→Print and File→Reload entries to the same question.
+
+**Decision: every menu action executes shell-side; the one shell→view state
+push they need (the skin) rides Tauri's window-theme surface into the
+`prefers-color-scheme` media query the frontend already listens to; print
+completes shell-side via `Webview::print()`; reload re-runs the pipeline and
+re-emits the existing `Render`. Zero new messages, zero capability entries,
+no eval.** The candidate surfaces were verified in the local registry, not
+recalled — the full quote table is C3's *Menu dispatch* block; the
+dispositions in one line each:
+
+- **`Webview::eval`** (`tauri webview/mod.rs:2173`) — rejected: eval is this
+  round's banned class (T-003's rejected relay is the same shape — app data
+  pushed through JavaScript around the contract).
+- **A fifth `ShellToWebview` variant** — rejected without an architecture
+  amendment: the closed-set test (`ipc-contract lib.rs:174-175, :267`) would
+  reject it today, and growing the enum is architecture's call, not this
+  round's (requirements FR-022 mechanism (c) rejects the sibling shape —
+  payload extension — as "the same count problem in a different shape").
+- **Frontend-invoked `plugin:window|set_theme`** (`window/plugin.rs:102,296`;
+  `allow-set-theme` in the auto-generated permissions, absent from the floor)
+  — rejected twice: wrong direction (the menu event originates shell-side;
+  the frontend cannot know a click happened) and floor growth.
+- **Frontend-built menus** (`@tauri-apps/api/menu.js:19` "Menus live on the
+  Rust side, the frontend only holds handles") — rejected on the **crossing
+  class**, not on capability: `core:menu:default` already ∈ `core:default`
+  [measured acl-manifests], so the permission floor would not move — but
+  the pinned API *does* wire the click back to the frontend:
+  `menu/base.js:14-18` (`const handler = new Channel(); handler.onmessage =
+  i.action`; `:51-57` the same inside `newMenu`), registered shell-side
+  (`menu/plugin.rs:137,161-168`, `handler: Channel<MenuId>` at `:364-365,464`)
+  and fed by the click itself (`menu/plugin.rs:903-913` —
+  `if let RunEvent::MenuEvent(e) = e { … channel.send(e.id.clone()) }`).
+  That Channel is a **shell→webview delivery of app data outside the closed
+  event channel** — the four-message set counts only `core:event:default`'s
+  two directions — i.e. the T-003 rejected relay / FR-022(c) fifth-crossing
+  class riding a plugin Channel instead of a fifth variant (and acting on
+  that click frontend-side would then invoke `plugin:window|set_theme`, the
+  capability-growth rejection above). Requirements states the placement
+  plainly: "the menu lives in the shell while the skins live in the
+  webview's CSS".
+- **Chosen — `Window::set_theme` (Rust-side)** (`window/mod.rs:1996`;
+  `WebviewWindow::set_theme` `webview_window.rs:2422`; no capability: ACL
+  gates frontend IPC, this is a plain method call): the Windows chain is
+  registry-verified end-to-end — `tao windows/window.rs:945` →
+  `CHANGE_THEME_MSG` (`event_loop.rs:621,2211`) → `update_theme` →
+  `WindowEvent::ThemeChanged` (`event_loop.rs:2249`) →
+  `tauri-runtime-wry/lib.rs:4243-4254` → `wry webview2/mod.rs:2053-2061`
+  `COREWEBVIEW2_PREFERRED_COLOR_SCHEME`, whose own doc says it "affects
+  things like `prefers-color-scheme`" (`wry lib.rs:1816`) — landing on
+  **O8's already-shipped listener** (`render-surface.ts:874`). macOS pins
+  `NSApplication` appearance (`tao macos/window_delegate.rs:360`
+  `set_ns_theme` → `NSAppearanceNameDarkAqua/Aqua`), Linux pins the GTK
+  prefer-dark flag (`tao linux/event_loop.rs:976-985`, "None means *follow
+  the system*"); both are app-wide by Tauri's own doc
+  (`webview_window.rs:2420`).
+
+**Why the choice satisfies FR-014 without a crossing:** the shell owns the
+*choice* (menu mark via `CheckMenuItem::set_checked` — `tauri menu/check.rs:49,126`;
+this Tauri ships no radio type, so the handler keeps the three checks
+exclusive), the media query carries the *effective* skin, and the frontend
+keeps **no session state of its own** (W9 step 3; DS-012 amended): explicit
+choice wins because a pinned theme short-circuits OS flips
+(`tao windows/event_loop.rs:2239-2241` — `if from_settings_change_event &&
+preferred_theme.is_some() { return; }`); system follows the OS because
+unpinned flips re-drive the chain; launch is system because
+`tauri.conf.json` carries no `theme` key [measured] and `set_theme` is
+runtime window state, never written (SW-007).
+
+**Costs and side effects, stated:** the same call refreshes the native title
+bar (`tao windows/dark_mode.rs` — `try_window_theme` `:118`,
+`refresh_titlebar_theme_color` called `:134`, defined `:165`) and
+menu bar (`tauri window/mod.rs:2007`) where the platform propagates it, and
+it re-skins the page's **native scrollbars and form controls** (UA styles
+ride `prefers-color-scheme` with the content — arguably inside FR-014's
+"controls" scope) — *more* of FR-014's stated "title bar/chrome" scope for
+free, with **no capability** (DS-013's declined frontend `allow-set-theme`
+stays declined - this is a shell-side Rust call, a different surface);
+platforms that don't propagate keep DS-013's recorded boundary untouched.
+The Windows chain is registry-verified; macOS/Linux propagation into
+WebKit's media query is app-wide platform behavior [known] - **owner-run
+AC-022** on the reference machine, FR-008 matrix legs elsewhere. **Print** rides
+`WebviewWindow::print()` (`webview_window.rs:2430-2435`; wry per backend:
+`webview2/mod.rs:1932`, `webkitgtk/mod.rs:781`, `wkwebview/mod.rs:949`) — a
+first-class Tauri API, not design-side eval (the Windows backend's internal
+implementation evaluates `window.print()` — wry's own code, no application
+data crosses it). **Reload** rides the shell running W4 step 5's arm
+directly — FR-021's own words: "with no crossing at all".
+
+**Rejected future path, recorded:** a menu feature whose view effect cannot
+ride these surfaces — a **zoom menu entry** is the named example (W14 step
+6) — would require a fifth message or a capability entry; the rule this
+round leaves behind: *never a fifth message without an explicit
+architecture-amendment request, never capability growth without the
+decision, never eval.* `File → Open…` keeps its declared accelerator
+untouched (T-023's both-sub-causes record stands; no menu feature depends on
+an accelerator — the shortcut class is the frontend chord per O18).
+
+## DS-015 — links: shell-side navigation interception + source-dir resolution (O18/FR-022, decided)
+
+**The tension.** FR-022 routes link clicks by kind (local → viewer, http →
+default browser, `#` → routing only, other scheme → external default) while
+the page's origin is the *application's*, so a raw relative href resolves
+against the app — not the source document (requirements' own page-origin
+problem, FR-022 mechanism note) — and mechanism (b), a frontend click relay,
+is T-003's rejected class (path-carrying crossing), rejected by reference.
+
+**Decision: one shell-side navigation handler decides every navigation, fed
+by mdcore's render-time href marking and resolved against the source
+document's directory from shell state.**
+
+- **Surface (registry-verified):** an inline Tauri plugin with
+  `on_navigation` — `tauri plugin.rs:442-463`, whose own example is the
+  allow-rule pattern ("Returning false cancels the navigation"; the example
+  quotes `url.scheme() == "tauri" || (cfg!(dev) && …localhost)`). The manager
+  installs the wrapper on **every** webview regardless of creation path —
+  `manager/webview.rs:601-629` (builder handler first, then plugin hooks) —
+  so the config-created main window is covered without rebuilding it.
+  Tauri's builder surfaces are quoted alongside:
+  `WebviewBuilder::on_navigation` (`webview/mod.rs:535`,
+  `F: Fn(&Url) -> bool + Send + 'static`) and
+  `WebviewWindowBuilder::on_navigation` (`webview_window.rs:266`); wry backs
+  all three platforms: `with_navigation_handler` (`wry lib.rs:1309-1315`),
+  `add_NavigationStarting` → `SetCancel(!allow)` (`webview2/mod.rs:790,803`),
+  `connect_decide_policy` (`webkitgtk/mod.rs:562-565`), the WKWebView
+  navigation policy delegate (`wkwebview/mod.rs:642`). Requirements'
+  mechanism (a) verified in the registry, not assumed; the frontend-relay
+  fallback (b) stays archived as T-003's rejected class with its
+  architecture flag — it was never needed, and it stays rejected.
+- **Marking happens at render (mdcore), resolution happens at activation
+  (shell).** The AC's mdcore-vs-shell question splits along the boundary
+  that matters: mdcore classifies and marks — every href with **no scheme**
+  that is **not fragment-only** and **not protocol-relative** (leading `/`
+  included: requirements folds it into "local hrefs … resolved against the
+  source document's directory") becomes
+  `"/__mv_open/?h=" + encodeURIComponent(raw_href)`; `http(s):`, other
+  schemes and `#…` pass through byte-identical (AC-027's headless legs are
+  exactly this triple). Reasons it is not the other way round: (1) mdcore is
+  `&str`-pure (C1/D2 — no path enters the parse core, so it *cannot* join a
+  source directory; a base-path parameter would put filesystem knowledge in
+  the pure core for nothing); (2) the shell post-process alternative would
+  mean string surgery over emitted HTML in C3 — a second owner of link
+  emission mdcore already has, and fragile against escaping; (3) **the
+  page-origin problem** decides the marker's *form*: left raw, the browser
+  resolves the href against the app origin (`wry lib.rs:1824-1830`
+  `with_https_scheme` doc: `http://<scheme>.path` on Windows,
+  `<scheme>://path` on macOS/Linux) and clamps `..` against the *origin*
+  root — the source-relative meaning is destroyed before any shell code sees
+  it; a marker URL sidesteps resolution entirely (query strings are not
+  dot-segment-normalized), so the author's raw href arrives intact.
+- **Resolution and routing (shell, at click):** percent-decode the raw href,
+  join it onto `ViewerState::Document.path`'s parent directory — the one
+  place both the path and the activation exist — then gate the target like
+  W11's drop (is a file, `.md`) → pass: `run_open` re-entry (the same
+  pipeline; old watch released, new watched — FR-022's watch-switch rule);
+  fail: cancel + external default. `http/https` → cancel + default browser;
+  fragment → cancel; any other scheme → cancel + system handler; the app's
+  own document URL → allow; **everything else is decided** — the page never
+  navigates away. C4's no-path rule holds throughout: the payload carries
+  only the author's own link text; the filesystem path never leaves shell
+  state.
+- **External open enters with no dependency:** `std::process` per OS —
+  Windows `rundll32 url.dll,FileProtocolHandler <target>`, macOS `open`,
+  Linux `xdg-open` — argument-array spawn, no shell string (a
+  document-authored URL cannot inject commands). No crate enters either
+  tree, so the gate's mirrors don't move — and architecture's **D1 is an
+  enumerated allow-list** ("shell may depend on mdcore, watcher,
+  ipc-contract, serde_json, Tauri APIs, and the three Tauri plugin crates",
+  architecture.md:215), so *any* direct edge would be an architecture
+  change this arc cannot make (architecture is closed); `std` is not an
+  edge. Requirements mechanism (a)'s
+  one-motion sentence is recorded as the standing rule *if* implementation
+  ever swaps in a helper crate (the local registry carries no
+  `open`/`webbrowser` crate to verify offline anyway — Q-003 posture kept).
+
+## DS-016 — layout modes: frontend CSS sheets over the same nodes (O15/FR-019, decided)
+
+**Decision: mode is frontend state (`data-layout` on the document
+container); infinite is the untouched default; A4 is CSS over the identical
+DOM — 210 mm column (the figure of record), a visible separator every
+297 mm, continuous flow — with a content-anchor re-scroll on every switch.**
+
+- **Why frontend, not mdcore:** the payload must stay mode-independent —
+  sheets in the html would put A4 structures into the *default* markup
+  (FR-019's zero-regression sentence forbids exactly that) or demand a
+  second payload for the second mode (two DOM copies — MEM-001's single-copy
+  rule breaks; plus a mode field would be contract growth). Mode is
+  session-only runtime state (SW-007), the switch crosses nothing (no
+  message, no capability), and A-002's determinism is untouched: same input
+  ⇒ same payload, in either mode.
+- **Why CSS bands, not JS chunking:** measured against this round's other
+  mandates — chunking re-runs whenever async block resolution changes
+  heights (mermaid/katex settle post-present), needs a maintenance
+  measurement pass, and puts wrapper elements into the markup that AC-024's
+  static leg must then keep excluding. The CSS form needs none of it: the
+  presented DOM is byte-identical across modes (one copy,
+  replace-never-merge untouched), `content-visibility` keeps culling
+  off-screen blocks unchanged (bands are backgrounds — no contain
+  boundaries to fight), and nothing *can* clip at a sheet edge because no
+  box fences the content — FR-019's "flows across the sheets … nothing
+  clipped" holds by construction. mdcore-side sheets are rejected with DS-016's
+  first paragraph.
+- **Anchoring:** record the topmost visible block + pixel offset before the
+  attribute flips; re-scroll to that block after layout settles — the round
+  trip lands on the same content region (FR-019's sentence), nothing lost,
+  nothing duplicated (the same nodes through one reflow).
+
+## DS-017 — zoom: the CSS `zoom` property on the content root (O14/O18/FR-018, decided)
+
+**Decision: `#mv-document` scales with the CSS `zoom` property; range
+50%–300% in 10% steps (this stage's numbers — FR-018 delegates them);
+clamp at the bounds; Ctrl/Cmd+0 restores `zoom: 1` exactly; session-only;
+chords are frontend keydown; no zoom menu entry.**
+
+- **Mechanism, judged against the three named candidates:** `transform:
+  scale` — rejected: layout does not reflow, so scroll extents and the find
+  overlay's document coordinates desynchronize from the scaled paint, and
+  print paginates the unscaled layout. Root font-size scaling — rejected:
+  mermaid SVGs carry fixed pixel geometry, so diagrams (FR-018 names them)
+  would not scale; a `zoom`-driven layout scales replaced SVG content with
+  the box and keeps text reflowing, keeps find rects in one visual space
+  with the overlay (the index holds node refs, untouched), and keeps print
+  consistent — the print stylesheet pins `zoom: 1` under `@media print`
+  (DS-019), so screen scale never leaks into pagination. Selection and copy
+  are unaffected (FR-013 rides on unchanged). Chrome and the native
+  menu sit outside `#mv-document` — FR-018's scope sentence, structurally.
+- **Chords:** the browser-typical class (O18) in render-surface's existing
+  keydown handler — Ctrl/Cmd + `+`/`=` (both zoom in, as browsers do), `-`,
+  `0` — `preventDefault()`ed; modifier composition with W7/W10/C6 handlers
+  is in W14 step 1 (no keydown matches two handlers). Page keydowns arrive
+  despite WebView2's default browser accelerator keys (`wry lib.rs:1772`
+  `browser_accelerator_keys: true`) — measured in this repo: F5's chord
+  works today (`bridge.ts:78-84`) and T-023's capture saw page keydowns
+  under focus; and native zoom hotkeys are off at their defaults (wry
+  `lib.rs:876` `zoom_hotkeys_enabled: false`, Tauri config default `false`
+  at `config.rs:2456`, no key in `tauri.conf.json` [measured]) — the
+  frontend chords are the only zoom trigger.
+- **No zoom menu entry:** FR-018 *may* offer one riding FR-017's mechanism —
+  declined with reason: the theme surface carries a color scheme, not a
+  scale; a menu-driven zoom needs a shell→view signal these surfaces lack,
+  i.e. exactly the fifth message DS-014 refuses absent an architecture
+  amendment. The required chords stand without it.
+- **Compose:** zoom × mode (independent state; sheets scale with it —
+  FR-019's own sentence — and mode switches never re-scale), zoom × find
+  (overlay rects and highlight boxes share the scaled visual space; the
+  index holds node references, which zoom cannot invalidate — DS-011's
+  invariant), zoom × mermaid (resolved SVG scales as replaced content, no
+  re-run; the copy control rides along).
+
+## DS-018 — highlight engine: frontend `highlight.js` post-pass (O19/FR-023, decided)
+
+**Decision: highlight.js, bundled as a pinned npm UMD asset like
+mermaid/katex, applied frontend-side in `present()`'s blocks-after phase as
+a post-pass over the `language-*` classes pulldown-cmark already emits.**
+
+- **The pick, with evidence:** BSD-3-Clause — **already on all three
+  sixteen-id mirrors**: system.md's gate-section list, quoted verbatim —
+  "`MIT`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`, `BSD-3-Clause`,
+  `0BSD`, `Zlib`, `Unicode-3.0`, `MPL-2.0`, `CC0-1.0`, `MIT-0`, `Unlicense`,
+  `ISC`, `BSD-2-Clause`, `Python-2.0`, `BSL-1.0`, `BlueOak-1.0.0` — sixteen
+  ids" (system.md, O9's approved list); `deny.toml:35` `"BSD-3-Clause"`;
+  and `tools/verify.mjs`'s `APPROVED_LICENSES` (measured — same sixteen as
+  system.md's list); requirements FR-023 recorded the evidence this design
+  relies on ("BSD-3-Clause (an approved free/open license id under the
+  gate), a UMD asset bundled offline exactly like the mermaid and KaTeX
+  bundles"). The UMD join point is `tools/build-frontend.mjs:91-99` — its
+  npm-dist copy list gains `highlight.min.js` beside `mermaid.min.js` and
+  `katex.*` (same pinned-asset pattern: `package.json` + lock, offline at
+  runtime — Q-003's answer for this engine is the same answer as for the
+  other two bundled assets). **O9's one motion:** package.json/lock entry +
+  the copy line; no license id moves (BSD-3-Clause is pre-approved in all
+  three mirrors), so `deny.toml` (Cargo side — untouched, no Rust dep) and
+  `verify.mjs`'s inventory (it walks `package-lock.json` and reads the
+  license field — measured `npmLicenseInventory`) need no list change —
+  system.md's asset sentence updates at the system lane's next touch (handoff
+  recorded here, the repo's standing pattern) — gate re-runs counted zero.
+- **Frontend-side, with the crossing-audit consequence stated:**
+  post-processing the *already-emitted* `language-x` class
+  (pulldown-cmark 0.13.6 emits `<pre><code class="language-…">` — html.rs:265
+  [measured in the local registry]; mdcore's own test already pins that
+  mermaid fences do *not* carry it — `mdcore/src/lib.rs:602`) means **no
+  `BlockKind` growth** — `BlockKind = Mermaid | MathInline | MathDisplay`
+  is untouched, the contract is untouched, the round-trip sample set is
+  untouched, mdcore's D2 manifest is untouched, and the crossing audit
+  lands at zero: no message, no capability, no eval (the four-message set
+  restated, C4). **syntect is rejected on the record**: it is a Rust
+  dependency *inside mdcore* — amending C1's pure-parse-core boundary and
+  D2's manifest (architecture territory, flagged not taken — requirements
+  FR-023's own words: "it amends design's pure-parse-core boundary (C1) —
+  flagged here as a consequence, not decided"); it grows the binary and
+  adds render CPU inside NFR-PERF-001/002's envelopes (requirements'
+  quote); its one real advantage — a headless Rust unit could assert token
+  colors — is honest but does not outweigh an architecture amendment plus
+  envelope risk for a presentation feature; and it is absent from the local
+  registry (nothing in the tree pulls it), so its license could not even be
+  verified offline under this trial's Q-003 posture. **shiki** (wasm +
+  oniguruma, async pipeline) and **prism** (ecosystem churn, no advantage)
+  stay rejected with requirements' recorded reasons.
+- **The pass:** for each `pre > code[class^="language-"]`, if
+  `hljs.getLanguage(tag)` knows the tag → highlight; otherwise leave the
+  block plain — **unknown language = plain pre, no badge** (FR-023's rule:
+  an unrecognized tag is not a rendering failure, so FR-007's visible
+  indication stays reserved; auto-detection stays off so "unknown" never
+  silently colors). Runs inside `present()`'s blocks-after phase — paint
+  first, blocks after (PERF-001's structural support extends: the first
+  frame never waits on highlighting); re-runs on every `present` (the swap
+  invalidates the old DOM). **NFR hand-off, flagged verbatim, not edited:**
+  architecture.md's QA rows currently read "**no JS syntax-highlighting
+  engine in v1** (system.md's carried trade-off 1 — CSS styles the code
+  blocks)" (architecture.md:383, the 2.0 s row) and "One DOM copy,
+  `content-visibility` (or equivalent) for off-screen subtrees, **no
+  highlighter** (system.md trade-off 1)" (architecture.md:386, the 1,600
+  MiB row) — **both rows rewrite when this feature lands; architecture.md
+  is closed this arc and is not touched here** — the hand-off stands
+  flagged for that stage's next touch, exactly like the earlier zlib and
+  doc-status handoffs. **PERF re-measure, restated:** NFR-PERF-001 (≤ 2.0 s)
+  and NFR-PERF-002 (≤ 300 ms) SHALL be re-measured with highlighting ON and
+  SHALL hold as stated (FR-023's "no new numbers" rule; the engine moves no
+  envelope by design — blocks-after paint, frontend-only), and NFR-MEM-001's
+  bound applies with the feature present (the UMD asset joins the bundled
+  ones the memory composition already counts).
+- **Skin-aware theme (DS-012's method):** token colors live as CSS custom
+  properties inside the three skin sets — the theme is the surface's own
+  CSS following `data-skin` like everything else (FR-023: highlighted tokens
+  are viewer CSS, diagrams/formulas stay content — the fence unchanged);
+  legibility is judged by DS-012's measured method — contrast is the
+  observable, no new number. **Copy stays correct by construction:**
+  selecting a highlighted block's text copies exactly the code text (token
+  spans are styling, not payload — FR-013(i)), and the diagram/formula copy
+  controls are untouched (they live on other block kinds).
+
+## DS-019 — print stylesheet + routes, and the reload retry state (O16/O17/O18/FR-020/FR-021, decided)
+
+**Print — routes first.** The chord is the required zero-crossing route
+(FR-020): Ctrl/Cmd+P → `preventDefault()` → the page's own `window.print()`
+(W16). Availability, split honestly by evidence: **WebView2's in-page entry
+is proven from wry's own source** — wry's Windows shell print *is*
+`self.eval("window.print()", …)` (`webview2/mod.rs:1932-1937` [measured]),
+and Tauri's doc asserts the cross-platform claim
+(`webview/mod.rs:1623-1626`: "`window.print()` works on all platforms"
+[known]); **WebKitGTK's in-page entry cannot be verified headlessly from
+this machine** — no WebKit source exists in the local registry, and wry's
+GTK path deliberately uses the native `PrintOperation::run_dialog` instead
+(`webkitgtk/mod.rs:781-784` [measured]) — so FR-020's named unknown stays
+open *as an in-page question* and is **flagged for owner-run
+design-verification** (written, never executed here). The fallback FR-020
+prescribes — the File→Print menu entry — is registry-solid on exactly that
+backend: `WebviewWindow::print()` (`webview_window.rs:2430-2435`) routes
+per-platform (`webview2/mod.rs:1932`, `webkitgtk/mod.rs:781` **native GTK
+dialog, independent of the in-page entry**, `wkwebview/mod.rs:949`), it
+rides DS-014's menu mechanism ("still no fifth crossing" — it needs none),
+and it works whether or not the in-page entry turns out available on
+WebKitGTK.
+
+**Print — the stylesheet** (frontend, `@media print`; the hide-list is
+FR-020's enumeration): hide `#mv-chrome` as a whole (covers the find bar
+`#mv-find` with `#mv-find-query`, `#mv-find-count`, Previous/Next/Close, and
+the skin row `#mv-skins` — kept as a selector for the printed-surface check
+even though FR-017 moved the row into the native menu, which never prints
+anyway), hide `#mv-find-overlay`, hide `.mv-copy-corner` and
+`.mv-copy-chip`, keep `#mv-document` shown. **Color rule (judged):** print
+forces the **bright surface** — white background, dark text, that skin's
+content colors — whatever `data-skin` the screen shows, with
+`print-color-adjust: exact` so backgrounds print explicitly instead of
+relying on the browser's background-printing option (FR-020's stated
+reasoning: paper is a light medium, most printers drop fills, dark-skin
+output would print illegibly; pinning the light surface makes output
+identical on every platform). The screen skin is unaffected
+(print rules are media-scoped). Pagination is the browser's natural
+fragmentation — no fixed print heights, no `break-inside` invention
+(Q-006 discipline); the W15 screen bands are screen-scoped and do not
+double-print; printing writes no file (C-003 — this is print, not Q-006's
+export-to-PDF).
+
+**Reload — state retention (FR-021's cited-not-solved).** The refresh arm
+needs to recover *which document failed*, so `ViewerState::Unreadable`
+gains `retry: Option<UnreadableRetry>` — `Open(PathBuf)` for an open-path
+failure, `Gated(PathBuf)` for a single-item drop-gate rejection, `None`
+only where no single document was ever named (multi-item drop: there is no
+"that document" to try, so reload re-presents the recorded error — the
+matrix cell honestly). The *entry* is recorded, not just the path, because
+the retry must re-run the same gate that produced the error to keep the
+visible kind stable (`Gated` re-yields the deterministic `NotTextFile`,
+`Open` re-yields its own `ReadErrorKind` — no message flips kind across
+retries). The payload is unchanged: the path lives in shell state and never
+crosses (C4's no-path rule is about the payload — it holds). **T-017's
+startup re-present retires as a *premise*, not as a guarantee:** its rule
+said "no path is held, so no re-read" — FR-021 removes the path-less state,
+so the arm's `Unreadable` branch becomes the retry; the delivery guarantee
+T-017 bought is untouched because every branch still emits whenever state
+holds a presentation. **No distinguishable intent, deliberately:** startup
+replay and manual reload are the same `Refresh` with no fields — carrying
+an intent would mean a payload extension, which requirements already
+rejected as the same count problem (FR-022 mechanism (c)) — so one
+state-derived rule serves both, and it serves them correctly: at startup the
+retry re-derives from state (the Document leg's "same bytes unless the file
+changed mid-flight, where the newer read wins" idiom, applied uniformly),
+under a manual reload it is exactly FR-021's retry. Triggers: F5 (existing
+bridge listener), Ctrl+R (joined into it — browser-typical, same message,
+no variant), and File→Reload (DS-014 step 7, shell-direct, zero crossing).
 
 ## Files — landed state and content shape
 
@@ -1182,9 +1858,9 @@ block reads the same truth).
 | `src-tauri/capabilities/default.json` | C3/C7 | **exists** (T-005; read this pass) and **O11 pair APPLIED (implementation's O11 round):** `permissions` reads exactly `["core:default", "core:window:allow-set-fullscreen"]` - `core:default` is the event channel both directions use, the second entry is O11's single fullscreen permission; explicitly no dialog, no HTTP, no frontend filesystem permission (DS-002, Q-003, D4), and the file's floor-describing `description` line was rewritten with the array. Unchanged by O8: the fourth message rides the same channel (DS-009). Applied in ONE motion with the pin test's expected set (DS-002's pair, architecture's handoff) - either half alone fails gate command 4. |
 | `registration/register.ps1` | C7 | **exists** (T-005; read this pass): the bare-executable HKCU fallback, user-run, no admin rights [known: HKCU]: writes the `.md` extension key and its `OpenWithProgids` entry under `HKCU\Software\Classes`, the ProgId key (friendly name, icon) and `shell\open\command` = `"<path>\MarkdownViewer.exe" "%1"` — the same command line the installer's verb emits. Build-plane tooling; the runtime app never writes the registry (architecture's runtime boundary). |
 | `registration/unregister.ps1` | C7 | **exists** (T-005): the mirror — deletes exactly the keys `register.ps1` created and nothing else — the bare path's uninstall-cleanup counterpart (architecture's association table). |
-| frontend build config (bundler config) | C8/build | **exists since part 2 (2f7aaa5; read this pass)** - `tools/build-frontend.mjs`, the design this row then marked PENDING: typechecks the TypeScript tree (`tsc --noEmit`), transpiles it (mirror, render-surface, bridge) with the pinned **esbuild-wasm** into the static directory `tauri.conf.json` names (`dist/`), and copies the pinned `mermaid`/`katex` npm dist into the bundle (SW-003/Q-003: offline assets, pinned once in `package-lock.json`). No network imports; runs via `beforeBuildCommand`, i.e. under `tauri build`/`tauri dev` - not as a seventh gate command. |
+| frontend build config (bundler config) | C8/build | **exists since part 2 (2f7aaa5; read this pass)** - `tools/build-frontend.mjs`, the design this row then marked PENDING: typechecks the TypeScript tree (`tsc --noEmit`), transpiles it (mirror, render-surface, bridge) with the pinned **esbuild-wasm** into the static directory `tauri.conf.json` names (`dist/`), and copies the pinned `mermaid`/`katex` npm dist into the bundle (SW-003/Q-003: offline assets, pinned once in `package-lock.json`). **FR-023 handoff (DS-018):** the copy list gains `highlight.min.js` beside them when the `highlight.js` package enters `package.json` — same pinned-asset pattern, implementation's motion. No network imports; runs via `beforeBuildCommand`, i.e. under `tauri build`/`tauri dev` - not as a seventh gate command. |
 | `eslint.config.js` (ESLint 9 flat) | C8 | **exists** (T-005's gate-gap round; read this pass): gate command 5 over `*.js` **and** `*.ts` with typescript-eslint bound — `no-restricted-imports` on `@tauri-apps/*` outside `bridge/` (D4/D5), the global-API ban in all four identifier forms (DS-002), declared path scopes for vendored assets and `node_modules/` (system.md's no-suppression rule), zero-warning semantics matching `--max-warnings=0`. The O8 frontend code (W7–W9) rides this command with no new command. |
-| `tools/verify.mjs`, `tools/gen-fixtures.mjs` | C8 | **exists** (T-005; read this pass): behavior fixed by system.md's gate table — the driver carries exactly the six steps (1 fmt, 2 clippy, 3 build, 4 test, 5 eslint, 6 deny + the npm license inventory inside that step) with counted zero/zero; the generator is seeded and size-asserted, and produced the `fixtures/` set (basic, mermaid, math, malformed, 100 KB, 1 MB, 10 MB). Nothing in this design changes them. |
+| `tools/verify.mjs`, `tools/gen-fixtures.mjs` | C8 | **exists** (T-005; read this pass): behavior fixed by system.md's gate table — the driver carries exactly the six steps (1 fmt, 2 clippy, 3 build, 4 test, 5 eslint, 6 deny + the npm license inventory inside that step) with counted zero/zero; the generator is seeded and size-asserted, and produced the `fixtures/` set (basic, mermaid, math, malformed, 100 KB, 1 MB, 10 MB). Nothing in this design changes them — and DS-018's npm entry is *counted* by them, not added to them: the inventory walks the new `package-lock.json` entry against the same sixteen approved ids (BSD-3-Clause already among them), so the gate runs counted zero without a code change here. |
 
 ## Key workflows
 
@@ -1192,7 +1868,9 @@ Ordered steps, each naming the types it touches. Every workflow's oracle is
 listed under *Verifiability* (W1 → AC-012, W2 → AC-016, W3 → AC-001/AC-002,
 W4 → AC-011, W5 → AC-016, W6 → AC-006 and AC-007) — and since the O8 round,
 W7 → AC-017, W8 → AC-018, W9 → AC-019 (the three new workflows below), since
-O11, W10 → AC-021, and since the drop round, W11 → AC-020.
+O11, W10 → AC-021, and since the drop round, W11 → AC-020; since the
+O13–O19 round, W12 → AC-022 (with print/reload owner-run legs), W13 →
+AC-027, W14 → AC-023, W15 → AC-024, W16 → AC-025.
 
 ### W1 — cold start, no argument
 
@@ -1200,20 +1878,24 @@ O11, W10 → AC-021, and since the drop round, W11 → AC-020.
 2. shell: `LaunchArgs::parse(env::args_os())` ⇒ `path: None`. No file work,
    no mdcore call, no watcher (architecture: zero arguments ⇒ empty viewer;
    QA-001: the shell does no document work before the window shows).
-3. shell: window created and shown; File→Open menu built; single-instance
+3. shell: window created and shown; **File + View menus built** (Open… /
+   Print / Reload + the three checked skins — W12 step 1, since O13);
+   single-instance
    plugin registered; `webview-to-shell` listener attached; state =
    `ViewerState::Empty`.
 4. webview: loads the bundled static tree (offline, SW-003);
-   `bridge.start()` subscribes `shell-to-webview` and wires F5, the
+   `bridge.start()` subscribes `shell-to-webview` and wires F5/Ctrl+R, the
    fullscreen chord (W10), and the `mv:block-error` and `mv:write-clipboard`
    listeners (C6); once the subscription resolves it emits the startup
    `Refresh` (C3's gate fix) — a silent no-op here: `ViewerState::Empty`
    holds nothing to re-present (the path-launch leg is W2 step 9).
    render-surface's
-   chrome — find shortcut, skin control, launch-default `SkinState = System`
+   chrome — find/zoom/print chords, the launch-default `data-skin`
+   derivation from the OS preference
    — mounted when its module loaded (C5's mounting rule; W9 step 1).
 5. render-surface: the initial DOM is the empty state — `present` has not
-   been called; the only way to get a document is the menu. The skin
+   been called; the only ways to get a document are the menu and a drop
+   onto the window (W11). The skin
    variables are already resolved (system ⇒ the OS preference), so the empty
    surface itself shows the launch skin.
 
@@ -1255,8 +1937,10 @@ nothing in steps 2–5 touches a file or a parser.
    resolves (measured to land right around page load, so before or after
    step 6's flush), the bridge emits the startup `Refresh`; the shell
    answers through the same `Refresh` arm by re-running steps 4–6 on the
-   presented state (`Document` ⇒ re-read, `Unreadable` ⇒ re-present the
-   recorded reason with no path to re-read, `Empty` ⇒ silent no-op) and
+   presented state (`Document` ⇒ re-read, `Unreadable` ⇒ the arm's retry
+   rule re-runs the recorded entry and re-presents on failure — T-017's
+   path-less re-present retired under FR-021, C3's gate — `Empty` ⇒ silent
+   no-op) and
    step 7 delivers it to the now-registered listener. If the flush already
    delivered (the subscription won the race), this answer is a second,
    idempotent `present` of the same document — replace semantics, same
@@ -1269,7 +1953,10 @@ which architecture explicitly excludes from those measurements.
 ### W3 — in-app open dialog
 
 1. The user picks **File → Open…** (menu item, shell-side; accelerator
-   Ctrl+O / Cmd+O).
+   Ctrl+O / Cmd+O — declared, dispatch platform-uncertain under webview
+   focus per T-023's both-sub-causes record, DS-014; the mouse route is the
+   guaranteed one, and no frontend chord exists for the dialog — it would
+   need a dialog capability and a fifth message, both out of contract).
 2. shell: the native dialog opens (Tauri's dialog API, Rust side, filter
    `*.md`); `Option<PathBuf>` returns — `None` (cancel) changes nothing.
 3. shell: `open_path` → `render_document` → `to_payload` — the *same*
@@ -1302,14 +1989,27 @@ document presented without auto-refresh (C2's accepted edge).
 4. bridge → `present`: the DOM is swapped in one operation, blocks resolve
    again (badges are recomputed; `block_errors` in state resets with the
    presentation).
-5. **Manual refresh — the refresh trigger:** F5 → bridge emits
-   `WebviewToShell.Refresh` → shell re-runs step 3 on the current path;
-   `Empty` ⇒ silent no-op (nothing to present), `Unreadable` ⇒
-   re-presents the recorded `ReadError` with no re-read (the state holds
-   no path — recovery stays File→Open). File→Open remains the other
+5. **Manual refresh — the refresh trigger (FR-021's matrix):** F5 **or
+   Ctrl+R** → bridge emits the existing `WebviewToShell.Refresh`
+   (browser-typical chord per O18; joined into the existing F5 listener —
+   same message, no variant) → shell runs the state-derived arm:
+   `Empty` ⇒ silent no-op (nothing to present); `Document` ⇒ re-run step 3
+   on the current path; `Unreadable` ⇒ **retry** the recorded entry —
+   `Open(path)` re-runs the open path (a document that has since become
+   readable replaces the error with content; a still-unreadable one
+   re-presents the same visible error, never cleared silently — kind
+   stability is why the *entry* is recorded: `Open` re-yields the same
+   `ReadErrorKind`, and `Gated` re-yields the gate's deterministic
+   `NotTextFile`, so the message never flips kind across retries), and
+   `retry: None` (multi-item drop — no single document was ever named)
+   re-presents the recorded error. The **File → Reload** menu item, if
+   invoked, runs this *same* arm shell-side (DS-014 — re-read entirely
+   shell-side, "with no crossing at all": the arm's answer travels on the
+   existing `Render` emission). File→Open remains the other
    explicit re-open (SW-004), and since the first-render fix the bridge's
    startup request (W2 step 9) is a third source for this same arm (C3
-   states the state-derived answer). Every trigger runs the *same*
+   states the state-derived answer — one rule, no distinguishable intent:
+   `Refresh` carries no field to carry one in). Every trigger runs the *same*
    pipeline, which is what makes system.md's confirmation hold: the 100 ms
    debounce counted
    inside the budget, plus single-pass read/parse, one DOM swap and
@@ -1339,19 +2039,29 @@ document presented without auto-refresh (C2's accepted edge).
 ### W6 — failure paths
 
 **(a) FR-006 — the file cannot be read.** Any entry into `open_path` (W2
-step 4, W3 step 3, W4 step 3):
+step 4, W3 step 3, W4 step 3), and symmetrically a `drop_intake` rejection
+(W11 step 4):
 
 1. `fs::read` or the UTF-8 decode fails ⇒ `ReadError { kind: Missing |
    PermissionDenied | NotTextFile | Io }` — the *only* fallible step on the
    open path; mdcore is never reached and never asked to fail.
-2. shell: state → `ViewerState::Unreadable(e)`; any live `WatchHandle`
-   drops (nothing is presented, so nothing is watched).
+2. shell: state → `ViewerState::Unreadable { error, retry }` — `retry` is
+   `Some(Open(path))` for an open-path failure, `Some(Gated(path))` for a
+   single-item drop-gate rejection, `None` only where no single document was
+   named (multi-item drop) — the retention FR-021 requires so reload can
+   retry *that* document (DS-019); any live `WatchHandle` drops
+   (nothing is presented, so nothing is watched).
 3. shell: `to_payload(Err(e))` ⇒ `RenderPayload::Unreadable` → emit →
    bridge → `present` renders the error state: a visible message keyed by
-   kind, window untouched and responsive (FR-006/AC-006).
-4. Recovery is the menu: **File → Open…** picks a valid file ⇒ W3 step 3 ⇒
-   `Document` again (AC-006's "opening a valid file afterwards succeeds").
-   No modal, no second window, no process exit anywhere on this path.
+   kind, window untouched and responsive (FR-006/AC-006). The payload is
+   unchanged by DS-019 — the retry path lives in shell state only, it never
+   crosses (C4's no-path rule is about the payload, and holds).
+4. Recovery is two routes now: **File → Open…** picks a valid file ⇒ W3 step 3 ⇒
+   `Document` again (AC-006's "opening a valid file afterwards succeeds"), or
+   **reload** (FR-021: Ctrl+R / F5 / File → Reload) — W4 step 5's arm retries
+   the recorded entry; if the document has become readable, its content
+   replaces the error without a dialog. No modal, no second window, no
+   process exit anywhere on this path.
 
 **(b) FR-007 — malformed mermaid or math.** Two detection points, one
 containment rule:
@@ -1472,38 +2182,58 @@ reaches the clipboard, no mermaid source — the source never left the DOM's
 attributes), 6 (exact `$$\int_0^1 x\,dx$$` string from step 3); its
 checksum leg ⇒ step 7.
 
-### W9 — skins (FR-014, O8) — dark / bright / system
+### W9 — skins (FR-014/FR-017, O8 + O13) — dark / bright / system
 
-1. **Launch:** render-surface's module sets `SkinState { skin: System }` —
-   in memory only — and applies `data-skin="system"` to the surface root.
-   CSS resolves `system` through `@media (prefers-color-scheme: dark)` to
-   the dark or bright variable set. **No storage is read or written**: every
-   launch begins in system (FR-014's launch rule; SW-007).
-2. **Live OS follow:** a `matchMedia('(prefers-color-scheme: dark)')` change
-   listener re-resolves the computed skin **only while `skin == System`** —
-   flipping the OS preference while running restyles the window without a
-   restart (FR-014).
-3. **User switch:** activating the skin control (C5's three-way segment,
-   DS-010 placement) runs `applySkin(skin: Skin)` → `SkinState` + the
-   `data-skin` attribute ⇒ the CSS custom properties swap ⇒ background,
-   text, chrome, controls and find bar restyle **immediately while the
-   document stays displayed** — no `present`, no re-read, no reload
-   (FR-014's switch leg; no parse work enters either PERF window: a variable
-   swap is a style recalc).
+The selector of record moved this round: the header's `#mv-skins` row is
+**gone** (FR-017 moves it into the native View menu — W12 owns selection),
+so this workflow keeps only what the view itself must do: *derive the
+effective skin from `prefers-color-scheme` and apply it*. The choice lives
+shell-side (W12: menu mark + `set_theme` pin); the media query carries it.
+
+1. **Launch:** render-surface applies `data-skin` derived from the current
+   `prefers-color-scheme` — launch always starts at the OS preference
+   (nothing pinned at start: `tauri.conf.json` carries no `theme` key
+   [measured], so the window opens on OS default = system) — **no storage is
+   read or written**: every launch begins in system (FR-014's launch rule;
+   SW-007).
+2. **The one listener, always on:** the
+   `matchMedia('(prefers-color-scheme: dark)')` change listener
+   (render-surface.ts:874 — O8's existing listener) re-derives `data-skin`
+   **unconditionally now** — no `skin == System` gate, because an explicit
+   shell choice arrives *as* a pinned media query (W12's theme chain), not as
+   frontend state. Flipping the OS preference while unpinned restyles the
+   window without a restart (FR-014's live-follow); while the shell has
+   pinned a choice, the OS flip does not move the page (the pin short-circuits
+   it upstream — W12 step 4), so *the explicit choice wins* holds without the
+   frontend ever holding a choice of its own.
+3. **User switch:** lives in W12 (menu → theme → media query → this
+   listener); what happens *here* is only step 2's derivation: `data-skin`
+   swaps ⇒ the CSS custom properties swap ⇒ background, text, chrome,
+   controls and find bar restyle **immediately while the document stays
+   displayed** — no `present`, no re-read, no reload (FR-014's switch leg; no
+   parse work enters either PERF window: a variable swap is a style recalc).
+   `SkinState`'s explicit-choice branch is removed with the header row: the
+   frontend keeps no session skin (the menu mark is the record — DS-014
+   amends DS-012 accordingly).
 4. **The figure canvas does not move:** `--mv-figure-canvas` sits outside
    the skin set (DS-012, watch item (a)) — diagram pixels keep their
    contrast in every skin, and formula glyphs follow the surface's text
    color.
-5. **Quit:** nothing is written anywhere (SW-007) ⇒ the next launch
-   re-enters step 1 in system mode — AC-019's not-remembered leg.
+5. **Quit:** nothing is written anywhere (SW-007 — `set_theme` is runtime
+   window state, never config) ⇒ the next launch re-enters step 1 in system
+   mode — AC-019's not-remembered leg.
 
-Exactly three skins (`Skin = Dark | Bright | System`), no fourth option, no
+Exactly three skins (`Dark | Bright | System`), no fourth option, no
 persistence, no contract message, no capability, no dependency. The *native*
-OS title bar does not participate in this workflow — DS-013 defers it with
-reason.
+OS title bar does not participate as a designed feature — DS-013 defers it
+with reason; the incidental native-chrome theming that W12's chain produces
+where the platform propagates it is a disclosed side effect, not a
+deliverable (W12 step 4).
 
 Traces: AC-019's OS-dark launch ⇒ step 1; the bright / dark / system runtime
-switches ⇒ step 3; the live OS flip ⇒ step 2; relaunch-in-system ⇒ step 5 —
+switches ⇒ step 2 driven by W12 (selection's observables split: menu mark ⇒
+W12, surface colors ⇒ this workflow); the live OS flip ⇒ step 2;
+relaunch-in-system ⇒ step 5 —
 each observable as the document surface's computed background/text colors,
 which the skin set owns.
 
@@ -1638,8 +2368,12 @@ the row). Ordered steps with the types they touch:
    I/O), exactly as today. No new kind and no enum change: `Diagnostic` is mdcore's
    parse-level machinery (FR-007) and never runs on this route, and
    architecture measured the existing surface as AC-020's error — the
-   rejected drop rides `ViewerState::Unreadable(e)` → `to_payload(Err(e))` →
-   `RenderPayload::Unreadable` → visible message keyed by kind. The error
+   rejected drop rides `ViewerState::Unreadable { error, retry }` (single
+   item ⇒ `retry: Some(Gated(path))`, multi-item ⇒ `retry: None` — DS-019)
+   → `to_payload(Err(e))` →
+   `RenderPayload::Unreadable` → visible message keyed by kind. The payload
+   is untouched by that retention (C4's no-path rule stands; the retry path
+   never crosses). The error
    becomes what is displayed, exactly as a rejected File→Open pick does —
    FR-015's one-operation-one-failure-rule clause — so any current
    `Document` is replaced by it and its `WatchHandle` drops with the state
@@ -1683,6 +2417,359 @@ dropped path ⇒ steps 5–6 (FR-002, FR-015, Q-002); drop = open, nothing else
 folder drop shows a visible FR-006 error with a responsive window and a
 later valid drop opening it, checksums unchanged — are the oracle.
 
+### W12 — menu dispatch (FR-017/020/021 menu entries, O13; DS-014)
+
+The menu lives in the shell; the effects split by owner. Ordered steps:
+
+1. **Build (shell, at setup — W1 step 3 gains these):** `File` submenu =
+   Open… (unchanged, DS-006), **Print**…, **Reload**; `View` submenu =
+   **Dark / Bright / System** as three `CheckMenuItem`s
+   (`tauri menu/check.rs:49 with_id`, no radio type in this Tauri — the
+   handler keeps the three exclusive). No accelerators are declared on the
+   new items: T-023's record stands (both sub-causes live — child-HWND
+   refusal vs empty-at-runtime `HACCEL` — and no menu feature here depends
+   on one), the shortcut route is the frontend-chord class (W4 step 5,
+   W14, W16).
+2. **Mouse dispatch (the guaranteed route):** the user clicks an item with
+   the mouse ⇒ muda delivers `MenuEvent` ⇒ the shell's `on_menu_event`
+   (the `build_open_menu` pattern, main.rs:92) routes by id. T-023's
+   disclosure rides here: the popup opening on click was evidenced, but
+   *item-dispatch was never cleanly observed* — **AC-022's owner-run step
+   verifies this leg end-to-end**, with T-023's step-2 title-bar
+   discriminator carried to T-020 as written.
+3. **Skin id ⇒ mark + pin:** `set_checked(true)` on the chosen
+   `CheckMenuItem`, `false` on the other two (the menu always reads true
+   about the current skin), then `Window::set_theme(Some(Dark) |
+   Some(Light) | None)` — `None` = system, the Linux handler's own wording
+   (`tao linux/event_loop.rs:976-985`). Plain Rust-side call: **no
+   capability** (capabilities gate frontend IPC; main.rs:217's pin test
+   stays exact), **no message**, **no eval** — the three rejections of DS-014's
+   candidate table.
+4. **The chain to the view:** theme change ⇒ `ThemeChanged`
+   (`tao windows/event_loop.rs:2249`) ⇒ runtime-wry forwards to
+   `webview.set_theme` (`lib.rs:4243-4254`, cfg windows) ⇒
+   `COREWEBVIEW2_PREFERRED_COLOR_SCHEME` (`webview2/mod.rs:2053-2061`, wry's
+   own doc `lib.rs:1816`: "This affects things like `prefers-color-scheme`")
+   ⇒ the page's media query re-evaluates ⇒ **O8's existing change listener**
+   (render-surface.ts:874) re-derives `data-skin` ⇒ variables swap. macOS:
+   `set_ns_theme` pins `NSAppearanceNameDarkAqua/Aqua` app-wide
+   (`tao macos/window_delegate.rs:360`); Linux: the GTK prefer-dark flag;
+   both app-wide by Tauri's own doc (`webview_window.rs:2420`). The
+   document stays displayed — no `present`, no parse, no envelope re-armed.
+5. **The pin rule (FR-014's "explicit wins"):** while a choice is pinned,
+   OS flips return early — `tao windows/event_loop.rs:2239-2241`
+   `if from_settings_change_event && preferred_theme.is_some() { return; }`
+   — unpinned (`None`), the same flips re-drive the chain (system follows the
+   OS live). Disclosed side effect: the same call refreshes the native title
+   bar (`tao windows/dark_mode.rs:134,165` `refresh_titlebar_theme_color`,
+   `try_window_theme` `:118`) and menu bar
+   (`window/mod.rs:2007`) where the platform propagates it, and it re-skins
+   the page's native scrollbars and form controls (they ride
+   `prefers-color-scheme` — arguably inside FR-014's "controls" scope) — more
+   of FR-014's stated scope, delivered with no capability; DS-013's declined
+   frontend route stays declined. Platform honesty: the Windows chain is
+   registry-verified end-to-end; macOS/Linux propagation to WebKit's media
+   query is app-wide platform behavior [known] — **owner-run AC-022** on the
+   reference machine, FR-008 matrix elsewhere.
+6. **Print id ⇒** `WebviewWindow::print()` (`webview_window.rs:2430-2435`) —
+   the platform print dialog opens (W16; wry implements it per backend:
+   `webview2/mod.rs:1932` / `webkitgtk/mod.rs:781` / `wkwebview/mod.rs:949`).
+   Cancel changes nothing.
+7. **Reload id ⇒** the shell runs **W4 step 5's arm directly** — same
+   state-derived re-read, no message crossed to trigger it (FR-021: "with no
+   crossing at all"); the answer travels out on the existing `Render`.
+8. **Nothing persists:** no config write (`set_theme` is window state;
+   `tauri.conf.json` has no `theme` key [measured]) ⇒ quit ⇒ relaunch in
+   system — the mark starts on **System** at build (step 1) because launch
+   is always system.
+
+No new contract variant (the set stays four — C4's note), no capability
+entry, no eval, no dependency. A future menu feature whose view effect
+cannot ride these surfaces (a zoom menu entry is the declined example —
+W14) is the trigger for an explicit **architecture-amendment request**,
+never a fifth message on this side of it.
+
+Traces: the menu source declaring the View entries + the header losing
+`#mv-skins` ⇒ step 1 (AC-022's headless source checks); item dispatch ⇒
+step 2 (AC-022 owner-run — T-023's step 1); the mark moving with each
+selection ⇒ step 3; the surface switching while the document stays
+displayed ⇒ steps 3–4 (AC-022); explicit-wins and system-follows legs ⇒
+step 5; relaunch-in-system ⇒ step 8 — all under **AC-022**, plus print's
+owner-run leg ⇒ step 6 (AC-025) and reload's error-view legs ⇒ step 7
+(AC-026).
+
+### W13 — link activation (FR-022, O18; DS-015)
+
+1. **The surface (registry-verified):** the shell registers an inline Tauri
+   plugin with `on_navigation` (`tauri-2.12.7/src/plugin.rs:442-463` —
+   "Returning false cancels the navigation"; the example's own allow-rule is
+   quoted there). The manager installs it on **every** webview regardless of
+   how the window was created — `manager/webview.rs:601-629` wraps
+   `pending.navigation_handler` so the builder handler and the plugin hooks
+   both decide (config-created main window included). Tauri's builder-side
+   surfaces exist too and are quoted for completeness:
+   `WebviewBuilder::on_navigation` (`webview/mod.rs:535`,
+   `F: Fn(&Url) -> bool`) and `WebviewWindowBuilder::on_navigation`
+   (`webview_window.rs:266`). wry backs all three platforms:
+   `with_navigation_handler` (`wry lib.rs:1309-1315`), Windows
+   `add_NavigationStarting` → `SetCancel(!allow)` (`webview2/mod.rs:790,803`),
+   GTK `connect_decide_policy` (`webkitgtk/mod.rs:562-565`), WKWebView's
+   navigation policy delegate (`wkwebview/mod.rs:642`). This is requirements'
+   mechanism (a) verified, not assumed — the frontend-relay fallback (b)
+   stays T-003's rejected class, archived with its architecture flag.
+2. **Href classification (mdcore, at render — pure):** pulldown-cmark emits
+   `<a href>` verbatim; mdcore rewrites every href that has **no scheme and
+   is not fragment-only and is not protocol-relative** — including
+   leading-`/` paths, which requirements folds into "local hrefs … resolved
+   against the source document's directory" — to
+   `"/__mv_open/?h=" + encodeURIComponent(raw_href)`; `http(s):`, other
+   schemes (`mailto:` …) and `#…` pass through untouched. The marker is
+   origin-relative (mdcore stays origin-agnostic, D2) and the query form
+   survives URL dot-segment normalization — **the page-origin problem this
+   solves**: left raw, the browser would resolve a relative href against the
+   app origin (`wry lib.rs:1824-1830` `with_https_scheme` doc: Windows
+   `http://<scheme>.path`, macOS/Linux `<scheme>://path`) and clamp `..`
+   against the *origin* root, destroying the source-relative meaning before
+   the shell ever sees it.
+3. **Click ⇒ the handler decides (every navigation, one place):** same-origin
+   marker ⇒ shell percent-decodes the raw href, resolves it against
+   `ViewerState::Document.path`'s parent directory (the state C3 already
+   holds — shell-side resolution is the AC's chosen side: mdcore never sees a
+   path, C4's no-path rule holds because the payload carries only the
+   author's own link text), then gates it like W11's drop (is a file, `.md`)
+   ⇒ pass: `run_open` re-entry — the *same* pipeline, old watch released,
+   new path watched (FR-022's watch-switch rule restated); fail: cancel +
+   the external default (below). `http/https` ⇒ cancel + spawn the default
+   browser shell-side. Fragment `#…` ⇒ cancel. Any other scheme ⇒ cancel +
+   system handler. App origin (the initial document load) ⇒ allow; every
+   other navigation is decided — the page never navigates away.
+4. **External default = `std::process`, no crate:** Windows
+   `rundll32 url.dll,FileProtocolHandler <target>`, macOS `open <target>`,
+   Linux `xdg-open <target>` — argument-array spawn, no shell string, so a
+   document-authored URL cannot inject commands; **no dependency enters
+   either tree** (architecture's D1 enumerates the shell's allowed edges —
+   architecture.md:215 — so a new direct edge would be an architecture
+   change, and `std` is not an edge; the local registry has no
+   `open`/`webbrowser` crate to verify offline anyway), so O9's motion is
+   vacuously clean — if
+   implementation ever swaps in a helper crate, its license row lands in
+   `deny.toml`/`system.md`/`verify.mjs` in one motion and the gate re-runs
+   counted zero (requirements mechanism (a)'s own sentence). A spawn failure
+   logs and ends the workflow — no invented error UI (Q-006; FR-022 defines
+   no failure oracle).
+5. **Anchors are routing-only, exactly as requirements states:** cancel
+   where the platform delivers the navigation to the handler; where a
+   platform does not deliver same-document fragment navigations, the outcome
+   is observably identical — no heading id exists (Scope's fence (vi)), so
+   there is no scroll target, no re-read, no re-render, the view stays
+   unchanged. Scroll-when-target stays a prospective rule, vacuous today.
+
+Traces: the resolution side's unit (raw href + source dir ⇒ target path)
+and mdcore's marking unit (relative ⇒ marker; `http(s)`/`#…` untouched) ⇒
+headless command 4 (AC-027's exact headless legs); the decision table
+⇒ step 3's shell unit (`url, state ⇒ Allow | OpenLocal | OpenExternal |
+Cancel` — QA-003: decision logic in Rust); the owner-run legs ⇒ step 3 —
+click a local link (renders + the watch follows), click an http link
+(default browser opens with that URL), click an `#…` anchor (view unchanged)
+— all under **AC-027**.
+
+### W14 — zoom (FR-018, O14/O18; DS-017)
+
+1. **The chords:** frontend `keydown` in render-surface's existing handler
+   (the class find's Ctrl+F rides — self-mounted, C5) —
+   **Ctrl/Cmd + `+` or `=`** (browsers accept both; the shifted `+` and the
+   unshifted `=`), **Ctrl/Cmd + `-`**, **Ctrl/Cmd + `0`** — each
+   `preventDefault()`ed, browser-typical per O18. The modifier rule composes
+   with W7's: those chords hold *exactly one* of ctrl/meta and no shift on
+   `f`; zoom matches on ctrl-or-meta with `key` in the set, so no keydown
+   satisfies both handlers, and none collides with the bridge's F11
+   (both modifiers on macOS) or F5/Ctrl+R (no modifier) listeners.
+2. **The mechanism: the CSS `zoom` property on `#mv-document` only** — the
+   content scales, the chrome (`#mv-chrome`, find bar) and the native menu
+   do not (FR-018's scope sentence). Judged against the three named
+   candidates: **`transform: scale`** rejected — layout does not reflow, so
+   scroll extents and the find overlay's document coordinates desynchronize
+   from the scaled paint, and print pagination computes from the unscaled
+   layout; **root font-size scaling** rejected — mermaid SVGs carry fixed
+   pixel geometry, so diagrams (FR-018 names them) would not scale;
+   **`zoom`** chosen — it is layout-affecting (scroll extent, find rects and
+   print all stay consistent), scales replaced SVG content with the box, and
+   leaves text selectable and copyable unchanged.
+3. **Bounded, clamping, exact reset:** design's numbers — range **50%–300%**
+   in **10% steps** (FR-018 delegates the figures to this stage); a step past
+   the bound holds the current scale — no error, no wrap, no growth.
+   **Ctrl/Cmd + `0` restores `zoom: 1` exactly** — the same computed scale
+   and layout as before the first step (the property at its default is not
+   "close to" default, it *is* default).
+4. **Session-only:** the scale is frontend state over a style property —
+   nothing written, every launch starts at 100% (SW-007; FR-018's
+   not-remembered leg).
+5. **Native hotkeys stay off the road:** WebView2's zoom hotkeys are
+   disabled at their defaults — wry's `WebviewAttributes` ships
+   `zoom_hotkeys_enabled: false` (`wry lib.rs:876`) and Tauri's config
+   default is `false` (`tauri-utils config.rs:2456`, no key in
+   `tauri.conf.json` [measured]) — so the frontend chords are the only zoom
+   trigger; page keydowns arrive despite WebView2's browser accelerator keys
+   (`wry lib.rs:1772` default `true`) — *measured in this repo*: F5's chord
+   works today (`bridge.ts:78-84` preventDefaults its keydown) and T-023's
+   capture saw page keydowns under focus.
+6. **No zoom menu entry (declined):** FR-018 *may* offer one riding
+   FR-017's mechanism, but the theme surface carries a color scheme, not a
+   scale — a menu-driven zoom would need a shell→view signal these surfaces
+   don't have, i.e. exactly the fifth message DS-014 refuses without an
+   architecture amendment. Declined with that reason recorded; the required
+   chords stand.
+
+**Compose rules (the three named):**
+*zoom × mode* — orthogonal state: zoom scales the A4 presentation like any
+other content (sheets keep their A4 proportions and scale with it —
+FR-019's own sentence), switching mode never touches the scale and
+switching zoom never re-chunks anything (W15's grouping is computed in
+unscaled layout units); *zoom × find* — the overlay is drawn from
+`getClientRects()` of live nodes in the same visual space the overlay is
+painted in, so rects and highlight boxes scale together — no index rebuild
+(the index holds node references, which zoom does not touch — DS-011's
+invariant); *zoom × mermaid* — the resolved SVG is replaced content scaled by
+the same layout property; no re-run, no re-render, and the copy control
+rides along (W8 is unaffected).
+
+Traces: chords and clamping have **no headless home in this project (no JS
+unit runner — the honest-limit row below)**: lint + typecheck counted zero
+with the handler present (AC-023's headless leg), source inspection for the
+declined menu entry, and the owner-run step — press each chord in the live
+application reading the scale before, between and after, confirming clamp
+and exact reset — all under **AC-023**.
+
+### W15 — layout modes: infinite / DIN A4 (FR-019, O15; DS-016)
+
+1. **Where it renders: the frontend, not mdcore.** Mode is runtime
+   session state (switchable, not persisted); putting sheets in the payload
+   would make the *default* markup carry A4 structures (violating
+   FR-019's zero-regression sentence — the default view must contain no
+   sheet wrapper and no fixed page width) or require a second payload
+   (two DOM copies — MEM-001 forbids the duplicate). mdcore stays
+   `&str → html`, mode-independent (A-002's determinism unchanged: the same
+   document always yields the same payload, in either mode).
+2. **The switch:** render-surface toggles `data-layout="a4"` on the
+   document container (frontend-only — no message, no capability). The
+   trigger is a small **layout toggle in the app header**
+   (`#mv-chrome`, the same home the find bar and the old skin row had) —
+   frontend-local state, so it crosses nothing, exactly like the chords;
+   a View-menu A4 entry is declined for the reason DS-017 records for the
+   zoom menu entry: the theme surface carries a color scheme, not a layout
+   flag, and menu entries live shell-side (FR-019 names no trigger — this
+   stage picks the one that stays inside the four messages; O18's
+   browser-typical chord rule covers the triggers a browser *has* —
+   reload/print/zoom — and browsers have no layout toggle to be typical
+   about, so the mouse control is the honest route here).
+   **Infinite (default):** the attribute is absent and the styling is
+   untouched — same content, same order, same styling, continuous scroll;
+   no sheet element exists in the markup at all (AC-024's static leg: source
+   inspection finds no wrapper and no fixed width in the default styles).
+3. **The A4 presentation is CSS over the same nodes:** width pinned to
+   **210 mm at default zoom** (FR-019: "the sheet width … is the figure of
+   record"), a visible sheet separator every **297 mm** of content
+   (background bands on the container — no wrapper elements, no DOM
+   mutation), centered with the sheet gap outside the column — screen-scoped
+   styling: the print stylesheet re-derives the column at page width, so
+   bands never double-print (W16 step 5). Content flows
+   continuously across the bands — nothing is clipped or hidden at a sheet
+   edge *by construction* (there is no edge that can clip: no box fences the
+   content), scrolling reaches the document's end, every part stays
+   present. **Judged against content-visibility, the one-DOM-copy mandate
+   and MEM-001:** the CSS-only sheet wins on all three — the presented DOM
+   is byte-for-byte the infinite-mode DOM (one copy, replace-never-merge
+   untouched), `content-visibility` keeps culling off-screen blocks exactly
+   as before (bands are backgrounds, not contain boundaries — no size
+   containment to fight), and MEM-001's bound sees no new subtree. The
+   alternatives were judged and rejected: **JS chunking** into real sheet
+   wrappers moves the same nodes but re-runs on every async block settle
+   (mermaid/katex heights change post-present → visible re-chunking), adds a
+   measurement pass to maintain, and puts a wrapper element in the markup
+   that AC-024's static leg has to keep excluding; **mdcore-side sheets**
+   are rejected under step 1.
+4. **The content-anchor rule (the round trip):** switching modes reflows
+   the column width, so render-surface records the content region at the top
+   of the view — the topmost visible block and its pixel offset — before
+   applying the attribute, and re-scrolls to that block after layout settles.
+   A4 → infinite → A4 (or either direction) lands on the same content
+   region, nothing lost, nothing duplicated (the same nodes moved through
+   one layout change — FR-019's round-trip sentence).
+5. **Session-only:** the attribute lives for the session; relaunch starts in
+   infinite (SW-007; FR-019's not-remembered leg).
+
+Traces: the zero-regression leg (default markup/styles: no wrapper, no
+fixed width) ⇒ headless source inspection (AC-024's static leg); the 210 mm
+width, visible separation, end-reached scrolling, round-trip anchoring and
+relaunch-in-infinite ⇒ the owner-run step, last stage — all under
+**AC-024**.
+
+### W16 — print (FR-020, O16/O18; DS-019)
+
+1. **The chord (the required route):** **Ctrl/Cmd + `P`** in
+   render-surface's keydown handler (W14's class) ⇒ `preventDefault()` ⇒
+   the page's own `window.print()` — the zero-crossing option FR-020
+   makes required, browser-typical per O18. **Availability, split by what
+   headless evidence can and cannot show:** WebView2's in-page entry is
+   *proven by wry's own implementation* — wry's shell-side print on
+   Windows **is** `self.eval("window.print()", …)`
+   (`webview2/mod.rs:1932-1937`), so the platform wry ships supports it
+   [measured]; Tauri's doc asserts the same cross-platform
+   (`webview/mod.rs:1623-1626`: "`window.print()` works on all platforms")
+   [known]; **WebKitGTK's in-page entry cannot be verified headlessly from
+   this machine** (no WebKit source in the local registry; wry's GTK path
+   deliberately uses the native `PrintOperation` instead — `webkitgtk/mod.rs:781-784`
+   [measured]) → **flagged for owner-run design-verification**: FR-020
+   already names it the unknown, and the fallback below is registry-solid on
+   exactly that backend.
+2. **The fallback and sibling: File → Print (the menu route).** W12 step 6
+   calls `Webview::print()` shell-side — zero crossing, rides the one menu
+   mechanism by construction. wry implements it on all three backends
+   [measured: `webview2/mod.rs:1932` (in-page entry), `webkitgtk/mod.rs:781`
+   (**native GTK dialog — independent of the in-page entry**, which is
+   why it is the FR-020 fallback for the named unknown),
+   `wkwebview/mod.rs:949`]. So: chord where in-page print is confirmed,
+   menu everywhere; where in-page print turns out unavailable on the
+   WebKitGTK owner-run, FR-020's rule ("falls to the menu route … still no
+   fifth crossing") lands with evidence already in hand.
+3. **The stylesheet (frontend, `@media print` — the chrome list is
+   FR-020's enumeration, verbatim):** a rule hiding **`#mv-chrome` as a
+   whole** — which contains the find bar `#mv-find` (query field
+   `#mv-find-query`, match count `#mv-find-count`, Previous/Next/Close) and
+   the skin row `#mv-skins` (defensive: the row left the header under
+   FR-017 — the selector stays so the printed surface can never carry it
+   if markup ever regresses); a rule hiding **`#mv-find-overlay`**; a rule
+   hiding the per-block copy controls **`.mv-copy-corner`**
+   and **`.mv-copy-chip`** (the classes render-surface creates —
+   render-surface.ts:719); and **`#mv-document` stays shown** for printing.
+4. **The color rule (judged and stated):** the print rules force the
+   **bright surface** — white background, dark text, content colors as
+   defined for that skin's variable set — regardless of the on-screen
+   `data-skin`, and they set print backgrounds explicitly
+   (`print-color-adjust: exact`) rather than relying on the browser's
+   background-printing option: paper is a light medium and most printers
+   drop fills, so pinning the light surface is what keeps dark-skin output
+   legible and identical on every platform. The on-screen skin is
+   unaffected (print rules are `@media print`-scoped — the same isolation
+   the screen rules have).
+5. **Pagination:** multipage documents paginate naturally across print
+   sheets — no fixed print heights, no dropped content at a page break
+   (the browser's own fragmentation; the layout adds no `break-inside`
+   games the requirement didn't ask for — Q-006 discipline). The print rules
+   also pin `zoom: 1` — the screen scale never leaks into pagination
+   (DS-017's print-interaction judgment) — and re-derive the document
+   column at page width, so the A4 screen bands (W15) never double-print as
+   separators. Printing writes no file of its own — the destination belongs to the
+   platform dialog (C-003 stands; this is not Q-006's export-to-PDF).
+
+Traces: the stylesheet's coverage (every enumerated element appears in a
+print-hidden rule, `#mv-document` shown) ⇒ headless source inspection
+(AC-025's quoted check); the chord, the light-surface preview with no
+chrome, and natural multipage pagination ⇒ the owner-run step (press
+Ctrl/Cmd + P with a multi-page document open) — all under **AC-025**;
+WebKitGTK's in-page availability ⇒ the owner-run design-verification flag
+above (never executed here).
+
 ## Error handling (condition → expected behaviour)
 
 | Condition | Expected behaviour | Trace |
@@ -1699,12 +2786,19 @@ later valid drop opening it, checksums unchanged — are the oracle.
 | Rejected drop — more than one item, a folder, or a non-`.md` file | `drop_intake` fails before any read ⇒ `NotTextFile` → the same `Unreadable` path: the visible error replaces the current document, window responsive, the old watch released; a later valid drop or File→Open recovers | FR-015, AC-020, FR-006 (W11 step 4) |
 | First payload finishes before the webview subscribes (measured: page load +717 ms vs bridge `listen` +718-720 ms) | buffered in `pending`, flushed at page load; a flush that still loses the race is repaired by the bridge's post-subscription startup `Refresh`, which re-derives the presentation from state — never lost | Tauri event semantics [known]; architecture's `render` message; C3's presentation-gate fix (T-017) |
 | Startup `Refresh` answered after the page-load flush already delivered | a second `present` of the same document — idempotent under FR-002's replace semantics (same bytes unless the file changed mid-flight, where the newer read wins); no user-visible difference | C3's presentation-gate fix; FR-002 replace |
-| `Refresh` with no current path | `Empty`: silent no-op (nothing to present); `Unreadable`: re-presents the recorded `ReadError` as the same `RenderPayload::Unreadable` — no re-read (no path held), recovery stays File→Open | SW-004 (refresh re-derives only what the state holds); DS-005; W4 step 5 |
+| `Refresh` with no current state | `Empty`: silent no-op (nothing to present); `Unreadable`: the arm's retry rule — re-run the recorded entry (`Open`/`Gated`), a still-broken file re-presents the same visible error, a healed one replaces it, `retry: None` (multi-item drop) re-presents the recorded error; no field distinguishes startup from manual, so one state-derived rule serves both (FR-021, AC-026) | SW-004; DS-019; C3 presentation gate; W4 step 5 |
 | bridge `listen` subscription rejects | logged console-local; no startup request goes out and no message can reach a page with no listener — no retry loop, no invented UI | Q-006 discipline; C3's presentation-gate fix |
 | Find query matches nothing | count reads zero with a no-match indication; the bar stays open — a result, not an error | FR-012, AC-017 |
 | Diagram rasterization fails (`toBlob` yields null / the SVG will not decode) | no `mv:write-clipboard` event, no message, no crash; the control no-ops and no error UI is invented | FR-013 has no failure oracle; Q-006 discipline; W8's containment note |
 | Clipboard write fails in the shell (plugin `Err`, decode failure) | `ClipboardError` logged, workflow ends; document and files untouched | FR-013 (write-only, AD-006); Q-006 discipline |
-| Skin selected, then the OS preference flips (or the reverse) | the explicit `dark`/`bright` choice wins; `system` alone follows the OS — one computed skin at a time | FR-014, AC-019 |
+| Skin selected, then the OS preference flips (or the reverse) | the pinned theme short-circuits the OS update upstream (`tao windows/event_loop.rs:2239-2241` early-return) so the explicit `dark`/`bright` choice wins; unpinned (`system`), the same OS events re-drive the chain — one computed skin at a time, on the media query | FR-014, AC-019, W12 step 5 |
+| Menu item clicked but its dispatch does not reach the shell (T-023's open question: child-HWND refusal vs empty-at-runtime `HACCEL` affects *accelerators*; click dispatch was confounded, never cleanly observed) | owner-run AC-022 closes the leg on the reference machine; nothing in the design depends on accelerators, and a dispatch failure changes no state silently — the menu mark and the surface simply stay where they were | T-023 both-sub-causes record; AC-022's owner-run step |
+| External open spawn fails (`rundll32`/`open`/`xdg-open` missing or exits non-zero) | logged, workflow ends; no crash, no invented error UI, document untouched | FR-022 defines no spawn-failure oracle; Q-006 discipline |
+| Local link target fails the gate (not a file, not `.md`) or the open fails | navigation cancelled + external default for gate failures; an accepted target that fails to read enters the `Unreadable` retry path exactly like any open (W6(a)) | FR-022, AC-027, W6(a) |
+| Anchor activated — platform may or may not deliver same-document fragment navigations to the handler | cancelled when delivered; where not delivered, no heading id exists (Scope's fence (vi)) so nothing scrolls, nothing re-reads, nothing re-renders — observably identical, view unchanged | FR-022, AC-027, W13 step 5 |
+| Zoom step beyond the clamp (50 % / 300 %) | the scale holds at the bound — no error, no wrap, no growth past the bound | FR-018, AC-023 |
+| Print dialog cancelled | no state change, no message, document untouched | FR-020 (the dialog is optional input) |
+| Unknown language tag on a fenced block | the block stays plain code with no badge — an unhighlighted block is not a rendering failure | FR-023's rule (FR-007 stays reserved), DS-018 |
 | `setFullscreen` rejects (capability absent, platform refuses) | the bridge logs it and the workflow ends; no message, no crash, no invented error UI; window state unchanged — a platform that fails the toggle or the geometry restore is a finding that carries up, never shell bookkeeping | FR-016 has no failure oracle; Q-006 discipline; architecture's fullscreen section |
 
 ## Verifiability — the component-test split this design implies
@@ -1726,35 +2820,50 @@ into cases; nothing below is written now.
 | **`drop_intake` acceptance gate (W11)** | shell units, the FR-015 filter rule's lane | one path only, file-not-directory, `.md` extension ⇒ accepted set identical to the dialog filter; every rejection ⇒ `NotTextFile` before any read; gate never writes | 4 |
 | **`to_payload` (DS-001)** | shell units | field-by-field projection; both `RenderPayload` arms; span dropped, block id preserved; enum variants equal across crates | 4 |
 | `ViewerState` transitions | shell units | watcher armed only in `Document`; disarm on every exit from `Document`; `block_errors` reset per presentation | 4 |
-| **presentation gate + `Refresh` arm (C3, since the first-render fix)** | shell units | `stage` holds before page load and flushes once, emits straight out after; the `Refresh` arm re-derives per state — `Document` ⇒ re-run the open path, `Unreadable` ⇒ re-present the recorded reason, `Empty` ⇒ no-op — so a post-subscription startup request yields an emission whenever the state holds a presentation (`Empty` stays a no-op) (the live ordering itself is W2's AC-010 run) | 4 |
+| **presentation gate + `Refresh` arm (C3, since the first-render fix; retry rule since FR-021)** | shell units | `stage` holds before page load and flushes once, emits straight out after; the `Refresh` arm re-derives per state — `Document` ⇒ re-run the open path, `Unreadable` ⇒ re-run the recorded retry entry (`Open`/`Gated` re-yield the same kind; `retry: None` re-presents), `Empty` ⇒ no-op — so a post-subscription startup request yields an emission whenever the state holds a presentation (`Empty` stays a no-op) and startup/manual need no intent field (the live ordering itself is W2's AC-010 run; the two retry cells are AC-026's new units) | 4 |
 | contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror; drift fails — the sample set is **all four messages**, `write_clipboard` with both `text` and `image_png` included | 4 |
 | **`withGlobalTauri` pin (DS-002)** | shell unit reading `tauri.conf.json` | `app.withGlobalTauri == false` | 4 |
 | **capability-floor pin, expected set (DS-002, since O11)** | shell unit reading `capabilities/default.json` | the permissions array is exactly `["core:default", "core:window:allow-set-fullscreen"]` — no `dialog:*` / `http:*` / `fs:*` creeps in; the set change and the config land in one round, so this unit is what fails if either half moves alone | 4 |
 | **`ClipboardPort` write mapping (DS-009/DS-010)** | shell units with a recording fake port | `Text` ⇒ exactly one `write_text`; `ImagePng` ⇒ exactly one `write_image`; **no read call ever**; a tiny fixture PNG decodes through `Image::from_bytes` to its pinned width × height | 4 |
 | **`WriteClipboard` listener dispatch (C3)** | shell units over the deserialized message | a `{"write_clipboard": …}` payload reaches the port byte- and string-identical; unknown/garbled payloads never reach it (the enum is closed) | 4 |
+| **menu dispatch routing (W12, DS-014)** | shell units over the id→action map | each id routes to exactly one action (skin ⇒ mark+`set_theme`, print ⇒ `Webview::print`, reload ⇒ the refresh arm); an unknown id is ignored; no path and no payload crosses for any of them | 4 |
+| **`route_navigation` decision (W13, DS-015)** | shell units, pure function over `(url, state)` | marker ⇒ resolve vs the source dir + gate; `http(s)` ⇒ external browser; fragment ⇒ cancel; app origin ⇒ allow; every other scheme ⇒ external system open; the app page is never allowed to navigate away after the initial load | 4 |
+| **relative-href resolution (W13)** | shell units | a raw href from a document in a subdirectory joins onto that directory (`./x`, `../x`, `docs/x` all land right — *including* `..`, which origin-resolution would have clamped); an absolute `http(s)` href and an in-page anchor are untouched (mdcore's marking unit pins the same triple on the parse side) | 4 |
+| **href marking (DS-015)** | mdcore units | scheme-less non-fragment hrefs ⇒ marker form with the raw text recoverable; `http(s):`, other schemes and `#…` byte-identical; output stays deterministic (A-002) and path-free (D2) | 4 |
+| **`language-*` emission (DS-018)** | mdcore units | a fence tagged `rust`/`ts` ⇒ `class="language-…"` on the `pre>code` (the surface highlight.js consumes); a mermaid fence stays a placeholder without it (existing assertion `mdcore/src/lib.rs:602`) | 4 |
+| **source pins: markup + menu + print stylesheet (AC-022/AC-025)** | shell units reading files, the config-pin pattern (`main.rs config_pin` precedent) | `frontend/index.html` carries no `id="mv-skins"` row; the menu-building source declares the View submenu's three skin entries; the stylesheet's `@media print` block contains each element of FR-020's hide-list and keeps `#mv-document` shown | 4 |
 
 **By lint — gate command 5:** the D4/D5 import denial and the DS-002
 global-API ban, as configuration of `eslint.config.js`, exactly where
 architecture's conformance table places them — and, since the gate-gap round
 landed the TypeScript parser, the same config lints the O8 code (W7's find,
-W9's skins, W8's controls and rasterizer) and O11's chord handler (W10,
-incl. its `@tauri-apps/api/window` import inside `bridge/`) with **no
-seventh command**.
+W9's skin derivation, W8's controls and rasterizer), O11's chord handler
+(W10, incl. its `@tauri-apps/api/window` import inside `bridge/`), and —
+since FR-018/FR-020/FR-023 — the zoom/print chords, the layout switch, the
+anchor re-scroll and the highlight pass, with **no
+seventh command**; the npm side adds nothing to the command itself: the
+inventory step already walks `package-lock.json`, so the `highlight.js`
+entry is counted where every other package is (DS-018's one motion).
 
 **Honest limit (architecture's, restated so this design does not pretend
 otherwise):** the six-command gate has no JavaScript unit runner. The
 webview's own behaviour — badges, replacement, paint-first ordering, and
-since O8 the find walk (W7), the skin switch (W9) and the copy controls with
-their rasterization (W8), and since O11 the fullscreen chord handler (W10) —
+since O8 the find walk (W7), the skin derivation (W9) and the copy controls with
+their rasterization (W8), since O11 the fullscreen chord handler (W10), and
+since FR-018–FR-023 the zoom chords and clamp, the A4 switch and its anchor
+re-scroll, the print chords and the highlight token pass —
 is covered by that lint, by the fixture-driven
 packaging and performance gates and by the test stages; keeping decision
 logic in Rust (QA-003, AD-004) is what keeps that gap small — `ClipboardPort`
-(DS-010) exists precisely so the clipboard edge does not sit in the gap.
+(DS-010) exists precisely so the clipboard edge does not sit in the gap, and
+`route_navigation` (DS-015) exists for the same reason: link *decisions*
+are pure shell units, only their execution is live.
 End-to-end wiring (the right event names, the right payload shape —
 `write_clipboard` among them — in the real app) is exercised by those same
 fixture runs.
 
-**Webview-side homes — where W7/W8/W9 and W10 get checked (and why W11's
+**Webview-side homes — where W7/W8/W9/W10 and the O13–O19 frontend rows get
+checked (and why W11's
 drop has no webview home at all), stated as homes (the no-JS-unit-runner
 limit stands):**
 
@@ -1762,9 +2871,15 @@ limit stands):**
 |---|---|---|
 | W7 find — indication, count N, document-order walk with wrap, zero-match | AC-017's fixture-driven run (planted term, known N); its non-regression clause = AC-010/AC-011 re-run with search present | 5 (lint of the TS), packaging/performance runs, test stages |
 | W8 copy — three payloads reaching the clipboard | AC-018's real-app run (selection text / diagram PNG / exact markup / checksum); the Rust seam (port mapping, listener dispatch) is command 4 above | 4 (Rust seam), 5 (lint), test stages |
-| W9 skins — launch = system, runtime switches, live OS flip, not-remembered | AC-019's run over the document surface's computed colors | 5 (lint), test stages |
+| W9 skin derivation — launch = OS default, media-driven switches, live OS flip, not-remembered | AC-019's run over the document surface's computed colors; the *selection* half (mark + theme pin) is W12/AC-022 | 5 (lint), test stages |
 | W10 fullscreen — chord enters and exits (F11 / Ctrl+Cmd+F), chord-alone exit, document stays displayed, skin/search untouched | AC-021's real-app run on all three OSes (enter, restore geometry, cycle twice, relaunch windowed); the chord *handler* itself has no JS unit home — lint only | 5 (lint of the TS), test stages |
 | W11 drag-and-drop open — switch, watch follows the dropped path, rejected drop visible, recovery, checksums unchanged | AC-020's real-app run (drag fixtures onto the view; native events are consumed shell-side, so there is **no frontend file to lint or unit** — that absence is the architecture decision, AD-009); the gate itself is the command-4 shell unit above | 4 (Rust gate), test stages |
+| W12 menu dispatch + theme chain — item mark moves, surface switches, document stays displayed, explicit-wins / system-follows, relaunch system | AC-022's owner-run step (mouse selection in the live app, surface colors + menu mark — the step that also closes T-023's item-dispatch leg); the id→action map and the no-cross/no-capability accounting are command 4 + source pins above | 4 (map + source pins), 5 (lint), test stages |
+| W14 zoom — scale steps, clamp, exact reset, not-remembered | AC-023's owner-run step (chords pressed in the live app, scale read before/between/after); headless = lint/typecheck counted zero with the handler present | 5 (lint), test stages |
+| W15 A4 layout — 210 mm sheets, visible separation, end-reached scroll, round trip, relaunch infinite | AC-024's static source inspection (default markup/styles carry no wrapper and no fixed width) + its owner-run geometry step | 5 (lint), source inspection, test stages |
+| W16 print — chrome hidden, light surface, multipage pagination | AC-025's stylesheet source pin (command 4 above) + owner-run Ctrl/Cmd+P step; WebKitGTK's in-page `window.print()` availability = the owner-run design-verification flag (DS-019), never executed here | 4 (source pin), 5 (lint), test stages |
+| Highlight pass (inside `present`, DS-018) — token colors on tagged fences, unknown tag plain, copy unchanged | mdcore's `language-*` emission unit (command 4) + AC-028's owner-run step (colored tokens, three skins legible via DS-012's contrast method, exact text copied); the npm inventory counts the engine's license | 4 (emission unit), 5 (lint), npm inventory (step 6), test stages |
+| W13 link decisions (the pure part) | command 4's `route_navigation` + resolution units above; the live legs (click opens, browser spawns, anchor unchanged) are AC-027's owner-run step | 4 |
 | Find/skin/copy *control* code obeying D4/D5 + DS-002 | command 5's configuration (import denial, global-API ban) over the `.ts` tree — same rules, new files | 5 |
 | The figure-canvas rule (DS-012) holding across skins | visual/fixture review of the rendered diagram in each skin (contrast is the observable; no new number) | test stages |
 
@@ -1784,6 +2899,13 @@ limit stands):**
 | W9 skins | **AC-019** (FR-014: OS-dark launch surface, runtime bright/dark/system switches with the document displayed, live OS flip, relaunch in system — not remembered) |
 | W10 fullscreen toggle | **AC-021** (FR-016: chord enters, the same chord alone exits with no title-bar/chrome button, document stays displayed with no reload, skin and search unaffected, geometry restored, cycle twice, relaunch windowed — no new numbers) |
 | W11 drag-and-drop open | **AC-020** (FR-015: B replaces A with none of A's content or badges left, a change to B on disk refreshes — the watch follows the dropped path, a `.png` or folder drop shows a visible FR-006 error with a responsive window and no silent swallow, a later valid drop opens it, checksums unchanged before and after) |
+| W12 menu dispatch (skins / print / reload) | **AC-022** (FR-017: View lists exactly dark/bright/system with the active skin marked, choosing bright switches the surface while the document stays displayed and the mark moves, system follows the OS, relaunch in system, header has no skin row — plus the headless source pins, and this step also closes T-023's item-dispatch leg); its print half **AC-025**'s owner-run, its reload half **AC-026**'s error-view legs |
+| W13 link activation | **AC-027** (FR-022: relative href resolves against the source document's directory headlessly, `http(s)`/anchor untouched, license row if a dependency enters — here none does; owner-run: local link renders with the watch following, http opens the default browser, anchor leaves the view unchanged) |
+| W14 zoom | **AC-023** (FR-018: two distinct measured scales, stepping down, exact reset to the pre-zoom default, clamped at the maximum with no error, relaunch at default — the scale/chord observations are the owner-run step; headless = lint/typecheck counted zero) |
+| W15 layout modes | **AC-024** (FR-019: default matches the pre-feature rendering with no sheet wrapper and no fixed width — static source inspection; A4 sheets 210 mm wide at default zoom with visible separation and end-reached scroll, round trip on the same content region, relaunch infinite — owner-run geometry) |
+| W16 print | **AC-025** (FR-020: every enumerated chrome element appears in a print-hidden rule with `#mv-document` shown — source pin; owner-run: Ctrl/Cmd+P opens the platform dialog with the light-surface preview, chrome absent, paginating with all content present) |
+| Reload retry cells (inside W4/C3's arm) | **AC-026** (FR-021: disk edit + Ctrl+R and F5 show the changed content, empty-view Ctrl+R is a silent no-op, an error over a healed document replaces with content, a still-broken one keeps its visible error — units for the two new cells + the existing `refresh_with_a_presented_document_re_runs_the_open_path` anchor) |
+| Highlight pass (inside `present`, DS-018) | **AC-028** (FR-023: tagged fences token-colored and unknown tags plain — mdcore's emission unit + owner-run color/copy legs; gate counted zero with the engine's dependency and license recorded — the npm inventory step; NFR-PERF-001/002 re-measured with highlighting ON, unchanged) |
 
 The gate's own zero/zero outcome remains **AC-014**'s and is not re-tested
 here.
@@ -1798,7 +2920,44 @@ longer among them: it is in scope as FR-014 and designed in W9/DS-012).
 Two micro-decisions are explicitly *implementation's* within these contracts
 rather than open questions: the badge and error strings (owned by
 render-surface, keyed by kind) and the concrete frontend build tool behind
-the bundler config named above. Three honest carriers, not open questions
+the bundler config named above.
+
+**Flagged for owner-run / design-verification (written here, never executed
+in this headless round — the owner's no-popups rule):**
+
+1. **WebKitGTK's in-page `window.print()`** (FR-020's named unknown): not
+   verifiable from this machine — no WebKit source in the local registry,
+   and wry's GTK print path uses the native `PrintOperation` rather than the
+   in-page entry (`webkitgtk/mod.rs:781` [measured]). Evidence in hand for
+   the other platforms: WebView2's in-page entry is what wry's own Windows
+   print evaluates (`webview2/mod.rs:1932` [measured]) and Tauri's doc
+   claims all platforms (`webview/mod.rs:1623-1626` [known]). The
+   verification step: press Ctrl/Cmd+P on the Linux build — dialog opens ⇒
+   in-page entry available; nothing ⇒ FR-020's fallback applies and the
+   **File→Print menu route** (W16 step 2, registry-solid on GTK) carries the
+   requirement. Never executed here.
+2. **The theme chain's macOS/Linux propagation into the page's media
+   query** (W12 step 4/5): the Windows chain is registry-verified
+   end-to-end; `set_ns_theme` and the GTK prefer-dark flag are measured, but
+   WebKit's media-query follow-through on those platforms is platform
+   behavior [known]. Verification: AC-022's owner-run step on the reference
+   machine; the FR-008 matrix legs observe macOS/Linux. Never executed here.
+3. **CSS `zoom` at the platform floors** (DS-017): the property is
+   standardized and shipped by Chromium and modern WebKit/Gecko [known], but
+   Q-001's exact floors (notably the earliest macOS 12 WKWebView) sit near
+   WebKit's shipping boundary — the owner-run AC-023 step measures the live
+   scale, and a floor platform where zoom does not apply is a finding that
+   carries up to requirements, never a silent mechanism swap.
+4. **Ctrl+O's accelerator dispatch** stays exactly T-023 left it: both
+   sub-causes live (child-HWND refusal vs empty-at-runtime `HACCEL`), the
+   title-bar-focus discriminator carried to T-020's owner-run steps. No menu
+   feature depends on an accelerator (DS-014). If the owner wants a
+   *guaranteed* keyboard route for File→Open, that needs a dialog capability
+   and/or a fifth message — an architecture-amendment-shaped ask for a
+   requirements round first (no requirement currently demands the chord);
+   never a hack, never eval.
+
+Three further carriers, not open questions
 when this stage wrote — one since delivered: the **native title bar** is
 *decided* deferred (DS-013 — with its escalation
 path to requirements if the owner wants it), and architecture's O9 compliance
@@ -1841,7 +3000,8 @@ Deferred, not designed.
   `present` entry, D5's edge list stays literal.
 - **DS-005** the shell is a three-state machine (`ViewerState`); watcher
   arming and refresh eligibility fall out of the states instead of ad-hoc
-  flags.
+  flags — since FR-021 that includes `Unreadable`'s retained retry entry
+  (DS-019), so the refresh arm stays state-derived for every trigger.
 - **DS-006** the open dialog is triggered by the native File→Open menu, not
   a webview control: the dialog stays in C3 (architecture), opening a file
   adds no crossing message (the boundary holds at architecture's four — a
@@ -1875,12 +3035,94 @@ Deferred, not designed.
   with `prefers-color-scheme`, launch = system, nothing persisted (SW-007) —
   and **watch item (a) decided: the diagram figure keeps a fixed
   light-neutral canvas outside the skin set**, honoring FR-014's content
-  fence while guaranteeing contrast in all three skins.
-- **DS-013** **watch item (b) decided: native OS title-bar theming is
-  deferred, out of scope** — the capability floor grants neither
+  fence while guaranteeing contrast in all three skins. **Amended by FR-017
+  (DS-014):** the session choice moved to the shell's View menu + theme pin;
+  the frontend keeps the variable sets, the `data-skin` attribute and an
+  always-on media listener only — launch-system and nothing-persisted
+  unchanged.
+- **DS-013** **watch item (b) decided: native OS title-bar theming stays
+  deferred as a deliverable** — the capability floor grants neither
   `allow-set-theme` nor the chrome controls (`allow-start-dragging`,
-  `allow-minimize`, `allow-close`) [measured: scaffold ACL manifest], the
-  session skin cannot reach the shell without a fifth message, and a
+  `allow-minimize`, `allow-close`) [measured: scaffold ACL manifest], and a
   webview-drawn bar would redesign window chrome (three capability grants,
   macOS traffic lights redrawn) for a requirement that asks for skins. The
+  O13–O19 amendment supplies what route 1 lacked — the shell-side signal
+  (FR-017's menu event, DS-014) — so the skin's `set_theme` now propagates
+  to native chrome *incidentally* where the platform carries it (W12 step 5,
+  disclosed); that side effect is not a designed guarantee, and the
   escalation path to requirements is recorded with the decision.
+- **DS-014** **menu dispatch (O13/O16/O17): every menu action runs
+  shell-side** — skins pin `Window::set_theme` and the page's *existing*
+  `prefers-color-scheme` listener (render-surface.ts:874) re-derives
+  `data-skin`; print calls `Webview::print()`; reload re-runs the refresh
+  arm and answers on the existing `Render`. Zero fifth message (the
+  contract test pins unknown payloads out — `ipc-contract lib.rs:174-175,
+  :267`), zero capability entry (Rust-side calls; main.rs:217 pin stays
+  exact), no eval — each rejected candidate is quoted with its registry
+  line in C3's table. Frontend holds no session skin (W9 amended);
+  `File→Open`'s accelerator stays as T-023 left it (both sub-causes live,
+  owner-run mapping referenced); a future menu effect these surfaces cannot
+  carry (zoom menu: declined) is the trigger for an architecture-amendment
+  request, never a hack. Cost: one menu-dispatch map + its unit, no
+  contract/capability/config change.
+- **DS-015** **links: one shell-side `on_navigation` handler decides every
+  navigation** — Tauri's plugin hook (`plugin.rs:442-463`, applied to all
+  webviews by `manager/webview.rs:601-629`; builder surfaces quoted
+  alongside) over wry's three platform backs; mdcore marks scheme-less
+  hrefs at render (pure, path-free — D2) so the author's raw href survives
+  origin clamping (the page-origin problem), and the shell resolves it
+  against the held source path at activation (C4's no-path rule holds — only
+  document text crosses); local ⇒ gated `open_path` re-entry with the watch
+  switch, http/`mailto`/other ⇒ cancel + `std::process` system open (no
+  crate), fragment ⇒ cancel (vacuous-when-undelivered), app origin ⇒ allow.
+  The frontend-relay fallback stays T-003's rejected class with its
+  architecture flag — never taken. Cost: one decision function + resolution
+  units, zero dependency, zero crossing.
+- **DS-016** **layout modes: frontend CSS over the same nodes** —
+  `data-layout="a4"` toggles a 210 mm column (the figure of record) with a
+  297 mm visible sheet separator; infinite is the untouched default
+  (AC-024's static leg is structural); no DOM wrapper ever (JS chunking
+  rejected — async re-measure churn; mdcore sheets rejected — payload
+  would carry mode, breaking zero-regression and one-copy), one DOM copy
+  and `content-visibility` untouched (W15's three-way judgment block);
+  content-anchor re-scroll preserves the place across switches; session-only.
+  Cost: stylesheet rules + one anchor bookkeeping routine, no message.
+- **DS-017** **zoom: the CSS `zoom` property on `#mv-document`** —
+  layout-affecting (scroll, find rects, print stay consistent), scales
+  mermaid SVGs with the box; `transform: scale` and font-scale rejected on
+  the record (scroll/print desync; fixed-px diagrams); 50–300 %, steps of
+  10 % (FR-018's delegated figures), clamp holds, Ctrl/Cmd+0 restores
+  `zoom: 1` exactly; session-only; chords are frontend keydown with native
+  zoom hotkeys off at their measured defaults; **no zoom menu entry**
+  (the theme surface cannot carry a scale — declined with DS-014's
+  amendment rule attached). Cost: one scale scalar + three chords, no
+  crossing.
+- **DS-018** **highlight engine: frontend `highlight.js` post-pass** —
+  BSD-3-Clause already on all three sixteen-id mirrors [measured], UMD
+  asset on the mermaid/katex pattern (build-frontend copy list),
+  frontend-side over pulldown's existing `language-*` classes ⇒ **no
+  `BlockKind` growth, no contract type, no crossing** (the audit stated);
+  syntect rejected (C1/D2 amendment + binary + PERF-envelope cost, its
+  headless-oracle advantage weighed; requirements flagged it "not decided",
+  and it is absent from the offline registry); shiki/prism restated
+  rejections. Unknown tag = plain block, no badge; tokens ride the skin
+  variables (DS-012's contrast method); copy unaffected. **NFR-row hand-off
+  flagged verbatim, architecture.md not edited** (its 2.0 s and 1,600 MiB
+  rows still say "no highlighter"); PERF-001/002 re-measure with the
+  feature ON. Cost: one npm dep under O9's one motion (no license id
+  change), one pass in `present`.
+- **DS-019** **print routes + stylesheet, and the reload retry state** —
+  chord Ctrl/Cmd+P → in-page `window.print()` (WebView2 proven by wry's own
+  implementation; WebKitGTK flagged for owner-run per FR-020) with the
+  File→Print menu route as the registry-solid fallback on every backend;
+  `@media print` hides FR-020's enumerated chrome (incl. the defensive
+  `#mv-skins` selector), pins the bright surface with
+  `print-color-adjust: exact`, paginates naturally, resets screen zoom and
+  the A4 bands; `ViewerState::Unreadable` gains
+  `retry: Option<UnreadableRetry>` (`Open`/`Gated`/`None` — entry kind
+  preserved so retries never flip the visible error) — **T-017's path-less
+  re-present retires as a premise, its delivery guarantee survives**, and
+  startup/manual stay one state-derived arm because `Refresh` carries no
+  field to distinguish them (payload growth = the rejected count problem).
+  Cost: two enum variants, one retained path in shell state (never crosses),
+  no message, no capability.
