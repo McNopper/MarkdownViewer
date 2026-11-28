@@ -13,7 +13,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::clipboard::{self, PluginClipboard};
 use crate::open::{drop_intake, open_path, to_payload};
-use crate::state::{RefreshAnswer, SharedShellState, ShellState, Staged};
+use crate::state::{RefreshAnswer, SharedShellState, ShellState, Staged, UnreadableRetry};
 
 /// Design C4's two event channels, one per direction.
 pub const SHELL_TO_WEBVIEW: &str = "shell-to-webview";
@@ -24,9 +24,9 @@ pub const WEBVIEW_TO_SHELL: &str = "webview-to-shell";
 /// it emits now or flushes at page load).
 ///
 /// Callers: cold-start argv intake, the single-instance forward, the
-/// File→Open dialog, refresh (the user's F5 **or** the bridge's
-/// post-subscription startup request), the watcher's re-read, and the
-/// accepted drag-drop (W11 step 5) — there is exactly one place a document
+/// File→Open dialog, refresh (the user's F5 **or Ctrl+R**, File→Reload, **or**
+/// the bridge's post-subscription startup request), the watcher's re-read, and
+/// the accepted drag-drop (W11 step 5) — there is exactly one place a document
 /// enters the app (architecture).
 pub fn run_open(app: &AppHandle, path: &Path) {
     let result = open_path(path);
@@ -68,7 +68,13 @@ pub fn run_open(app: &AppHandle, path: &Path) {
         app,
         |shell| match unreadable {
             None => shell.open_succeeded(path.to_path_buf(), watch),
-            Some(error) => shell.open_failed(error),
+            // W6(a) step 2 / DS-019: an open-path failure records WHAT a
+            // reload retries — the `Open` entry — so FR-021's matrix can try
+            // this exact document again and the kind never flips across
+            // retries (the entry, not just the reason, is retained).
+            Some(error) => {
+                shell.open_failed(error, Some(UnreadableRetry::Open(path.to_path_buf())))
+            }
         },
         payload,
     );
@@ -83,22 +89,35 @@ pub fn run_open(app: &AppHandle, path: &Path) {
 /// and `watcher::watch` re-arms on the dropped path (step 5) — while a
 /// rejected drop reaches `Unreadable` with no read behind it (step 4).
 pub fn run_drop(app: &AppHandle, paths: Vec<PathBuf>) {
+    // W11 step 4 / DS-019: the rejection records WHAT to retry alongside the
+    // error — a single dropped item names one document (`Gated`), while a
+    // multi-item (or empty) drop names none (`None`: there is no "that
+    // document" to try, so reload re-presents the recorded error). Decided
+    // from the paths alone, before the gate runs; the gate's outcome does not
+    // change it.
+    let retry = match paths.len() {
+        1 => paths
+            .first()
+            .map(|path| UnreadableRetry::Gated(path.clone())),
+        _ => None,
+    };
     match drop_intake(paths) {
         Ok(path) => run_open(app, &path),
-        Err(error) => run_rejected_drop(app, error),
+        Err(error) => run_rejected_drop(app, error, retry),
     }
 }
 
 /// W11 step 4: present a gate refusal — FR-006's one failure rule for drop
 /// and dialog alike. The error replaces whatever is displayed (the state
 /// moves to `Unreadable`, releasing the old document's watch — W6(a) step 2)
-/// and rides the existing `render` message to `present`. No `open_path`, no
+/// and rides the existing `render` message to `present`, carrying the `retry`
+/// entry [`run_drop`] recorded for it (DS-019). No `open_path`, no
 /// watcher registration: the gate already decided, so nothing here reads,
 /// writes or arms anything.
-fn run_rejected_drop(app: &AppHandle, error: ReadError) {
+fn run_rejected_drop(app: &AppHandle, error: ReadError, retry: Option<UnreadableRetry>) {
     present(
         app,
-        |shell| shell.open_failed(error),
+        |shell| shell.open_failed(error, retry),
         to_payload(Err(error)),
     );
 }
@@ -137,24 +156,57 @@ fn watcher_sink(app: AppHandle, path: PathBuf) -> impl Fn(watcher::WatchEvent) +
 pub fn handle_webview_message(app: &AppHandle, message: WebviewToShell) {
     match &message {
         WebviewToShell::Refresh => {
-            // The user's F5 **or** the bridge's post-subscription startup
-            // request (design C3's presentation gate, W4 step 5 / W2 step 9),
-            // both answered by the SAME state-derived re-presentation:
+            // The user's F5 **or Ctrl+R** (FR-021's browser-typical chords),
+            // File→Reload (W12 step 7, shell-direct), **or** the bridge's
+            // post-subscription startup request (design C3's presentation
+            // gate, W4 step 5 / W2 step 9) — ONE state-derived answer for
+            // every one of them: no field distinguishes startup from manual,
+            // deliberately (`Refresh` carries none — DS-019's
+            // no-distinguishable-intent decision), and the arm needs none:
+            // the state alone says what to deliver. Per state —
             // `Document` ⇒ re-run the one open pipeline (the live same-path
-            // watch is carried inside `run_open` — no re-arm), `Unreadable`
-            // ⇒ rebuild the stored `ReadError` as the same payload and hand
-            // it to the gate — no path held, so no re-read, no fs call —
-            // `Empty` ⇒ silent no-op (nothing was ever held).
+            // watch is carried inside `run_open` — no re-arm);
+            // `Unreadable` ⇒ re-run the RECORDED retry entry (FR-021's
+            // matrix): `Open(path)` re-runs the open path — a healed document
+            // replaces the error with content, a still-broken one re-enters
+            // the failure with the SAME entry, so the visible kind can never
+            // flip — `Gated(path)` re-runs the gate (the same gate, the
+            // deterministic `NotTextFile`), and `retry: None` (multi-item
+            // drop, no document ever named) re-presents the stored reason:
+            // THAT cell is T-021's structural-no-fs line, carried forward —
+            // the answer carries a payload and no path, so the arm cannot
+            // re-read or touch the fs there, only re-deliver; `Empty` ⇒
+            // silent no-op (nothing was ever held). Every branch above emits
+            // whenever the state holds a presentation — the delivery
+            // guarantee W2 step 9 bought, preserved under FR-021.
             let answer = shell_state(app)
                 .lock()
                 .expect("shell state lock poisoned")
                 .refresh_answer();
             match answer {
                 RefreshAnswer::Reread(path) => run_open(app, &path),
+                RefreshAnswer::Retry(entry) => match entry {
+                    // The same entry re-runs: the open path for `Open`, the
+                    // acceptance gate for `Gated` (kind stability is why the
+                    // entry was recorded — the gate, never `open_path`,
+                    // decides `NotTextFile`).
+                    UnreadableRetry::Open(path) => run_open(app, &path),
+                    UnreadableRetry::Gated(path) => match drop_intake(vec![path]) {
+                        Ok(accepted) => run_open(app, &accepted),
+                        Err(error) => {
+                            // Still refused: the deterministic gate error
+                            // equals the recorded one — re-present it through
+                            // the gate; the state (error + entry) already
+                            // holds exactly this, so no transition is needed.
+                            present(app, |_shell| {}, to_payload(Err(error)));
+                        }
+                    },
+                },
                 RefreshAnswer::RePresent(payload) => {
-                    // No state transition: the state already holds this exact
-                    // `Unreadable` — only the payload is rebuilt (staged) and
-                    // presented through the gate, exactly like every other arm.
+                    // `retry: None`: no state transition — the state already
+                    // holds this exact `Unreadable` — only the payload is
+                    // rebuilt (staged) and presented through the gate,
+                    // exactly like every other arm.
                     present(app, |_shell| {}, payload);
                 }
                 RefreshAnswer::NoOp => {}

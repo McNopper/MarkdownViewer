@@ -9,7 +9,8 @@
 //             frontend/contract/*   (the TS mirror) — C4 mirror          — D5
 //             render-surface        (only `present`) — D5, literally one entry
 //   exports:  start(): void         — called once by the page's entry script
-//   DOM:      window keydown → F5 (explicit refresh, SW-004 / Q-002)
+//   DOM:      window keydown → F5 / Ctrl+R (explicit refresh, SW-004 / Q-002,
+//             FR-021 — Ctrl+R joins F5 in the same listener, W4 step 5)
 //             window keydown → F11 / Ctrl+Cmd+F (fullscreen chord, since O11)
 //             document listener for "mv:block-error" (C5's CustomEvent — not
 //             a module edge; DS-007)
@@ -45,8 +46,9 @@ import { present } from "../render-surface/render-surface";
 const SHELL_TO_WEBVIEW = "shell-to-webview";
 const WEBVIEW_TO_SHELL = "webview-to-shell";
 
-/** Wire the page once: the subscription plus its startup request, F5, the
- *  fullscreen chord, and the two CustomEvent forwards. */
+/** Wire the page once: the subscription plus its startup request, the
+ *  F5/Ctrl+R reload chord, the fullscreen chord, and the two CustomEvent
+ *  forwards. */
 export function start(): void {
   // shell → webview: the closed one-message channel (design C4). The parse
   // is this side's serde (the mirror's contract): anything off-contract
@@ -61,7 +63,8 @@ export function start(): void {
     // reaches the listener by construction. The shell answers by re-deriving
     // the presentation from state, which repairs any earlier emission that
     // raced ahead of this subscription (the measured page-load flush case).
-    // Same message, second trigger (F5 is the first) — the set stays FOUR.
+    // Same message, second trigger (F5/Ctrl+R is the user side) — the set
+    // stays FOUR.
     .then(() => {
       const message: WebviewToShell = "refresh";
       void emit(WEBVIEW_TO_SHELL, message);
@@ -73,14 +76,27 @@ export function start(): void {
       console.error("bridge: shell-to-webview listen failed:", error);
     });
 
-  // F5 = the user's explicit re-open (SW-004 / Q-002). Consume the key so
-  // the webview does not reload the page underneath the shell.
+  // F5 **or Ctrl+R** = the user's explicit re-open (SW-004 / Q-002; FR-021
+  // joined the browser-typical reload chord into this SAME listener — same
+  // message, same spelling, no variant, the set stays FOUR; W4 step 5).
+  // Both keys are consumed so the webview never reloads the page underneath
+  // the shell (FR-021: reloading re-reads the DOCUMENT — the application
+  // view itself never reloads or restarts, no blank flash, no state reset).
+  // Ctrl+R is matched with exactly one modifier held and no shift/alt, so
+  // it cannot be a devtools-ish variant of it; every other key — and every
+  // other modifier combination — falls through untouched, including find's
+  // and zoom's chords (render-surface's handler) and the fullscreen pair.
   window.addEventListener("keydown", (keyboardEvent) => {
-    if (keyboardEvent.key === "F5") {
-      keyboardEvent.preventDefault();
-      const message: WebviewToShell = "refresh";
-      void emit(WEBVIEW_TO_SHELL, message);
-    }
+    const reloadChord =
+      keyboardEvent.key === "F5" ||
+      ((keyboardEvent.ctrlKey !== keyboardEvent.metaKey) &&
+        !keyboardEvent.shiftKey &&
+        !keyboardEvent.altKey &&
+        keyboardEvent.key.toLowerCase() === "r");
+    if (!reloadChord) return;
+    keyboardEvent.preventDefault();
+    const message: WebviewToShell = "refresh";
+    void emit(WEBVIEW_TO_SHELL, message);
   });
 
   // O11 fullscreen chord (W10 step 1, FR-016): F11 on Windows/Linux,

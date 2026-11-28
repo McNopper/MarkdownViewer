@@ -658,9 +658,12 @@ function scrollByMargin(rect: DOMRect): void {
 }
 
 /** W7 step 1: the find bar opens on the platform-standard chord and the
- *  query input takes focus. **Only this chord is consumed** — Ctrl/Cmd+C and
- *  the context-menu Copy stay the engine's native selection copy
- *  (FR-013(i) / W8 step 1: never intercepted). */
+ *  query input takes focus. This document-level handler owns the view-local
+ *  chords — find (W7), zoom (W14, on the same handler by C5's mounting rule),
+ *  print (W16) — and consumes ONLY those: Ctrl/Cmd+C and the context-menu
+ *  Copy stay the engine's native selection copy (FR-013(i) / W8 step 1:
+ *  never intercepted), and the bridge's chords (F5/Ctrl+R, F11) live on
+ *  their own window listener. */
 function onDocumentKeyDown(event: KeyboardEvent): void {
   // W14 step 1 — the browser-typical zoom chords (O18), on the SAME handler
   // find rides (design C5's mounting rule): Ctrl/Cmd + `+` (the shifted key)
@@ -676,6 +679,23 @@ function onDocumentKeyDown(event: KeyboardEvent): void {
     if (event.key === "0") resetZoom();
     else if (event.key === "-") stepZoom(-1);
     else stepZoom(1);
+    return;
+  }
+
+  // W16 step 1 — the print chord (FR-020's zero-crossing route, the option
+  // O18's chord directive makes required): Ctrl/Cmd + P ⇒ preventDefault() ⇒
+  // the page's own `window.print()` — no crossing, no capability, no message
+  // (File→Print is its shell-side sibling, W16 step 2). Exactly ONE modifier
+  // held, like find's below: the zoom set carries no `p`, so this arm can
+  // never match it or either bridge chord (F5 / Ctrl+R).
+  const printChord =
+    (event.ctrlKey !== event.metaKey) &&
+    !event.shiftKey &&
+    !event.altKey &&
+    event.key.toLowerCase() === "p";
+  if (printChord) {
+    event.preventDefault();
+    window.print();
     return;
   }
 

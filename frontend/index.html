@@ -435,6 +435,102 @@
         margin-left: 0.3rem;
         vertical-align: middle;
       }
+
+      /* ------------------------------------------------------------------
+         FR-020 / W16 (DS-019): the @media print stylesheet — media-scoped,
+         so the screen surface keeps exactly what it had. The hide-list is
+         FR-020's enumeration verbatim: `#mv-chrome` hides AS A WHOLE (which
+         covers the find bar `#mv-find` with its query field, match count
+         and Previous/Next/Close buttons, and the header as such), and the
+         find-indication overlay and per-block copy controls hide beside it.
+         `#mv-skins` is the defensive selector W16 step 3 keeps even though
+         FR-017 moved the row into the native menu (which never prints) —
+         the selector stays so the printed surface can never carry the row
+         if markup ever regresses. `#mv-document` stays shown for printing:
+         its own rule below positively declares that.
+         ------------------------------------------------------------------ */
+      @media print {
+        #mv-chrome,
+        #mv-find,
+        #mv-find-query,
+        #mv-find-count,
+        #mv-skins,
+        #mv-find-overlay,
+        .mv-copy-corner,
+        .mv-copy-chip {
+          display: none !important;
+        }
+
+        /* W16 step 4 — the color rule (judged and stated): print forces the
+           BRIGHT surface — white background, dark text, the bright palette's
+           content colors — whatever `data-skin` the screen shows, because
+           paper is a light medium and most printers drop fills: a dark
+           skin's light-on-dark text would print illegibly, and pinning the
+           light surface keeps output legible and identical on every
+           platform. Only the screen `[data-skin="dark"]` rule ever overrides
+           the palette, so re-declaring its keys here — media-scoped and later
+           in the sheet — puts every variable back on its bright `:root`
+           value; the print pin in state.rs keeps this list in sync with both
+           sheets, so a future palette edit cannot strand one skin's printed
+           output. The on-screen skin is unaffected (print rules are
+           media-scoped). */
+        [data-skin="dark"] {
+          color-scheme: light;
+          --mv-text: #1f2328;
+          --mv-bg: #ffffff;
+          --mv-muted: #59636e;
+          --mv-border: #d1d9e0;
+          --mv-code-bg: #f6f8fa;
+          --mv-link: #0969da;
+          --mv-badge-bg: #fff1f0;
+          --mv-badge-border: #d1242f;
+          --mv-badge-text: #a40e26;
+          --mv-hl-comment: #6a737d;
+          --mv-hl-keyword: #cf222e;
+          --mv-hl-string: #0a3069;
+          --mv-hl-number: #0550ae;
+          --mv-hl-title: #8250df;
+          --mv-hl-type: #953800;
+          --mv-hl-attr: #0550ae;
+          --mv-hl-meta: #116329;
+        }
+
+        /* FR-020's stated reasoning as one property: print backgrounds are
+           set explicitly instead of relying on the browser's
+           background-printing option (the property does not inherit, so it
+           is set on every element). Printing writes no file — the
+           destination belongs to the platform dialog (C-003; this is print,
+           not Q-006's export-to-PDF). */
+        *,
+        *::before,
+        *::after {
+          print-color-adjust: exact;
+          -webkit-print-color-adjust: exact;
+        }
+
+        /* W16 step 5 — pagination is the browser's natural fragmentation:
+           the column is re-derived at page width, W14's inline screen zoom
+           is pinned back to 1 so the screen scale never leaks into the
+           sheets, the A4 screen bands are neutralized (they never
+           double-print as separators) and the screen-only off-screen culling
+           is lifted so no block is ever dropped at a page break. No fixed
+           print heights, no break-inside games — Q-006 discipline: the
+           layout invents no fragmentation the requirement didn't ask for. */
+        #mv-document {
+          display: block;
+          max-width: none;
+          margin: 0;
+          padding: 0;
+          zoom: 1 !important;
+        }
+        #mv-document > * {
+          content-visibility: visible;
+        }
+        #mv-document[data-layout="a4"] {
+          width: auto;
+          background-image: none;
+        }
+      }
     </style>
   </head>
   <body>
