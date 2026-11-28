@@ -355,6 +355,27 @@ where
                 Event::DisplayMath(_) => {
                     return Some(self.math_placeholder(BlockKind::MathDisplay, range));
                 }
+                // W13 step 2 / DS-015: classify at render — every href with no
+                // scheme that is not fragment-only and not protocol-relative is
+                // marked for the shell; every other href keeps its exact bytes.
+                Event::Start(Tag::Link {
+                    link_type,
+                    dest_url,
+                    title,
+                    id,
+                }) => {
+                    let marked = mark_href(&dest_url);
+                    let dest_url = match marked {
+                        Some(marker) => marker.into(),
+                        None => dest_url,
+                    };
+                    return Some(Event::Start(Tag::Link {
+                        link_type,
+                        dest_url,
+                        title,
+                        id,
+                    }));
+                }
                 other => return Some(other),
             }
         }
@@ -380,6 +401,72 @@ fn escaped(source: &str, position: usize) -> bool {
 /// within bounds by construction rather than by hope).
 fn clamp(range: Range<usize>, within: &Range<usize>) -> Range<usize> {
     range.start.max(within.start)..range.end.min(within.end)
+}
+
+/// DS-015 / W13 step 2 (FR-022, O18) — render-time href classification: a
+/// href with **no scheme** that is **not fragment-only** and **not
+/// protocol-relative** becomes the shell's activation marker
+/// `"/__mv_open/?h=" + encodeURIComponent(raw_href)`; `http(s):`, other
+/// schemes (`mailto:` …) and `#…` return `None` and pass through
+/// byte-identical (AC-027's headless legs are exactly that triple).
+///
+/// The marker is origin-relative and carries only the author's own link
+/// text: mdcore stays `&str`-pure and path-free (D2/C1 — it *cannot* join a
+/// source directory, so a base-path parameter would put filesystem knowledge
+/// into the pure core for nothing), and the marker **form** is what survives
+/// the page-origin problem: left raw, the browser would resolve the href
+/// against the application's origin and clamp `..` against *that* origin
+/// root, destroying the source-relative meaning before the shell ever sees
+/// it — a query string is not dot-segment-normalized, so the author's raw
+/// href arrives intact and the shell resolves it against the held source
+/// document's directory at activation (W13 step 3).
+fn mark_href(href: &str) -> Option<String> {
+    if href.starts_with('#') || href.starts_with("//") || has_scheme(href) {
+        return None;
+    }
+    Some(format!("/__mv_open/?h={}", encode_uri_component(href)))
+}
+
+/// RFC 3986 §3.1's scheme grammar — `ALPHA *( ALPHA / DIGIT / "+" / "-" / "." ) ":"`.
+/// The scan stops at the first byte outside that alphabet, so `docs/x.md`
+/// (a `/` before any `:`) has no scheme while `mailto:`, `https:` and a
+/// drive-prefixed `C:` do.
+fn has_scheme(href: &str) -> bool {
+    let mut bytes = href.bytes();
+    if !bytes.next().is_some_and(|byte| byte.is_ascii_alphabetic()) {
+        return false;
+    }
+    for byte in bytes {
+        match byte {
+            b':' => return true,
+            byte if byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'-' | b'.') => {}
+            _ => return false,
+        }
+    }
+    false
+}
+
+/// `encodeURIComponent`'s encoding: the bytes `A–Z a–z 0–9 - _ . ! ~ * ' ( )`
+/// pass through, every other byte — UTF-8 continuation bytes included — is
+/// percent-encoded uppercase. The shell inverts this at activation with a
+/// strict percent-decode of the marker's `h` value (W13 step 3); because the
+/// payload is a *query string*, URL dot-segment normalization never touches
+/// it, which is the whole reason the marker carries the raw href encoded.
+fn encode_uri_component(href: &str) -> String {
+    let mut out = String::with_capacity(href.len());
+    for &byte in href.as_bytes() {
+        let safe = byte.is_ascii_alphanumeric()
+            || matches!(
+                byte,
+                b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')'
+            );
+        if safe {
+            out.push(char::from(byte));
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
 }
 
 /// The placeholder element — see the crate docs for the contract this spelling
@@ -851,5 +938,106 @@ mod tests {
         let small = render_document(&small_source);
         assert!(small.blocks.len() > 8, "{}", small.blocks.len());
         assert_invariants(&small, &small_source);
+    }
+
+    // ------------------------------------------------------------------
+    // DS-015 / W13 step 2 — href marking (AC-027's mdcore-side legs;
+    // design's split-table row "href marking (DS-015)": scheme-less
+    // non-fragment hrefs ⇒ marker form with the raw text recoverable;
+    // `http(s):`, other schemes and `#…` byte-identical; output stays
+    // deterministic (A-002) and path-free (D2)).
+    // ------------------------------------------------------------------
+
+    /// AC-027 leg 1: scheme-less, non-fragment, non-protocol-relative hrefs —
+    /// `other.md`, `./x`, `../x`, `docs/x`, a leading `/`, and the empty
+    /// destination `[]()` — all become the shell's marker, through the
+    /// classifier and end-to-end in the html the payload carries.
+    #[test]
+    fn scheme_less_hrefs_are_marked_for_the_shell() {
+        for (raw, marker) in [
+            ("other.md", "/__mv_open/?h=other.md"),
+            ("./other.md", "/__mv_open/?h=.%2Fother.md"),
+            ("../up/other.md", "/__mv_open/?h=..%2Fup%2Fother.md"),
+            ("docs/foo.md", "/__mv_open/?h=docs%2Ffoo.md"),
+            ("/root.md", "/__mv_open/?h=%2Froot.md"),
+            ("", "/__mv_open/?h="),
+        ] {
+            assert_eq!(mark_href(raw).as_deref(), Some(marker), "raw href {raw:?}");
+        }
+        // End-to-end: the rendered attribute IS the marker — pulldown-cmark's
+        // href escaping passes the percent-encoded form through byte-identical
+        // (no `%` re-encoding — `escape_href`'s safe set carries it).
+        let document = render_document("[go](other.md)");
+        assert!(
+            document.html.contains("href=\"/__mv_open/?h=other.md\""),
+            "{}",
+            document.html
+        );
+    }
+
+    /// AC-027 leg 2: an absolute http/https href, another scheme (`mailto:`),
+    /// an in-page anchor and a protocol-relative href are **untouched** by
+    /// marking — `mark_href` declines them and the html keeps them
+    /// byte-identical.
+    #[test]
+    fn absolute_anchor_mailto_and_protocol_relative_hrefs_pass_through() {
+        for href in [
+            "https://example.com/a?b=c#d",
+            "http://example.com/",
+            "mailto:docs@example.com",
+            "#heading",
+            "//example.com/mirror",
+        ] {
+            assert_eq!(mark_href(href), None, "href {href:?} must pass through");
+            let document = render_document(&format!("[x]({href})"));
+            assert!(
+                document.html.contains(&format!("href=\"{href}\"")),
+                "href {href:?} is not byte-identical in {}",
+                document.html
+            );
+        }
+    }
+
+    /// AC-027 leg 3: the marker's encoding is exactly `encodeURIComponent` —
+    /// spaces and UTF-8 bytes percent-encoded uppercase, the component-safe
+    /// set (`A–Z a–z 0–9 - _ . ! ~ * ' ( )`) passed raw — so the shell's
+    /// strict percent-decode recovers the author's href byte-for-byte
+    /// (W13 step 3).
+    #[test]
+    fn the_marker_percent_encodes_exactly_like_encode_uri_component() {
+        assert_eq!(
+            mark_href("a b.md").as_deref(),
+            Some("/__mv_open/?h=a%20b.md")
+        );
+        assert_eq!(
+            mark_href("caf\u{e9}.md").as_deref(),
+            Some("/__mv_open/?h=caf%C3%A9.md")
+        );
+        assert_eq!(
+            mark_href("it's (fine)!*.md").as_deref(),
+            Some("/__mv_open/?h=it's%20(fine)!*.md")
+        );
+    }
+
+    /// AC-027/AC1's purity pin (architecture D2, design's reason (1)): the
+    /// library source above the first `#[cfg(test)]` — everything
+    /// `render_document` can ever run — carries no filesystem, no path types
+    /// and no framework references. mdcore is `&str`-pure, so it *cannot*
+    /// join a source directory and the marker stays origin-agnostic; the
+    /// test module below may read fixtures, which is test-only I/O over the
+    /// *input* handed to the pure function.
+    #[test]
+    fn the_render_path_stays_pure_and_path_free() {
+        let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/lib.rs"))
+            .expect("mdcore/src/lib.rs must be readable");
+        let code = &source[..source
+            .find("#[cfg(test)]")
+            .expect("mdcore/src/lib.rs: expected a #[cfg(test)] module")];
+        for forbidden in ["std::fs", "std::path", "PathBuf", "Path"] {
+            assert!(
+                !code.contains(forbidden),
+                "D2: the render path must not reference {forbidden}"
+            );
+        }
     }
 }

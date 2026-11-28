@@ -9,6 +9,7 @@
 
 mod clipboard;
 mod launch;
+mod links;
 mod open;
 mod pipeline;
 mod state;
@@ -45,6 +46,19 @@ fn main() {
         // stay absent from `capabilities/default.json`, which keeps
         // `core:default` exactly as DS-002 pins it (command 4's config pin).
         .plugin(tauri_plugin_clipboard_manager::init())
+        // DS-015/W13 (FR-022, O18): the ONE shell-side navigation handler —
+        // an inline Tauri plugin on `on_navigation` (registry-verified at this
+        // ticket: plugin.rs:442-463, "Returning false cancels the navigation";
+        // installed on every webview by manager/webview.rs:601-629, so this
+        // config-created main window is covered) decides every navigation:
+        // local link → gate (W11's drop) → `run_open` re-entry (the same
+        // pipeline, watch switched per W3), `http(s)` → the default browser via
+        // `std::process` per architecture D1's allow-list (NO crate), anchor →
+        // cancel (routing only), app origin → allow, every other scheme → the
+        // system handler. No message, no capability, no frontend relay —
+        // T-003's rejected class stays unbuilt; `links.rs` carries the surface
+        // evidence and the units.
+        .plugin(links::navigation_plugin())
         .manage(Mutex::new(ShellState::default()))
         .setup(|app| {
             build_open_menu(app)?;
