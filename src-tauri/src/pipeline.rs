@@ -2,14 +2,20 @@
 //! `open_path → to_payload → state → render` path that W2 steps 4–6, W3
 //! steps 3–4, W4 step 3, W6(a) and W11's accepted drop all share, the
 //! drag-drop intake's gate routing (FR-015), plus the `webview-to-shell`
-//! dispatch. Decision logic lives in [`crate::open`] and [`crate::state`]
-//! (headless, gate command 4); this module only wires them to the Tauri
-//! handles (QA-003: keep the testable logic out of the framework glue).
+//! dispatch and the file-backed intake trace [`trace`] left at the chain's key
+//! points (T-032 - observation only). Decision logic lives in [`crate::open`]
+//! and [`crate::state`] (headless, gate command 4); this module only wires them
+//! to the Tauri handles (QA-003: keep the testable logic out of the framework
+//! glue).
 
+use std::fs::OpenOptions;
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use std::time::Instant;
 
 use ipc_contract::{ReadError, RenderPayload, ShellToWebview, WebviewToShell};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, DragDropEvent, Emitter, Manager};
 
 use crate::clipboard::{self, PluginClipboard};
 use crate::open::{drop_intake, open_path, to_payload};
@@ -29,7 +35,12 @@ pub const WEBVIEW_TO_SHELL: &str = "webview-to-shell";
 /// the accepted drag-drop (W11 step 5) — there is exactly one place a document
 /// enters the app (architecture).
 pub fn run_open(app: &AppHandle, path: &Path) {
+    trace(&format!("run_open: entry {}", path.display()));
     let result = open_path(path);
+    match result.as_ref() {
+        Ok(_) => trace("run_open: read OK"),
+        Err(error) => trace(&format!("run_open: read FAILED {:?}", error.kind)),
+    }
     // Arm the watcher only for a document that will be presented, and only
     // when the state does not already hold a live watch for this same path
     // (W4's re-read keeps the existing handle — design C3's one-handle
@@ -89,6 +100,10 @@ pub fn run_open(app: &AppHandle, path: &Path) {
 /// and `watcher::watch` re-arms on the dropped path (step 5) — while a
 /// rejected drop reaches `Unreadable` with no read behind it (step 4).
 pub fn run_drop(app: &AppHandle, paths: Vec<PathBuf>) {
+    trace(&format!(
+        "run_drop: entry, {} path(s) {paths:?}",
+        paths.len()
+    ));
     // W11 step 4 / DS-019: the rejection records WHAT to retry alongside the
     // error — a single dropped item names one document (`Gated`), while a
     // multi-item (or empty) drop names none (`None`: there is no "that
@@ -101,7 +116,9 @@ pub fn run_drop(app: &AppHandle, paths: Vec<PathBuf>) {
             .map(|path| UnreadableRetry::Gated(path.clone())),
         _ => None,
     };
-    match drop_intake(paths) {
+    let verdict = drop_intake(paths);
+    trace_gate(&verdict);
+    match verdict {
         Ok(path) => run_open(app, &path),
         Err(error) => run_rejected_drop(app, error, retry),
     }
@@ -128,13 +145,21 @@ fn run_rejected_drop(app: &AppHandle, error: ReadError, retry: Option<Unreadable
 /// tail for both routes is what keeps FR-015's "one operation, one failure
 /// rule" literal: accepted and refused differ only in the transition.
 fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: RenderPayload) {
+    let label = payload_label(&payload);
     let staged = {
         let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
         transition(&mut shell);
         shell.stage(payload)
     };
-    if let Staged::Emit(payload) = staged {
-        emit_render(app, payload);
+    match staged {
+        Staged::Emit(payload) => {
+            trace(&format!("present: emit now ({label})"));
+            emit_render(app, payload);
+        }
+        // The presentation gate's held arm: the payload is parked in `pending`
+        // until `flush_pending_after_page_load` delivers it, and that flush's
+        // trace line records the delivery.
+        Staged::Held => trace(&format!("present: HELD until page load ({label})")),
     }
 }
 
@@ -191,16 +216,20 @@ pub fn handle_webview_message(app: &AppHandle, message: WebviewToShell) {
                     // entry was recorded — the gate, never `open_path`,
                     // decides `NotTextFile`).
                     UnreadableRetry::Open(path) => run_open(app, &path),
-                    UnreadableRetry::Gated(path) => match drop_intake(vec![path]) {
-                        Ok(accepted) => run_open(app, &accepted),
-                        Err(error) => {
-                            // Still refused: the deterministic gate error
-                            // equals the recorded one — re-present it through
-                            // the gate; the state (error + entry) already
-                            // holds exactly this, so no transition is needed.
-                            present(app, |_shell| {}, to_payload(Err(error)));
+                    UnreadableRetry::Gated(path) => {
+                        let verdict = drop_intake(vec![path]);
+                        trace_gate(&verdict);
+                        match verdict {
+                            Ok(accepted) => run_open(app, &accepted),
+                            Err(error) => {
+                                // Still refused: the deterministic gate error
+                                // equals the recorded one — re-present it through
+                                // the gate; the state (error + entry) already
+                                // holds exactly this, so no transition is needed.
+                                present(app, |_shell| {}, to_payload(Err(error)));
+                            }
                         }
-                    },
+                    }
                 },
                 RefreshAnswer::RePresent(payload) => {
                     // `retry: None`: no state transition — the state already
@@ -244,16 +273,122 @@ pub fn flush_pending_after_page_load(app: &AppHandle) {
         .lock()
         .expect("shell state lock poisoned")
         .page_loaded();
-    if let Some(payload) = held {
-        emit_render(app, payload);
+    match held {
+        Some(payload) => {
+            trace(&format!(
+                "page load: flushing the held payload ({})",
+                payload_label(&payload)
+            ));
+            emit_render(app, payload);
+        }
+        None => trace("page load: no held payload"),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// T-032's intake trace (KEPT AS LOGGING - the debugging discipline's "every
+// engine outcome that is not success is logged where it happens", made
+// durable for the one chain this app cannot exercise headlessly: a real OS
+// drag. It writes a FILE, so the owner's live run can be read back after the
+// fact without a terminal, and it observes only - it never changes what the
+// chain does.
+// ---------------------------------------------------------------------------
+
+/// The process-lifetime anchor every line is measured against (so an
+/// append-only file still reads as one run per process).
+static TRACE_START: OnceLock<Instant> = OnceLock::new();
+
+/// The trace's destination: `MDVIEWER_DROP_TRACE=<path>` redirects it and the
+/// value `off` disables it; unset, the coordinator's evidence directory wins
+/// where it exists (the reference machine), otherwise the platform temp dir
+/// keeps the app portable - a missing directory is never created and never
+/// fails the drop, it only moves the trace.
+fn trace_file() -> Option<PathBuf> {
+    match std::env::var("MDVIEWER_DROP_TRACE") {
+        Ok(value) if value.eq_ignore_ascii_case("off") => None,
+        Ok(value) if !value.is_empty() => Some(PathBuf::from(value)),
+        _ => {
+            let coordinator = PathBuf::from(r"C:\Temp\HephaestusTest\drop-trace.log");
+            Some(match coordinator.parent() {
+                Some(directory) if directory.is_dir() => coordinator,
+                _ => std::env::temp_dir().join("markdownviewer-drop-trace.log"),
+            })
+        }
+    }
+}
+
+/// One trace line: `[pid <pid> +<ms since start>] <message>`, appended. A
+/// trace that cannot be written is logged where it happens (stderr) - never a
+/// crash, and never silently swallowed: the drop carries on either way.
+pub(crate) fn trace(message: &str) {
+    let Some(path) = trace_file() else {
+        return;
+    };
+    let elapsed = TRACE_START.get_or_init(Instant::now).elapsed().as_millis();
+    match OpenOptions::new().create(true).append(true).open(&path) {
+        Ok(mut file) => {
+            if let Err(error) =
+                writeln!(file, "[pid {} +{elapsed}ms] {message}", std::process::id())
+            {
+                eprintln!(
+                    "shell: cannot write the intake trace {}: {error}",
+                    path.display()
+                );
+            }
+        }
+        Err(error) => eprintln!(
+            "shell: cannot open the intake trace {}: {error}",
+            path.display()
+        ),
+    }
+}
+
+/// The drag-drop probe's line per OS gesture step, from whichever listener
+/// saw it (`listener` names the two disjoint sets tauri keeps - see
+/// main.rs's builder). `Over` fires once per pointer move and would bury the
+/// verdict lines, so it is not traced: `Enter` already proves the drop target
+/// is live and the handler chain reached Rust.
+pub(crate) fn trace_drag(listener: &str, event: &DragDropEvent) {
+    let step = match event {
+        DragDropEvent::Over { .. } => return,
+        DragDropEvent::Enter { paths, .. } => format!("enter, {} path(s) {paths:?}", paths.len()),
+        DragDropEvent::Drop { paths, .. } => format!("drop, {} path(s) {paths:?}", paths.len()),
+        DragDropEvent::Leave => "leave".to_string(),
+        other => format!("other {other:?}"),
+    };
+    trace(&format!("drag {listener}: {step}"));
+}
+
+/// The gate's verdict as one trace line (the drop's decision, including the
+/// refusal kind), shared by this module's two [`drop_intake`] call sites so
+/// the trace cannot drift from what the chain actually decided.
+fn trace_gate(verdict: &Result<PathBuf, ReadError>) {
+    match verdict {
+        Ok(path) => trace(&format!("drop_intake: ACCEPT {}", path.display())),
+        Err(error) => trace(&format!("drop_intake: REFUSE {:?}", error.kind)),
+    }
+}
+
+/// What one payload is, as a trace fragment: enough to tell a rendered
+/// document from a failure without logging content.
+fn payload_label(payload: &RenderPayload) -> String {
+    match payload {
+        RenderPayload::Document(document) => {
+            format!("document, {} html bytes", document.html.len())
+        }
+        RenderPayload::Unreadable(error) => format!("unreadable {:?}", error.kind),
     }
 }
 
 /// Emit one render payload on the `shell-to-webview` channel; every
 /// non-success outcome is logged where it happens.
 fn emit_render(app: &AppHandle, payload: RenderPayload) {
-    if let Err(error) = app.emit(SHELL_TO_WEBVIEW, ShellToWebview::Render(payload)) {
-        eprintln!("shell: cannot emit render payload: {error}");
+    match app.emit(SHELL_TO_WEBVIEW, ShellToWebview::Render(payload)) {
+        Ok(()) => trace("emit render: delivered"),
+        Err(error) => {
+            trace(&format!("emit render: FAILED {error}"));
+            eprintln!("shell: cannot emit render payload: {error}");
+        }
     }
 }
 

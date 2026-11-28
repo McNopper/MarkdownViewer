@@ -28,6 +28,10 @@ use pipeline::{
 use state::ShellState;
 
 fn main() {
+    // T-032's intake trace: one line per process, so the append-only file
+    // segments itself into runs (`pipeline::trace` documents the destination
+    // and the `MDVIEWER_DROP_TRACE` override / `off` switch).
+    pipeline::trace("process start");
     tauri::Builder::default()
         // FR-011 / AD-003: a second process start is intercepted before any
         // window of its own exists — its argv re-enters the same pipeline on
@@ -79,17 +83,45 @@ fn main() {
         // gesture arrives shell-side — `dragDropEnabled` stays at its default
         // (the scaffold's config carries no such key, so nothing is flipped),
         // the runtime's native handler consumes the gesture on all three OSes
-        // and delivers `DragDropEvent::Drop { paths }` here, where `open_path`
-        // and the dialog already live (C3 is the one intake owner). The
-        // webview never sees a path — relaying one would be the fifth crossing
-        // message — and nothing is shown mid-drag: `Enter`/`Over`/`Leave` are
-        // the OS cursor's job (FR-015/AC-020 observe only the drop's outcome;
-        // design deliberately spends no drag-over highlight). An HTML5 drop
-        // cannot arrive either: on Windows the native handler replaces
-        // WebView2's, so no frontend listener exists to write (AD-009).
+        // and posts ONE `DragDropEvent` with paths into the Rust side, where
+        // `open_path` and the dialog already live (C3 is the one intake
+        // owner); the webview never sees a path — relaying one would be the
+        // fifth crossing message. Nothing is shown mid-drag:
+        // `Enter`/`Over`/`Leave` are the OS cursor's job (FR-015/AC-020
+        // observe only the drop's outcome; design deliberately spends no
+        // drag-over highlight). An HTML5 drop cannot arrive either: on
+        // Windows the native handler replaces WebView2's, so no frontend
+        // listener exists to write (AD-009).
+        //
+        // T-032 (source-traced, DELIVERY PROBE): which listener set receives
+        // that one event is decided by tauri-runtime-wry lib.rs:4812-4816 —
+        // a `WebviewKind::WindowContent` webview (this app: the window's own
+        // webview, built without the `unstable` feature — lib.rs:4604-4609)
+        // posts a SYNTHESIZED WINDOW event, which lib.rs:4186-4212 delivers to
+        // the WINDOW listeners only; a child webview (multi-webview,
+        // `unstable`) would post a webview event instead (lib.rs:4160-4184).
+        // Tauri keeps those sets disjoint: `Builder::on_webview_event` pushes
+        // `webview_event_listeners` (tauri app.rs:2222) and
+        // `Builder::on_window_event` pushes `window_event_listeners` (app.rs:
+        // 2201), and `WebviewEvent` carries nothing but `DragDrop` (app.rs:
+        // 202-205). So this closure is the CONSUMER, the window handler below
+        // is the PROBE that records where the event physically lands, and the
+        // owner's traced run decides which claim T-032's verdict names.
         .on_webview_event(|webview, event| {
-            if let tauri::WebviewEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
-                run_drop(webview.app_handle(), paths.clone());
+            if let tauri::WebviewEvent::DragDrop(drop) = event {
+                pipeline::trace_drag("on_webview_event", drop);
+                if let tauri::DragDropEvent::Drop { paths, .. } = drop {
+                    run_drop(webview.app_handle(), paths.clone());
+                }
+            }
+        })
+        // T-032's probe half: the sibling listener set, traced ONLY — it
+        // deliberately does not run the chain this round (diagnosis before
+        // fix: the owner's observation, routed back through the coordinator,
+        // is what names the root cause and decides the change).
+        .on_window_event(|_window, event| {
+            if let tauri::WindowEvent::DragDrop(drop) = event {
+                pipeline::trace_drag("on_window_event", drop);
             }
         })
         .run(tauri::generate_context!())
