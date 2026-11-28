@@ -1171,7 +1171,9 @@ mod window_width_base_pin {
     /// `@media print` region cut off at its at-rule — the print block carries
     /// its own `max-width: none` on purpose (W16 re-derives the column at
     /// page width), so it is deliberately not the region this pin reads.
-    fn screen_sheet() -> String {
+    /// `pub(super)` since T-049: the page-edge pin reads the same region
+    /// (same family, same reason for the cut).
+    pub(super) fn screen_sheet() -> String {
         let sheet = strip_comments(&stylesheet());
         let print_at = sheet
             .find("@media print")
@@ -1232,6 +1234,88 @@ mod window_width_base_pin {
         assert!(
             sheet.contains("#mv-document[data-layout]"),
             "DS-023 (a): the ONE shared [data-layout] rule both orientation values feed must exist",
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// T-049's headless source pin (FR-019's A4 leg - "visibly separated sheets";
+// the owner's live bar from the checklist run: CLEARLY visible page starts and
+// ends): the separator ships as the STRENGTHENED band - a 10 px `--mv-border`
+// edge band carrying a centered 2 px rule in the skin's `--mv-muted` ink
+// (6.11:1 bright / 6.15:1 dark against `--mv-bg`, where the superseded 1 px
+// hairline measured 1.43:1 / 1.55:1, i.e. under the 3:1 non-text floor) - and
+// it stays exactly what W15 step 3 allows: ONE `background-image` on the ONE
+// container. No box property may fence the content, no wrapper element enters
+// the markup, and the culling rule is untouched. Negative control: revert the
+// band stops to the 1 px hairline (or drop `var(--mv-muted)`) => this test
+// fails => restore the strengthened stops => green.
+// ---------------------------------------------------------------------------
+#[cfg(test)]
+mod a4_page_edge_pin {
+    use super::print_stylesheet_pin::{read_repo_file, strip_comments, stylesheet};
+    use super::window_width_base_pin::screen_sheet;
+
+    /// The shared `#mv-document[data-layout]` rule's body - the ONE rule both
+    /// orientation values feed (DS-023 (a)); first-brace/first-close like the
+    /// no-cap pin above (Q-006: no CSS parser is invented).
+    fn shared_layout_rule_body() -> String {
+        let sheet = screen_sheet();
+        let selector = "#mv-document[data-layout] {";
+        let start = sheet.find(selector).unwrap_or_else(|| {
+            panic!("index.html carries the shared [data-layout] rule (DS-023 (a))")
+        });
+        let open = start + selector.len() - 1; // the `{`
+        let close = sheet[open..]
+            .find('}')
+            .unwrap_or_else(|| panic!("the shared [data-layout] rule is closed"))
+            + open;
+        sheet[open + 1..close].trim().to_string()
+    }
+
+    #[test]
+    fn the_a4_page_edge_is_a_strengthened_background_band_and_never_a_box() {
+        let body = shared_layout_rule_body();
+
+        assert!(
+            body.contains("background-image: repeating-linear-gradient("),
+            "T-049/FR-019: the page edge is still ONE repeating background band (W15 step 3's \
+             mechanism - separators are backgrounds, never boxes) (got body: {body})",
+        );
+        assert!(
+            body.contains("var(--mv-muted)"),
+            "T-049: the strengthened 2 px page-edge rule rides the skin's `--mv-muted` ink \
+             (6.11:1 / 6.15:1 vs `--mv-bg`); dropping it reverts the separator to the 1.43:1 / \
+             1.55:1 hairline the owner called too subtle (got body: {body})",
+        );
+        assert!(
+            body.contains("var(--mv-border)"),
+            "T-049: the 10 px edge band keeps the skin's `--mv-border` beside the rule \
+             (got body: {body})",
+        );
+        for forbidden in ["box-shadow", "border:", "border-", "outline"] {
+            assert!(
+                !body.contains(forbidden),
+                "W15 step 3: the separator may never grow a box - no `{forbidden}` may fence the \
+                 content (got body: {body})",
+            );
+        }
+
+        // W15 step 3's other two constraints: the markup still carries NO
+        // sheet/wrapper element, and the screen's off-screen culling is
+        // untouched by the strengthened band.
+        let html = read_repo_file("../frontend/index.html");
+        assert!(
+            html.matches("<main").count() == 1
+                && !html.contains("id=\"mv-sheet\"")
+                && !html.contains("class=\"mv-sheet")
+                && !html.contains("class=\"sheet"),
+            "W15 step 3 / AC-024's static leg: still ONE <main> and no sheet wrapper in the markup",
+        );
+        assert!(
+            strip_comments(&stylesheet()).contains("content-visibility: auto"),
+            "W15 step 3 / NFR-MEM-001: the screen's off-screen culling is untouched by the \
+             strengthened band",
         );
     }
 }

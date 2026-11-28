@@ -146,6 +146,16 @@
          so nothing can be clipped at a sheet edge by construction, and
          `content-visibility` below keeps culling off-screen blocks exactly
          as before (bands are backgrounds, not contain boundaries).
+         T-049 strengthens that SAME band for FR-019's "visible separation"
+         at the owner's live bar (CLEARLY visible): a 10 px edge band in
+         `--mv-border` carrying a 2 px rule in the skin's `--mv-muted` ink —
+         measured against the page background `--mv-bg`, the rule reads
+         6.11:1 (bright) and 6.15:1 (dark), where the old 1 px `--mv-border`
+         hairline read 1.43:1 / 1.55:1 (under the 3:1 non-text floor). Still
+         ONE `background-image` on the ONE container: no box, no border, no
+         shadow, no wrapper, no DOM mutation — W15 step 3's three constraints
+         hold, and W16 step 5's single `background-image: none` still
+         neutralizes the whole separator for print.
          Screen-scoped: print re-derives its own column and neutralizes both
          values in one rule (W16). The bands scale with the CSS `zoom` on this
          same element, so the sheets keep their A4 proportions at any zoom
@@ -161,11 +171,20 @@
       }
       #mv-document[data-layout] {
         width: var(--mv-sheet-width);
+        /* T-049: the separator is one repeating band, strengthened within
+           W15's constraints - 10 px edge band (`--mv-border`) with a centered
+           2 px rule (`--mv-muted`, 6.11:1 / 6.15:1 vs `--mv-bg`) instead of
+           the 1 px hairline (1.43:1 / 1.55:1). Geometry inside one repeat:
+           band [pitch-10, pitch), rule [pitch-6, pitch-4) = 4 + 2 + 4 px. */
         background-image: repeating-linear-gradient(
           to bottom,
           transparent 0,
-          transparent calc(var(--mv-band-pitch) - 1px),
-          var(--mv-border) calc(var(--mv-band-pitch) - 1px),
+          transparent calc(var(--mv-band-pitch) - 10px),
+          var(--mv-border) calc(var(--mv-band-pitch) - 10px),
+          var(--mv-border) calc(var(--mv-band-pitch) - 6px),
+          var(--mv-muted) calc(var(--mv-band-pitch) - 6px),
+          var(--mv-muted) calc(var(--mv-band-pitch) - 4px),
+          var(--mv-border) calc(var(--mv-band-pitch) - 4px),
           var(--mv-border) var(--mv-band-pitch)
         );
       }
