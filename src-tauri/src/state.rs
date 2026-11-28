@@ -839,14 +839,14 @@ mod print_stylesheet_pin {
         ".mv-copy-chip",
     ];
 
-    fn read_repo_file(relative: &str) -> String {
+    pub(super) fn read_repo_file(relative: &str) -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(relative);
         std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
     }
 
     /// The index.html `<style>` content — one sheet, the whole document.
-    fn stylesheet() -> String {
+    pub(super) fn stylesheet() -> String {
         let html = read_repo_file("../frontend/index.html");
         let open = html
             .find("<style>")
@@ -862,7 +862,7 @@ mod print_stylesheet_pin {
     /// declaration, never prose in a comment (the comments around the print
     /// rules deliberately NAME the elements, so an unstripped containment
     /// check would happily satisfy itself on commentary).
-    fn strip_comments(css: &str) -> String {
+    pub(super) fn strip_comments(css: &str) -> String {
         let mut out = String::with_capacity(css.len());
         let mut rest = css;
         while let Some(start) = rest.find("/*") {
@@ -1121,14 +1121,19 @@ mod print_stylesheet_pin {
             "W16 step 5: the column is re-derived at page width",
         );
 
-        let a4 = first_body(
+        // DS-023 (a): the print neutralization covers BOTH orientation values
+        // through ONE shared selector — `#mv-document[data-layout]` — so the
+        // pin re-cut from `[data-layout="a4"]` to the shared form keeps
+        // pinning what W16 step 5 promises (bands never double-print) for
+        // portrait AND landscape alike.
+        let sheets = first_body(
             &rules,
-            "[data-layout=\"a4\"]",
-            "the A4 screen bands are addressed in print (W16 step 5)",
+            "[data-layout]",
+            "the A4 screen bands (both orientation values) are addressed in print (W16 step 5)",
         );
         assert!(
-            a4.contains("background-image: none") && a4.contains("width: auto"),
-            "W16 step 5: the A4 bands are neutralized — they never double-print",
+            sheets.contains("background-image: none") && sheets.contains("width: auto"),
+            "W16 step 5: the A4 bands are neutralized for both values — they never double-print",
         );
 
         let print_text = format!("{:?}", rules);
@@ -1142,6 +1147,91 @@ mod print_stylesheet_pin {
             !print_text.contains("break-inside") && !print_text.contains("height:"),
             "W16 step 5 / Q-006: no fragmentation invention and no fixed print \
              heights — the browser's own pagination decides",
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// AC-024's headless source pin, the WINDOW-WIDTH half (design's source-pins
+// row, gate command 4 — the command-4 NO-CAP pin DS-023 (b) specifies, in
+// the same file-reading family as the print pin above and sharing its rule
+// "a selector must be a real declaration, never prose in a comment").
+// FR-019's owner rule: the DEFAULT mode's base `#mv-document` rule follows
+// the window — no cap, no fixed width — and O26's two orientation values
+// both hang off the one attribute (DS-023 (a)). This pin is the IN-GATE piece
+// of AC-024's static leg; the shipped default itself is anchored by the
+// test-stage baseline capture (`tools/capture-baseline.mjs`), which is
+// deliberately NOT a gate command (system.md's six-command gate stays six).
+// ---------------------------------------------------------------------------
+#[cfg(test)]
+mod window_width_base_pin {
+    use super::print_stylesheet_pin::{strip_comments, stylesheet};
+
+    /// The comment-stripped screen sheet: the `<style>` content with the
+    /// `@media print` region cut off at its at-rule — the print block carries
+    /// its own `max-width: none` on purpose (W16 re-derives the column at
+    /// page width), so it is deliberately not the region this pin reads.
+    fn screen_sheet() -> String {
+        let sheet = strip_comments(&stylesheet());
+        let print_at = sheet
+            .find("@media print")
+            .unwrap_or_else(|| panic!("index.html must carry an @media print block"));
+        sheet[..print_at].to_string()
+    }
+
+    /// The base `#mv-document { … }` rule's body — the ONE plain
+    /// `#mv-document {` rule of the screen sheet (the A4 values hang off
+    /// `[data-layout=…]` selectors, the empty state off `.mv-empty`, and the
+    /// print copy sits in the region cut above), so first-brace/first-close
+    /// suffices — Q-006: no CSS parser is invented.
+    fn base_rule_body() -> String {
+        let sheet = screen_sheet();
+        let start = sheet.find("#mv-document {").unwrap_or_else(|| {
+            panic!("index.html carries the base #mv-document rule (W15 step 2)")
+        });
+        let open = start + "#mv-document {".len() - 1; // the `{`
+        let close = sheet[open..]
+            .find('}')
+            .unwrap_or_else(|| panic!("the base #mv-document rule is closed"))
+            + open;
+        sheet[open + 1..close].trim().to_string()
+    }
+
+    /// DS-023 (b)'s command-4 pin, both cells: the base rule FOLLOWS THE
+    /// WINDOW (FR-019: no `max-width` cap and no fixed `width` — O26's
+    /// "infinite uses the size of the window"; `margin`/`padding` are the
+    /// rule's own business and stay), and BOTH orientation value selectors
+    /// exist beside the one shared rule that consumes their figures. The cap
+    /// left this rule on purpose, so this is the pin that fails if it ever
+    /// returns (negative control: re-add `max-width: 60rem;` to the base rule
+    /// ⇒ this test fails ⇒ remove it again ⇒ green).
+    #[test]
+    fn the_default_rule_follows_the_window_and_both_orientation_selectors_exist() {
+        let body = base_rule_body();
+        assert!(
+            !body.contains("max-width"),
+            "FR-019/DS-023 (b): the base #mv-document rule may carry no `max-width` — \
+             the default column follows the window (got body: {body})",
+        );
+        // No `max-width` above ⇒ any `width:` left in this body would be a
+        // FIXED width — forbidden in the default view by the same owner rule.
+        assert!(
+            !body.contains("width:"),
+            "FR-019/DS-023 (b): the base #mv-document rule may carry no fixed `width` — \
+             no column of its own, no sheet wrapper (got body: {body})",
+        );
+
+        let sheet = strip_comments(&stylesheet());
+        for value in ["a4_portrait", "a4_landscape"] {
+            let selector = format!("#mv-document[data-layout=\"{value}\"]");
+            assert!(
+                sheet.contains(&selector),
+                "DS-023 (a): both orientation value selectors must exist — `{selector}` is missing",
+            );
+        }
+        assert!(
+            sheet.contains("#mv-document[data-layout]"),
+            "DS-023 (a): the ONE shared [data-layout] rule both orientation values feed must exist",
         );
     }
 }

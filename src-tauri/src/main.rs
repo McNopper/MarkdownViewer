@@ -163,7 +163,9 @@ fn main() {
 // exclusive check mark plus a Rust-side `Window::set_theme`
 // pin — no capability (ACL gates frontend *IPC*; this is a plain method call,
 // so DS-013's declined frontend set-theme permission stays declined), no eval
-// — while the View's TWO layout entries (FR-024) route to the exclusive check
+// — while the View's THREE layout entries (FR-019's mode set; two until O26
+// widened it) route
+// to the exclusive check
 // mark plus a **view-only `Render`** (`payload: None` + `view.layout`, W12
 // step 3b / DS-020) on the channel the page already listens to: the render
 // message's SHAPE widened, its variant count did not; the set's count is
@@ -221,26 +223,35 @@ impl Skin {
     }
 }
 
-/// FR-024's two layout entries — W12 step 1/3b (DS-020). The vocabulary
-/// itself is the contract's [`LayoutMode`] (the wire enum, `infinite`/`a4`);
-/// this file owns only the MENU side of it: which id each entry dispatches
-/// under, and the label the owner reads ("layout - Infinite or Dina4" in
-/// O20's own words, spelled "Infinite" / "DIN A4" here).
-const LAYOUTS: [LayoutMode; 2] = [LayoutMode::Infinite, LayoutMode::A4];
+/// FR-019's three layout entries — W12 step 1/3b (DS-020, widened by O26 →
+/// DS-023). The vocabulary itself is the contract's [`LayoutMode`] (the wire
+/// enum, `infinite`/`a4_portrait`/`a4_landscape`); this file owns only the
+/// MENU side of it: which id each entry dispatches under, and the label the
+/// owner reads (requirements' own names — "Infinite" / "DIN A4 Portrait" /
+/// "DIN A4 Landscape"; O20's original "layout - Infinite or Dina4" ask is
+/// the two-entry starting point this set widens).
+const LAYOUTS: [LayoutMode; 3] = [
+    LayoutMode::Infinite,
+    LayoutMode::A4Portrait,
+    LayoutMode::A4Landscape,
+];
 
-/// The id a layout entry dispatches under (W12 step 2's routing key).
+/// The id a layout entry dispatches under (W12 step 2's routing key) — the
+/// menu ids requirements' names spell (DS-023 (a)).
 fn layout_id(layout: LayoutMode) -> &'static str {
     match layout {
         LayoutMode::Infinite => "layout-infinite",
-        LayoutMode::A4 => "layout-a4",
+        LayoutMode::A4Portrait => "layout-a4-portrait",
+        LayoutMode::A4Landscape => "layout-a4-landscape",
     }
 }
 
-/// The entry text — FR-024's two labels.
+/// The entry text — FR-019's three labels.
 fn layout_label(layout: LayoutMode) -> &'static str {
     match layout {
         LayoutMode::Infinite => "Infinite",
-        LayoutMode::A4 => "DIN A4",
+        LayoutMode::A4Portrait => "DIN A4 Portrait",
+        LayoutMode::A4Landscape => "DIN A4 Landscape",
     }
 }
 
@@ -296,11 +307,11 @@ fn exclusive_marks(chosen: Skin) -> [(Skin, bool); 3] {
     Skin::ALL.map(|skin| (skin, skin == chosen))
 }
 
-/// W12 step 1/3b's layout half (FR-024): the same rule over the TWO layout
-/// entries — each set exclusive WITHIN ITSELF (the skins and the layouts are
-/// two independent sets of five entries in total), so the View menu always
-/// reads true about the current layout too.
-fn exclusive_layout_marks(chosen: LayoutMode) -> [(LayoutMode, bool); 2] {
+/// W12 step 1/3b's layout half (FR-019 → DS-023): the same rule over the
+/// THREE layout entries — each set exclusive WITHIN ITSELF (the skins and
+/// the layouts are two independent sets of six entries in total), so the
+/// View menu always reads true about the current layout too.
+fn exclusive_layout_marks(chosen: LayoutMode) -> [(LayoutMode, bool); 3] {
     LAYOUTS.map(|layout| (layout, layout == chosen))
 }
 
@@ -343,9 +354,9 @@ fn check_item(
     )
 }
 
-/// FR-024's layout twin of [`check_item`] — the same construction W12 step 1
-/// prescribes for the two View layout entries: id from [`layout_id`], label
-/// from [`layout_label`], no accelerator (neither selection has a keyboard
+/// FR-019's layout twin of [`check_item`] — the same construction W12 step 1
+/// prescribes for the three View layout entries: id from [`layout_id`], label
+/// from [`layout_label`], no accelerator (no layout selection has a keyboard
 /// route — FR-017's rule is conditional on one existing), and the launch mark
 /// from [`layout_marked_at_launch`] — since T-038 the record's stored layout
 /// (an absent record reads Infinite, FR-025's launch default).
@@ -405,9 +416,9 @@ impl SkinMarks {
     }
 }
 
-/// W12 step 1 (FR-024 → DS-020): the View submenu's TWO layout check items —
-/// **Infinite / DIN A4**, the owner's O20 ask ("layout also goes to the menu.
-/// layout - Infinite or Dina4") — with the launch mark from
+/// W12 step 1 (FR-019 → DS-023): the View submenu's THREE layout check
+/// items — **Infinite / DIN A4 Portrait / DIN A4 Landscape**, requirements'
+/// O26 mode set — with the launch mark from
 /// [`layout_marked_at_launch`] (the record's stored layout since T-038;
 /// Infinite on a first launch, FR-025). The mark
 /// is again the choice's record shell-side: the page keeps no layout store
@@ -415,25 +426,28 @@ impl SkinMarks {
 /// sends.
 struct LayoutMarks {
     infinite: CheckMenuItem<tauri::Wry>,
-    a4: CheckMenuItem<tauri::Wry>,
+    a4_portrait: CheckMenuItem<tauri::Wry>,
+    a4_landscape: CheckMenuItem<tauri::Wry>,
 }
 
 impl LayoutMarks {
     fn build(app: &tauri::App, record: &StoredSettings) -> tauri::Result<Self> {
         Ok(Self {
             infinite: layout_check_item(app, LayoutMode::Infinite, record)?,
-            a4: layout_check_item(app, LayoutMode::A4, record)?,
+            a4_portrait: layout_check_item(app, LayoutMode::A4Portrait, record)?,
+            a4_landscape: layout_check_item(app, LayoutMode::A4Landscape, record)?,
         })
     }
 
     fn item(&self, layout: LayoutMode) -> &CheckMenuItem<tauri::Wry> {
         match layout {
             LayoutMode::Infinite => &self.infinite,
-            LayoutMode::A4 => &self.a4,
+            LayoutMode::A4Portrait => &self.a4_portrait,
+            LayoutMode::A4Landscape => &self.a4_landscape,
         }
     }
 
-    /// W12 step 3b's first half: the same exclusive mark over the two layout
+    /// W12 step 3b's first half: the same exclusive mark over the three layout
     /// entries — a mark that cannot be set is logged where it happens, so a
     /// broken menu never silently reads wrong about the current layout.
     fn apply(&self, chosen: LayoutMode) {
@@ -448,9 +462,9 @@ impl LayoutMarks {
     }
 }
 
-/// W12 step 1's View submenu as the dispatch handler holds it: FIVE entries
-/// in two exclusive sets — three skins (FR-014/FR-017) and two layouts
-/// (FR-024) — each set exclusive within itself (no radio type in this Tauri:
+/// W12 step 1's View submenu as the dispatch handler holds it: SIX entries
+/// in two exclusive sets — three skins (FR-014/FR-017) and three layouts
+/// (FR-019) — each set exclusive within itself (no radio type in this Tauri:
 /// the handler keeps the checks exclusive), both held shell-side because both
 /// marks are shell-side.
 struct ViewMarks {
@@ -607,8 +621,9 @@ fn open_file_dialog(app: &tauri::AppHandle) {
 
 /// The menu bar (W1 step 3 / W12 step 1 — grown from T-005's open-only
 /// build, which design cites as the id-routing pattern): `File` = Open… +
-/// Print… + Reload, `View` = **five** check entries — FR-014's exactly three
-/// skins and FR-024's two layouts, **both mark sets built from the settings
+/// Print… + Reload, `View` = **six** check entries — FR-014's exactly three
+/// skins and FR-019's three layout modes (two until O26 widened the set),
+/// **both mark sets built from the settings
 /// record** (W12 step 1 / W17 step 2: the record read at setup decides which
 /// entries start checked — stored-or-system; an absent record marks System +
 /// Infinite, FR-025's launch defaults), each set exclusive within itself.
@@ -643,7 +658,8 @@ fn build_open_menu(app: &tauri::App, record: &StoredSettings) -> tauri::Result<(
             &marks.skins.bright,
             &marks.skins.system,
             &marks.layouts.infinite,
-            &marks.layouts.a4,
+            &marks.layouts.a4_portrait,
+            &marks.layouts.a4_landscape,
         ],
     )?;
 
@@ -919,8 +935,12 @@ mod menu_dispatch {
             Some(MenuAction::Layout(LayoutMode::Infinite))
         );
         assert_eq!(
-            menu_action("layout-a4"),
-            Some(MenuAction::Layout(LayoutMode::A4))
+            menu_action("layout-a4-portrait"),
+            Some(MenuAction::Layout(LayoutMode::A4Portrait))
+        );
+        assert_eq!(
+            menu_action("layout-a4-landscape"),
+            Some(MenuAction::Layout(LayoutMode::A4Landscape))
         );
 
         let mut ids: Vec<&str> = Skin::ALL
@@ -947,6 +967,10 @@ mod menu_dispatch {
         assert_eq!(menu_action("skin-purple"), None);
         assert_eq!(menu_action("layout-landscape"), None);
         assert_eq!(menu_action("print…"), None);
+        // A STALE id may never dispatch (DS-023 (c)): `layout-a4` was the
+        // two-entry era's id, superseded by the two orientation ids — pinned
+        // beside the pre-existing look-alike above.
+        assert_eq!(menu_action("layout-a4"), None);
     }
 
     /// AC3's pinnable mapping — the menu selection to the `set_theme`
@@ -1027,10 +1051,10 @@ mod menu_dispatch {
         }
     }
 
-    /// W12 step 3b's mark state machine over the two layout entries — the same
-    /// rule the skins' `selection_marks_stay_exclusive` holds: exactly the
-    /// chosen layout reads checked (no radio type in this Tauri), for both
-    /// possible choices.
+    /// W12 step 3b's mark state machine over the three layout entries — the
+    /// same rule the skins' `selection_marks_stay_exclusive` holds: exactly
+    /// the chosen layout reads checked (no radio type in this Tauri), for
+    /// every one of the three possible choices.
     #[test]
     fn layout_marks_stay_exclusive() {
         for chosen in LAYOUTS {
@@ -1053,9 +1077,11 @@ mod menu_dispatch {
     /// `!layout_marked_at_launch(A4)` ("Infinite, and only Infinite, starts
     /// marked"). NEW: the mark IS the record's stored layout — absent record ⇒
     /// Infinite (FR-025's launch default, the old claim's surviving case),
-    /// stored DIN A4 ⇒ DIN A4 marked at build (AC-030's "the menu's marks
-    /// read dark and DIN A4", owner-run live; headless here). The labels
-    /// assertion below is T-037's, unchanged.
+    /// stored DIN A4 ⇒ that entry marked at build (AC-030's "the menu's marks
+    /// read dark and DIN A4", owner-run live; headless here), and neither A4
+    /// orientation is marked by default (O26's third value joined the set —
+    /// DS-023). The labels assertion below is T-037's, re-cut to FR-019's
+    /// three names.
     #[test]
     fn launch_layout_marks_follow_the_settings_record() {
         let default = settings::StoredSettings::LAUNCH_DEFAULT;
@@ -1065,7 +1091,8 @@ mod menu_dispatch {
             "W17 step 1: an absent record reads the launch default",
         );
         assert!(layout_marked_at_launch(LayoutMode::Infinite, &default));
-        assert!(!layout_marked_at_launch(LayoutMode::A4, &default));
+        assert!(!layout_marked_at_launch(LayoutMode::A4Portrait, &default));
+        assert!(!layout_marked_at_launch(LayoutMode::A4Landscape, &default));
 
         for stored in LAYOUTS {
             let record = settings::StoredSettings {
@@ -1082,8 +1109,8 @@ mod menu_dispatch {
         }
         assert_eq!(
             LAYOUTS.map(layout_label),
-            ["Infinite", "DIN A4"],
-            "FR-024: exactly these two labels, in this order",
+            ["Infinite", "DIN A4 Portrait", "DIN A4 Landscape"],
+            "FR-019: exactly these three labels, in this order",
         );
     }
 
@@ -1124,12 +1151,15 @@ mod menu_dispatch {
 
     /// AC-022's + AC-029's headless source pin, menu half: the menu-building
     /// source (the part of `main.rs` above the test modules) declares the
-    /// `File` entries and the `View` submenu's FIVE entries — one `check_item`
-    /// per FR-014 skin, one `layout_check_item` per FR-024 layout (Infinite /
-    /// DIN A4). The three File label literals carry their chords since T-036 +
+    /// `File` entries and the `View` submenu's SIX entries — one `check_item`
+    /// per FR-014 skin, one `layout_check_item` per FR-019 layout (Infinite /
+    /// DIN A4 Portrait / DIN A4 Landscape — DS-023's three-value set). The
+    /// three File label literals carry their chords since T-036 +
     /// T-037 (FR-017's menu-label rule, W12 step 1: `"Open…\tCtrl+O"` /
     /// `"Print…\tCtrl+P"` / `"Reload\tCtrl+R"`); everything else in this pin is
-    /// T-026's unchanged.
+    /// T-026's unchanged. (The View menu's RESTRUCTURE into submenus — with
+    /// the fullscreen and zoom entries — is the menu round's own cut; this
+    /// pin names the entries as built here.)
     #[test]
     fn menu_source_declares_the_file_and_view_entries() {
         let source = menu_source_without_tests();
@@ -1152,18 +1182,22 @@ mod menu_dispatch {
                 "W12 step 1: the View submenu must declare its {skin} entry ({declared})",
             );
         }
-        for layout in ["Infinite", "A4"] {
+        for layout in ["Infinite", "A4Portrait", "A4Landscape"] {
             let declared = format!("layout_check_item(app, LayoutMode::{layout}, record)");
             assert!(
                 source.contains(&declared),
-                "W12 step 1 / FR-024: the View submenu must declare its {layout} layout entry \
+                "W12 step 1 / FR-019: the View submenu must declare its {layout} layout entry \
                  ({declared})",
             );
         }
-        for label in ["\"Infinite\"", "\"DIN A4\""] {
+        for label in [
+            "\"Infinite\"",
+            "\"DIN A4 Portrait\"",
+            "\"DIN A4 Landscape\"",
+        ] {
             assert!(
                 source.contains(label),
-                "FR-024: the menu source must carry the {label} label text",
+                "FR-019: the menu source must carry the {label} label text",
             );
         }
         assert!(
@@ -1196,9 +1230,12 @@ mod menu_dispatch {
         });
         let wiring: String = pipeline[start..].chars().take(600).collect();
         assert!(
-            wiring.contains("payload: None") && wiring.contains("view: ViewSettings { layout }"),
+            wiring.contains("payload: None")
+                && wiring.contains("view: ViewSettings { layout, zoom: None }"),
             "W12 step 3b/DS-020: the emitted message is `RenderView {{ payload: None, \
-             view: {{ layout }} }}` — the view-only update (got: {wiring})",
+             view: {{ layout, zoom: None }} }}` — the layout view-only update carries NO zoom \
+             step (DS-022 invariant (i): the field is one-shot and menu-emitted only) (got: \
+             {wiring})",
         );
     }
 
@@ -1358,6 +1395,41 @@ mod menu_dispatch {
         assert!(
             surface.contains("window.localStorage.setItem(ZOOM_STORAGE_KEY"),
             "W14 step 4: every applied zoom step WRITES the key back",
+        );
+    }
+
+    /// DS-022's step relay, headless half — design's webview-side W14 row:
+    /// "headless = lint/typecheck counted zero **with the handler present**,
+    /// plus the `localStorage` key's presence in the source … and the
+    /// round-trip samples pinning `view.zoom`" (the samples are the
+    /// contract's own half, pinned in `ipc-contract`; this is the handler
+    /// presence check). The view-only `view.zoom` step reaches the page
+    /// through `present` and runs the SAME functions the chords run —
+    /// `in`/`out` ⇒ `stepZoom(±1)`, `reset` ⇒ `resetZoom()` — so FR-018's
+    /// "two routes, one behavior" holds by construction and FR-025's single
+    /// persisted value follows from the step functions' own write (the
+    /// sibling test above pins that write).
+    #[test]
+    fn the_view_zoom_step_relays_into_the_chord_step_functions() {
+        let surface = read_repo_file("../frontend/render-surface/render-surface.ts");
+        assert!(
+            surface.contains("applyViewZoom(settings.zoom)"),
+            "DS-022: `present` must apply the one-shot `view.zoom` step whenever a message \
+             carries one (view-only or document render)",
+        );
+        let start = surface
+            .find("function applyViewZoom(")
+            .expect("DS-022: the surface carries the menu zoom-step relay");
+        let body: String = surface[start..].chars().take(500).collect();
+        assert!(
+            body.contains("if (step === undefined) return;"),
+            "DS-022 invariant (i): an ABSENT step is a no-op — a state delivery or a re-render \
+             replays no step (got: {body})",
+        );
+        assert!(
+            body.contains("resetZoom()") && body.contains("stepZoom(step === \"in\" ? 1 : -1)"),
+            "DS-022 (b): the relay routes into the SAME step functions the chords run — \
+             one implementation, two triggers (got: {body})",
         );
     }
 }

@@ -5,7 +5,10 @@
 // This mirrors the Rust crate `ipc-contract` **variant-for-variant over the
 // same wire JSON**: serde's externally tagged form with snake_case variant
 // names, `RenderPayload` internally tagged on `state`, the render message's
-// DS-020 envelope (`{payload, view}` with `view.layout` in `infinite`/`a4`)
+// DS-020 envelope (`{payload, view}` with `view.layout` in
+// `infinite`/`a4_portrait`/`a4_landscape` since O26 — DS-023 — and the
+// optional one-shot `view.zoom` step in `in`/`out`/`reset` since O23–O25
+// — DS-022)
 // — the types below ARE the wire shapes (that is what makes this a mirror
 // and not a second model).
 // The parse functions are this side's serde: they accept exactly those shapes
@@ -50,14 +53,23 @@ export type RenderPayload =
   | ({ state: "document" } & DocumentPayload)
   | ({ state: "unreadable" } & ReadError);
 
-/** serde `#[serde(rename_all = "snake_case")]`: `"infinite"` / `"a4"` (design C4 / DS-020). */
-export type LayoutMode = "infinite" | "a4";
+/** serde's explicit per-variant `#[serde(rename)]` (DS-023 (a)): `"infinite"`
+ *  / `"a4_portrait"` / `"a4_landscape"` (design C4 / DS-020, widened by O26 —
+ *  the pre-O26 pair `"infinite" | "a4"` is superseded; `"a4"` survives only as
+ *  the settings record's read-side mapping and stays OFF this wire). */
+export type LayoutMode = "infinite" | "a4_portrait" | "a4_landscape";
+
+/** DS-022's one-shot zoom step (snake_case): the menu click's direction,
+ *  never a level — the shell never learns the scale. */
+export type ZoomCommand = "in" | "out" | "reset";
 
 /** The `view` half of the render message — the shell-owned, menu-marked
- *  value the surface applies with every render (zoom is deliberately not
- *  here: the shell never learns the scale — DS-020). */
+ *  `layout` value the surface applies with every render, plus (since
+ *  O23–O25) the optional one-shot `zoom` step the menu zoom entry emits
+ *  (DS-022: still no scale crosses — only the direction). */
 export interface ViewSettings {
   layout: LayoutMode;
+  zoom?: ZoomCommand;
 }
 
 /** DS-020's render body: `payload` `Some` presents a document/error exactly
@@ -166,21 +178,37 @@ function checkRenderPayload(value: unknown): RenderPayload {
   return fail(`render payload: unknown state ${describe(value.state)}`);
 }
 
-/** `ViewSettings` — `{layout}` with the two-string vocabulary; anything else fails. */
+/** `ViewSettings` — `{layout}` (state delivery) or `{layout, zoom}` (the menu
+ *  zoom entry's one-shot emission, DS-022); any other key set, layout string
+ *  or step fails closed. The shell never writes `zoom: null` — an explicit
+ *  `null` reaches the step vocabulary check below and is refused here while
+ *  Rust's `Option` would accept it: samples are the contract. */
 function checkViewSettings(value: unknown): ViewSettings {
-  if (!isRecord(value) || !exactKeys(value, ["layout"])) {
-    fail(`view settings must be {layout}, got ${describe(value)}`);
+  if (!isRecord(value)) {
+    fail(`view settings must be {layout} or {layout, zoom}, got ${describe(value)}`);
   }
-  if (value.layout !== "infinite" && value.layout !== "a4") {
+  const hasZoom = Object.prototype.hasOwnProperty.call(value, "zoom");
+  if (!exactKeys(value, hasZoom ? ["layout", "zoom"] : ["layout"])) {
+    fail(`view settings must be {layout} or {layout, zoom}, got ${describe(value)}`);
+  }
+  if (
+    value.layout !== "infinite" &&
+    value.layout !== "a4_portrait" &&
+    value.layout !== "a4_landscape"
+  ) {
     fail(`view settings: unknown layout ${describe(value.layout)}`);
+  }
+  if (hasZoom && value.zoom !== "in" && value.zoom !== "out" && value.zoom !== "reset") {
+    fail(`view settings: unknown zoom step ${describe(value.zoom)}`);
   }
   return value as unknown as ViewSettings;
 }
 
 /** DS-020's render envelope — `{payload, view}`, both keys required (the
  *  view-only form spells `payload` `null`, never omits it). The payload is
- *  checked first, so an off-contract payload fails on ITS fault; the layout
- *  vocabulary check is the last thing a well-formed envelope can fail on. */
+ *  checked first, so an off-contract payload fails on ITS fault; the `view`
+ *  vocabulary checks (layout, then the one-shot zoom step) are the last
+ *  thing a well-formed envelope can fail on. */
 function checkRenderView(value: unknown): RenderView {
   if (!isRecord(value) || !exactKeys(value, ["payload", "view"])) {
     fail(`render view must be {payload, view}, got ${describe(value)}`);

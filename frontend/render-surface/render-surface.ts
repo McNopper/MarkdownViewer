@@ -13,12 +13,14 @@
 // contract-free except the single copy message, which leaves as a DOM
 // CustomEvent the bridge forwards. Since O13–O19 it also owns two
 // presentation scalars, equally contract-free in their APPLICATION: the zoom
-// scale (FR-018 / DS-017, one CSS property — it never crosses, and since
-// FR-025 it persists in the page's own `localStorage` key `zoom` — DS-020's
+// scale (FR-018 / DS-017, one CSS property — the SCALE never crosses, though
+// the menu route's one-shot STEP rides `view.zoom` since O23–O25 (DS-022),
+// and since FR-025 the value persists in the page's own `localStorage` key
+// `zoom` — DS-020's
 // one value only the page ever sees, so the page is the one store for it)
 // and the layout mode (FR-019 / DS-016 → DS-020: one attribute, no control
-// and no store here — this surface applies whatever `view.layout` the render
-// message carries, and the shell is the single writer of that value).
+// and no store here — this surface applies whatever `view` the render
+// message carries, and the shell is the single writer of the layout value).
 //
 // Imports: the TypeScript mirror and the DOM only (D4 — no `@tauri-apps/*`,
 // no bridge, no plugin JS package: the `write-clipboard` message *is* the
@@ -44,6 +46,7 @@ import type {
   LayoutMode,
   ReadErrorKind,
   RenderView,
+  ZoomCommand,
 } from "../contract/messages";
 import { highlightCodeBlocks } from "./highlight";
 
@@ -126,7 +129,10 @@ let diagramAttempts = 0;
  * (DS-018: known tag → token spans over the same text, unknown tag → plain
  * block, no badge). `payload: None` is the view-only update: attribute flip +
  * re-scroll, **no swap, no epoch bump, no find invalidation, no block
- * resolution, no highlight pass**.
+ * resolution, no highlight pass** — and, since O23–O25, it may carry DS-022's
+ * one-shot `view.zoom` step beside the unchanged `layout`, applied through
+ * the very step functions the chords run (so the menu route lands FR-025's
+ * single persisted zoom value for free).
  */
 export function present(view: RenderView): void {
   const { payload, view: settings } = view;
@@ -140,8 +146,11 @@ export function present(view: RenderView): void {
 
   // C5's "applies `view` first, then presents": the layout lands BEFORE any
   // payload work, so a menu click and a document render can never disagree
-  // about the mode.
+  // about the mode — and DS-022's one-shot `zoom` step, when a message
+  // carries one, runs through the same functions the chords run (the menu
+  // route and the chord route are one implementation).
   applyLayout(root, settings.layout, payload === null);
+  applyViewZoom(settings.zoom);
   if (payload === null) return; // the view-only update: nothing else runs
 
   epoch += 1;
@@ -696,8 +705,9 @@ function onDocumentKeyDown(event: KeyboardEvent): void {
   // keydown can satisfy both this arm and find's below (find demands `f`),
   // and none collides with the bridge's F11 (both modifiers on macOS) or its
   // F5/Ctrl+R (no modifier). No menu accelerator is involved anywhere in
-  // this route (T-023: accelerators do not dispatch under page focus —
-  // DS-014 declines a menu entry for zoom anyway).
+  // this route (T-023: accelerators do not dispatch under page focus — so
+  // the chord stays the keyboard route beside DS-022's View-menu zoom
+  // entries, whose labels carry this chord as text).
   if ((event.ctrlKey || event.metaKey) && ZOOM_KEYS.has(event.key)) {
     event.preventDefault();
     if (event.key === "0") resetZoom();
@@ -937,9 +947,10 @@ const ZOOM_RESET_PERCENT = 100;
 const ZOOM_KEYS = new Set(["+", "=", "-", "0"]);
 
 /** W14 step 4 / DS-020's ownership row: the ONE key this page stores — the
- *  webview's own `localStorage` key `zoom`. Only the page ever sees the
- *  chords (DS-017 keeps the zoom menu entry declined), and a shell-side copy
- *  would cost a webview→shell variant beyond the closed set "for no reader"
+ *  webview's own `localStorage` key `zoom`. The scale itself never leaves the
+ *  page: the View menu's entries (since O25) reach here through DS-022's
+ *  one-shot STEP in `view.zoom`, and a shell-side copy of the SCALE would
+ *  still cost a webview→shell report beyond the closed set "for no reader"
  *  (DS-020's zoom row) — so restore and write both live here, and nothing
  *  else about zoom is kept anywhere (FR-025's three-value fence: this key,
  *  plus the shell record's two keys, and nothing persists beyond them). */
@@ -979,10 +990,25 @@ function resetZoom(): void {
   persistZoom();
 }
 
+/** DS-022's one-shot `view.zoom` step — the menu zoom entry's relay into
+ *  exactly the functions the chords run: `in` ⇒ `stepZoom(+1)`, `out` ⇒
+ *  `stepZoom(-1)`, `reset` ⇒ `resetZoom()`, so FR-018's oracle ("the same
+ *  measured step the chord produces", "the clamp holds on the menu route
+ *  too") holds by construction — one implementation, two triggers. The step
+ *  persists inside those functions (one zoom value whatever sets it,
+ *  FR-025), and `absent` — every state delivery and every document render,
+ *  the field's `skip_serializing_if` — is a no-op: a stale step can never be
+ *  replayed by a re-render (DS-022's invariant (i)). */
+function applyViewZoom(step: ZoomCommand | undefined): void {
+  if (step === undefined) return;
+  if (step === "reset") resetZoom();
+  else stepZoom(step === "in" ? 1 : -1);
+}
+
 /** W14 step 2: the property goes on the content root only — one inline style
- *  over module state; no message, no capability, no crossing (the shell
- *  never learns the scale — DS-020 keeps zoom deliberately OUT of the
- *  render's `view` field). Persistence is [`persistZoom`]'s key write, not
+ *  over module state; no capability (the shell pushes the menu's STEP in
+ *  `view.zoom` — DS-022 — but still never learns the scale itself: the page
+ *  owns it in `localStorage`). Persistence is [`persistZoom`]'s key write, not
  *  this line (W14 step 4). */
 function applyZoom(): void {
   const root = document.getElementById(ROOT_ID);
@@ -1087,20 +1113,25 @@ function restoreAnchor(anchor: LayoutAnchor | null): void {
 }
 
 /**
- * W15 step 2/4 + C5's "applies `view` first": set `data-layout="a4"` or clear
- * the attribute (the default is the attribute ABSENT = infinite), keeping the
+ * W15 step 2/4 + C5's "applies `view` first": set `data-layout` to the mode's
+ * WIRE STRING verbatim (`a4_portrait` / `a4_landscape`) or clear the
+ * attribute (infinite ⇒ the attribute ABSENT = the default) — DS-023 (a)'s
+ * one vocabulary end to end, so no mapping table exists to drift; keeping the
  * reader's place **when the DOM is kept** — that is the view-only form
  * (`payload: None`: one record, one flip, one re-scroll); a document render
  * swaps the DOM right after, so nothing is restored there. The zoom property
  * is never touched, and the mode is never read by `applyZoom`: DS-017's zoom
  * × mode compose is orthogonal state (mode frames, zoom scales — neither
- * resets the other). Idempotent: applying the mode the surface already shows
- * records an anchor whose delta is 0, so a re-stamped render is a no-op.
+ * resets the other). The mode the surface already SHOWS is compared, not
+ * re-applied: no attribute write, no anchor re-scroll (the invariant that
+ * keeps DS-022's zoom delivery from moving anything but the scale).
  */
 function applyLayout(root: HTMLElement, mode: LayoutMode, keepDom: boolean): void {
+  const next = mode === "infinite" ? undefined : mode;
+  if (root.dataset.layout === next) return; // unchanged: nothing to flip
   const anchor = keepDom ? recordAnchor(root) : null;
-  if (mode === "a4") root.dataset.layout = "a4";
-  else delete root.dataset.layout; // the default is the attribute ABSENT
+  if (next === undefined) delete root.dataset.layout;
+  else root.dataset.layout = next;
   if (keepDom) restoreAnchor(anchor);
 }
 
@@ -1137,7 +1168,8 @@ function mountFindChrome(): void {
  *  dynamic, so delegation is the only shape that sees them. The skin and the
  *  layout have no control here since FR-017 / FR-024: both selections live in
  *  the native View menu (W12), and this surface only derives `data-skin` from
- *  the media query (W9) and applies the incoming `view.layout` (W15/DS-020). */
+ *  the media query (W9) and applies the incoming `view` — its `layout`
+ *  (W15/DS-020) and, since O23–O25, its one-shot `zoom` step (DS-022). */
 function onDocumentClick(event: MouseEvent): void {
   const target = event.target;
   if (!(target instanceof Element)) return;

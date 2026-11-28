@@ -428,12 +428,15 @@ pub fn seed_layout(layout: LayoutMode) {
 
 /// One document/error presentation, wrapped the way DS-020's shape carries
 /// it: `payload: Some` plus the current `view` (the layout the surface
-/// applies with the swap).
+/// applies with the swap). The `zoom` half of [`ViewSettings`] is `None`
+/// here by construction (DS-022 invariant (i)): a document render replays
+/// settled state only — a stale step can never ride one.
 fn document_view(payload: RenderPayload) -> RenderView {
     RenderView {
         payload: Some(payload),
         view: ViewSettings {
             layout: current_layout(),
+            zoom: None,
         },
     }
 }
@@ -446,7 +449,10 @@ fn document_view(payload: RenderPayload) -> RenderView {
 /// anchor rule and swaps nothing — and in `Empty`/`Unreadable` the flip still
 /// lands, so the surface can never drift from what the menu marks. The set's
 /// count stays five (still one shell→webview message), the capability floor
-/// stays two, no eval.
+/// stays two, no eval. The `zoom` field is written `None` here (DS-022
+/// invariant (i)): only a menu ZOOM click carries a step, and this layout arm
+/// is not it — every other emission replays settled state, byte-identical to
+/// the pre-field wire.
 ///
 /// It deliberately bypasses the presentation gate (`ShellState::stage`): that
 /// gate holds a PAYLOAD waiting for the page to load, while this message
@@ -459,7 +465,7 @@ pub fn select_layout(app: &AppHandle, layout: LayoutMode) {
         app,
         RenderView {
             payload: None,
-            view: ViewSettings { layout },
+            view: ViewSettings { layout, zoom: None },
         },
     );
 }

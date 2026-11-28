@@ -189,11 +189,14 @@ fn read_record(path: &Path) -> StoredSettings {
 /// Parse the record: both keys, both values in vocabulary — all-or-nothing,
 /// because design's row gives the DEFAULTS for a malformed record rather
 /// than a half-recovered one ("absent, unreadable or malformed ⇒ launch
-/// defaults (`skin = System`, `layout = Infinite`)").
+/// defaults (`skin = System`, `layout = Infinite`)"). The layout half reads
+/// the raw string on purpose (DS-023 (d)): the wire enum must keep refusing
+/// the legacy `"a4"` spelling, so the record — and only the record — carries
+/// that history.
 fn parse_record(text: &str) -> Option<StoredSettings> {
     let value: serde_json::Value = serde_json::from_str(text).ok()?;
     let skin = parse_skin(value.get("skin")?.as_str()?)?;
-    let layout: LayoutMode = serde_json::from_value(value.get("layout")?.clone()).ok()?;
+    let layout = parse_layout(value.get("layout")?.as_str()?)?;
     Some(StoredSettings { skin, layout })
 }
 
@@ -235,6 +238,30 @@ fn parse_skin(text: &str) -> Option<Skin> {
     }
 }
 
+/// The record's `layout` strings — O26's three-value vocabulary **plus the
+/// legacy `"a4"`**, read record-side only (DS-023 (d)). Records written by
+/// pre-O26 builds (T-037/T-038 onward) hold `"layout": "a4"`, written when
+/// A4 named exactly ONE mode: the portrait sheets of T-028's CSS — so the
+/// legacy spelling restores as **`A4Portrait`**. The two alternatives are
+/// rejected on the record: falling to the malformed arm would silently
+/// downgrade the stored mode to infinite (an accident, against this repo's
+/// "stated behavior, never an accident" rule), and a contract-level
+/// `#[serde(alias = "a4")]` would make the WIRE accept a string the
+/// TypeScript mirror refuses — permanent mirror drift on a protocol with no
+/// past (only the stored record has history, so the history lives here).
+/// The write side always emits the new spelling, so the migration completes
+/// on the next selection; anything off all four spellings is `None` ⇒ the
+/// launch defaults, exactly like any other malformed record.
+fn parse_layout(text: &str) -> Option<LayoutMode> {
+    match text {
+        "infinite" => Some(LayoutMode::Infinite),
+        "a4_portrait" => Some(LayoutMode::A4Portrait),
+        "a4_landscape" => Some(LayoutMode::A4Landscape),
+        "a4" => Some(LayoutMode::A4Portrait), // legacy pre-O26 record (DS-023 (d))
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -261,15 +288,22 @@ mod tests {
     }
 
     /// Design's `StoredSettings` read/write row (Verifiability, gate 4):
-    /// "write ⇒ only the two enum strings round-trip" — every one of the six
+    /// "write ⇒ only the two enum strings round-trip" — every one of the nine
     /// combinations survives write → read unchanged, and the file itself
     /// carries EXACTLY the two keys with enum-vocabulary values: no path, no
     /// window geometry, no document bytes (C-003's fence; FR-025's
-    /// "beyond these three values, nothing persists").
+    /// "beyond these three values, nothing persists"). The layout value is
+    /// pinned off O26's THREE spellings — the write side emits the wire
+    /// vocabulary verbatim, never the legacy `"a4"` (DS-023 (c)/(d): the
+    /// new spelling lands on every write, so the record upgrades itself).
     #[test]
     fn record_round_trips_every_combination_and_carries_only_two_enum_strings() {
         for skin in [Skin::Dark, Skin::Bright, Skin::System] {
-            for layout in [LayoutMode::Infinite, LayoutMode::A4] {
+            for layout in [
+                LayoutMode::Infinite,
+                LayoutMode::A4Portrait,
+                LayoutMode::A4Landscape,
+            ] {
                 let path = temp_record("roundtrip");
                 let record = StoredSettings { skin, layout };
 
@@ -297,8 +331,9 @@ mod tests {
                     object["skin"],
                 );
                 assert!(
-                    ["infinite", "a4"].contains(&object["layout"].as_str().unwrap_or("")),
-                    "the layout key holds one enum string (got {:?})",
+                    ["infinite", "a4_portrait", "a4_landscape"]
+                        .contains(&object["layout"].as_str().unwrap_or("")),
+                    "the layout key holds one of O26's three enum strings (got {:?})",
                     object["layout"],
                 );
                 cleanup(&path);
@@ -329,10 +364,15 @@ mod tests {
         cleanup(&path);
     }
 
-    /// W17 step 1, malformed half: not-JSON, an off-vocabulary skin, and a
-    /// record missing a key — each reads the LAUNCH DEFAULTS as one unit
-    /// (design's row recovers nothing from a malformed record: "malformed ⇒
-    /// launch defaults (`skin = System`, `layout = Infinite`)").
+    /// W17 step 1, malformed half: not-JSON, an off-vocabulary skin, a record
+    /// missing a key, and a layout string off ALL FOUR record spellings —
+    /// each reads the LAUNCH DEFAULTS as one unit (design's row recovers
+    /// nothing from a malformed record: "malformed ⇒ launch defaults
+    /// (`skin = System`, `layout = Infinite`)"). DS-023 (c) checked the two
+    /// `"layout":"a4"` fixtures against `parse_record`: they keep their
+    /// INTENDED fault exactly as written (skin is read first, and the second
+    /// one is missing `skin`), so neither is a legacy-record test — that one
+    /// is the dedicated unit below.
     #[test]
     fn malformed_record_reads_the_launch_defaults() {
         for text in [
@@ -341,6 +381,11 @@ mod tests {
             r#"{"skin":"dark"}"#,
             r#"{"layout":"a4"}"#,
             r#"["skin","layout"]"#,
+            // Off all four record spellings (DS-023 (d): the vocabulary is
+            // infinite / a4_portrait / a4_landscape + legacy a4 — nothing
+            // else parses, however well-formed the rest of the record is).
+            r#"{"skin":"dark","layout":"paper"}"#,
+            r#"{"skin":"dark","layout":"a4-landscape"}"#,
         ] {
             let path = temp_record("malformed");
             let dir = path.parent().expect("temp record has a parent");
@@ -353,6 +398,54 @@ mod tests {
             );
             cleanup(&path);
         }
+    }
+
+    /// DS-023 (d)'s legacy restore, pinned as its OWN unit beside the
+    /// malformed arm: a record written by a pre-O26 build holds
+    /// `"layout": "a4"` — written when A4 named exactly ONE mode (the
+    /// portrait sheets) — and it reads as **A4Portrait**, never as the
+    /// malformed arm (which would silently downgrade the stored mode to
+    /// infinite) and never through the wire enum (which must keep refusing
+    /// the string the TypeScript mirror refuses). Both halves are pinned:
+    /// the file-level READ (the path the app actually takes) and the four
+    /// record spellings the read side accepts — everything else still reads
+    /// as the launch defaults (the malformed unit above).
+    #[test]
+    fn legacy_a4_record_reads_as_a4_portrait() {
+        let path = temp_record("legacy-a4");
+        let dir = path.parent().expect("temp record has a parent");
+        std::fs::create_dir_all(dir).expect("temp dir");
+        std::fs::write(&path, r#"{"skin":"dark","layout":"a4"}"#).expect("write the legacy record");
+        assert_eq!(
+            read_record(&path),
+            StoredSettings {
+                skin: Skin::Dark,
+                layout: LayoutMode::A4Portrait,
+            },
+            "a pre-O26 record restores its stored mode as A4Portrait (the one A4 that existed)",
+        );
+        cleanup(&path);
+
+        assert_eq!(parse_layout("infinite"), Some(LayoutMode::Infinite));
+        assert_eq!(parse_layout("a4_portrait"), Some(LayoutMode::A4Portrait));
+        assert_eq!(parse_layout("a4_landscape"), Some(LayoutMode::A4Landscape));
+        assert_eq!(
+            parse_layout("a4"),
+            Some(LayoutMode::A4Portrait),
+            "DS-023 (d): the legacy record spelling maps to portrait",
+        );
+        for off_vocabulary in ["", "paper", "A4", "a4-portrait", "portrait"] {
+            assert_eq!(
+                parse_layout(off_vocabulary),
+                None,
+                "{off_vocabulary:?} is off all four record spellings ⇒ malformed arm",
+            );
+        }
+
+        // The write side never emits the legacy spelling: the migration
+        // completes on the next selection (DS-023 (d)).
+        let value = serde_json::json!({ "layout": LayoutMode::A4Portrait });
+        assert_eq!(value["layout"], "a4_portrait");
     }
 
     /// The skin strings round-trip through the record's own vocabulary —
@@ -380,7 +473,7 @@ mod tests {
     fn session_skin_copy_is_seeded_from_the_record() {
         seed(StoredSettings {
             skin: Skin::Bright,
-            layout: LayoutMode::A4,
+            layout: LayoutMode::A4Portrait,
         });
         assert_eq!(current_skin(), Skin::Bright);
         seed(StoredSettings::LAUNCH_DEFAULT);

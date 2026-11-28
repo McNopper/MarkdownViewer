@@ -3009,11 +3009,32 @@ FR-017's enumeration or requirements' oracle flip (all committed at 30461b5).
     the existing settle polling (measure-perf's fully-rendered wait), the
     screenshot via CDP. **`--check`** re-captures and compares field by field
     — any manifest difference is reported as the regression, with the diff.
-    The screenshot hash is asserted **only** in `--reference` mode (the
-    capture machine — fonts and webview rasterization differ per machine,
-    exactly like the perf envelopes' reference-machine constraint) and is
-    otherwise **recorded as skipped, never as a pass** (measure-window's own
-    rule, quoted: "recorded as not-confirmed - never as a pass"). It is a
+    **On an ABSENT baseline `--check` is an ERROR (exit 2), never a silent
+    first capture:** a check that quietly created the very reference it is
+    about to judge would pass by construction, so the missing reference fails
+    with its remedy named (run the FIRST CAPTURE and commit the pair), and
+    only the flag-less mode writes the pair — which itself refuses to
+    overwrite an existing baseline without an explicit `--force`. A baseline
+    therefore moves only deliberately, exactly like the fixture sha it
+    carries. The screenshot hash is asserted **only** in `--reference` mode
+    (the capture machine — fonts and webview rasterization differ per
+    machine, exactly like the perf envelopes' reference-machine constraint)
+    and is otherwise **recorded as skipped, never as a pass** (measure-window's
+    own rule, quoted: "recorded as not-confirmed - never as a pass").
+    **The tension between the field diff and that screenshot sha, made
+    explicit:** they answer two different questions, so they are not two
+    votes on one. The diff covers the OBSERVED fields — viewport, the
+    `data-layout` state, the computed `max-width`, the measured width, the
+    band probe and the fixture's sha — which are portable, so `--check` can
+    fail a regression on any machine; the screenshot sha is a pixel fact
+    about ONE machine, so folding it into the default diff would fail
+    `--check` for reasons that are no feature's doing, and it stays a
+    `--reference`-only assertion reported as skipped elsewhere. The two
+    provenance fields (`appVersion`, `capturedAt`) are kept out of the diff
+    for the same reason: recorded for the record, compared by neither mode.
+    The report prints what is compared, what is skipped and what is merely
+    recorded — the skipped screenshot never reads as a pass, and nothing is
+    ignored in silence. It is a
     **test-stage tool, not a gate command** — system.md's six-command gate
     stays six; the gate's piece of AC-024 is the command-4 source pin above.
 
