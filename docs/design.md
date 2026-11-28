@@ -147,6 +147,35 @@ the endpoint (**ten accepts / seven Node rejects / nine Rust closed-set
 asserts**, counted in DS-023 and C4) — the tree never holds the intermediate
 nine/six/eight DS-022's table projects as a shipped state.
 
+The **O29/O30 design round** (this file's true-pagination + print-fidelity
+pass over FR-019's rewrite and FR-020's print-match clause — requirements'
+text committed at 0d1433d, **34 ACs / 26 FRs**) adds one decision —
+**DS-025** (the mechanism: an in-page custom splitter over the moved DOM,
+one page model feeding screen *and* print) — and amends **DS-016, DS-017,
+DS-019, DS-023** plus **C5, W15, W16**, the *Data structures*, *Files* and
+*Verifiability* rows (one new **PENDING** file row: the splitter's source).
+Accounting for the round, stated once: **no contract variant is added** —
+the message set stays at **five** (five since AR-1's grant, T-039) and the
+crate's "no sixth message exists" claim survives untouched — pagination runs
+in the page over the payload already there, beside the attribute flip the
+mode already rides (FR-019's own contract paragraph: "it runs in the page
+over the payload already there … so the set stays at five messages and the
+two-entry capability floor stands untouched"); **no capability entry, no
+eval, no dependency in either tree** — the chosen mechanism is frontend code
+this project writes, so `package.json`, both locks, `deny.toml`,
+`system.md`'s sixteen-id list, `tools/verify.mjs`'s inventory and the credits
+are all untouched (O9's one-motion rule is *never triggered*; the
+paged.js-class library route was verified at the license and offline gates
+and **declined at the guarantees gate**, its evidence inside DS-025), six
+commands stay six, network stays none, mdcore untouched (A-002's
+determinism unchanged), and **no storage change** (FR-025's three values
+stand). **No new number:** NFR-PERF-001/002 and NFR-MEM-001 are re-measured
+with pagination ON — including a cold launch into a stored A4 mode — and
+SHALL come back unchanged, the clause every rendering-touching round writes
+(FR-023 set the precedent); the 10 MB fixture's pagination pass invents no
+budget of its own and binds through NFR-MEM-001's responsiveness clause,
+whose cost profile DS-025 states.
+
 - **Kind:** design definition (V-pipeline stage 4), artifact for
   **T-004** (basis: T-003, architecture DONE); the **O13–O19 round** of this
   document lands under **T-025** (T-001's design division, basis T-001); the
@@ -155,12 +184,17 @@ nine/six/eight DS-022's table projects as a shipped state.
   (this file's submenu/fullscreen-mark/zoom-reach pass) lands under **T-043**
   (T-001's design division, basis T-001); the **O26/O27 delta round** (this
   file's three-mode/window-width/vocabulary + About-mechanism pass) lands
-  under **T-044** (T-001's design division, basis T-001).
+  under **T-044** (T-001's design division, basis T-001); the **O29/O30
+  round** (this file's true-pagination/print-fidelity pass — the mechanism,
+  the print path and the W15 override) lands under **T-052** (T-001's
+  design division, basis T-001).
 - **Read by:** the **implementation** stage (it writes code to these
   contracts, creates any file this document marks **PENDING** — since the
   O26/O27 delta round that is its four artifacts: the two new tools, the
   credits file and the committed baseline, exactly as the Files table and
-  *Landed vs pending* list them; before this round part 2 had landed every
+  *Landed vs pending* list them — **plus, since the O29/O30 round, the one
+  new PENDING file `frontend/render-surface/paginator.ts` (DS-025)**, five
+  PENDING items in all; before this round part 2 had landed every
   file the earlier blocks listed — and finishes
   what the landed files marked **exists** still lack), the **test-design**
   stage (the component-test split in *Verifiability* is the skeleton it turns
@@ -181,7 +215,11 @@ nine/six/eight DS-022's table projects as a shipped state.
   **DS-023** and **DS-024** are in that set too: the three-mode sheet geometry
   and the window-width base rule the default render now follows (with the
   AC-024 baseline capture that pins it, and the legacy `"a4"` record's restore
-  rule), and where the About credits come from and how they reach the screen.
+  rule), and where the About credits come from and how they reach the
+  screen — and, since the O29/O30 round, **DS-025** is in that set too: how
+  the A4 modes split content into real sheets at runtime, why no pagination
+  library enters the tree, and how the screen's page boxes become the
+  printed pages.
 - **Input:** `docs/architecture.md` — the boundaries this document must
   **satisfy and never redraw** (components C1–C8, dependency rules D1–D7 with
   their default-deny direction, the conformance table, AD-001…AD-009);
@@ -209,7 +247,13 @@ nine/six/eight DS-022's table projects as a shipped state.
   (the per-orientation geometry, the window-width base rule, the oracle flip,
   `LayoutMode`'s widened vocabulary and its sample/record move) → **DS-023**,
   and FR-026's mechanism (route + credits generation + AC-033's pin) →
-  **DS-024** / **W18**. Requirement ids (`FR-…`, `NFR-…`,
+  **DS-024** / **W18**. **The O29/O30 round (T-052) then takes FR-019's
+  rewrite as its subject** — requirements committed at 0d1433d (**34 ACs /
+  26 FRs** in that text: FR-019's true-pagination bullets, its five
+  guarantee judgments, its mechanism space with the three gates and the W15
+  constraint override; FR-020's "in an A4 mode, the printed pages SHALL
+  MATCH the on-screen sheets" clause; AC-034's scenario) → **DS-025** plus
+  the W15/W16 supersessions. Requirement ids (`FR-…`, `NFR-…`,
   `AC-…`), system ids (`SW-…`, `P…`, `Q-…`) and architecture ids (`C…`,
   `D…`, `AD-…`) are citations back to those files, which remain
   authoritative for *what* and *why*.
@@ -403,6 +447,23 @@ re-pinned **once**, in the same single implementation motion as DS-022's
 field, straight to **ten accepts / seven Node rejects / nine Rust closed-set
 asserts** (DS-023's table) — five variants throughout.
 
+The **O29/O30 round** adds **DS-025** and amends **DS-016, DS-017, DS-019,
+DS-023** (plus C5, W15, W16) for FR-019's true-pagination rewrite and
+FR-020's print-match clause — and again moves no line: **no contract
+variant** (the set stays **five** — pagination is page-side code over the
+payload already there), **no capability entry, no eval, no config change,
+no dependency in either tree** (the mechanism is this project's own frontend
+code; the paged.js-class library route was verified at the license and
+offline gates and declined at the guarantees gate — DS-025), same six
+commands, **no storage change**, same no-network scope, mdcore untouched
+(A-002 unchanged). What the round *does* move is the A4 presentation itself:
+continuous flow under painted bands becomes real page containers (runtime,
+A4-only), W15's "no wrapper elements / no DOM mutation" constraint is
+overridden on FR-024's recorded precedent with both anti-creep edges intact
+(one DOM copy stands absolutely; infinite stays untouched), and print stops
+deriving its own breaks — the screen's page boxes are what paper gets (O30's
+goal line: "the goal is, when it is dina4, that i can properly print it!").
+
 Physical layout — organization only; components are responsibilities, and
 architecture delegates package layout to this stage:
 
@@ -440,7 +501,9 @@ root `eslint.config.js`, `deny.toml`, `package.json` + lock, `tsconfig.json`);
 **PENDING** — the four artifacts the O26/O27 delta round (T-044) designs and
 does not create: `tools/gen-credits.mjs`, `tools/capture-baseline.mjs`,
 `src-tauri/credits.txt`, `fixtures/baseline/*` (Files table's two *PENDING*
-rows — implementation creates them); nothing else. Part 2 landed every entry
+rows — implementation creates them) **plus, since the O29/O30 round (T-052),
+`frontend/render-surface/paginator.ts` — DS-025's one new file, created by
+the pagination implementation**; nothing else. Part 2 landed every entry
 these blocks once listed as
 pending — 9e5d049 brought `ipc-contract/` and the TS mirror, 2f7aaa5 brought
 `watcher/`, the frontend sources and the bundler wiring (Files table below)
@@ -1170,6 +1233,12 @@ home of the **highlight post-pass** (FR-023), the **zoom scale** (FR-018,
 W14), the **A4 attribute + anchor re-scroll** (FR-019, W15) and the
 `@media print` stylesheet's chrome list (FR-020, W16) — four presentation
 concerns, each frontend-local: no message, no capability, no dependency.
+**Since O29/O30 the surface hosts a fifth such concern: the pagination pass
+(DS-025)** — the A4 page containers built, rebuilt and removed over the
+presented DOM by `frontend/render-surface/paginator.ts` (a new file in this
+boundary, **PENDING** in the Files table), frontend-local like the other
+four: no message, no capability, no dependency, and it never runs outside an
+A4 mode.
 The skin *control* left this boundary under FR-017 (the `#mv-skins` row
 moved into the native View menu — W12 owns selection; this surface only
 derives `data-skin` from the media query — W9).
@@ -1214,6 +1283,19 @@ present(view: RenderView): void            // DS-020: payload: Option<RenderPayl
   `FindState` clears and `FindIndex` drops — O(1), no text re-walk inside
   NFR-PERF-002's 300 ms window (system.md's mandate 2, carried structurally
   in W7).
+- **Since O29/O30 — the pipeline re-derivation (FR-019's judgment, DS-025).**
+  "One layout pass" in the bullet above (architecture QA-001's phrase) now
+  names the **default mode's steady state**; a paginating mode adds the
+  acknowledged **measurement pass**, scheduled *after* this first paint —
+  post-swap, post-blocks-after, A4-only, coalesced and slice-yielding — so
+  paint-first still holds literally (the first frame never waits on it), the
+  swap and its O(1) find invalidation above are untouched, and nothing else
+  in this contract moves: one parse, one payload, one whole-document swap,
+  no second file read, no mdcore call (A-002 unchanged). This is the exact
+  placement requirements delegated: "Where that measurement runs — after
+  `present()`, during layout, incrementally — is design's half of the
+  mechanism space below." — answered *after `present()`, after the first
+  frame, incrementally* (DS-025's workflow).
 - The `Unreadable` arm replaces the document with the error state: a visible
   message keyed by `ReadErrorKind`, the window untouched and responsive
   (FR-006/AC-006). File→Open is always available to recover (AC-006's
@@ -1548,6 +1630,31 @@ existing `stepZoom` / `resetZoom`, not a value this module stores or reports:
 written by the apply step), so the two-source rows above are untouched. The anchor
 record for a mode switch (topmost
 block + offset) is transient, live only across the re-scroll.
+
+**`render-surface::PaginatorState` (since O29/O30 — C5-internal, no
+contract type; exists only while an A4 mode is active):**
+
+```text
+PaginatorState { mode: "a4_portrait" | "a4_landscape",  // mirrors data-layout; absent ⇒ no state at all
+                 pages: Vec<Element>,                   // the container's direct .mv-page children, document order
+                 blockPage: Map<Node, usize>,           // top-level block → its page index (anchor + find re-derivation)
+                 epoch: u64,                            // bumped on every pass; the overlay redraw keys off it
+                 scheduled: bool }                      // coalescing flag (one trailing pass per settle burst)
+```
+
+Invariants: **move-only** — a pass relocates nodes (`appendChild` /
+`insertBefore`) and never `cloneNode`s them, so exactly ONE copy of the
+content exists before, during and after any pass (FR-019's one-DOM-copy
+invariant made source-pin-able: `cloneNode` absent from the pagination
+source); at most one container layer (pages are direct children of
+`#mv-document`, never nested); a page exists only if it holds ≥ 1 block
+(the empty-tail rule by construction); `pages` order equals the original
+children order, so the flatten (`unpaginate`) restores the continuous
+column node-for-node — nothing lost, nothing duplicated (FR-019's
+round-trip sentence); the state holds no document text (like `FindIndex` —
+MEM-001's single-copy rule) and nothing persisted (SW-007's family); and
+`epoch` keeps `FindState.epoch`'s discipline — any pass invalidates drawn
+rectangles, so a stale indication cannot outlive a reflow.
 
 **Badge and error copy** — deliberately *not* a data structure: user-facing
 strings for `ReadErrorKind`, `DiagnosticKind` and `BlockKind` live in
@@ -2191,6 +2298,23 @@ untouched, the anchor re-scroll.
   box fences the content — FR-019's "flows across the sheets … nothing
   clipped" holds by construction. mdcore-side sheets are rejected with DS-016's
   first paragraph.
+  **O29/O30 supersession (DS-025):** this bullet's verdict — *Why CSS bands,
+  not JS chunking* — is superseded for the A4 modes. Requirements rewrote the
+  bullet's subject: content must now *end* at the sheet's bottom edge and
+  resume on the next sheet ("instead of flowing continuously under painted
+  separator bands"), so CSS bands are no longer the mechanism and W15's
+  wrapper prohibition is overridden on FR-024's precedent (the override write
+  is in W15's supersession block). The JS-chunking decline itself is quoted
+  then re-examined inside DS-025 — the *premise* changed (the wrapper is now
+  demanded, the static legs re-derive, requirements hands the settling and
+  measurement problems to this stage), the *reasons* survive as costs DS-025
+  manages. What of this bullet still stands, stated so nothing is lost: the
+  mdcore rejection, the one-copy argument ("the presented DOM is
+  byte-identical across modes") and the anchor rule — all untouched; what
+  does not stand is "CSS bands" as the A4 mechanism and the *no edge that can
+  clip* construction it rested on ("nothing *can* clip … because no box
+  fences the content") — clip-prevention moves to DS-025's binning guarantee
+  (content never crosses a page end; never silently clipped).
 - **Anchoring:** record the topmost visible block + pixel offset before the
   attribute flips; re-scroll to that block after layout settles — the round
   trip lands on the same content region (FR-019's sentence), nothing lost,
@@ -2255,7 +2379,24 @@ entries are the mouse route into the very same step functions (DS-022).
   (overlay rects and highlight boxes share the scaled visual space; the
   index holds node references, which zoom cannot invalidate — DS-011's
   invariant), zoom × mermaid (resolved SVG scales as replaced content, no
-  re-run; the copy control rides along).
+  re-run; the copy control rides along),
+  **and — since O29/O30 (DS-025) — zoom × pagination:** the zoom still
+  applies to `#mv-document`, which in an A4 mode *is* the sheet stack, so one
+  uniform scale moves sheets and their content together (the sheets keep
+  their A4 proportions — FR-019's own sentence — and nothing can desync the
+  boxes from what they hold). **Answering the composition question directly:
+  zoom scales the SHEET WITH ITS CONTENT inside it — one element, one scale —
+  never a content-only reflow inside a fixed box** (that is DS-017's own
+  semantics carried over: `zoom` reflows layout at the scaled geometry, which
+  is why `transform: scale` was rejected back then — boxes, rects and print
+  all stay in one visual space). The split is MEASURED in the active zoom's
+  geometry (`getBoundingClientRect` after zoom scales box and content alike),
+  which is literally FR-019's "at every zoom level the page breaks are
+  derived for the scaled geometry"; a zoom step invalidates the pass with
+  W15 step 4's anchor applied, and `@media print`'s `zoom: 1` (unchanged,
+  DS-017's print-interaction judgment) prints exactly the same block set per
+  sheet — a uniform scale cannot change which block fits which sheet, so the
+  printed N and breaks equal the screen's at any screen zoom (O30's goal).
 
 ## DS-018 — highlight engine: frontend `highlight.js` post-pass (O19/FR-023, decided)
 
@@ -2381,6 +2522,22 @@ fragmentation — no fixed print heights, no `break-inside` invention
 (Q-006 discipline); the W15 screen bands are screen-scoped and do not
 double-print; printing writes no file (C-003 — this is print, not Q-006's
 export-to-PDF).
+
+**O29/O30 supersession (DS-025, FR-020's print-match clause).** In an A4
+mode the browser's natural fragmentation is superseded: the screen's page
+boxes ARE the printed pages (the same-model route — W16 step 5's new text),
+so paper gets `break-after: page` between boxes and an injected,
+mode-scoped `@page { size: A4 <orientation>; margin: 0 }` instead of a
+second, print-only derivation of breaks. What of this decision survives
+verbatim: the hide-list, the bright-surface rule and `print-color-adjust`
+(AC-025's pins), "no `break-inside` invention" (a `break-after` between
+whole boxes invents no fragmentation — and no box ever needs to break),
+Q-006's fence, `zoom: 1` (DS-017's judgment, now also the reason the
+printed N equals the screen N), `#mv-document` shown with
+`content-visibility: visible` for print, and C-003 — no file is written.
+Outside an A4 mode nothing changes at all (FR-020: "Outside an A4 mode
+nothing changes"), because the injection and the boxes exist only while
+`data-layout` does.
 
 **Reload — state retention (FR-021's cited-not-solved).** The refresh arm
 needs to recover *which document failed*, so `ViewerState::Unreadable`
@@ -2930,6 +3087,21 @@ FR-017's enumeration or requirements' oracle flip (all committed at 30461b5).
   (state.rs's print unit selector follows — its `[data-layout="a4"]` pin is
   re-cut to the shared selector so the unit keeps pinning what W16 step 5
   promises).
+  **O29/O30 supersession of this fenced block's band layer (DS-025):** the
+  *selector strategy stands* — two value selectors, one shared `[data-layout]`
+  rule, figures defined once each — and so do the WIDTH figures
+  (`--mv-sheet-width`: 210 mm / 297 mm) and the wire/attribute spelling
+  below; what leaves is the band: `--mv-band-pitch` and its
+  `repeating-linear-gradient` are superseded by real page containers, and its
+  two numbers return as the sheet's own second dimension — FR-019's "real DIN
+  A4 sheets (210 × 297 mm)" — spelled `--mv-sheet-height` (portrait
+  210 mm × 297 mm, landscape 297 mm × 210 mm; the same figures, box geometry
+  instead of a repeat pitch, so "the band-pitch figures leave with the bands"
+  holds: a *pitch* has no referent once content ends at the page end). The
+  print neutralization sentence in this bullet (`width: auto;
+  background-image: none`) is superseded with it — the shared rule keeps its
+  width in print and there is no image left to neutralize (W16 step 5's new
+  text, DS-025's same-model route).
 - **The wire/attribute spelling — one vocabulary end to end:**
   `LayoutMode = Infinite | A4Portrait | A4Landscape`, wire
   `"infinite" | "a4_portrait" | "a4_landscape"` — spelled with an **explicit
@@ -3287,6 +3459,444 @@ unchanged (compile-time embed), network none (every input is local: manifests,
 locks, registry cache), mdcore untouched, and no new number (a menu click
 re-arms no envelope).
 
+## DS-025 — true pagination: the in-page splitter over the moved DOM, one page model feeding screen AND print (O29/O30 / FR-019's rewrite / FR-020's print-match clause / AC-034, decided)
+
+**Decision: in an A4 mode the presented DOM is re-framed by a CUSTOM
+SPLITTER — frontend code inside C5 (render-surface) that runs after
+`present()`'s swap and after the first painted frame, MEASURES the presented
+top-level blocks once per pass and MOVES them into fixed-height page
+containers (`.mv-page`) — with THE SAME PAGE MODEL feeding screen *and*
+print: the boxes drawn on screen are the boxes that print. Option (a), a
+paged.js-class library, is verified at gates 1–2 and DECLINED at gate 3;
+option (c), CSS-only, is not chased — requirements already declared it
+impossible; infinite mode runs none of it.**
+
+### The mechanism space under the three gates (the options are requirements'; the choice is this stage's)
+
+**(c) CSS-only — NOT CHOSEN, NOT RELITIGATED.** FR-019's own text is the
+gate: "CSS-only — IMPOSSIBLE for true screen fragmentation, stated so design
+does not chase it" — `break-*` and `@page` are paged-media rules for print
+and PDF output while "the on-screen view is one continuous layout the engine
+never breaks into sheets". CSS still contributes everything *around* the
+break (sheet geometry, the page-box presentation, the print arm); what it
+cannot do alone is the break.
+
+**(a) A paged.js-class library — gate 1 PASS (verified), gate 2 PASS
+(verified), gate 3 FAIL — the decider.** Evidence read headless (npm
+registry view + the unpacked package source, probe kept under
+`C:\Temp\HephaestusTest\_pagedjs-probe`):
+
+- **Gate 1, license — ON the list.** `npm view pagedjs license version` →
+  `MIT`, `0.4.3` [measured]; the tarball's `package.json` reads
+  `"license": "MIT"` and `LICENSE.md` opens "The MIT License (MIT)"
+  [measured]; **MIT is id 1 of system.md's sixteen** (`MIT`, `Apache-2.0`,
+  `Apache-2.0 WITH LLVM-exception`, `BSD-3-Clause`, `0BSD`, `Zlib`,
+  `Unicode-3.0`, `MPL-2.0`, `CC0-1.0`, `MIT-0`, `Unlicense`, `ISC`,
+  `BSD-2-Clause`, `Python-2.0`, `BSL-1.0`, `BlueOak-1.0.0`), and its five
+  runtime dependencies read on-list too (`@babel/polyfill`, `@babel/runtime`,
+  `clear-cut`, `css-tree` = MIT; `event-emitter` = ISC [measured via
+  `npm view`]). The one-motion addition requirements describe would
+  therefore have been: `package.json` + `package-lock.json` + the credits
+  file (AC-033's generator re-reads the locks), with `deny.toml`'s
+  `[licenses] allow` and `system.md`'s sixteen **unchanged** (both already
+  carry MIT and ISC) and `tools/verify.mjs`'s npm inventory counting the new
+  locked entries against the same list — gate still running counted zero.
+  **NOT PERFORMED — not chosen.**
+- **Gate 2, offline — held.** The bundle ships as a file — `dist/paged.min.js`
+  503,181 B, `dist/paged.js` 920,798 B [measured] — vendored exactly like
+  mermaid/KaTeX/highlight.js, nothing fetched (Q-003). `Chunker.loadFonts()`
+  only awaits entries of `document.fonts` [measured: `src/chunker/chunker.js`]
+  (our page has no `@font-face` URL — system fonts), and the single XHR
+  helper (`src/utils/request.js`) fires only for stylesheet *URLs* handed to
+  the Polisher (ours are inline `<style>` — none) [measured]. Gate 2 would
+  have passed.
+- **Gate 3, the guarantees — FAILS, on requirements' own terms.** Read in the
+  source:
+  1. *One DOM copy (absolute).* paged.js paginates by CLONE —
+     `src/chunker/layout.js` `append()` does "`let clone = cloneNode(node,
+     !shallow);`" into the page wrapper while the source stays; and its
+     default (`auto`) mode swallows the document wholesale —
+     `src/polyfill/previewer.js` `wrapContent()` does
+     "`template.innerHTML = body.innerHTML; body.innerHTML = \"\";`"
+     (our chrome — `#mv-chrome`, the find bar — would travel into that
+     template too). The explicit-content mode keeps source and pages side by
+     side instead. Either shape is precisely what FR-019 forbids: "no
+     paginated clone beside a continuous one" — priced by NFR-MEM-001: "a
+     second DOM copy alone adds ≈ 1.15 GB (→ ≈ 2.6 GB)". Requirements
+     predicted this class: "a library that duplicates the content or swallows
+     the DOM wholesale would spend the one-DOM-copy guarantee it may not
+     have."
+  2. *The escape is closed by the pipeline.* W15 step 2's mode switch
+     crosses a **view-only** `Render` (`payload: None`), so A4 → infinite
+     has **no payload to re-swap from**: keeping the source alive to restore
+     the continuous DOM = two trees forever (violates (1)); destroying it
+     means writing the flatten/restore logic ourselves — the custom splitter
+     anyway — while losing the node identity find depends on.
+  3. *Find's coordinate basis.* An index over the hidden/template source
+     yields no `getClientRects()`; an index over the clones dies at every
+     re-chunk. FR-012's indication machinery fails out of the box.
+  4. *Print/media integration.* The Polisher's PrintMedia handler flattens
+     `@media print` rules into the main sheet and deletes the rest —
+     "`list.appendList(rules);`" … "`list.remove(item);`"
+     [measured: `src/modules/paged-media/print-media.js`] — and the default
+     `removeStyles()` pulls our inline `<style>` out of the document to do
+     it: the `@media print` isolation our print pin and AC-025's
+     media-scoped checks depend on would have to be rebuilt around the
+     library before a page could render.
+  5. *The costs it shares with (b):* its own full-document chunking pass
+     (`Chunker.flow` measures every block) plus the same content-visibility,
+     MEM-001 and pipeline re-derivations. Option (a) pays gate 3's costs
+     while carrying the dual-tree shape — **declined.**
+
+**(b) The custom splitter — CHOSEN.** The three gates, evidenced:
+
+- **Gate 1 (license / dependency): no dependency enters at all.** One file
+  lane (`frontend/render-surface/paginator.ts`): `package.json`,
+  `package-lock.json`, `Cargo.toml`/`Cargo.lock`, `deny.toml`,
+  `system.md`'s sixteen-id list, `tools/verify.mjs`'s inventory and
+  `src-tauri/credits.txt` are all untouched — O9's one-motion rule is *never
+  triggered* (there is nothing to add it to), and AC-033's credits stay
+  true by construction.
+- **Gate 2 (offline): trivially held.** No asset, no fetch, no font, no
+  network — DOM measurement only, bundled by the existing `build-frontend.mjs`
+  path (Q-003 untouched).
+- **Gate 3 (the five guarantees): judged one by one below, each exactly as
+  requirements sets it.**
+
+### W15's recorded decline, quoted verbatim, then RE-EXAMINED under O29
+
+OLD (W15 step 3, verbatim): "**JS chunking** into real sheet wrappers moves
+the same nodes but re-runs on every async block settle (mermaid/katex heights
+change post-present → visible re-chunking), adds a measurement pass to
+maintain, and puts a wrapper element in the markup that AC-024's static leg
+has to keep excluding".
+
+RE-EXAMINED — O29 changes the premise, not the reasons (requirements'
+words: "the wrapper is now demanded, the static legs re-derive (AC-024/AC-034
+below), and the settling and measurement problems become design's to solve —
+not a reason not to build"):
+
+1. "puts a wrapper element in the markup that AC-024's static leg has to keep
+   excluding" — **void as an objection**: the wrapper is now *demanded* (the
+   override in W15's block), the containers are created at RUNTIME and only
+   inside A4, so AC-024's static leg still finds no wrapper in the markup and
+   never had to "keep excluding" one; AC-034's headless legs take the A4 side
+   ("the shipped frontend source carries the pagination path for both A4
+   values").
+2. "re-runs whenever async block settle (mermaid/katex heights change
+   post-present → visible re-chunking)" — **still true, and now this design's
+   to solve**: settle-driven invalidations are COALESCED (a settlement burst
+   causes ONE trailing pass, never one per block), every pass re-applies W15
+   step 4's anchor rule so the reader never sees a jump, and the epoch bump
+   redraws the find overlay (invariant 3). In infinite mode no pass exists,
+   so nothing re-runs there.
+3. "adds a measurement pass to maintain" — **accepted as the mechanism's
+   real cost**, and requirements now permits it ("requirements stops
+   promising a single pass there and keeps the observable promise instead …
+   Where that measurement runs — after `present()`, during layout,
+   incrementally — is design's half of the mechanism space below." — answered
+   *after `present()`, after the first frame, incrementally*, below).
+4. What the decline treated as the objection's one structural strength — "moves
+   the same nodes" — is now the *requirement*: one copy, moved, never cloned
+   (invariant 1).
+
+### The five guarantees judged against the chosen mechanism (exactly as FR-019 sets them — holds / re-derived, no silent changes)
+
+1. **One DOM copy — HOLDS, absolute.** The pass moves nodes;
+   `PaginatorState`'s move-only invariant enforces it and "`cloneNode` absent
+   from the pagination source" is the headless pin. Page containers
+   structure THE copy — the constraint W15's block releases — while "no
+   duplicate may appear — no paginated clone beside a continuous one, no
+   second payload for a second mode" holds: W15 step 1's mdcore-side
+   rejection stands untouched (A-002 — mdcore never learns the mode), and
+   FR-002's replace-never-merge swap is untouched (a payload swap replaces
+   everything — containers included — and the pass then rebuilds).
+2. **`content-visibility` culling — RE-DERIVED; the outcome HOLDS.** The
+   spelling moves from per-block to per-page: after a pass the container's
+   children ARE the pages, so the shipped rule
+   `#mv-document > * { content-visibility: auto }` culls at page granularity
+   **without changing a line of CSS** (the selector's referent changes, its
+   truth does not) — system.md's mandate read as behavior ("keep a single
+   DOM copy of the document, use `content-visibility` (or equivalent) for
+   off-screen subtrees"), which requirements explicitly allows ("What is
+   guaranteed is the behavior, not the property name"). Each page carries a
+   fixed box (`height: var(--mv-sheet-height)`), so a culled page's
+   footprint is exact and the scroll extent cannot collapse; blocks inside a
+   laid-out page are laid out with it — one sheet's worth, bounded by
+   construction. During the MEASURE phase only, a transient
+   `#mv-document.mv-measuring > * { content-visibility: visible }` lifts
+   culling for the pass and is removed in the same pass: steady state =
+   culling on (the failure mode requirements names — NO culling — cannot
+   occur), measurement = the acknowledged exception ("a paginating layout
+   must MEASURE content against the sheet in order to break it"). MEM-001's
+   evidence line re-verifies: single-DOM copy intact, `content-visibility:
+   auto` present (now at page level).
+3. **The find/highlight coordinate machinery — RE-DERIVED; the behavior
+   HOLDS.** FR-012's floor, quoted: "Those four elements — query input,
+   match indication, match count, next/previous navigation — are the chosen
+   floor …", plus its O29 clause: "in a paginated mode next/previous SHALL
+   still land on the match with the indication on it, the indication
+   re-derived after any mode reflow rather than left stale". Mechanics:
+   (i) `FindIndex` holds *node references and offsets* and the splitter
+   MOVES nodes — references and offsets survive every pass (no text-node
+   identity is destroyed in the ordinary path), so pagination does not
+   rebuild the index; (ii) every pass bumps `PaginatorState.epoch` and the
+   overlay redraws against the new rectangles on the next frame (the
+   discipline `FindState.epoch`/`FindIndex.epoch` already carry) — staleness
+   is structurally impossible, which is FR-019's observable ("a reflow never
+   leaves a stale indication over moved content"); (iii) per-page
+   coordinates: next/previous first scrolls the match's PAGE into view (the
+   page box has an exact rect even while culled — fixed size), which
+   un-culls it, and the `range.getClientRects()` draw happens on the
+   following frame, with today's fallback covering the in-between frame
+   (FR-019 quotes it: "falls back to a block's flow position when an
+   off-screen `content-visibility` subtree has no rectangle yet"); (iv) the
+   ONE reference-destroying event — splitting a text node for a
+   sheet-taller paragraph — drops the index exactly as `present()` does
+   (W7 step 6: O(1), no synchronous re-walk inside PERF-002's 300 ms
+   window) and the next invocation rebuilds. The match set and count are
+   mode-independent by construction (FR-012: "pagination changes framing,
+   not text, so the match set and the count are mode-independent") —
+   AC-034's cross-mode leg observes exactly that.
+4. **NFR-MEM-001's envelope — HOLDS as written; re-measured, never
+   adjusted.** No second content copy (invariant 1); page containers are
+   empty structure; the honest added cost is the full-layout measurement of
+   the presented blocks once per pass — requirements already frames it
+   ("measuring and breaking THOUSANDS of top-level blocks"). **The cost
+   profile against the responsiveness clause:** the pass runs post-paint in
+   slices that yield to the event loop between batches (one forced reflow
+   per slice, then a read-only `getBoundingClientRect` loop — never
+   reflow-per-block), so during a big pass "the window can be scrolled and
+   closed normally" — the clause verbatim, at ≤ 1,600 MiB. Because the DOM
+   never gains a second copy, the bound's defense re-verifies instead of
+   weakening ("single-DOM copy intact; `content-visibility: auto` present").
+   If the pass itself ever makes the fixture unacceptable, the outcome is
+   requirements' escalation, verbatim: "the honest outcome is the escalation
+   NFR-MEM-001 and O4 already provide — measured, judged, and (if it must
+   move) moved by an owner-facing requirements decision — never a
+   pre-excused slowness". No number is invented here.
+5. **The single-fragment render pipeline — HOLDS where observable,
+   RE-DERIVED where structural.** Holds: one parse, one payload, one
+   whole-document swap per open and per refresh (replace-never-merge),
+   paint-first (the first frame never waits — the pass is scheduled after
+   it), no second file read, A-002's determinism (mdcore untouched; the
+   splitter parses nothing). Re-derived — the "one layout pass" phrasing:
+   **the default mode keeps one layout pass; a paginating mode adds the
+   acknowledged measurement pass**, placed where requirements delegated it
+   (C5's amended bullet carries the placement). **The PERF frame, quoted:**
+   "NFR-PERF-001 (1 MB → first fully rendered frame ≤ 2.0 s) and
+   NFR-PERF-002 (100 KB → re-render ≤ 300 ms) SHALL be re-measured and
+   SHALL come back unchanged" — *cold launch into a stored A4 mode* is the
+   named case, and it is served by construction: the frame PERF-001
+   timestamps paints before the first pass runs (paint-first's own logic),
+   and PERF-002's "trigger → updated pixels" is met by the swap's pixels
+   with the pass trailing behind it; the 10 MB pass "gets no time budget of
+   its own; it binds through NFR-MEM-001's responsiveness clause as written"
+   — answered by the slice-yielding profile in (4). Re-measure, unchanged,
+   or escalate: requirements' sentence stands over this design.
+
+### The O30 filter, applied honestly
+
+The filter, requirements' words: "whichever mechanism is picked must be
+**print-faithful, not merely screen-faithful** — its breaks must be the
+breaks that print". Requirements noted that the library "reaches print
+fidelity closer to out of the box" while "option (b) must derive the print
+mapping itself" — but the filter re-ranks only among options that clear the
+gates, and (a) does not: a print advantage cannot rescue a gate-3 failure.
+For (b) the mapping is derived here, on the **same-model** route rather than
+a print-media route:
+
+**THE SAME PAGE MODEL FEEDS SCREEN AND PRINT.** The `.mv-page` boxes drawn
+on screen are printed as-is: each box = one paper sheet (`break-after: page`,
+last box `break-after: auto`), the inter-sheet gap is zeroed under
+`@media print`, the chrome keeps hiding per AC-025, and render-surface
+injects `@page { size: A4 portrait|landscape; margin: 0 }` **when and only
+when an A4 mode is active** — so the dialog preselects A4 (AC-034: "on A4
+paper, the dialog being where the paper choice lives") and no user-agent
+margin can push a 297 mm box onto a second sheet (AC-034: "no blank and no
+double-paginated sheets"). Infinite gets no injection and has no boxes, so
+its print path is byte-unchanged (anti-creep edge (b)). The reference does
+the same at build time — `@page { size: a4; margin: 0; }`,
+`.page { margin: 0; box-shadow: none; break-after: page; }`,
+`.page:last-of-type { break-after: auto; }` [measured:
+`leistungsnachweis1_uebung1.html:657–697`] — the difference requirements
+named ("the reference paginates a known, pre-paginated document at build
+time, while MarkdownViewer SHALL paginate an arbitrary document the user
+opens, at runtime, after it is rendered") is exactly the lap this design
+takes: the same structure, derived at runtime for an arbitrary document.
+
+Why not print's own derivation (today's route): `width: auto` + natural
+fragmentation lets paper re-derive its OWN breaks from the flat column —
+FR-020 calls that "the opposite shape" and supersedes it; a second,
+print-only pagination pass would be a second page model whose breaks merely
+*hope* to equal the screen's, while the guarantee demands they be equal
+("same breaks, same sheet count"). The cheapest way to make two things
+equal is to make them one thing.
+
+**Verdict, stated plainly: option (b) SURVIVES the O30 filter.** The filter
+is not a gate that can be traded away here — it is the feature's purpose —
+and the same-model route satisfies it by *construction* rather than by
+later verification: screen breaks and paper breaks are not two things that
+must be shown equal, they are one set of boxes. What the filter costs
+option (b) is exactly the print-mapping derivation, which this decision now
+writes (the mode-scoped `@page` injection, the `break-after` arm, the gap
+zeroing, `zoom: 1`'s role) — none of which option (a)'s print heritage
+would have rescued from gate 3.
+
+**The shipped print CSS, quoted old → new** (frontend/index.html,
+`@media print` — W16 step 5 / DS-019; the OLD block below is condensed to
+one line per rule, declarations verbatim):
+
+OLD:
+
+```css
+#mv-document { display: block; max-width: none; margin: 0; padding: 0; zoom: 1 !important; }
+#mv-document > * { content-visibility: visible; }
+#mv-document[data-layout] { width: auto; background-image: none; }
+```
+
+with the rule's own comment: "pagination is the browser's natural
+fragmentation".
+
+NEW (superseded on FR-020's point — the reconciliation AC-034's headless leg
+asks for; AC-025's hide-list, light-surface rule and `print-color-adjust`
+are untouched):
+
+- `#mv-document[data-layout] { width: auto; background-image: none; }` →
+  **gone for A4**: the sheet width stays (`width: var(--mv-sheet-width)`
+  stands — the box *is* the sheet) and there is no band left to neutralize
+  (`background-image` left with the bands — W15's block). In its place:
+  `#mv-document[data-layout] .mv-page { break-after: page; margin: 0; }`,
+  `#mv-document[data-layout] .mv-page:last-of-type { break-after: auto; }`
+  (the screen's gap is zeroed on paper — the reference zeroes `.page`'s
+  margin for the same reason), and the injected
+  `@page { size: A4 <orientation>; margin: 0; }`.
+- `max-width: none`, `margin: 0`, `padding: 0` → **kept** (container-level
+  flattening; the boxes carry geometry — and `padding: 0` keeps the
+  container's screen inset from inflating a 210 mm box on paper).
+- `zoom: 1 !important` → **kept deliberately** (DS-017: "the screen scale
+  never leaks into pagination") — and it no longer fights the guarantee: the
+  split is measured under the active uniform zoom, so the `zoom: 1` sheet
+  carries the same block set the screen sheet carried — same N, same breaks
+  at any screen zoom.
+- `#mv-document > * { content-visibility: visible; }` → **kept verbatim**
+  (AC-025's no-culling leg "stays exactly as it is"), and after the split it
+  un-culls precisely what prints: the direct children ARE the pages, and
+  culling now sits only at page level (invariant 2).
+- The comment "pagination is the browser's natural fragmentation" →
+  replaced by FR-020's guarantee (in an A4 mode the printed pages match the
+  on-screen sheets; outside an A4 mode the browser's fragmentation still
+  owns the output, unchanged).
+
+### Interfaces / contracts (behavioural — this stage describes, implementation codes)
+
+```text
+paginate(container, mode) -> PaginationResult     // A4 only: measure, bin, MOVE children into .mv-page boxes
+unpaginate(container) -> void                     // flatten pages back in document order (A4 -> infinite)
+invalidate(reason)                                // reason ∈ {present, settle, mode, zoom}; coalesced:
+                                                  // one trailing pass per burst (PaginatorState.scheduled)
+anchorRecord() / anchorRestore()                  // W15 step 4 extended: block -> blockPage -> page into
+                                                  // view, then offset inside it
+installPrintPageRule(mode) / removePrintPageRule()// mode-scoped `@page` injection (print-only; never in infinite)
+```
+
+Error and edge behaviour, at contract level:
+
+- **Empty document / no children** → no container is created; the pass
+  no-ops (no empty shell, no crash).
+- **Atomic block taller than a whole sheet** (a huge SVG, a tall table, a
+  display formula): it starts on its OWN page and is uniformly scaled down
+  to fit the sheet's content box — never clipped, never crossing. Both
+  alternatives break a stated floor (overflowing violates "content SHALL
+  NEVER CROSS A PAGE END"; clipping violates "nothing is clipped … is the
+  floor"), so scale-to-fit is the only rule that keeps both; it is visible
+  presentation, not loss (AC-034's owner-run counts the content present).
+- **Text-bearing block taller than a whole sheet**: split at the deepest
+  element/line boundary — the text tail is *moved* to the next page (a text
+  node is split, never duplicated), and the find index drops (invariant 3
+  (iv)).
+- **A pass interrupted** (mode flipped or window closed mid-pass): the stale
+  pass is cancelled by the epoch/scheduled flag; the container's children
+  are the source of truth, so the next pass simply re-runs — an interrupted
+  pass degrades to a re-run, never to corruption.
+- **Empty tail: impossible by construction** — a `.mv-page` is created only
+  when a block is assigned to it, and every re-pass rebuilds from scratch,
+  so no stale empty container survives a settle (FR-019's empty-tail rule:
+  the sheets displayed are exactly the sheets the content needs).
+- **Window resize**: NOT a re-split trigger — sheet geometry is fixed mm, so
+  breaks derive from content and zoom only. FR-019 says count "follows
+  content, window size and zoom" and pins no number; in this mechanism the
+  window is a non-factor in A4 (a narrower window scrolls the fixed sheet,
+  it does not re-derive it). Stated as this design's reading — never silent.
+- **Skin switch**: colors only; no pass.
+
+### Key workflow — one pass, and when it runs
+
+1. `present()` runs exactly as it always did: swap (one operation) →
+   blocks-after (KaTeX, mermaid, highlight) → **first frame paints**
+   (paint-first — the pass has not started).
+2. If `data-layout` is an A4 value, `invalidate("present")` schedules the
+   pass; if the attribute is absent (infinite), nothing is scheduled — no
+   pass, no container, no width (anti-creep edge (b), literally).
+3. MEASURE: lift culling (`mv-measuring`), force ONE layout, read every
+   top-level block's rect in a read-only loop, drop the class; large
+   documents yield between batches (the responsiveness profile).
+4. BIN: walk blocks in document order into the current sheet's content box
+   (height `--mv-sheet-height`, read in the active zoom's geometry); doesn't
+   fit + page has content ⇒ new page; doesn't fit + page empty ⇒ the
+   oversized rules above.
+5. MOVE: create the `.mv-page` boxes, `appendChild` the blocks (never
+   clone), replace the container's children with the page sequence —
+   container order preserved.
+6. RESTORE: record `blockPage`; W15 step 4's anchor re-scrolls through it;
+   `epoch++` → the find overlay redraws if open; `scheduled = false`.
+7. Later settlements (mermaid/KaTeX), a zoom step, or a mode switch call
+   `invalidate(...)` → back to step 3 (coalesced); a switch to infinite
+   calls `unpaginate()` instead — flatten, then the same anchor restore.
+
+### The acceptance shape this design hands to the delta round (the coordinator mints that acceptance next)
+
+**Headless legs (source-level — the honest limit stands: this project has no
+JS unit runner and no browser harness):**
+
+1. the shipped frontend source carries the pagination path for **both** A4
+   values (the pass keyed to `a4_portrait`/`a4_landscape`, `unpaginate` on
+   the infinite arm) — AC-034's first headless leg;
+2. the band-era assertions **re-derived** to the pagination truth with the
+   gate's census delta recorded — the `a4_page_edge_pin` old→new set written
+   in W15's block: a re-derived pin, never a silent swap;
+3. FR-020's `@media print` checks stay green (AC-025's hide-list,
+   light-surface and no-culling legs unchanged) **and** the print rule's
+   band-era flattening is reconciled in source per FR-020's supersession
+   (old→new as quoted above: no `width: auto` / `background-image: none` on
+   the A4 arm, `break-after: page` present, the `@page` A4 rule present);
+4. the move-only pin (`cloneNode` absent from the pagination source) — the
+   one-DOM-copy invariant made checkable;
+5. AC-024's default-mode static legs stay green (no static sheet wrapper, no
+   fixed or capped width — the override is A4-only);
+6. gate counted-zero with the census delta quoted; `tsc` / `eslint` clean.
+
+**Owner-run legs (last stage — AC-034's scenario plus FR-020's match
+clause):** geometry 210 mm / 297 mm at default zoom; **no content crosses a
+page end** (both orientations); sheet count = what the content needs (no
+empty trailing sheet; a partially filled last sheet is the expected tail);
+a zoom step ⇒ still no crossing at the scaled geometry; find ⇒ same match
+set and count in infinite and in A4, next/previous lands with the
+indication, never stale after a switch; the round trip and relaunch legs
+remain AC-024's; and **the print-preview oracle** (O30's goal made
+observable): A4 mode ⇒ Ctrl+P ⇒ the preview shows the same N sheets with the
+same page breaks as the screen — no blank, no double-paginated sheets — on
+A4 paper, in both orientations and both skins, page ends staying clearly
+readable (T-049's live bar carried over).
+
+**What DS-025 does NOT change:** no message (the set stays **five**), no
+capability entry (measurement and DOM moves are plain page code; the floor
+stays exactly as pinned), no eval, no dependency in either tree, six
+commands stay six, network stays none, mdcore untouched (A-002), storage
+unchanged (FR-025's three values), no new number (the envelopes re-measure
+unchanged; the 10 MB pass binds through MEM-001's responsiveness clause),
+and infinite's rendered output never changes at any point.
+
 ## Files — landed state and content shape
 
 Status read on disk this round: **every** entry below reads **exists** —
@@ -3299,7 +3909,11 @@ exception it introduces:** its two new rows are *designed here, PENDING* —
 `tools/gen-credits.mjs` + `src-tauri/credits.txt` and
 `tools/capture-baseline.mjs` + `fixtures/baseline/*` do not exist yet and are
 created by the O26/O27 implementation (with the single `.gitignore`
-exception); every other row reads exists as before.
+exception); every other row reads exists as before. **The O29/O30 round
+(T-052) adds a second exception:** its one new row —
+`frontend/render-surface/paginator.ts` — is *designed here, PENDING*
+(created by the pagination implementation); every other row reads exists as
+before.
 
 | File | Component | Content shape (what it does) |
 |---|---|---|
@@ -3312,6 +3926,7 @@ exception); every other row reads exists as before.
 | `tools/verify.mjs`, `tools/gen-fixtures.mjs` | C8 | **exists** (T-005; read this pass): behavior fixed by system.md's gate table — the driver carries exactly the six steps (1 fmt, 2 clippy, 3 build, 4 test, 5 eslint, 6 deny + the npm license inventory inside that step) with counted zero/zero; the generator is seeded and size-asserted, and produced the `fixtures/` set (basic, mermaid, math, malformed, 100 KB, 1 MB, 10 MB). Nothing in this design changes them — and DS-018's npm entry is *counted* by them, not added to them: the inventory walks the new `package-lock.json` entry against the same sixteen approved ids (BSD-3-Clause already among them), so the gate runs counted zero without a code change here. **The O26/O27 delta round (T-044) does touch `tools/verify.mjs`** — one credits-freshness check inside step 6 (DS-024, the npm-inventory in-step precedent — the six steps, their order and the exit semantics stay system.md's); `package.json`'s `build` script chains the generator (`build-frontend.mjs && gen-credits.mjs`). |
 | `tools/gen-credits.mjs` + `src-tauri/credits.txt` (new this round — **PENDING**) | C8 + C3 | **designed here (DS-024), created by the O26/O27 implementation:** the generator reads the manifests + both locks (`cargo metadata --offline --locked`, package-lock + installed license fields) and writes the committed credits deterministically (sorted, byte-identical re-runs); the shell embeds `credits.txt` with `include_str!` at compile time (no runtime read, no store), gate 6 verifies freshness (regenerate-and-compare ⇒ counted error when stale). |
 | `tools/capture-baseline.mjs` + `fixtures/baseline/default-render.{json,png}` (new this round — **PENDING**) | C8 + C5's observable | **designed here (DS-023 (b)), created at the O26 implementation's delta acceptance:** the AC-024 baseline capture — measure-*.mjs-pattern launch (release exe + CDP), viewport pinned to 1280 × 800 (wider than the old cap), raw observables + screenshot recorded into the committed manifest; `--check` re-captures and diffs field-by-field (test-stage tool, never a gate command), `--reference` alone asserts the screenshot hash. The committed subdirectory rides one `.gitignore` exception (`!/fixtures/baseline/`). |
+| `frontend/render-surface/paginator.ts` (**new this round — PENDING**) | C5 | **designed here (DS-025), created by the pagination implementation:** the A4 splitter — measure/bin/move pass, the coalesced invalidation queue, the flatten (`unpaginate`), the mode-scoped `@page` print-rule injection and the block→page anchor map; DOM-only (no imports beyond the module it lives beside), move-only by contract (`cloneNode` absent — the one-DOM-copy pin), runs only while `data-layout` is present. Linted by gate command 5 like the rest of the `render-surface` tree (`build-frontend.mjs` already transpiles that directory); no message, no capability, no dependency, no storage. |
 
 ## Key workflows
 
@@ -3324,7 +3939,9 @@ O13–O19 round, W12 → AC-022 (with print/reload owner-run legs), W13 →
 AC-027, W14 → AC-023, W15 → AC-024, W16 → AC-025; since the O20–O22 round,
 W17 → AC-030 (its restore legs shared with W9/W12/W15); and since the
 O26/O27 delta round, W18 → AC-033 — W12/W15/W17 gaining their designed arms
-and legs there (DS-023, DS-024).
+and legs there (DS-023, DS-024); and since the O29/O30 round, W15 → AC-024
+**+ AC-034** and W16 → AC-025 **+ AC-034's print leg** (DS-025's
+supersessions and its acceptance shape).
 
 ### W1 — cold start, no argument
 
@@ -4536,6 +5153,122 @@ every site, (d) decides the legacy record's restore, (e) fixes the one-motion
 sample re-pin beside DS-022's field). What T-043 itself took from O26 — the
 **menu enumeration** (W12 step 1's three entries) — stands as written.
 
+**O29/O30 supersession — TRUE PAGINATION (FR-019 rewritten + FR-020's
+print-match clause, committed at 0d1433d; designed as DS-025).** Steps 1, 2,
+4 and 5 stand (frontend application, the attribute + view-only flip, the
+anchor rule, the record restore, the mdcore rejection). Step 3's **band
+presentation and the constraint set it rested on are superseded**, and the
+override is written on FR-024's recorded precedent:
+
+- **The constraint override — quoted, with both anti-creep edges intact.**
+  W15's decision carries the constraint verbatim: "CSS bands over the same
+  nodes, **no wrapper elements, one DOM copy, `content-visibility`
+  untouched**, the anchor re-scroll" (T-049's three-way quote: "no wrapper /
+  no DOM mutation / content-visibility untouched", with its construction rule
+  "no box fences the content"). FR-019 releases exactly two of them:
+  "**'no wrapper elements' and 'no DOM mutation' are hereby overridden for
+  the A4 modes** — page containers (or a fragmentation mechanism that
+  structures the document) are permitted" — on the precedent this document
+  already recorded for W15 under O20, quoted as requirements quotes it:
+  "O20's owner word overrides that decline (the owner's requirement decides
+  what the design stage is free to pick from)" (FR-024 — the same pattern,
+  the same design decision reopened by the owner's requirement). **Both edges
+  requirements draws so the release cannot creep bind this design unchanged:**
+  (a) "the released constraints are the BAND design's — **the one-DOM-copy
+  guarantee is not W15's to release** and stands absolutely" (DS-025
+  invariant 1: the splitter MOVES, never clones — the copy count never
+  moves); (b) "**infinite mode is untouched** — no pagination element and no
+  page width enters the default view … so the override binds the A4 modes
+  only, exactly as O29 scopes it: A4-only" (no pass, no container and no
+  width exist in infinite — its zero-regression legs below are unchanged by
+  this round). `content-visibility`'s constraint is **not** in the released
+  pair: its fate is requirements' re-derivation, honored here — the spelling
+  moves to page granularity (DS-025 invariant 2), the behavior never relaxes.
+- **Old (step 3, quoted):** "The A4 presentation is CSS over the same nodes,
+  per orientation (DS-023 (a)): two value selectors set the figures —
+  **portrait: sheet width 210 mm, band pitch 297 mm** … and ONE shared
+  `[data-layout]` rule consumes them (`width: var(--mv-sheet-width)`; the
+  visible separator is the same repeating background band one sheet height
+  apart …) … Content flows continuously across the bands — nothing is
+  clipped or hidden at a sheet edge *by construction* (there is no edge that
+  can clip: no box fences the content)". **New (from here on):** the A4
+  presentation is **real page containers** — `--mv-band-pitch` leaves with
+  the bands and its two numbers return as the sheet's own second dimension,
+  FR-019's "real DIN A4 sheets (210 × 297 mm)", spelled
+  `--mv-sheet-height` (portrait 210 × 297 mm, landscape 297 × 210 mm — the
+  same figures, now box geometry instead of a repeat pitch, which is exactly
+  what "the band-pitch figures leave with the bands (the widths stay; a pitch
+  has no referent once content ends at the page end)" means); ONE shared
+  `[data-layout]` rule still sets the container's width, and `.mv-page`
+  boxes — created at RUNTIME by DS-025's pass, fixed height = the sheet —
+  carry the content: a page's content ENDS at the sheet's bottom edge and
+  resumes on the next sheet, **the separator IS the page boundary**, and the
+  **gap between boxes** is the visible separation (sheet-versus-gap contrast
+  ≥ 3:1 on both skins — T-049's measured bar carried over, measured by
+  implementation with T-049's method). Clip-prevention moves from "no edge
+  exists" to DS-025's binning guarantee ("content SHALL NEVER CROSS A PAGE
+  END" plus the oversized-element rule — never silently clipped; no
+  `overflow: hidden` may be introduced as a fallback). The zero-regression
+  legs hold untouched: infinite has no container, no sheet width and no pass.
+- **The interim stands until this motion — stated plainly.** T-049's
+  strengthened separator CSS (the 10 px edge band with the centered 2 px
+  `--mv-muted` rule, measured 6.11:1 bright / 6.15:1 dark) and T-050's
+  margins-only fix (the tile pinned by `background-size: 1.5rem
+  var(--mv-band-pitch); background-repeat: repeat-y; background-position:
+  left top` so the mark paints in `[0, 1.5rem)` and never crosses text) remain
+  the A4 presentation **until pagination ships** (FR-019's own words: "they
+  stand for the current build, their gate pins stay green, and nothing here
+  asks anyone to revert them early"); when DS-025's pass lands, this block
+  supersedes them **in the same motion**: the `repeating-linear-gradient`
+  band block leaves the shared `[data-layout]` rule, the container's side
+  padding question leaves with it (T-050 coupled the tile width to
+  `padding: 2rem {strip} 4rem` — the sheet boxes now own their geometry and
+  carry the content inset themselves), and the gap takes over the
+  separation duty.
+- **`a4_page_edge_pin` (state.rs) — re-derived in that same motion, never
+  left behind.** FR-019's own instruction: the band-era source pins "must be
+  **re-derived to the new truth in the same motion**, never left behind
+  asserting a mechanism this requirement no longer describes (implementation's
+  round; the re-derivation is cited here, not performed)". Cited here in
+  full so the re-derivation is a transcription, not a judgment:
+  - **OLD assertions (band-era, quoted):** the shared `[data-layout]` body
+    contains `background-image: repeating-linear-gradient(`, `var(--mv-muted)`,
+    `var(--mv-border)`, `background-size:` coupled to the base rule's side
+    padding (`padding: 2rem {strip} 4rem;`), `background-repeat: repeat-y`
+    with `background-position: left top`; no box property
+    (`box-shadow`/`border:`/`border-`/`outline` forbidden); one `<main>` and
+    no sheet wrapper in the markup (`id="mv-sheet"`, `class="mv-sheet"`,
+    `class="sheet"` absent); `content-visibility: auto` present.
+  - **NEW assertions (pagination truth):** the band declarations are ABSENT
+    from `[data-layout]` — a `repeating-linear-gradient` there now FAILS the
+    pin, so the negative controls' direction flips (re-introducing the band
+    is the regression) — while `--mv-sheet-width` + `--mv-sheet-height` and
+    the `.mv-page` sheet rule (fixed height, the inter-sheet gap, the ≥ 3:1
+    separation) exist; the print arm carries `break-after: page` for
+    `.mv-page` with `break-after: auto` on the last and carries **no**
+    `width: auto` / `background-image: none` flatten for `[data-layout]`
+    (FR-020's reconciliation); the mode-scoped `@page { size: A4 …; margin: 0 }`
+    rule exists print-scoped; `content-visibility: auto` present (reaching the
+    page containers through `#mv-document > *`); still ONE `<main>` and still
+    **no STATIC sheet wrapper in the markup** (containers are runtime —
+    AC-024's leg unchanged); PLUS the new move-only pin: `cloneNode` absent
+    from `frontend/render-surface/paginator.ts` (FR-019's one-DOM-copy made
+    checkable). The census delta is recorded when it lands (updated in place
+    vs. one added unit — never a silent swap).
+- **Step 4 (the anchor) and step 5 (the restore) stand, with step 4 extended
+  by DS-025:** after a pass the anchor restores through the `blockPage` map —
+  the topmost visible block's page is scrolled into view first, then the
+  offset inside it — so the round trip lands on the same content region
+  *through the split* exactly as it did through the reflow, and "page breaks
+  are re-derived at each switch, never remembered" is satisfied because every
+  switch rebuilds the pages from the moved nodes (FR-019's O29 clause).
+- **Step 3's screen-scoped print sentence is superseded on FR-020's point:**
+  "the print stylesheet re-derives the column at page width and neutralizes
+  both values in a single `[data-layout]` rule, so bands never double-print
+  (W16 step 5)" → the screen's page boxes ARE the print pages (DS-025's
+  same-model route; W16 step 5's new text below), and the old sentence's aim
+  — nothing double-prints — is met by the band no longer existing.
+
 Traces: the zero-regression leg (default markup/styles: no wrapper, **no
 fixed or capped width — the base rule follows the window**, DS-023 (b)'s
 command-4 source pin) ⇒ headless source inspection (AC-024's static leg) +
@@ -4549,7 +5282,11 @@ carrying no `#mv-layout` control ⇒ AC-029's owner-run step (its headless leg
 is the source pin of the menu entries + the retired button in
 index.html)**; relaunch-restores-the-stored-mode + empty-store ⇒ infinite,
 legacy `"a4"` ⇒ portrait ⇒ **AC-030** (the settings unit pins the legacy read
-— DS-023 (d)) — all under **AC-024**, **AC-029** and **AC-030**.
+— DS-023 (d)) — all under **AC-024**, **AC-029** and **AC-030**; and, since O29/O30,
+real breaks at the sheet edges (both orientations), the no-empty-tail rule,
+content never crossing a page end (default and zoomed geometry) and the find
+round trip ⇒ **AC-034**'s headless source pins plus its owner-run step
+(DS-025 states that acceptance's shape).
 
 ### W16 — print (FR-020, O16/O18; DS-019)
 
@@ -4609,11 +5346,42 @@ legacy `"a4"` ⇒ portrait ⇒ **AC-030** (the settings unit pins the legacy rea
    separators. Printing writes no file of its own — the destination belongs to the
    platform dialog (C-003 stands; this is not Q-006's export-to-PDF).
 
+   **O29/O30 supersession of step 5 (FR-020's print-match clause — quoted
+   old → new; DS-025's same-model route).** *Old (the step above):* "the
+   browser's own fragmentation … re-derive the document column at page width,
+   so the A4 screen bands (W15) never double-print as separators" — print
+   chained its OWN breaks while the screen showed the bands. *New, in an A4
+   mode:* **the screen's page boxes are the printed pages** — one page model
+   for both media: each `.mv-page` box prints as one sheet
+   (`break-after: page`, last box `break-after: auto`), the screen's
+   inter-sheet gap is zeroed under print (`margin: 0` — the reference zeroes
+   `.page`'s margin for the same reason), the shared `[data-layout]` rule
+   keeps its sheet width (no `width: auto`, no `background-image: none` —
+   neither has a referent once the boxes exist), and render-surface injects
+   `@page { size: A4 portrait|landscape; margin: 0 }` **while — and only
+   while — an A4 mode is active** (the dialog preselects A4; no user-agent
+   margin can push a 297 mm box onto a second sheet ⇒ AC-034's "no blank and
+   no double-paginated sheets"). `zoom: 1` stays for the reason DS-017 gives
+   and now *supports* the match: the split is measured under uniform zoom, so
+   the `zoom: 1` sheet carries the same block set as the screen sheet — same
+   N, same breaks at any screen zoom (O30's goal). What survives of step 5
+   verbatim: "no `break-inside` games … Q-006 discipline" (a `break-after`
+   between whole boxes invents no fragmentation), the no-dropped-content
+   floor, `zoom: 1` itself, and "Printing writes no file of its own" (C-003
+   stands). What survives *because of the scoping*: outside an A4 mode
+   nothing changes — no `.mv-page`, no injected `@page`, the browser's
+   natural fragmentation exactly as written (FR-020: "Outside an A4 mode
+   nothing changes … the headless `@media print` checks above stay exactly
+   as they are").
+
 Traces: the stylesheet's coverage (every enumerated element appears in a
 print-hidden rule, `#mv-document` shown) ⇒ headless source inspection
 (AC-025's quoted check); the chord, the light-surface preview with no
 chrome, and natural multipage pagination ⇒ the owner-run step (press
-Ctrl/Cmd + P with a multi-page document open) — all under **AC-025**;
+Ctrl/Cmd + P with a multi-page document open) — all under **AC-025**; and, since O29/O30, the printed match itself — same N,
+same breaks as the screen's A4 sheets ⇒ **AC-034**'s print leg (owner-run
+preview oracle; headless = the source reconciliation of the band-era
+flattening DS-025 quotes old → new);
 WebKitGTK's in-page availability ⇒ the owner-run design-verification flag
 above (never executed here).
 
@@ -4790,7 +5558,7 @@ into cases; nothing below is written now.
 | **relative-href resolution (W13)** | shell units | a raw href from a document in a subdirectory joins onto that directory (`./x`, `../x`, `docs/x` all land right — *including* `..`, which origin-resolution would have clamped); an absolute `http(s)` href and an in-page anchor are untouched (mdcore's marking unit pins the same triple on the parse side) | 4 |
 | **href marking (DS-015)** | mdcore units | scheme-less non-fragment hrefs ⇒ marker form with the raw text recoverable; `http(s):`, other schemes and `#…` byte-identical; output stays deterministic (A-002) and path-free (D2) | 4 |
 | **`language-*` emission (DS-018)** | mdcore units | a fence tagged `rust`/`ts` ⇒ `class="language-…"` on the `pre>code` (the surface highlight.js consumes); a mermaid fence stays a placeholder without it (existing assertion `mdcore/src/lib.rs:602`) | 4 |
-| **source pins: markup + menu + labels + print stylesheet + the window-width base + About (AC-001/AC-022/AC-024/AC-025/AC-029/AC-031/AC-032/AC-033)** | shell units reading files, the config-pin pattern (`main.rs config_pin` precedent) | `frontend/index.html` carries no `id="mv-skins"` row **and no `id="mv-layout"` control**, and **the base `#mv-document` rule carries no `max-width` and no fixed `width` (the window-width default — AC-024's static leg, DS-023 (b)) with both `[data-layout="a4_portrait"]`/`[data-layout="a4_landscape"]` value selectors present**; the menu-building source declares the View menu's **two submenus with their ten leaf entries** — the skin submenu's three skin checks, the second submenu's three layout checks (Infinite, DIN A4 Portrait, DIN A4 Landscape), the **unmarked fullscreen item** (handler a shell-side `is_fullscreen`/`set_fullscreen` call — no message for the route) and the **three unmarked zoom items** — **plus the bar's third menu, `Help` with its `About` leaf (id `about`), and the About arm containing the dialog call and NO emit/channel write (DS-024's no-crossing pin)**; the three File titles carry their chord text (`Ctrl+O`/`Ctrl+P`/`Ctrl+R`) **and the fullscreen/zoom titles theirs** (`F11`, `Ctrl++`, `Ctrl+-`, `Ctrl+0`) with **no declared accelerators** (About carries no chord text — it has no route); the stylesheet's `@media print` block contains each element of FR-020's hide-list and keeps `#mv-document` shown | 4 |
+| **source pins: markup + menu + labels + print stylesheet + the window-width base + About + the pagination path (AC-001/AC-022/AC-024/AC-025/AC-029/AC-031/AC-032/AC-033/AC-034)** | shell units reading files, the config-pin pattern (`main.rs config_pin` precedent) | `frontend/index.html` carries no `id="mv-skins"` row **and no `id="mv-layout"` control**, and **the base `#mv-document` rule carries no `max-width` and no fixed `width` (the window-width default — AC-024's static leg, DS-023 (b)) with both `[data-layout="a4_portrait"]`/`[data-layout="a4_landscape"]` value selectors present**; the menu-building source declares the View menu's **two submenus with their ten leaf entries** — the skin submenu's three skin checks, the second submenu's three layout checks (Infinite, DIN A4 Portrait, DIN A4 Landscape), the **unmarked fullscreen item** (handler a shell-side `is_fullscreen`/`set_fullscreen` call — no message for the route) and the **three unmarked zoom items** — **plus the bar's third menu, `Help` with its `About` leaf (id `about`), and the About arm containing the dialog call and NO emit/channel write (DS-024's no-crossing pin)**; the three File titles carry their chord text (`Ctrl+O`/`Ctrl+P`/`Ctrl+R`) **and the fullscreen/zoom titles theirs** (`F11`, `Ctrl++`, `Ctrl+-`, `Ctrl+0`) with **no declared accelerators** (About carries no chord text — it has no route); the stylesheet's `@media print` block contains each element of FR-020's hide-list and keeps `#mv-document` shown**, and since O29/O30 (AC-034's headless legs + DS-025) the shipped frontend source carries the pagination path for BOTH A4 values (the pass keyed to `a4_portrait`/`a4_landscape`, `unpaginate` on the infinite arm), `frontend/render-surface/paginator.ts` contains no `cloneNode` (the move-only pin — FR-019's one-DOM-copy made checkable), the band-era `a4_page_edge_pin` is re-derived to the pagination truth (no `repeating-linear-gradient` in `[data-layout]`; `--mv-sheet-width`/`--mv-sheet-height` + the `.mv-page` rule present; the print arm carrying `break-after: page` / `:last-of-type` `auto` and the mode-scoped `@page { size: A4 …; margin: 0 }` present; `content-visibility: auto` still present; no `width: auto` / `background-image: none` flatten on the A4 arm) with the census delta recorded** | 4 |
 
 **Beside command 4 — the gate's other lanes for this round (no seventh
 command):** the **credits-freshness check** runs *inside* gate command 6
@@ -4846,8 +5614,8 @@ limit stands):**
 | W11 drag-and-drop open — switch, watch follows the dropped path, rejected drop visible, recovery, checksums unchanged | AC-020's real-app run (drag fixtures onto the view; native events are consumed shell-side, so there is **no frontend file to lint or unit** — that absence is the architecture decision, AD-009); the gate itself is the command-4 shell unit above | 4 (Rust gate), test stages |
 | W12 menu dispatch + theme chain — item mark moves, surface switches, document stays displayed, explicit-wins / system-follows, marks true after relaunch (+ the two-submenu View menu with its ten leaf entries, layout ids, the unmarked fullscreen + zoom ids, chord-as-text labels) | AC-022's / AC-029's owner-run step (mouse selection in the live app, surface colors + menu mark + sheets — the step that also closes T-023's item-dispatch leg), plus **AC-031's and AC-032's menu legs** (the fullscreen toggle and the three zoom entries clicked in the live app); the id→action map, the settings write and the no-cross/no-capability accounting are command 4 + source pins above | 4 (map + source pins), 5 (lint), test stages |
 | W14 zoom — scale steps, clamp, exact reset, remembered-scale restore, **and (since O25) the three menu entries driving the same steps** | AC-023's owner-run step (chords pressed in the live app, scale read before/between/after, relaunch read-back) **+ AC-032's owner-run step (the menu route clicked, same readings — and the relaunch leg with a menu-set zoom)**; headless = lint/typecheck counted zero with the handler present, plus the `localStorage` key's presence in the source, **the three entries declared with their chord labels (source pin) and the round-trip samples pinning `view.zoom`** | 4 (round-trip), 5 (lint), test stages |
-| W15 A4 layout — portrait 210 mm / landscape 297 mm sheets, visible separation, end-reached scroll, round trip, menu-driven switch, stored-mode restore, **and the window-width infinite default (since O26)** | AC-024's static source inspection (default markup/styles carry no wrapper and **no fixed or capped width — the base rule follows the window**, the in-gate no-cap pin of DS-023 (b)) + AC-029's headless pins (View entries in the menu source, `#mv-layout` gone from index.html) + the **baseline manifest's test-stage re-capture** (DS-023 (b) — geometry/fields portable, screenshot hash `--reference`) + their owner-run geometry/mouse steps (both orientations) | 5 (lint), source inspection, test stages |
-| W16 print — chrome hidden, light surface, multipage pagination | AC-025's stylesheet source pin (command 4 above) + owner-run Ctrl/Cmd+P step; WebKitGTK's in-page `window.print()` availability = the owner-run design-verification flag (DS-019), never executed here | 4 (source pin), 5 (lint), test stages |
+| W15 A4 layout — portrait 210 mm / landscape 297 mm sheets, **true pagination (since O29/O30: content breaks at the sheet ends, the gap is the visible separation)**, end-reached scroll, round trip, menu-driven switch, stored-mode restore, **and the window-width infinite default (since O26)** | AC-024's static source inspection (default markup/styles carry no wrapper and **no fixed or capped width — the base rule follows the window**, the in-gate no-cap pin of DS-023 (b)) + AC-029's headless pins (View entries in the menu source, `#mv-layout` gone from index.html) + the **baseline manifest's test-stage re-capture** (DS-023 (b) — geometry/fields portable, screenshot hash `--reference`) + their owner-run geometry/mouse steps (both orientations) **+ the O29/O30 pagination legs — headless: the shipped source carries the pagination path for both A4 values, the band-era `a4_page_edge_pin` re-derived to the pagination truth with the census delta recorded, the move-only (`cloneNode`-absent) pin, and FR-020's print reconciliation present in source (AC-034's named headless legs; DS-025 states the whole acceptance shape — what pins headlessly vs what the owner runs, print-preview oracle included); owner-run: AC-034's geometry, no-crossing, tail, zoom and find legs** | 5 (lint), source inspection, test stages |
+| W16 print — chrome hidden, light surface, multipage pagination **(in an A4 mode: the screen's sheets = the printed pages, since O29/O30)** | AC-025's stylesheet source pin (command 4 above) + owner-run Ctrl/Cmd+P step **+ AC-034's print leg (DS-025): headless = the A4 print arm reconciled in source (no `width: auto` / `background-image: none` flatten, `break-after: page` + the injected `@page { size: A4 …; margin: 0 }` present) beside AC-025's untouched checks; owner-run = the print-preview oracle (same N sheets, same breaks as the screen, no blank/double sheets — both orientations, both skins)**; WebKitGTK's in-page `window.print()` availability = the owner-run design-verification flag (DS-019), never executed here | 4 (source pin), 5 (lint), test stages |
 | Highlight pass (inside `present`, DS-018) — token colors on tagged fences, unknown tag plain, copy unchanged | mdcore's `language-*` emission unit (command 4) + AC-028's owner-run step (colored tokens, three skins legible via DS-012's contrast method, exact text copied); the npm inventory counts the engine's license | 4 (emission unit), 5 (lint), npm inventory (step 6), test stages |
 | W13 link decisions (the pure part) | command 4's `route_navigation` + resolution units above; the live legs (click opens, browser spawns, anchor unchanged) are AC-027's owner-run step | 4 |
 | Find/skin/copy *control* code obeying D4/D5 + DS-002 | command 5's configuration (import denial, global-API ban) over the `.ts` tree — same rules, new files | 5 |
@@ -4872,8 +5640,8 @@ limit stands):**
 | W12 menu dispatch (skins / layout / fullscreen / zoom / print / reload) | **AC-022** (FR-017: View opens onto **the two grouped submenus** — the skin submenu listing dark/bright/system with the active skin marked, the second submenu carrying the rest — choosing bright switches the surface while the document stays displayed and the mark moves, system follows the OS, **relaunch restores the stored skin with the mark agreeing (empty store ⇒ system)**, header has no skin row — plus the headless source pins and the File-title label pins, and this step also closes T-023's item-dispatch leg) **+ AC-029** (FR-024: the layout entries **in the second submenu**, both selections moving mark and sheets together, header carries no `#mv-layout`) **+ AC-030** (FR-025's mark-agreement legs) **+ AC-031** (the fullscreen id's shell-side route) **+ AC-032** (the three zoom ids' view-only route); its print half **AC-025**'s owner-run, its reload half **AC-026**'s error-view legs, its Ctrl+O label half **AC-001**'s headless check, and its **About arm (step 3e) half ⇒ AC-033's declaration + no-crossing pins** (the live dialog half is W18's row) |
 | W13 link activation | **AC-027** (FR-022: relative href resolves against the source document's directory headlessly, `http(s)`/anchor untouched, license row if a dependency enters — here none does; owner-run: local link renders with the watch following, http opens the default browser, anchor leaves the view unchanged) |
 | W14 zoom (chords **and**, since O25, the View menu's three entries) | **AC-023** (FR-018: two distinct measured scales, stepping down, exact reset to the pre-zoom default, clamped at the maximum with no error, **relaunch restores the stored scale — empty store ⇒ default scale** (FR-025's supersession of "relaunch at default") — the scale/chord observations are the owner-run step; headless = lint/typecheck counted zero) **+ AC-032** (FR-018's menu leg: `Zoom In` scales by the same measured step as Ctrl++, `Zoom Out` steps back, `Reset` returns exactly to the pre-zoom default, the clamp holds on the menu route, and a menu-set zoom survives relaunch as the same single value — owner-run step; headless = the three entries + their chord labels in the menu source and the round-trip samples that keep `view.zoom` inside the closed message set — DS-022's field plus DS-023's vocabulary land in ONE motion, so the sample set this leg rides is the combined **ten-accept / seven-reject** endpoint, DS-023 (e)) |
-| W15 layout modes | **AC-024** (FR-019's **restated** basis: the default follows the window — no sheet wrapper, **no fixed or capped width** — static source inspection + DS-023 (b)'s in-gate no-cap pin; portrait sheets **210 mm** wide and landscape sheets **297 mm** wide at default zoom, each with visible separation and end-reached scroll, the round trip portrait → landscape → infinite → portrait on the same content region — owner-run geometry; the zoom × mode legs; **relaunch restores the stored mode, empty store ⇒ infinite, legacy `"a4"` ⇒ portrait** — FR-025 + DS-023 (d) — and the **baseline manifest** anchors the shipped default from the first window-width build, re-captured headlessly at the test stages (DS-023 (b))) **+ AC-029** (FR-024's menu legs: **the three layout entries** listed in the second submenu and marked with their `layout-*` ids, selections swap sheets and marks together, no `#mv-layout` control in the header — headless source pins + owner-run mouse step). **O26's supersessions — landscape geometry, the window-width infinite rule, AC-024's restated basis and the widened `LayoutMode` vocabulary — are DESIGNED this round (DS-023); this row quotes them as designed, closing the earlier "follow-up touch" flag** |
-| W16 print | **AC-025** (FR-020: every enumerated chrome element appears in a print-hidden rule with `#mv-document` shown — source pin; owner-run: Ctrl/Cmd+P opens the platform dialog with the light-surface preview, chrome absent, paginating with all content present) |
+| W15 layout modes | **AC-024** (FR-019's **restated** basis: the default follows the window — no sheet wrapper, **no fixed or capped width** — static source inspection + DS-023 (b)'s in-gate no-cap pin; portrait sheets **210 mm** wide and landscape sheets **297 mm** wide at default zoom, each with visible separation and end-reached scroll, the round trip portrait → landscape → infinite → portrait on the same content region — owner-run geometry; the zoom × mode legs; **relaunch restores the stored mode, empty store ⇒ infinite, legacy `"a4"` ⇒ portrait** — FR-025 + DS-023 (d) — and the **baseline manifest** anchors the shipped default from the first window-width build, re-captured headlessly at the test stages (DS-023 (b))) **+ AC-029** (FR-024's menu legs: **the three layout entries** listed in the second submenu and marked with their `layout-*` ids, selections swap sheets and marks together, no `#mv-layout` control in the header — headless source pins + owner-run mouse step). **O26's supersessions — landscape geometry, the window-width infinite rule, AC-024's restated basis and the widened `LayoutMode` vocabulary — are DESIGNED this round (DS-023); this row quotes them as designed, closing the earlier "follow-up touch" flag** **+ AC-034** (FR-019's true-pagination scenario since O29/O30 — designed as DS-025: **headless** legs = the shipped frontend source carries the pagination path for both A4 values, the band-era `a4_page_edge_pin` re-derived to the pagination truth with the gate's census delta recorded, and the move-only (`cloneNode`-absent) pin; **owner-run** legs = no rendered content crosses a sheet's bottom edge (both orientations, and again at a non-default zoom), the sheets displayed are exactly those the content needs — every sheet carries content, no empty trailing sheet, a partially filled last sheet is the expected tail — plus the find leg: same match set and count as infinite, next/previous landing on the match, re-derived after the switch and never stale) |
+| W16 print | **AC-025** (FR-020: every enumerated chrome element appears in a print-hidden rule with `#mv-document` shown — source pin; owner-run: Ctrl/Cmd+P opens the platform dialog with the light-surface preview, chrome absent, paginating with all content present) **+ AC-034's print leg (since O29/O30, DS-025)** — headless: the A4 print arm reconciled in source (no `width: auto` / `background-image: none` on `[data-layout]`, `.mv-page`'s `break-after: page` + `:last-of-type`'s `auto`, the mode-scoped `@page { size: A4 …; margin: 0 }` injection) beside AC-025's untouched checks; owner-run: **the print-preview oracle** — an A4 paginated mode ⇒ Ctrl+P ⇒ the preview shows the same N sheets with the same page breaks as the screen, content never crossing a page end on paper, no blank and no double-paginated sheets, both orientations and both skins (O30's goal made observable) |
 | W17 view settings (store → restore → live switches) | **AC-030** (FR-025: set skin/zoom/layout in one session, quit, relaunch — surface dark, stored scale, portrait DIN A4 sheets **and** the View marks agreeing; then clear the store ⇒ system + default scale + infinite with the marks saying so; headless: the settings unit (read ⇒ values or defaults **+ the legacy `"a4"` ⇒ portrait read, DS-023 (d)**) + the menu/label/button source pins; NFR-PERF-003/001 re-run unchanged) |
 | **W18 About (credits → embed → arm → dialog)** | **AC-033** (FR-026: **headless** — the credits source `src-tauri/credits.txt` exists and names every direct dependency of both manifests with its license, matching the locked tree: executed by gate 6's freshness check (regenerate-and-compare — coverage + consistency by construction) + the menu-source declaration pins (`Help`, its `About` leaf, the no-crossing arm); **owner-run** — open Help → About live with a document open and with none, the components and licenses visible) |
 | Reload retry cells (inside W4/C3's arm) | **AC-026** (FR-021: disk edit + Ctrl+R and F5 show the changed content, empty-view Ctrl+R is a silent no-op, an error over a healed document replaces with content, a still-broken one keeps its visible error — units for the two new cells + the existing `refresh_with_a_presented_document_re_runs_the_open_path` anchor) |
@@ -5174,6 +5942,17 @@ AC-021's chord legs and DS-002's floor are untouched.
   parameterized rule) and infinite's base rule loses the 60rem cap
   (window-width — FR-019's owner word); the anchor rule and every rationale
   above stand.
+  **Amended by O29/O30 → DS-025:** the *band* half of this entry is
+  superseded for the A4 modes — the 297 mm **separator** returns as the
+  sheet's *height* and the breaks become real (`.mv-page` containers created
+  at runtime by the splitter — FR-019's rewrite), so "no DOM wrapper ever"
+  now reads **no wrapper in the markup and none in infinite** (the A4-only
+  override on FR-024's precedent; AC-024's static leg unchanged) and "JS
+  chunking rejected" is quoted then re-examined in DS-025 (premise changed,
+  reasons kept as managed costs); one DOM copy and the `content-visibility`
+  *behavior* stand as written (the spelling re-derived at page granularity).
+  The anchor rule, the shell-owned persisted value and the mdcore rejection
+  above stand untouched as well.
   Cost: stylesheet rules + one anchor bookkeeping routine, no message
   variant.
 - **DS-017** **zoom: the CSS `zoom` property on `#mv-document`** —
@@ -5190,7 +5969,12 @@ AC-021's chord legs and DS-002's floor are untouched.
   what changed is that the field now carries the *step*, so nothing is marked
   and nothing is reported: no crossing, no mark, no split brain). Cost: one
   scale scalar + three chords + one optional field, no
-  crossing.
+  crossing. **Since O29/O30 the compose list gains zoom × pagination** —
+  `zoom` still scales `#mv-document`, which in an A4 mode *is* the sheet
+  stack, so the sheet and its content scale as one element and the split is
+  measured in that scaled geometry (DS-017 amended, DS-025; `zoom: 1` under
+  print unchanged, and now the reason the printed sheet carries the screen's
+  block set).
 - **DS-018** **highlight engine: frontend `highlight.js` post-pass** —
   BSD-3-Clause already on all three sixteen-id mirrors [measured], UMD
   asset on the mermaid/katex pattern (build-frontend copy list),
@@ -5219,7 +6003,14 @@ AC-021's chord legs and DS-002's floor are untouched.
   startup/manual stay one state-derived arm because `Refresh` carries no
   field to distinguish them (payload growth = the rejected count problem).
   Cost: two enum variants, one retained path in shell state (never crosses),
-  no message, no capability.
+  no message, no capability. **Amended by O29/O30 → DS-025 (FR-020's
+  print-match clause):** in an A4 mode "paginates naturally … resets screen
+  zoom and the A4 bands" is superseded on one point — the screen's `.mv-page`
+  boxes are what print (`break-after: page`, gap zeroed, mode-scoped
+  `@page { size: A4 …; margin: 0 }`; no `width: auto`/`background-image: none`
+  flatten left), while `zoom: 1`, the hide-list, the bright surface and the
+  no-`break-inside` rule stand as written; outside A4 nothing changes. The
+  reload half of this entry is untouched.
 - **DS-020** **view settings: the layout–menu crossing and the two stores
   (O20–O22 / FR-024 / FR-025)** — layout rides candidate **(a)**, the `render`
   payload extension: `RenderView { payload: Option<RenderPayload>, view:
@@ -5308,6 +6099,11 @@ AC-021's chord legs and DS-002's floor are untouched.
   capture tool + two committed artifacts + one `.gitignore` exception — and
   zero variant, zero capability, zero dependency, no eval, no new number,
   storage keys unchanged (the record keeps `skin` + one `layout` value).
+  **Since O29/O30 → DS-025:** the two figure sets keep their *values* while
+  `--mv-band-pitch` becomes `--mv-sheet-height` (the band leaves with its
+  pitch), and this entry's "print neutralization widens to the same shared
+  selector" sentence is superseded — print keeps the sheet width and breaks
+  the boxes instead (W16 step 5's new text).
 - **DS-024** **O27's About mechanism (FR-026 / AC-033)** — route: the menu's
   `about` id runs **shell-side** on the ALREADY-installed
   `tauri-plugin-dialog`'s message dialog
@@ -5330,5 +6126,37 @@ AC-021's chord legs and DS-002's floor are untouched.
   untouched). AC-033's pin follows: gate-6 freshness + command-4
   declaration/no-crossing source pins + the owner-run dialog. Cost: two
   build-plane files + one script + one in-step check — zero message, zero
+  capability, zero dependency, no eval, no storage, no network, no new
+  number.
+- **DS-025** **O29/O30's true pagination (FR-019's rewrite / FR-020's
+  print-match clause / AC-034; O30's goal line)** — mechanism: a CUSTOM
+  in-page splitter inside C5 (`frontend/render-surface/paginator.ts`,
+  PENDING) that runs after `present()`'s swap and the first painted frame,
+  MEASURES the presented top-level blocks once per pass and MOVES them into
+  fixed-height `.mv-page` boxes (A4-only; `unpaginate` flattens back for
+  infinite). The paged.js-class library is verified at gate 1 (MIT = id 1 of
+  the sixteen, deps on-list — `npm view` + package read) and gate 2 (bundled
+  offline; no font/XHR fetch) and DECLINED at gate 3 (clone-based pagination
+  + `wrapContent()`'s wholesale body swallow = "no paginated clone beside a
+  continuous one", MEM-001's ≈ 1.15 GB second-copy price, find rects dead,
+  the view-only switch has no payload to restore from, and the Polisher
+  flattens `@media print`); CSS-only not chased (requirements declared it
+  impossible). Print path: **the same page model feeds screen and print** —
+  the boxes break-after on paper, a mode-scoped `@page { size: A4 …; margin: 0 }`
+  is injected only while A4 is active, the shipped `width: auto` /
+  `background-image: none` flattening and its "natural fragmentation" comment
+  are superseded (old→new in DS-025 and W16), `zoom: 1` stays (uniform-zoom
+  measurement ⇒ same N, same breaks). The five guarantees judged exactly as
+  requirements sets them: one DOM copy HOLDS (move-only, pinned),
+  content-visibility RE-DERIVED (page granularity via the unchanged
+  `#mv-document > *` selector; transient measure-phase lift), find
+  RE-DERIVED (node refs survive the move; epoch redraw; page-first
+  scroll-into-view), MEM-001 HOLDS (re-measured; slice-yielding pass keeps
+  the responsiveness clause), pipeline HOLDS/RE-DERIVED (paint-first intact;
+  the measurement pass runs after `present()` post-frame, coalesced). W15's
+  "no wrapper / no DOM mutation" constraint is overridden on FR-024's
+  precedent with both anti-creep edges intact; the band CSS, T-049/T-050's
+  interim and `a4_page_edge_pin` are superseded/re-derived in the same
+  motion. Cost: one frontend file + the CSS/pin re-cuts — zero message, zero
   capability, zero dependency, no eval, no storage, no network, no new
   number.
