@@ -2,24 +2,57 @@
 // ============================================================================
 // tools/measure-skins.mjs - T-016 (test-system) AC2 measurement harness.
 //
-// Measures AC-019 (FR-014) against requirements.md's exact text, live in the
-// real app over CDP (product code untouched):
+// SCOPE AFTER T-031 (honest narrowing - this tool does NOT drive selections):
+// the skin selector moved into the native View menu (T-026, FR-017/W12) -
+// the header's button row, its DOM hooks and its pressed state are GONE from
+// the frontend, and the shell-side choice (main.rs: Window::set_theme)
+// crosses no message, runs no eval and leaves no DOM hook, so a skin
+// selection is unreachable over CDP by construction. What this tool still
+// automates is exactly the legs whose LOGIC survives without a control:
 //   1. launch default = system; OS preference emulated dark (requirements'
 //      own oracle language: "with the OS color preference emulated as dark")
 //      -> document surface dark with light text
-//   2. runtime switches bright -> dark -> system with the document displayed
-//      (document stays displayed: h1 asserted in every snapshot)
-//   3. live OS flip while selection = system (matchMedia listener leg), and
-//      the explicit-choice-wins leg (dark selected + OS flips -> stays dark)
-//   4. relaunch after selecting dark -> starts in system (not remembered),
-//      plus localStorage/sessionStorage emptiness as the persistence probe
-//   5. per-surface observed colors (FR-014's scope list + DS-012's surfaces:
-//      document background/text, chrome, controls, find bar, figure canvas)
-//   6. DS-012 figure-canvas contrast: computed with the WCAG 2.1 relative
+//   2. live OS flip while selection = system (at launch nothing is pinned -
+//      W9 step 1: no theme key, no storage read - so the matchMedia listener
+//      leg runs headlessly right after launch, with the document displayed)
+//   3. relaunch -> starts in system (the launch default) plus
+//      localStorage/sessionStorage emptiness as the persistence probe
+//      (the "not remembered" HALF needs a prior explicit choice - manual M5)
+//   4. per-surface observed colors (FR-014's scope list + DS-012's surfaces:
+//      document background/text, chrome, find bar, figure canvas, code block)
+//      - the skin control is native menu chrome now, so no page control
+//      surface exists to probe
+//   5. DS-012 figure-canvas contrast: computed with the WCAG 2.1 relative
 //      luminance formula from the ACTUAL colors (figure canvas + the rendered
 //      mermaid SVG's own text/stroke colors). DS-012 states NO numeric ratio
 //      (design.md's homes table: "contrast is the observable; no new number")
 //      - so the number is measured and reported without a doc-side bound.
+//
+// ---------------------------------------------------------------------------
+// RETIRED LEGS -> THE MANUAL PROCEDURE (owner-run). Native View-menu legs are
+// outside CDP (no DOM node, no message, no eval hook - W12 steps 3-4 run
+// shell-side), so option (a) retargeting is impossible for them; they are
+// retired here and performed by the owner with the mouse. EXE:
+// target\release\MarkdownViewer.exe (run the release build first), fixture
+// e.g. fixtures\mermaid.md. Observe surfaces the way this tool does
+// (document background/text, chrome, find bar) plus the menu's check mark.
+//   M1. Launch with the fixture. Open View with the mouse: it lists exactly
+//       Dark, Bright, System with System checked (the launch default), and
+//       the window header shows no skin button row. [AC-022]
+//   M2. View -> Bright (mouse click): the surface switches to bright's light
+//       colors with dark text while the document stays displayed (h1 still
+//       there), and the View mark moves to Bright. [AC-019 runtime switch /
+//       AC-022]
+//   M3. View -> Dark: dark surface again, mark moves to Dark. [AC-019]
+//   M4. With Dark chosen, flip the OS color preference: the surface STAYS
+//       dark (the explicit choice wins); then View -> System: the surface
+//       follows the OS preference again. [AC-019 explicit-wins + live-follow]
+//   M5. With Dark chosen: quit, relaunch: the application starts in System
+//       with the mark back on System and no stored preference (the choice
+//       was not remembered). [AC-019 not-remembered / AC-022]
+// These five steps are also T-020's owner-run skins observation; the same
+// block is posted there as one comment. Nothing here is ever agent-run: the
+// owner executes each step at their own timing (no popups rule).
 //
 // Method notes: colors are getComputedStyle of the live page (static claims
 // about the CSS variable sets are thereby checked in the real engine, not by
@@ -235,10 +268,6 @@ const SURFACE_PROBE = `(() => {
     return out;
   };
   const root = getComputedStyle(document.documentElement);
-  const pressed = {};
-  for (const btn of document.querySelectorAll("[data-mv-skin]")) {
-    pressed[btn.dataset.mvSkin] = btn.getAttribute("aria-pressed");
-  }
   const diagram = document.querySelector('div[data-mv-kind="mermaid"]');
   let diagramPaint = null;
   if (diagram) {
@@ -263,12 +292,12 @@ const SURFACE_PROBE = `(() => {
     colorScheme: root.getPropertyValue("color-scheme"),
     documentPresented: !document.getElementById("mv-document").classList.contains("mv-empty"),
     h1: document.querySelector("#mv-document h1")?.textContent ?? null,
-    pressed,
     surfaces: {
       documentSurface: cs("#mv-document", ["background-color", "color"]),
       body: cs("body", ["background-color", "color"]),
       chrome: cs("#mv-chrome", ["background-color", "color", "border-bottom-color"]),
-      control: cs("#mv-skins button", ["background-color", "color", "border-color"]),
+      // no control surface probed (T-031): the skin selector is native View
+      // menu chrome now - the frontend carries no control to read colors from.
       findBar: cs("#mv-find", ["background-color", "color", "border-color"]),
       findQuery: cs("#mv-find-query", ["background-color", "color"]),
       figureCanvas: cs('div[data-mv-kind="mermaid"]', ["background-color"]),
@@ -369,11 +398,6 @@ async function pressFindChord(cdp) {
   }
 }
 
-async function clickSkin(cdp, skin) {
-  await evaluate(cdp, `document.querySelector('[data-mv-skin="${skin}"]').click()`);
-  await delay(150); // style recalc settle before reading computed colors
-}
-
 async function main() {
   if (!existsSync(EXE)) throw new Error(`missing ${EXE} - run the release build first`);
   killStrayInstances();
@@ -383,6 +407,7 @@ async function main() {
     ticket: "T-016",
     ac: "AC2 skins (AC-019 / FR-014 / DS-012)",
     method: "live app + CDP; prefers-color-scheme emulated at the CDP layer (requirements' oracle wording); colors = getComputedStyle of the real page; screenshots per state",
+    scope: "T-031 narrowing: launch/system/OS-flip/relaunch + color reads only. Skin SELECTION is native View menu (T-026/FR-017) - unreachable over CDP - so its legs are the owner-run manual procedure M1-M5 in this file's header, not run by this script.",
     realOsAppsTheme: realOsAppsTheme(),
     bounds: {
       ds012StatedRatio: null,
@@ -392,6 +417,12 @@ async function main() {
     shots: [],
     states: [],
     checks: [],
+    manualLegs: [
+      "AC-019 runtime switches bright/dark/system (snapshot per switch) - retired from CDP: native View menu, manual procedure M2/M3 in the header",
+      "AC-019 explicit-choice-wins (dark selected + OS flip stays dark) - retired from CDP: requires a selection, manual procedure M4 in the header",
+      "AC-019 not-remembered half (a prior explicit choice, then relaunch in system) - manual procedure M5 in the header; this script's relaunch leg covers only the launch default + empty storage",
+      "AC-022 menu contents + mark movement + header-has-no-row - manual procedure M1/M2 in the header (owner-run observation of the native menu)",
+    ],
   };
   mkdirSync(SHOT_DIR, { recursive: true });
 
@@ -426,42 +457,34 @@ async function main() {
     await waitPresented(cdp, 15000);
     results.recoveredWithF5 = true;
   }
-  await pressFindChord(cdp); // find bar open for the whole skin sequence
+  await pressFindChord(cdp); // find bar open for the whole observation sequence
   await delay(150);
 
-  // --- AC-019 leg 2/3/4: runtime switches with the document displayed.
-  await clickSkin(cdp, "bright");
-  results.states.push(await snapshot(cdp, "runtime: bright"));
-  results.shots.push(await screenshot(cdp, "02-bright"));
-  results.checks.push({ check: "bright = light surface + dark text", observed: results.states.at(-1).surfaces.body });
+  // --- AC-019 leg 1 check: launch (OS dark emulated) = dark surface + light text.
+  results.checks.push({ check: "launch (OS dark emulated) = dark surface + light text", observed: results.states.at(-1).surfaces.body });
 
-  await clickSkin(cdp, "dark");
-  results.states.push(await snapshot(cdp, "runtime: dark"));
-  results.shots.push(await screenshot(cdp, "03-dark"));
+  // --- AC-019 legs 2/3 (runtime switches) + the explicit-choice leg are
+  // RETIRED from CDP here (T-031): the selector is the native View menu and
+  // nothing in the page can click it - owner-run manual procedure M2/M3/M4 in
+  // this file's header (posted to T-020). What survives without a control is
+  // the media-query listener: at launch NOTHING is pinned (W9 step 1), so
+  // selection = system and the live OS-flip legs run headlessly right here,
+  // with the document displayed.
 
-  await clickSkin(cdp, "system");
-  results.states.push(await snapshot(cdp, "runtime: system (OS still dark)"));
-  results.shots.push(await screenshot(cdp, "04-system-os-dark"));
-
-  // --- AC-019 live OS flip while selection = system.
+  // --- AC-019 live OS flip while selection = system (launch state, unpinned).
   await setScheme(cdp, "light");
   await delay(250);
   results.states.push(await snapshot(cdp, "live OS flip -> light, selection=system"));
-  results.shots.push(await screenshot(cdp, "05-system-follows-os-light"));
+  results.shots.push(await screenshot(cdp, "02-system-follows-os-light"));
   await setScheme(cdp, "dark");
   await delay(250);
   results.states.push(await snapshot(cdp, "live OS flip -> dark, selection=system"));
 
-  // --- The explicit-choice-wins leg: dark selected, OS flips -> stays dark.
-  await clickSkin(cdp, "dark");
-  await setScheme(cdp, "light");
-  await delay(250);
-  results.states.push(await snapshot(cdp, "selection=dark, OS flipped to light (must stay dark)"));
-  results.shots.push(await screenshot(cdp, "06-dark-stays-dark"));
-
-  // --- Relaunch-not-remembered: dark selected now; quit; relaunch; the new
-  // session must start in system (and carry no stored preference).
-  const beforeQuit = await snapshot(cdp, "before quit (dark selected)");
+  // --- Relaunch-not-remembered: no explicit selection is reachable headlessly,
+  // so this leg proves what it can honestly prove - a fresh session starts in
+  // system (the launch default) and carries no stored preference. The "after
+  // an explicit choice" HALF is manual procedure M5 in the header.
+  const beforeQuit = await snapshot(cdp, "before quit (launch state: system, unpinned)");
   results.states.push(beforeQuit);
   cdp.close();
   const closed = closeWindowGracefully(child.pid);
@@ -483,12 +506,11 @@ async function main() {
     await delay(50);
   }
   results.states.push(await snapshot(cdp2, "relaunch (OS dark emulated) - must be system"));
-  results.shots.push(await screenshot(cdp2, "07-relaunch-system"));
+  results.shots.push(await screenshot(cdp2, "03-relaunch-system"));
   results.relaunchCheck = await evaluate(
     cdp2,
     `JSON.stringify({
       dataSkin: document.documentElement.dataset.skin,
-      systemPressed: document.querySelector('[data-mv-skin="system"]').getAttribute("aria-pressed"),
       localStorageKeys: Object.keys(localStorage),
       sessionStorageKeys: Object.keys(sessionStorage),
     })`,
@@ -517,9 +539,10 @@ async function main() {
   results.ds012 = {
     canvasCssVariable: canvasFromCss,
     canvasRgb,
-    figureCanvasIdenticalAcrossSkins: new Set(
+    figureCanvasIdenticalAcrossStates: new Set(
       results.states.map((state) => state.surfaces.figureCanvas?.["background-color"] ?? "missing"),
     ).size,
+    selectionStatesNote: "the observed states differ by OS flip + relaunch only - skin SELECTION states are owner-run (manual procedure M2-M5 in the header), so 'identical across states' here means across the emulated OS flips and the relaunch",
     diagramTextOrFillContrasts: contrasts,
     formula: "WCAG 2.1 relative luminance, ratio = (Lmax+0.05)/(Lmin+0.05)",
     referenceNote: "external reference only (not a doc claim): WCAG 2.1 AA wants >= 4.5:1 for normal text, >= 3:1 for large text / UI",
@@ -541,16 +564,18 @@ async function main() {
       `  [${state.label}] data-skin=${state.dataSkin} presented=${state.documentPresented} h1="${state.h1}"`,
     );
     console.log(
-      `      body bg=${s.body["background-color"]} color=${s.body.color} | chrome bg=${s.chrome["background-color"]} | control bg=${s.control["background-color"]} color=${s.control.color}`,
+      `      body bg=${s.body["background-color"]} color=${s.body.color} | chrome bg=${s.chrome["background-color"]}`,
     );
     console.log(
-      `      findBar bg=${s.findBar["background-color"]} | figureCanvas bg=${s.figureCanvas["background-color"]} (var ${state.cssVars.figureCanvas}) | pressed=${JSON.stringify(state.pressed)}`,
+      `      findBar bg=${s.findBar["background-color"]} | figureCanvas bg=${s.figureCanvas["background-color"]} (var ${state.cssVars.figureCanvas})`,
     );
   }
-  console.log("\n== relaunch-not-remembered ==");
+  console.log("\n== relaunch-not-remembered (launch default half) ==");
   console.log(`  ${results.relaunchCheck}`);
+  console.log("\n== retired from CDP - owner-run manual procedure (header M1-M5) ==");
+  for (const leg of results.manualLegs) console.log(`  - ${leg}`);
   console.log("\n== DS-012 figure-canvas contrast (computed, WCAG 2.1) ==");
-  console.log(`  canvas=${results.ds012.canvasCssVariable} identical-across-skins distinct-values=${results.ds012.figureCanvasIdenticalAcrossSkins}`);
+  console.log(`  canvas=${results.ds012.canvasCssVariable} identical-across-states distinct-values=${results.ds012.figureCanvasIdenticalAcrossStates}`);
   for (const item of results.ds012.diagramTextOrFillContrasts) {
     console.log(`  canvas vs ${item.against}: ${item.ratio}:1`);
   }
