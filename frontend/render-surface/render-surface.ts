@@ -2,7 +2,9 @@
 // C5 / design C5): the single DOM copy of the document, placeholder
 // resolution for the bundled offline mermaid.js and KaTeX, per-block error
 // badges (FR-007), and the visible FR-006 error state — presented by
-// replacement, never merged (FR-002).
+// replacement, never merged (FR-002). Since FR-023 it also runs the
+// highlight post-pass over the presented fences (DS-018 — `highlight.ts`,
+// beside this module).
 //
 // Since O8 it also hosts the reading affordances **inside this boundary**:
 // the find bar (FR-012 / W7), the skin derivation (FR-014 / W9 — the control
@@ -38,6 +40,7 @@ import type {
   ReadErrorKind,
   RenderPayload,
 } from "../contract/messages";
+import { highlightCodeBlocks } from "./highlight";
 
 /** The element that holds the one DOM copy (index.html's initial empty state). */
 const ROOT_ID = "mv-document";
@@ -109,7 +112,9 @@ let diagramAttempts = 0;
  * placeholder independently: KaTeX over the math source, mermaid.run's
  * `render` over the diagram source, a failure contained at its own block
  * (FR-007: badge in place, `mv:block-error` dispatched, nothing throws past
- * the block).
+ * the block); and — since FR-023 — run the highlight post-pass over the
+ * presented fences (DS-018: known tag → token spans over the same text,
+ * unknown tag → plain block, no badge).
  */
 export function present(payload: RenderPayload): void {
   const root = document.getElementById(ROOT_ID);
@@ -177,6 +182,16 @@ export function present(payload: RenderPayload): void {
     // already contained (FR-007), so the list below cannot reject.
     void resolveBlock(slot, kind, source, block, badgeCopy, currentEpoch);
   }
+
+  // DS-018 (FR-023): the highlight post-pass joins the blocks-after phase —
+  // the swap has replaced the DOM, and the tagged fences below are tokenized
+  // in place: spans over the SAME text (copy and find keep working — the find
+  // index is built lazily afterwards and its carry rule already spans
+  // adjacent text nodes), unknown tags left plain, no badge. It touches only
+  // `pre > code`, which no placeholder owns, so the resolution loop above is
+  // untouched; the whole pass is presentation, so nothing crosses (no
+  // message, no capability, no BlockKind growth).
+  highlightCodeBlocks(root);
 }
 
 /** Resolve one placeholder; every failure ends in that block's badge. */

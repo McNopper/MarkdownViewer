@@ -3,8 +3,9 @@
 // part 2 (2f7aaa5; read this pass)" — "typechecks the TypeScript tree
 // (`tsc --noEmit`), transpiles it (mirror, render-surface, bridge) with the
 // pinned `esbuild-wasm` into the static directory `tauri.conf.json` names
-// (`dist/`), and copies the pinned `mermaid`/`katex` npm dist into the
-// bundle (SW-003/Q-003: offline assets, pinned once in `package-lock.json`).
+// (`dist/`), and copies the pinned `mermaid`/`katex`/`highlight.js` npm dist
+// into the bundle (SW-003/Q-003: offline assets, pinned once in
+// `package-lock.json`).
 // No network imports; runs via `beforeBuildCommand`").
 //
 // Invoked by `npm run build` = tauri.conf.json's beforeBuildCommand /
@@ -97,6 +98,32 @@ copyFileSync(join(katexDist, "katex.min.js"), join(assets, "katex.min.js"));
 copyFileSync(join(katexDist, "katex.min.css"), join(assets, "katex.min.css"));
 cpSync(join(katexDist, "fonts"), join(assets, "fonts"), { recursive: true });
 console.log("assets: mermaid.min.js, katex.min.js, katex.min.css, fonts/");
+
+// DS-018's one motion on the build side (FR-023): the highlight engine's
+// browser asset lands beside mermaid.min.js/katex.min.js, same pinned-offline
+// rule (SW-003/Q-003: package.json + lock, no network import, not a seventh
+// gate command). MEASURED correction of design's copy-line assumption ("its
+// npm-dist copy list gains `highlight.min.js`"): `highlight.js@11.12.0` ships
+// `es/`+`lib/` sources and NO prebuilt `dist/` — unlike mermaid/katex — so the
+// file is ASSEMBLED from the locked package with the same pinned esbuild-wasm
+// instead of copied verbatim. `lib/common.js` is the vendor's own
+// common-languages entry (core + 36 languages incl. rust/ts/js; the same
+// language set as the vendor's published browser build), emitted as an iife
+// with `globalName: "hljs"`, so the plain <script> tag in index.html exposes
+// `window.hljs` with `getLanguage`/`highlight` directly — the global-script
+// precedent's load-order guarantee, exactly like the two UMD globals beside it.
+const hljsEntry = join(nodeModules, "highlight.js", "lib", "common.js");
+requireExists(hljsEntry, "run `npm ci` first (pinned highlight.js package)");
+await esbuild.build({
+  entryPoints: [hljsEntry],
+  bundle: true,
+  format: "iife",
+  globalName: "hljs",
+  target: "es2021",
+  minify: true,
+  outfile: join(assets, "highlight.min.js"),
+});
+console.log(`assets: highlight.min.js (${statSync(join(assets, "highlight.min.js")).size} bytes)`);
 
 // 4 — the committed markup becomes the static tree's index.
 copyFileSync(join(frontend, "index.html"), join(dist, "index.html"));

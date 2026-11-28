@@ -10,8 +10,10 @@
     <link rel="stylesheet" href="./assets/katex.min.css" />
     <style>
       /* FR-001's presentation: styled headings, lists, links, emphasis,
-         tables and code blocks — CSS only, no syntax-highlighting engine in
-         v1 (system.md's carried trade-off 1). Since O8 the surface carries
+         tables and code blocks — token colors since FR-023 (DS-018: the
+         highlight post-pass over the fences' own `language-*` classes; the
+         carried trade-off 1 "no syntax-highlighting engine in v1" is
+         discharged by the owner trigger O19). Since O8 the surface carries
          FR-014's skin variable sets as well (W9 / DS-012). */
       :root {
         /* The bright palette — the default before any `data-skin` is derived,
@@ -34,6 +36,22 @@
            content fence: the pixels are content, the surface under them is
            what the skins own). */
         --mv-figure-canvas: #f6f8fa;
+        /* FR-023 / DS-018: highlight token colors are APP CSS — the viewer's
+           own custom properties inside the skin set, exactly like the rest
+           of the surface ("highlighted tokens are the viewer's own CSS and
+           follow the active skin like the rest of the app surface, while
+           rendered diagrams and formulas stay document content and are not
+           re-themed"). Values picked against this set's `--mv-code-bg`
+           (#f6f8fa) — contrast is DS-012's observable, no new number; the
+           three-skin legibility judgment is owner-run (AC-028). */
+        --mv-hl-comment: #6a737d;
+        --mv-hl-keyword: #cf222e;
+        --mv-hl-string: #0a3069;
+        --mv-hl-number: #0550ae;
+        --mv-hl-title: #8250df;
+        --mv-hl-type: #953800;
+        --mv-hl-attr: #0550ae;
+        --mv-hl-meta: #116329;
       }
 
       /* FR-014's three skins live in the menu (FR-017 — the View menu is the
@@ -58,6 +76,17 @@
         --mv-badge-bg: #3d1418;
         --mv-badge-border: #f85149;
         --mv-badge-text: #ffb3ad;
+        /* FR-023 / DS-018: the same token roles against this set's
+           `--mv-code-bg` (#161b22) — the theme follows the skin like the
+           rest of the surface; contrast is DS-012's observable. */
+        --mv-hl-comment: #8b949e;
+        --mv-hl-keyword: #ff7b72;
+        --mv-hl-string: #a5d6ff;
+        --mv-hl-number: #79c0ff;
+        --mv-hl-title: #d2a8ff;
+        --mv-hl-type: #ffa657;
+        --mv-hl-attr: #79c0ff;
+        --mv-hl-meta: #7ee787;
       }
       * {
         box-sizing: border-box;
@@ -172,6 +201,60 @@
       #mv-document pre code {
         background: none;
         padding: 0;
+      }
+      /* ------------------------------------------------------------------
+         FR-023 / DS-018: the highlight theme — the engine's own token classes
+         mapped onto the skin-set custom properties above (the pass writes the
+         spans; THIS sheet owns their colors, so a skin switch is a variable
+         swap like everywhere else). Roles cover the classes the bundled
+         engine emits for the fixture languages (measured — keyword, title,
+         built_in, string, attr, comment, number, literal, type, meta, tag,
+         variable, params …); an unlisted class inherits the body text color,
+         which is always legible by construction — never a badge, never a
+         failure (FR-023's unknown-tag rule, one level down).
+         ------------------------------------------------------------------ */
+      #mv-document pre code .hljs-comment,
+      #mv-document pre code .hljs-quote {
+        color: var(--mv-hl-comment);
+        font-style: italic;
+      }
+      #mv-document pre code .hljs-keyword,
+      #mv-document pre code .hljs-selector-tag,
+      #mv-document pre code .hljs-doctag {
+        color: var(--mv-hl-keyword);
+      }
+      #mv-document pre code .hljs-string,
+      #mv-document pre code .hljs-regexp {
+        color: var(--mv-hl-string);
+      }
+      #mv-document pre code .hljs-number,
+      #mv-document pre code .hljs-literal {
+        color: var(--mv-hl-number);
+      }
+      #mv-document pre code .hljs-title,
+      #mv-document pre code .hljs-section,
+      #mv-document pre code .hljs-selector-id,
+      #mv-document pre code .hljs-selector-class {
+        color: var(--mv-hl-title);
+      }
+      #mv-document pre code .hljs-type,
+      #mv-document pre code .hljs-built_in {
+        color: var(--mv-hl-type);
+      }
+      #mv-document pre code .hljs-attr,
+      #mv-document pre code .hljs-attribute,
+      #mv-document pre code .hljs-property,
+      #mv-document pre code .hljs-variable,
+      #mv-document pre code .hljs-params {
+        color: var(--mv-hl-attr);
+      }
+      #mv-document pre code .hljs-meta,
+      #mv-document pre code .hljs-tag,
+      #mv-document pre code .hljs-name {
+        color: var(--mv-hl-meta);
+      }
+      #mv-document pre code .hljs-strong {
+        font-weight: 700;
       }
       #mv-document img {
         max-width: 100%;
@@ -400,12 +483,14 @@
          `present` never replaces it (DS-011). -->
     <div id="mv-find-overlay" aria-hidden="true"></div>
 
-    <!-- The UMD bundles expose the globals render-surface resolves against
-         (window.mermaid / window.katex) before the module entry runs; the
-         module entry then starts the bridge, which subscribes the shell's
-         channel. -->
+    <!-- The bundled render assets expose the globals render-surface resolves
+         against (window.mermaid / window.katex from the vendored UMD builds,
+         window.hljs from FR-023's engine — all pinned offline by the build)
+         before the module entry runs; the module entry then starts the
+         bridge, which subscribes the shell's channel. -->
     <script src="./assets/mermaid.min.js"></script>
     <script src="./assets/katex.min.js"></script>
+    <script src="./assets/highlight.min.js"></script>
     <script type="module" src="./assets/app.js"></script>
   </body>
 </html>
