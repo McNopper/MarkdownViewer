@@ -634,13 +634,33 @@ on paths, never on file contents.
   events onto `tauri::DragDropEvent` **[measured: local cargo registry,
   `tauri-runtime-wry-2.12.5/src/lib.rs:4786-4808`]**, whose `Drop` variant
   carries `paths: Vec<PathBuf>` (plus `Enter { paths, position }`, `Over`,
-  `Leave`) **[measured: docs.rs tauri 2.12.7 `DragDropEvent`]**. The official
-  Rust-side listener is the builder callback whose own doc example matches
-  exactly this shape — `tauri::WebviewEvent::DragDrop(event) => …` under
-  `Builder::on_webview_event` **[measured: `tauri-2.12.7/src/app.rs`, example
-  verbatim]**. The shell registers it, filters the dropped paths against the
-  dialog's accepted set, and re-enters `open_path` — the same intake owner as
-  argv and the dialog.
+  `Leave`) **[measured: docs.rs tauri 2.12.7 `DragDropEvent`]**. Which builder
+  callback receives it is decided by the runtime's kind switch, not by the doc
+  example: this app has exactly one webview, built without the `unstable`
+  feature, so it is `WebviewKind::WindowContent` **[measured:
+  `tauri-runtime-wry-2.12.5/src/lib.rs:4604-4609`]** — and that kind posts the
+  drop as a SYNTHESIZED WINDOW event: `WindowContent` →
+  `SynthesizedWindowEvent::DragDrop` (`lib.rs:4812-4816`) →
+  `WindowEvent::DragDrop` (`lib.rs:1411-1415`, dispatched to the window
+  listeners at `lib.rs:4186-4212`) → `window_event_listeners`, i.e. the shell
+  consumes it under **`Builder::on_window_event`**. Tauri keeps that set
+  disjoint from `Builder::on_webview_event`'s `webview_event_listeners` (tauri
+  `app.rs:2197-2202` vs `app.rs:2218-2223`, registration at
+  `manager/window.rs:97-111`; `WebviewEvent` carries nothing but `DragDrop`,
+  `app.rs:202-205`), so there is no bridge between the two **[measured:
+  T-032's source trace over tauri 2.12.7 / tauri-runtime-wry 2.12.5 in the
+  local cargo registry, 2026-11-28]**. `Builder::on_webview_event` — whose own
+  doc example does match this shape verbatim,
+  `tauri::WebviewEvent::DragDrop(event) => …` **[measured:
+  `tauri-2.12.7/src/app.rs`, example verbatim]** — is the consumer for a CHILD
+  webview (a second webview on the same window, or the `unstable` feature:
+  `lib.rs:4160-4184`); for the normal stable window it never fires, so the
+  example alone does not describe where this app's drop lands (the
+  docs-example trap T-032's review named). The shell registers BOTH
+  callbacks — `on_window_event` is the one that runs the chain here,
+  `on_webview_event` stays the consumer for that child case — filters the
+  dropped paths against the dialog's accepted set, and re-enters `open_path`
+  — the same intake owner as argv and the dialog.
 
 **Option (b) — HTML5 `dataTransfer` + a bridge path — rejected on two facts:**
 

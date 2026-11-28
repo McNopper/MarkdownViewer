@@ -93,20 +93,24 @@ fn main() {
         // Windows the native handler replaces WebView2's, so no frontend
         // listener exists to write (AD-009).
         //
-        // T-032 (source-traced, DELIVERY PROBE): which listener set receives
-        // that one event is decided by tauri-runtime-wry lib.rs:4812-4816 —
-        // a `WebviewKind::WindowContent` webview (this app: the window's own
-        // webview, built without the `unstable` feature — lib.rs:4604-4609)
-        // posts a SYNTHESIZED WINDOW event, which lib.rs:4186-4212 delivers to
-        // the WINDOW listeners only; a child webview (multi-webview,
-        // `unstable`) would post a webview event instead (lib.rs:4160-4184).
-        // Tauri keeps those sets disjoint: `Builder::on_webview_event` pushes
-        // `webview_event_listeners` (tauri app.rs:2222) and
-        // `Builder::on_window_event` pushes `window_event_listeners` (app.rs:
-        // 2201), and `WebviewEvent` carries nothing but `DragDrop` (app.rs:
-        // 202-205). So this closure is the CONSUMER, the window handler below
-        // is the PROBE that records where the event physically lands, and the
-        // owner's traced run decides which claim T-032's verdict names.
+        // T-032 + T-035 (source-traced delivery, then THE MOVE onto it): which
+        // listener set receives that one event is decided by tauri-runtime-wry
+        // lib.rs:4812-4816 — a `WebviewKind::WindowContent` webview (this app:
+        // the window's own webview, built without the `unstable` feature —
+        // lib.rs:4604-4609) posts a SYNTHESIZED WINDOW event, which
+        // lib.rs:4186-4212 delivers to the WINDOW listeners only; a child
+        // webview (multi-webview, `unstable`) would post a webview event
+        // instead (lib.rs:4160-4184). Tauri keeps those sets disjoint:
+        // `Builder::on_webview_event` pushes `webview_event_listeners` (tauri
+        // app.rs:2222) and `Builder::on_window_event` pushes
+        // `window_event_listeners` (app.rs:2201), and `WebviewEvent` carries
+        // nothing but `DragDrop` (app.rs:202-205) — there is no bridge between
+        // the two sets. T-035 therefore consumes the drop on the window
+        // callback below (the channel that actually delivers on this build),
+        // and this webview arm is KEPT as the second consumer: the kind switch
+        // is either/or — one gesture is routed to exactly one set — so no drop
+        // can run the chain twice, while the child/unstable configuration
+        // keeps a consumer that would otherwise be left with none.
         .on_webview_event(|webview, event| {
             if let tauri::WebviewEvent::DragDrop(drop) = event {
                 pipeline::trace_drag("on_webview_event", drop);
@@ -115,13 +119,19 @@ fn main() {
                 }
             }
         })
-        // T-032's probe half: the sibling listener set, traced ONLY — it
-        // deliberately does not run the chain this round (diagnosis before
-        // fix: the owner's observation, routed back through the coordinator,
-        // is what names the root cause and decides the change).
-        .on_window_event(|_window, event| {
+        // T-035's move: what was T-032's trace-only probe is now THE
+        // CONSUMER — `WindowEvent::DragDrop` from the window listener set,
+        // the set lib.rs:4186-4212 posts to for a `WindowContent` webview.
+        // Every gesture step stays logged beside the consumption (T-032's
+        // instrumentation KEPT as permanent logging, disclosed on that
+        // ticket: this is the one chain the app cannot exercise headlessly,
+        // so the listener trace is where the outcome is recorded).
+        .on_window_event(|window, event| {
             if let tauri::WindowEvent::DragDrop(drop) = event {
                 pipeline::trace_drag("on_window_event", drop);
+                if let tauri::DragDropEvent::Drop { paths, .. } = drop {
+                    run_drop(window.app_handle(), paths.clone());
+                }
             }
         })
         .run(tauri::generate_context!())
@@ -759,5 +769,129 @@ mod menu_dispatch {
              call — a plain method invocation needs no capability, so the floor stays \
              exactly its two entries",
         );
+    }
+}
+
+// T-035's gate-command-4 lane: the DROP LISTENER STRUCTURE — the same
+// source-pin discipline T-026 used for the menu (`menu_dispatch` above) and
+// AC-022 used for the markup. T-032's delivery measurement (kind switch →
+// synthesized window event → `window_event_listeners`, disjoint from
+// `webview_event_listeners`) is a fact about *tauri*'s source we cannot pin
+// from here, but OUR half of it — which builder arm exists and where the
+// dropped paths go — is this file's own text, so it is pinned: the window
+// channel must exist and must reach `run_drop`, and the judged second arm
+// must keep doing the same for the child/unstable configuration. Live
+// behaviour (a real OS drag) has no headless home — no test opens a window —
+// so it stays the owner-run leg, as on T-026/T-032.
+#[cfg(test)]
+mod drop_listener {
+    fn read_main_source() -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/main.rs");
+        std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+    }
+
+    /// `main.rs`'s source **before the first `#[cfg(test)]`** — the builder
+    /// code the app actually runs. Same non-self-satisfying slice
+    /// `menu_dispatch` uses: no string quoted below can come from the test
+    /// modules themselves.
+    fn builder_source() -> String {
+        let source = read_main_source();
+        let tests_at = source
+            .find("#[cfg(test)]")
+            .unwrap_or_else(|| panic!("main.rs: expected a `#[cfg(test)]` module"));
+        source[..tests_at].to_string()
+    }
+
+    /// One builder arm's body: from its call marker to the marker that ends
+    /// it (the next builder arm, or `.run(` for the last one) — so an
+    /// assertion cannot be satisfied by the *other* arm's text or by the
+    /// routing comments above.
+    fn arm_body<'a>(source: &'a str, start_marker: &str, end_marker: &str) -> &'a str {
+        let start = source
+            .find(start_marker)
+            .unwrap_or_else(|| panic!("main.rs: expected the builder arm `{start_marker}`"));
+        let end = source[start + start_marker.len()..]
+            .find(end_marker)
+            .map(|offset| start + start_marker.len() + offset)
+            .unwrap_or_else(|| panic!("main.rs: expected `{end_marker}` after `{start_marker}`"));
+        &source[start..end]
+    }
+
+    /// AC1's window-channel pin — THE MOVE: the `Builder::on_window_event`
+    /// arm exists (tauri posts a `WindowContent` drop as a synthesized
+    /// `WindowEvent::DragDrop` into `window_event_listeners`), matches that
+    /// event, and routes the dropped paths into the one intake chain
+    /// (`run_drop`), with T-032's gesture tracing kept beside it.
+    #[test]
+    fn window_channel_arm_consumes_the_drop_and_runs_the_chain() {
+        let source = builder_source();
+        let arm = arm_body(
+            &source,
+            ".on_window_event(|",
+            ".run(tauri::generate_context!())",
+        );
+        assert!(
+            arm.contains("tauri::WindowEvent::DragDrop"),
+            "T-035: the window-channel arm must match `WindowEvent::DragDrop` — the \
+             set the runtime posts the drop to on this build",
+        );
+        assert!(
+            arm.contains("run_drop(window.app_handle(), paths.clone())"),
+            "T-035: the window-channel arm must route the dropped paths into `run_drop` \
+             — the consumer lives on the channel that actually delivers",
+        );
+        assert!(
+            arm.contains("trace_drag(\"on_window_event\""),
+            "T-035: the gesture trace stays beside the consumption (T-032's \
+             instrumentation kept as permanent logging)",
+        );
+    }
+
+    /// AC1's judged second arm — BOTH ARMS: `Builder::on_webview_event` is
+    /// kept as the consumer for the child/unstable configuration (where it
+    /// is the only arm that can fire). The kind switch routes one gesture to
+    /// exactly one of the two disjoint sets, so keeping it cannot double-run
+    /// the chain, and dropping it would leave that configuration with no
+    /// consumer at all.
+    #[test]
+    fn webview_channel_arm_keeps_the_consumer_for_child_webviews() {
+        let source = builder_source();
+        let arm = arm_body(&source, ".on_webview_event(|", ".on_window_event(|");
+        assert!(
+            arm.contains("tauri::WebviewEvent::DragDrop"),
+            "T-035: the webview-channel arm stays — a child webview delivers its drop \
+             as a `WebviewEvent`",
+        );
+        assert!(
+            arm.contains("run_drop(webview.app_handle(), paths.clone())"),
+            "T-035: the webview-channel arm must keep routing into `run_drop`",
+        );
+        assert!(
+            arm.contains("trace_drag(\"on_webview_event\""),
+            "T-035: the webview arm keeps its gesture trace line",
+        );
+    }
+
+    /// AC1's contract guard: the move is wiring inside `main.rs`'s builder
+    /// calls — no contract, capability or floor line moved with it. The four
+    /// crossing messages are pinned where they are declared (command 4's
+    /// ipc-contract lane); what is pinned here is that no fifth `emit`/`invoke`
+    /// route appeared in the drop path: both arms reach `run_drop`, and
+    /// `run_drop` is the module that already owned the chain.
+    #[test]
+    fn drop_arms_add_no_new_crossing_route() {
+        let source = builder_source();
+        for (start, end) in [
+            (".on_window_event(|", ".run(tauri::generate_context!())"),
+            (".on_webview_event(|", ".on_window_event(|"),
+        ] {
+            let arm = arm_body(&source, start, end);
+            assert!(
+                !arm.contains("emit_to(") && !arm.contains(".emit("),
+                "T-035/AD-009: a drop arm must not reach the frontend — the drop \
+                 re-enters `run_drop` only (contract stays FOUR)",
+            );
+        }
     }
 }
