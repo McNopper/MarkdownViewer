@@ -176,6 +176,27 @@ SHALL come back unchanged, the clause every rendering-touching round writes
 budget of its own and binds through NFR-MEM-001's responsiveness clause,
 whose cost profile DS-025 states.
 
+The **fullscreen menu-hide design round** (T-053, basis T-051's analysis
+round; owner report 2026-11-28: "when going in full screen the menu bar is
+still visible" / "the full screen should work like in a web browser") adds one
+decision — **DS-026** (the menu bar hides in fullscreen: a stateless
+`hide_menu`/`show_menu` action re-derived on `Resized` **and** `Moved`, plus
+a direct apply at the menu route's toggle, with T-051's two open links weighed
+from tao's actual sequence and the narrowed residual disclosed) — and amends
+**DS-021** (the `Resized`-re-read row: a *mark* stays rejected, the
+stateless *action* is taken) plus **C3, W10 step 4/7, the *Verifiability*
+rows (the by-contract pin, the W-row and the oracle — **AC-031 gains the
+menu-hide leg**) and the *Decision index*. Accounting for the round, stated
+once: **no contract variant is added** — the message set stays at **five**
+(five since AR-1's grant, T-039) and the crate's "no sixth message exists"
+claim survives untouched (the chord route still crosses nothing); **no
+capability entry** (the floor stays at the two entries), six commands stay
+six, **no new number** (no timer, no interval, no budget), **no mark, no
+mirror, no record** (fullscreen stays transient — FR-025's fence), **no
+dependency, no eval, no network, no new file** (nothing becomes PENDING: the
+mechanism lives entirely in `src-tauri/src/main.rs` - a function, two call
+sites and the listener closure W10 already owns).
+
 - **Kind:** design definition (V-pipeline stage 4), artifact for
   **T-004** (basis: T-003, architecture DONE); the **O13–O19 round** of this
   document lands under **T-025** (T-001's design division, basis T-001); the
@@ -187,7 +208,10 @@ whose cost profile DS-025 states.
   under **T-044** (T-001's design division, basis T-001); the **O29/O30
   round** (this file's true-pagination/print-fidelity pass — the mechanism,
   the print path and the W15 override) lands under **T-052** (T-001's
-  design division, basis T-001).
+  design division, basis T-001); the **fullscreen menu-hide round** (this
+  file's W10 menu-bar pass — the mechanism, the two-link edge ruling and the
+  disclosure) lands under **T-053** (T-001's design division, basis T-001,
+  from T-051's analysis round).
 - **Read by:** the **implementation** stage (it writes code to these
   contracts, creates any file this document marks **PENDING** — since the
   O26/O27 delta round that is its four artifacts: the two new tools, the
@@ -219,7 +243,10 @@ whose cost profile DS-025 states.
   screen — and, since the O29/O30 round, **DS-025** is in that set too: how
   the A4 modes split content into real sheets at runtime, why no pagination
   library enters the tree, and how the screen's page boxes become the
-  printed pages.
+  printed pages — and, since the T-053 round, **DS-026** is in that set too:
+  the menu bar hides when the window goes fullscreen and comes back on exit,
+  what the shell observes to know that, and the one corner where it may not
+  know (disclosed, probed by the owner-run step).
 - **Input:** `docs/architecture.md` — the boundaries this document must
   **satisfy and never redraw** (components C1–C8, dependency rules D1–D7 with
   their default-deny direction, the conformance table, AD-001…AD-009);
@@ -464,7 +491,21 @@ overridden on FR-024's recorded precedent with both anti-creep edges intact
 deriving its own breaks — the screen's page boxes are what paper gets (O30's
 goal line: "the goal is, when it is dina4, that i can properly print it!").
 
-Physical layout — organization only; components are responsibilities, and
+The **T-053 fullscreen menu-hide round** adds **DS-026** and amends
+**DS-021** (plus C3 and W10's steps 4/4a/7) for the owner's report "when
+going in full screen the menu bar is still visible" under FR-016's existing
+"text - and again moves no line: **no contract variant** (the set stays
+**five**; the chord route still crosses nothing), **no capability entry**
+(the floor stays the two entries), **no eval, no config change, no
+dependency**, same six commands, **no storage change** (no mark, no record),
+same no-network scope, **no new number** (a timer stays rejected), no new
+file. What the round *does* move is one workflow detail: the **menu bar's
+visibility now follows the window state** - a stateless re-derive on
+`Resized`/`Moved` plus a direct apply at the menu route's toggle - with the
+monitor-sized edge narrowed and **disclosed** rather than assumed either way
+(DS-026 (a) and (d)).
+
+Physical layout - organization only; components are responsibilities, and
 architecture delegates package layout to this stage:
 
 ```text
@@ -871,7 +912,10 @@ survives intact and only the note AR-2 goes to architecture.
 
 **Drag-and-drop intake (FR-015, architecture AD-009).** The native drop
 events arrive Rust-side: the shell registers the runtime listener
-(`Builder::on_window_event` matching `tauri::WindowEvent::DragDrop` — the
+(`Builder::on_window_event` matching `tauri::WindowEvent::DragDrop` — and,
+   since DS-026, the same closure also matches `WindowEvent::Resized(_)` and
+   `WindowEvent::Moved(_)` for the menu-hide sync (W10 step 4a; the drop's
+   own delivery path is unchanged) — the
 delivery path T-032 double-verified headlessly: `tauri-runtime-wry-2.12.5`
 routes the drag from a window's own `WindowContent` webview as
 `SynthesizedWindowEvent` → `WindowEvent::DragDrop` → `window_event_listeners`
@@ -2816,7 +2860,7 @@ in the local registry this round, not recalled:**
 | **Mark updated only at menu clicks** | **Fails by construction on FR-016's own oracle.** AC-031 drives menu-in → chord-out → chord-in → menu-out: after "chord out" a menu-click-only mark still reads *on* — the menu lies, exactly what requirements predicted ("a mark could go stale and make the menu lie"). No polling, no event: nothing corrects it. |
 | **Mark fed by the frontend's chord result** (the bridge knows — it computed `!current`) | Costs a **webview→shell report**: a message beyond the closed set (a sixth since AR-1's grant, T-039) — against FR-016's own words for this route: "**no message crosses for it** … this route adds no crossing and no capability". Rejected on the requirement, not on taste. |
 | **Poll on a timer** (`is_fullscreen` every N ms to refresh one menu item) | A **new number** (the interval) and a background loop whose only product is chrome truth — the scope guard ("no new numbers") and Q-006 discipline rule it out; a tick would also be the only timer in the app. |
-| **Re-read on `Resized`** (piggy-back: a fullscreen transition resizes, so poll in the window-event arm) | An *inference chain*: correctness now depends on every enter/exit fullscreen producing a resize **on all three OSes** — platform behavior [known], unverified on FR-008's matrix — plus on the internal state already being updated when the resize lands. It is the same "mirrored state that can only drift" pattern W10 step 2 rejected for a local boolean; here it would drift precisely where a platform does not cooperate, and the mark would lie *silently*. Not taken. |
+| **Re-read on `Resized`** (piggy-back: a fullscreen transition resizes, so poll in the window-event arm) | An *inference chain*: correctness now depends on every enter/exit fullscreen producing a resize **on all three OSes** — platform behavior [known], unverified on FR-008's matrix — plus on the internal state already being updated when the resize lands. It is the same "mirrored state that can only drift" pattern W10 step 2 rejected for a local boolean; here it would drift precisely where a platform does not cooperate, and the mark would lie *silently*. Not taken. **Amended by DS-026 (T-053):** what is rejected *here* is a **mark fed by a piggy-back** — the row's own subject, a *state* the menu displays. DS-026 takes the same two events for a different object: a stateless **action** (`hide_menu`/`show_menu`) that stores nothing, so the drift half of this objection cannot bite, and the inference half (the unguaranteed resize) is not assumed away but **disclosed and narrowed** — `Moved` joins `Resized`, and the corner is probed by the owner-run step. The mark rejection stands untouched. |
 | **App-side hook on the chord's path** (the chord's write runs Tauri's own capability-gated `core:window\|set_fullscreen`, so the shell executes it — could app code see it?) | The core command is Tauri's, not ours: no application hook exists on it, and replacing it with an app command would grow the command set (six stays six) or the capability (the floor pin, DS-002) — two rejections to buy a checkbox. |
 
 **Decision: the menu entry is a plain `MenuItem` — an action, NO check mark.**
@@ -2849,6 +2893,18 @@ upstream does not ship (tao/tauri would have to add `FullscreenChanged`),
 (ii) a frontend report — an architecture-amendment-shaped sixth message, or
 (iii) polling — a new number; that is a requirements-round ask, never a silent
 choice at implementation time.
+
+**Amended by DS-026 (T-053) → the MENU BAR, not the mark.** This decision
+said the shell "has no way to learn about a chord-driven fullscreen change"
+— true *at the toggle moment*, and still true: nothing tells the shell that
+F11 was pressed. What T-053 adds is the shell learning it **after the fact
+from two existing window events** (`Resized` + `Moved`) and acting on it
+without keeping anything: DS-026's sync re-reads `is_fullscreen()` and
+`is_menu_visible()` and applies the delta. None of this section's rejections
+moves — no message (the set stays five), no timer, no capability, no store —
+and the mark is still a lie waiting to happen, which is why the entry stays
+an unmarked `MenuItem`. What changes is only that the **menu bar's
+visibility** now follows the window state instead of following nobody.
 
 **Traces:** the decision + the entry's plain form ⇒ W10 step 7 (with step 8's
 no-growth accounting) and W12 step
@@ -3897,23 +3953,125 @@ unchanged (FR-025's three values), no new number (the envelopes re-measure
 unchanged; the 10 MB pass binds through MEM-001's responsiveness clause),
 and infinite's rendered output never changes at any point.
 
-## Files — landed state and content shape
+## DS-026 - the fullscreen MENU BAR: a stateless hide/show action re-derived on `Resized` + `Moved`, applied directly at the menu toggle (T-051's four options weighed - option 1 CHOSEN with link 2's arm; the residual NARROWED and disclosed; owner report 2026-11-28 / FR-016)
 
-Status read on disk this round: **every** entry below reads **exists** —
+**The flag, quoted.** Owner (2026-11-28): "when going in full screen the menu bar is still visible" + "the full screen should work like in a web browser" (browser F11 = title bar GONE, MENU bar GONE, taskbar GONE, content edge-to-edge). FR-016 (`requirements.md:598-604`): "the MarkdownViewer window SHALL enter fullscreen: **the view fills the screen** and the document currently displayed stays displayed" - a visible menu bar means the view does not fill, so this is a bug against the requirement's existing text (T-051's classification; **requirements' text is not edited by this stage**). **Design's own status was SILENT**: `grep "menu bar"` over `docs/` returns nine hits, none about fullscreen (T-051's measure, re-run at this round's start - the same nine, only the line numbers had moved since `e05b477`; see the stale-cite note in (f) for the post-edit count). The owner's expectation fills the silence: **the menu bar hides on fullscreen entry and is restored on exit - on BOTH routes.**
+
+### (a) THE TWO OPEN LINKS, READ FROM TAO'S ACTUAL SEQUENCE - and the edge ruling
+
+tao 0.37.3, Windows `set_fullscreen`, in order (read this round, not recalled):
+
+1. **State first.** `window_state_lock.fullscreen = fullscreen.clone();` (`platform_impl/windows/window.rs:664`) - before any geometry call, so `is_fullscreen()` already reads the NEW value while the resize is still in flight. Same ordering on the other two: Linux `linux/window.rs:701` before the request at `:704`; macOS `window_delegate.rs:1180` before `toggle_full_screen_async` at `:1184`/`:1188`.
+2. **Style step** (`window.rs:731-741` "Update window style" -> `WindowState::set_window_flags` -> `window_state.rs:419-451`): `SendMessageW(window, *event_loop::SET_RETAIN_STATE_ON_SIZE_MSG_ID, Some(WPARAM(1)), …)`; `SetWindowLongW(window, GWL_STYLE, style.0 as i32);` / `SetWindowLongW(window, GWL_EXSTYLE, style_ex.0 as i32);`; `let mut flags = SWP_NOZORDER | SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED;` (`SWP_NOACTIVATE` added only when the window is NOT fullscreen, `:438-442`); `SetWindowPos(window, None, 0, 0, 0, 0, flags);` and the matching `SendMessageW(… WPARAM(0) …)`.
+3. **Bounds step** (`window.rs:766-776`, entry): `SetWindowPos(hwnd, None, position.0, position.1, size.0 as i32, size.1 as i32, SWP_ASYNCWINDOWPOS | SWP_NOZORDER);` + `InvalidateRgn(hwnd, None, false);` - **no `SWP_NOSIZE` and no `SWP_NOMOVE`**; (exit, `:784-785`) `SetWindowPlacement(hwnd, &placement)` + `InvalidateRgn`.
+4. **Taskbar step** (`window.rs:792`): `taskbar_mark_fullscreen(hwnd, fullscreen.is_some());`.
+
+Delivery, tao `event_loop.rs`: `WM_WINDOWPOSCHANGED` (`:1149-1163`) reads `if (*windowpos).flags & SWP_NOMOVE != SWP_NOMOVE { … Moved(physical_position) … }`, then `// This is necessary for us to still get sent WM_SIZE.` / `result = ProcResult::DefWindowProc;` - and `WM_SIZE` (`:1165-1190`) ends in `userdata.send_event(event)` at `:1188` **unconditional** (the `if` above it, `:1176-1186`, guards only the `MAXIMIZED` flag write behind `MARKER_RETAIN_STATE_ON_SIZE`).
+
+**LINK 1 - "any `SetWindowLongPtr` GWL_STYLE call triggers `WM_SIZE`" (SO 71013995), read in full this round.** The sentence the review quotes is the answer's **OLD** text; the **updated accepted answer** walks it back in place: "When a parameter is modified, the API **may or may not** update the window and trigger a `WM_SIZE` that will be the size of the window given the current parameters", "you have a big chance of getting 2 `WM_SIZE` calls" - and the old text itself hedges ("At most you'll get a `WM_SIZE` call with the old size"). So it is an **observation, not a guarantee**, from a different call sequence (its routine calls `SetWindowLongPtr` + `MoveWindow`, not tao's frame). **What does hold inside tao's sequence:** tao makes exactly that call (`SetWindowLongW(window, GWL_STYLE, …)`, `window_state.rs:429`) *and* tao's own code anticipates a `WM_SIZE` inside that very block - the step is bracketed by `SET_RETAIN_STATE_ON_SIZE`, whose doc reads "**The `WM_SIZE` event contains some parameters that can effect the state of `WindowFlags`.** In most cases, it's okay to let those parameters change the state. However, when we're running the `WindowFlags::apply_diff` function, we *don't* want those parameters to effect our stored state" (`window_state.rs:99-103`). One only swallows a message one expects. The physical delta is also real on the edge: the frame and the menu strip come off, so the **client** rect grows under a held outer rect - exactly the size a style-step `WM_SIZE` reports, and precisely what the outer-rect equality argument says nothing about. **Counterweight, kept:** Microsoft's wording stays change-conditioned ("Sent to a window after its size has changed"), tao passes **`SWP_NOSIZE` explicitly** in that step (`window_state.rs:433`) so the DefWindowProc flag path is closed by construction, and the guard is set unconditionally on every flag diff (it also covers the `MAXIMIZED` write) - expectation, not delivery. **Link 1 ruling: raises the edge's `Resized` from "suppressed" to "observed but hedged"; it does NOT establish the guarantee.**
+
+**LINK 2 - the `Moved` flag-normalization assumption.** T-051's "no other sanctioned event" sweep read tao's gate as a *position* test; it is a **flag** test: `event_loop.rs:1153 if (*windowpos).flags & SWP_NOMOVE != SWP_NOMOVE`. The bounds step passes `SWP_ASYNCWINDOWPOS | SWP_NOZORDER` (`window.rs:774`) - **no `SWP_NOMOVE`** - so `Moved` is emitted unless *Windows* normalized `SWP_NOMOVE` into the `WINDOWPOS` it hands back, and tao never compares the incoming position with the current one. Only the **NOSIZE** normalization is attested anywhere (T-051's measured quote, SO 29598334: "real Windows seems to add `SWP_NOSIZE` itself if the size doesn't change"); **no source attests the `NOMOVE` counterpart**. **Link 2 ruling: `Moved` is a LIVE second observable on the edge** - unproven in the closing direction (Windows may normalize it too), free to listen to, with a failure mode identical to the residual's; the design therefore arms it.
+
+**THE RULING - does the monitor-sized edge survive? YES, in a narrower shape.** Neither link yields a guarantee, so the corner is **not** declared closed. What changes is its form: where T-051 could only write "no sanctioned shell-observable event exists for that transition at all", after the two links it reads "**two independent paths must BOTH be suppressed** for the mechanism to miss - the style-step `WM_SIZE` (link 1: observed in the wild, and expected by tao's own guard) *and* the bounds step's `WM_SIZE`/`Moved` pair (link 2: flag-based, no `NOMOVE` passed)". The mechanism below arms **both** `Resized` and `Moved`, so the observable surface is strictly larger than T-051's single-event surface and the disclosed residual shrinks to that conjunction - while every forbidden resource (message, timer, capability, mark/mirror) stays spent-zero. And neither link licenses the opposite move: the corner is **disclosed, narrowed and probed - never asserted away** (headless cannot settle it: zero launches; the owner-run probe carries the observation).
+
+### (b) THE FOUR OPTIONS, RESTATED WITH THE VERDICT
+
+| # | Option (T-051's numbering) | Verdict this round |
+|---|---|---|
+| **1** | Accept the disclosed residual + ship the stateless re-derive, with a direct apply at the menu toggle (zero cost) | **CHOSEN** - with link 2's arm added: the re-derive listens on `Resized` **and** `Moved` |
+| **2** | Opportunistic multi-event triggers (`Focused` + `Moved`) | **Split.** `Moved` is TAKEN - link 2 gives it an evidence line. `Focused` is NOT taken: nothing in tao's sequence says focus changes on the edge (the bounds step's activation only matters if focus is *not* already held), so it would add surface without a coverage claim. Listed, not recommended, as T-051 wrote it - now half-adopted on evidence |
+| **3** | Fund a forbidden resource: a sixth message (chord result reported to the shell), a poll timer, or an app-side hook replacing `core:window\|set_fullscreen` | **REJECTED, unchanged.** FR-016's own words for the chord route - "**no message crosses for it** this route adds no crossing and no capability" (W10 step 3) - plus DS-002's two-entry floor pin and DS-021's new-number ruling. DS-021's escalation quote stands verbatim: "that is a requirements-round ask, never a silent choice at implementation time" |
+| **4** | Menu-route-only immediate action (sync inside `toggle_fullscreen` alone) | **Not acceptable alone** - it leaves F11 untouched and FR-016 binds both routes alike (AC-031 alternates them). **TAKEN as option 1's add-on**: the direct apply is one of the two call sites, closing the menu-route half of the corner outright |
+
+### (c) THE CHOSEN MECHANISM, END TO END
+
+**Who owns it:** C3 (shell) only - one function, two call sites, inside the files W10 already owns (`src-tauri/src/main.rs`). The frontend (C6) is untouched, no contract type moves, no config key exists to touch.
+
+**The interface (behavioural - this stage describes, implementation codes):**
+
+`sync_menu_bar(window)` - a **stateless ACTION with zero stored state**:
+
+- reads `window.is_fullscreen()` (tauri `window/mod.rs:1599`) and `window.is_menu_visible()` (`:1520`);
+- `fullscreen && visible` -> `hide_menu()` (`:1456`); `!fullscreen && !visible` -> `show_menu()` (`:1488`); **equal -> no-op** (the fixed point, so no event can start a loop);
+- a getter or apply error is logged where it happens and the call ends - W10's error row ("logged, workflow ends; window state unchanged"). The failure surface is a **visible menu bar**: fail-visible to the owner, never a stored value that lies (T-051's drift split - the drift half cannot bite because nothing persists between calls);
+- **visibility level, NOT `remove_menu`** (`:1418`): `remove_menu` takes the window's menu lock (`:1419`) and drops the manager stash entry (`:1444-1446`), disturbing `window.menu()` readers such as the skin theme pin (`app.rs:944`).
+
+**TRIGGER 1 - the window-event arms (covers BOTH routes; the only route the chord can have).** In `Builder::on_window_event` (`main.rs:147-154`, today's DragDrop arm) add matches for `tauri::WindowEvent::Resized(_)` and `tauri::WindowEvent::Moved(_)` -> `sync_menu_bar(window)`. Why these two, per platform: **Windows** - both routes necessarily run tao's bounds step (menu route: the shell's own `set_fullscreen`; chord route: `core:window|set_fullscreen` -> the same tao code) -> `WM_WINDOWPOSCHANGED` -> `WM_SIZE` and/or `Moved` per (a), and the style step may deliver `WM_SIZE` on its own (link 1); **macOS** - `windowDidEnterFullScreen:` -> `self.emit_resize_event()` (`window_delegate.rs:1866`) and `windowDidExitFullScreen:` -> `:1887`, with `emit_resize_event` (`:1650-1656`) emitting `WindowEvent::Resized` **unconditionally** - a `Resized` on every transition by direct emission, no inference from size; **Linux** - GTK's configure event -> `Resized` (`linux/event_loop.rs:618-637`), change-driven like the Windows bounds step. Threading: the listener dispatch runs on the main thread and forwards every window event (`tauri-runtime-wry-2.12.5/lib.rs:4214-4236`); both getters execute inline there (`window_getter!` / `run_on_main_thread` run inline on the main thread - T-051's quotes), and a `WM_SIZE` raised *inside* the handler by `SetMenu` is **buffered** by tao (`runner.rs:143-148`, `:208-227`) and dispatched after the current handler returns - no deadlock, no re-entrant surprise.
+
+**TRIGGER 2 - the direct apply at the menu route's toggle, BOTH directions (immediacy + the edge's menu-route half).** At the end of `toggle_fullscreen` (`main.rs:647-660`), *after a successful* `set_fullscreen(!current)`, call the same `sync_menu_bar(&window)`. It is correct there because of (a)'s state-first quote: tao writes `fullscreen` before any geometry call on all three platforms, so `is_fullscreen()` already reads the NEW value when `set_fullscreen` returns - for entry and for exit. On failure the function already logs and ends (the `match` at `:652-659`), so no apply runs - the error row is untouched. **Why a second call site is worth having:** not latency - on the monitor-sized edge the events may not arrive, and the direct apply is what *guarantees the menu route on that corner* ("closes the menu-route half outright", T-051); it also makes the menu route's outcome independent of event ordering (the apply runs before the resize lands; the later `Resized`/`Moved` finds the fixed point and no-ops). **The chord route cannot have one:** the shell never sees that toggle (W10 step 3: "the shell runs no listener on this path"), and giving it one costs a crossing - option 3, forbidden. So: **menu route = direct apply now + events as backup; chord route = events only.**
+
+**The menu APIs, with their platform notes (measured by T-051, re-verified in the registry this round):**
+
+- `Window::hide_menu` (`tauri-2.12.7/src/window/mod.rs:1456`), `show_menu` (`:1488`), `is_menu_visible` (`:1520`) - a full visibility pair **plus an authoritative visibility getter**.
+- **Windows:** muda 0.20.0 `hide_for_hwnd` (`windows/mod.rs:324-334`) = `SetMenu(hwnd, null_mut()) + DrawMenuBar(hwnd)`; `show_for_hwnd` (`:336-346`) = `SetMenu(hwnd, self.hmenu) + DrawMenuBar`; `is_visible_on_hwnd` (`:348-351`) = `windows.contains_key(&hwnd) && !GetMenu(hwnd).is_null()` - **OS truth** (the getter asks the window, not us).
+- **Linux:** the same three calls GTK-side (`hide_for_gtk_window` / `show_for_gtk_window` / `is_visible_on_gtk_window`) - **supported**; the menu bar would otherwise stay visible through GTK's fullscreen, so the sync is the thing that hides it there.
+- **macOS: "Unsupported" - WHAT THAT MEANS, judged from the registry:** the body of all three APIs is `#[cfg(not(target_os = "macos"))]` (`window/mod.rs:1458` / `:1490` / `:1522`), so on macOS `hide_menu()` and `show_menu()` are compiled **no-ops returning `Ok(())`**, and `is_menu_visible()` falls through to **`Ok(false)` always** (`:1547`). Consequences, stated rather than hidden: (i) the sync's **action is inert on macOS** - harmless (a no-op raises no event, so no loop; the getter is a constant, so there is no state that could drift); (ii) the "authoritative getter" claim is **Windows/Linux only** - on macOS it is a hard-coded constant, not `GetMenu`; (iii) the owner's expectation on macOS is therefore the **platform's** to meet, and the registry says the platform is the one that gets asked: tao's macOS path is AppKit's own fullscreen - `window_delegate.rs:954` "This is called when the window is exiting fullscreen, whether by the user clicking on the green fullscreen button or **programmatically by `toggleFullScreen:`**", driven from `set_fullscreen` via `util::toggle_full_screen_async` (`:1184`/`:1188`) - i.e. a native fullscreen **Space**, where macOS auto-hides the menu bar and reveals it when the pointer touches the top edge. **That last step is NOT registry-attested** - the only presentation-option override in tao adds `HideMenuBar` for *Exclusive* fullscreen alone (`window_will_use_fullscreen_presentation_options`, `:1845-1848`: "we always disable the menu bar in exclusive fullscreen"), while Borderless keeps `proposed_options` - so the Borderless-Space menu-bar behavior is **platform behavior [known] -> OWNER-RUN / PLATFORM NOTE** (carried as Open-question flag 5 and as the macOS leg of the owner-run step below). A macOS machine that shows the bar in fullscreen sends the answer up through W10's platform-residual rule - never a silent `cfg` branch here: **the design deliberately does NOT gate the sync per-OS**, because on macOS both calls are trivially cheap (no main-thread hop, no lock taken) and gating would create a platform divergence with no observable difference.
+
+**FENCES (the AC's "within"):** **no fifth message** - read as it stands after AR-1: no *new* message, the set stays at **five** and the crate's "no sixth message exists" claim survives (the chord route still crosses nothing); **no timer** - no interval, no background loop, no new number (DS-021's ruling, quoted in (b)); **no capability** - the floor stays the two entries (`capability_is_core_default_only`); **no mark, no mirror, no record** - nothing is stored, compared or displayed as state; the only new surface is two existing `WindowEvent` variants the runtime already delivers. No dependency, no eval, no network, no new file.
+
+### (d) W10'S STATUS NOTE, OLD -> NEW (quoted) and the residual's disclosure wording
+
+- **OLD - W10 step 4 as it reads today (status: SILENT on the menu bar):** "**Window state only; geometry on exit is the platform's.**" Steps 1-8 name the title bar, geometry and chrome and say nothing about the menu bar; the nine `menu bar` grep hits are skin-theme and W12-drawing rows (T-051's line-by-line re-verification, repeated this round).
+- **NEW - the status note this round writes into W10 (step 4a):** "**The menu bar hides with the rest of the chrome** - gone on entry (with the title bar and the taskbar), restored on exit - because the shell re-derives menu visibility from two authoritative getters (`is_fullscreen()` then `is_menu_visible()`) and runs `hide_menu()`/`show_menu()` on every `WindowEvent::Resized` **and** `Moved` (both routes resize the window: tao's `SetWindowPos`/`SetWindowPlacement` on Windows, `windowDidEnterFullScreen:`/`windowDidExitFullScreen:`'s `emit_resize_event()` on macOS, GTK's configure event on Linux), **plus a direct apply at the menu route's toggle in both directions** - a stateless ACTION that stores nothing (DS-021's rejection bound a MARK; no state lives here, so nothing can drift). **Disclosed:** see the residual below."
+- **THE DISCLOSURE WORDING (as it must appear in W10 - narrower than T-051's, because both links were weighed):** "**Disclosed residual (Windows, the monitor-sized edge).** The chord route has no shell entry point, so when a window's outer frame already covers the monitor exactly - on entry, *and* on exit, where the saved placement equals the current rectangle - the bounds step's rectangle equals the window's current one and the shell may receive *neither* `Resized` (Microsoft's change-conditioned `WM_SIZE`; tao's style step passes `SWP_NOSIZE`) *nor* `Moved` (if Windows normalizes `SWP_NOMOVE`). In that case the menu bar stays wrong **on the F11 route only** - visible in fullscreen, hidden after exit - until the next resize or move re-derives it. It is not silent: the state is fail-visible (a bar where the design says none), the owner-run P-corner probe measures the corner on every acceptance round, and closing it for good costs one of DS-021's escalation list (a sixth message, a timer, or a command/capability) - a requirements-round ask, never a quiet implementation choice."
+
+### (e) PIN PLAN (for the implementation ticket - nothing here is green until its code exists)
+
+- **Positive pin `menu_fullscreen_sync`:** the `.on_window_event(` closure region contains **`tauri::WindowEvent::Resized` AND `tauri::WindowEvent::Moved`** and a call to the sync; the sync body contains `is_fullscreen()`, `is_menu_visible()`, `hide_menu()`, `show_menu()`; and `toggle_fullscreen`'s region (already extracted by the existing pin at `main.rs:1531`, `region(&source, "fn toggle_fullscreen", "const CREDITS")`) gains the sync call **after** `set_fullscreen`.
+- **Negative control 1 - no mirror:** the sync body contains no `static`, no `AtomicBool`, no `Mutex<bool>`, no `OnceLock`/`once_cell` - the stateless claim made checkable.
+- **Negative control 2 - no timer:** no interval/sleep loop (`setInterval`, `std::time` polling cadence) anywhere on the path - DS-021's new-number fence in source form.
+- **Negative control 3 - no crossing:** no `.emit(`, `emit_to(`, `invoke(` in the sync or in `toggle_fullscreen`'s region - **and this one already rides an existing control for free**: `drop_arms_add_no_new_crossing_route` (`main.rs:1991-2005`) scans the whole `.on_window_event(|` -> `.run(…)` region for `.emit(`/`emit_to(`, so the new arms are covered by a pin that already exists.
+- **Siblings already green, checked against the addition:** `capability_is_core_default_only` (exactly two entries); `fullscreen_entry_is_plain_and_its_arm_toggles_without_mark_or_write` (`main.rs:1511-1551`) - its forbidden list (`set_checked`, `store_view_settings`, `persist_view_settings`, `.emit(`, `SHELL_TO_WEBVIEW`) does not name menu-visibility calls, and the direct apply is a plain function call, so it keeps passing *and* gains a reason to; `window_channel_arm_consumes_the_drop_and_runs_the_chain` and `webview_channel_arm_keeps_the_consumer_for_child_webviews` assert with `contains` over the whole closure region, so adding arms inside it breaks neither.
+- **Name proposals only** - the test-design stage owns the final case names; pins assert source contracts, not behaviour.
+
+### (f) OWNER-RUN LEGS + THE DELTA-ACCEPTANCE ORACLE ROWS
+
+**P-corner - the monitor-sized edge probe, RE-KEYED (T-051's review follow-up 1).** Pre-fix, *nothing* hides the menu bar, so "does the strip hide?" is **always NO** and discriminates nothing; only observation **(c)** separates the two hypotheses. The corrected text:
+
+> **P-corner (pre-fix reads).**
+> 1. Size the window so its OUTER frame **exactly** covers the whole screen including the taskbar - all four edges flush (record the measured outer rect vs the screen rect). Not exactly equal -> label the run **INCONCLUSIVE**, never a pass by assumption.
+> 2. Press **F11** and read **(c) only**: does the **CONTENT grow to the edges**, or does a **leftover strip (~40 px of the old chrome)** remain where the chrome was? Record (a) title bar gone and (b) menu strip hidden as context, **but do not key on them pre-fix**: (a) is T-048's frame change (expected), (b) is always NO - no fix is installed yet.
+>    - **content grows** -> a size delivery happened on this machine: the edge did NOT suppress it, so an event arm *would* have fired. This is the **WM_SIZE-delivery proxy** - it says nothing about the menu bar.
+>    - **leftover strip** (outer rect unchanged) -> the suppression path is **REAL on this machine**: the transition delivered no observable to the app. This is the measured form of the disclosed residual.
+> 3. **F11 again**: geometry restored? Record.
+> 4. Repeat once via **View -> Full Screen**: read (c) the same way - and note that pre-fix this route leaves the strip up too (it runs the same tao sequence), which is exactly why the fix puts a direct apply at that toggle.
+> 5. Label the run by its read: `DELIVERY-OBSERVED` or `SUPPRESSION-OBSERVED`; either one is the deliverable.
+
+**Post-fix reads (the delta):** (b) becomes the key - menu strip GONE on **both** routes with content growing => the corner is fully closed on this machine; GONE on the menu route but STAYS under F11 when the pre-fix run said `SUPPRESSION-OBSERVED` => **the disclosed residual reproduced on the chord route exactly as worded** (record it - no surprise, no re-design); GONE under F11 too => the links held here. "Not observed" never upgrades to "impossible": headless cannot prove it, so the disclosure stays in W10 either way.
+
+**N-menu - the post-fix verification (T-051's step, with this round's menu-hide legs).** With a document open: (1) **View -> Full Screen**: menu bar **GONE** (File/View/Help absent), title bar + taskbar gone, content per mode (Infinite edge-to-edge with its typography padding; A4 = centered 210/297 mm sheet); (2) the same toggle again: menu bar **RESTORED**, windowed geometry restored, document displayed throughout; (3) **F11**: GONE; **F11 again**: RESTORED; (4) the AC-031 cycle **menu-in -> F11-out -> F11-in -> menu-out**: the bar follows every step (this is where an event-only design would show a missed leg, and where the direct apply must already have hidden it on the menu legs); (5) relaunch: **windowed WITH its menu bar** (FR-025/SW-007); (6) the corner probe above, recorded either way; plus T-048's 4-question discriminator, with its Q2/Q4 extended to "menu strip GONE on **both** routes?" (the route-asymmetry check).
+
+**Delta-acceptance oracle rows (design's *Verifiability* rows updated this round - what the acceptance stage must now observe):**
+
+| Row | What gains the leg | The leg |
+|---|---|---|
+| W-row (W10) | menu-bar visibility joins the fullscreen behaviour list | hides on entry, restored on exit, both routes; headless = the sync pin + its three negatives; live = the owner-run legs above |
+| **AC-031** (oracle row) | **gains the menu-hide leg** | "…the view fills the screen **with the menu bar GONE (File/View/Help absent)** … and when that toggle is chosen again the bar is **restored** with the windowed geometry; in the alternating cycle (menu in, chord out, chord in, menu out) **the bar follows every step**, both routes driving one and the same toggle" - headless legs unchanged (lint/TS counted zero, the menu-source declaration, the no-crossing handler pin) **plus the new sync pin and its no-mirror/no-timer/no-crossing negatives** |
+| AC-021 (oracle row) | its chord legs observe the same bar behaviour | no new AC id and no new text: the bar GONE on F11 entry, RESTORED on F11 exit, inside the existing owner-run run (FR-016's "the view fills the screen" already carries the rule) |
+
+**Stale-cite / stale-claim notes for the next rounds (recorded here, never patched silently):** (i) requirements' AC-031 sentence (`requirements.md:2420+`) does not yet contain the menu-hide clause - **flagged for requirements' next touch** (non-blocking: this design's oracle row routes the observation meanwhile, and FR-016's existing text carries the rule - the same bug-fix reading T-051 classified under); (ii) the requirements line-cites T-051 pinned to `e05b477` have drifted under the O29/O30 commits (`0d1433d`, `78adc68`): FR-016 now sits at `requirements.md:598-616` with its oracle at `:683-698`, and the nine `menu bar` hits T-051 counted were `requirements.md:777/:1611/:1762` + `design.md:820/:2023/:2146/:4655/:4764/:5467` - re-run **after** this round the same grep returns **41** (`design.md` 38, of which 32 are this round's own wording; `requirements.md` still 3), so T-051's "exactly nine" is historical, not current, and neither number is a silence test by itself (the silence test was "none of them is about fullscreen" - still true of the original nine).
+
+**Traces:** the owner's expectation and the silence it fills -> this section's flag paragraph; the two-link edge ruling -> (a) and the disclosure in (d) (and W10 step 4a); the mechanism, both triggers and the platform notes -> (c) / W10 step 4a; the fences -> (b)/(c) and W10 step 8's accounting; the pins -> *Verifiability*'s by-contract row; the acceptance shape -> **AC-031** (menu-hide leg) with **AC-021**'s chord legs untouched, plus the P-corner and N-menu owner-run steps; the requirements-text flag -> (f)(i), for the next requirements touch.
+
+## Files - landed state and content shape
+
+Status read on disk this round: **every** entry below reads **exists** -
 T-005's scaffold plus part 2 (9e5d049 brought `ipc-contract/` and the TS
 mirror; 2f7aaa5 brought `watcher/`, the frontend sources, the bundler wiring
-and the zlib pin) — each cell states what the file does, and no entry is
+and the zlib pin) - each cell states what the file does, and no entry is
 uncreated, so none of them is pending (the Overview's *Landed vs pending*
 block reads the same truth). **The O26/O27 delta round (T-044) is the one
-exception it introduces:** its two new rows are *designed here, PENDING* —
+exception it introduces:** its two new rows are *designed here, PENDING* -
 `tools/gen-credits.mjs` + `src-tauri/credits.txt` and
 `tools/capture-baseline.mjs` + `fixtures/baseline/*` do not exist yet and are
 created by the O26/O27 implementation (with the single `.gitignore`
 exception); every other row reads exists as before. **The O29/O30 round
-(T-052) adds a second exception:** its one new row —
-`frontend/render-surface/paginator.ts` — is *designed here, PENDING*
+(T-052) adds a second exception:** its one new row -
+`frontend/render-surface/paginator.ts` - is *designed here, PENDING*
 (created by the pagination implementation); every other row reads exists as
-before.
+before. **The T-053 menu-hide round adds no row and no PENDING file**: the
+mechanism lives in `src-tauri/src/main.rs` (a function, a closure arm and a
+call site - files that already exist), so every row below reads as before.
 
 | File | Component | Content shape (what it does) |
 |---|---|---|
@@ -4353,7 +4511,7 @@ relaunch-restores-the-stored-skin (empty store ⇒ system) ⇒ steps 1 and 5
 each observable as the document surface's computed background/text colors,
 which the skin set owns.
 
-### W10 — fullscreen toggle (FR-016, O11; the View-menu route added by O24 → DS-021)
+### W10 — fullscreen toggle (FR-016, O11; the View-menu route added by O24 → DS-021; the MENU BAR hidden in fullscreen by → DS-026)
 
 The chord handling lives where architecture put it — the bridge (C6 owns the
 chord and its `set_fullscreen` call) — and the path crosses no contract type
@@ -4400,6 +4558,48 @@ one toggle — ordered steps with the types they touch:
    not measured in its stage — AC-021's three-OS oracle observes it, and a
    platform that fails to restore sends the answer up, never silent geometry
    bookkeeping in the shell).
+
+   **Status note on this step, OLD → NEW (the menu bar — owner 2026-11-28 →
+   DS-026):** **OLD**, as this step read until T-053, **status SILENT**:
+   "**Window state only; geometry on exit is the platform's.**" — steps 1–8
+   name the title bar, geometry and chrome and say nothing about the menu
+   bar (the nine `menu bar` grep hits are skin-theme and W12-drawing rows).
+   **NEW:** "the **menu bar hides with the rest of the chrome** — gone on
+   fullscreen entry (with the title bar and the taskbar), restored on exit —
+   re-derived on the window's own `Resized`/`Moved` events and applied
+   directly at the menu route's toggle (step 4a), with a disclosed residual:
+   an already-monitor-sized window may deliver neither event on Windows
+   (DS-026 (d)'s wording)."
+
+   **4a - the menu bar hides with the chrome (stateless re-derive, DS-026).**
+   Two call sites, one function, zero stored state:
+
+   - **Events (both routes).** The shell's `Builder::on_window_event` arm
+     (`main.rs:147-154`, the DragDrop consumer) gains matches for
+     `WindowEvent::Resized(_)` and `WindowEvent::Moved(_)` →
+     `sync_menu_bar(window)`, which reads `is_fullscreen()` then
+     `is_menu_visible()` and runs `hide_menu()` (entry) / `show_menu()`
+     (exit) — equal ⇒ no-op. Both routes resize the window, so both pass
+     through it without a message; macOS delivers `Resized` by direct
+     delegate emission (`windowDidEnterFullScreen:` / `windowDidExitFullScreen:` →
+     `emit_resize_event()`), Linux through GTK's configure event. Main-thread
+     dispatch + inline getters + tao's event buffering ⇒ no deadlock, no loop
+     (DS-026 (c)).
+   - **Direct apply, both directions (menu route).** `toggle_fullscreen`
+     (`main.rs:647-660`) calls the same function after a successful
+     `set_fullscreen` — state-first (tao writes `fullscreen` before any
+     geometry call), so the getter already reads the new value for entry and
+     exit; this is what guarantees the menu route even on the monitor-sized
+     edge. The chord route has no shell entry point (step 3) — events only.
+   - **APIs.** `hide_menu` / `show_menu` + `is_menu_visible` at the
+     *visibility* level (never `remove_menu`, which disturbs the stash the
+     skin theme pin reads); Windows = muda `SetMenu`/`GetMenu` + `DrawMenuBar`
+     (OS truth), Linux = the GTK trio, **macOS = Unsupported** (all three
+     bodies `#[cfg(not(target_os = "macos"))]` ⇒ no-op / constant `false`), so
+     on macOS the bar's behavior belongs to AppKit's native fullscreen Space
+     — platform behavior [known], **owner-run/platform note** (flag 5).
+   - **Fences:** no new message (the set stays five), no timer, no
+     capability, no mark/mirror, no record, no new number.
 5. **The document stays displayed.** This path touches neither
    `ViewerState`, nor the read / parse / `to_payload` pipeline, nor
    `present`: no reload, no re-open, no re-render. FR-016's stability
@@ -4418,8 +4618,12 @@ one toggle — ordered steps with the types they touch:
    submenu and is a plain `MenuItem`, **not** a `CheckMenuItem`: the shell
    has no way to learn about a *chord-driven* fullscreen change (tauri's
    `WindowEvent` and tao's both ship no fullscreen variant; muda's
-   `MenuEvent { id }` fires on activation only — DS-021's registry evidence),
-   so a mark would go stale after the first F11 and the menu would lie. The
+   `MenuEvent { id }` fires on activation only - DS-021's registry evidence),
+   so a mark would go stale after the first F11 and the menu would lie.
+   **Since DS-026 the shell does learn about that change *after the fact***
+   (it re-derives from `Resized`/`Moved`, step 4a) - never *at the moment of
+   the toggle*, which is why the mark rejection above still stands while the
+   **menu bar's visibility** can follow the state. The
    handler runs the same read-then-toggle the chord runs, in Rust:
    `window.is_fullscreen()` (`tauri window/mod.rs:1599`) ⇒
    `window.set_fullscreen(!current)` (`:2216`) — one call each direction,
@@ -4457,13 +4661,17 @@ alone, with no title-bar or window-chrome button involved ⇒ steps 1–2
 does not participate); document still displayed ⇒ step 5; skin and search
 unchanged across the toggle ⇒ step 6; **the menu route toggling the same
 window state both ways with no crossing added, and the plain (unmarked)
-entry ⇒ step 7 (DS-021's decision + evidence)**; no new numbers, relaunch windowed ⇒
+entry ⇒ step 7 (DS-021's decision + evidence)**; **the menu bar hiding on entry and
+restored on exit, on both routes, and the disclosed monitor-sized-edge
+residual ⇒ step 4a (DS-026's two-link ruling + disclosure)**; no new numbers, relaunch windowed ⇒
 step 8 — all under **AC-021** (its legs — enter, restore, cycle twice,
 chord-alone exit, relaunch windowed — unchanged) **and AC-031** (FR-016's
 menu-route scenario: menu in / chord out / chord in / menu out over one
 toggle, document displayed throughout, relaunch windowed — plus its owner-run
 note asking whether design chose a mark or a plain action: DS-021's answer is
-*plain action*).
+*plain action* - **and, since DS-026, AC-031 additionally observes the MENU
+BAR: gone on entry, restored on exit, following every step of the cycle on
+both routes - the leg added to its oracle row**).
 
 ### W11 — drag-and-drop open (FR-015, AD-009)
 
@@ -4489,7 +4697,9 @@ the row). Ordered steps with the types they touch:
 2. **Native paths arrive shell-side.** The runtime delivers
    `tauri::DragDropEvent::Drop { paths: Vec<PathBuf> }` to the shell's
    builder callback (`Builder::on_window_event` matching
-   `WindowEvent::DragDrop` — the delivery path T-032's double-verified chain:
+   `WindowEvent::DragDrop` - the delivery path T-032's double-verified chain
+   (the closure's other arms, since DS-026, are the menu-hide sync of W10
+   step 4a - unrelated to this path):
    tauri-runtime-wry's kind switch routes a window's own `WindowContent`
    webview's drag as `SynthesizedWindowEvent` → `WindowEvent::DragDrop` →
    `window_event_listeners` (`tauri-runtime-wry-2.12.5/lib.rs:4812-4816`,
@@ -5553,6 +5763,7 @@ into cases; nothing below is written now.
 | **`ClipboardPort` write mapping (DS-009/DS-010)** | shell units with a recording fake port | `Text` ⇒ exactly one `write_text`; `ImagePng` ⇒ exactly one `write_image`; **no read call ever**; a tiny fixture PNG decodes through `Image::from_bytes` to its pinned width × height | 4 |
 | **`WriteClipboard` listener dispatch (C3)** | shell units over the deserialized message | a `{"write_clipboard": …}` payload reaches the port byte- and string-identical; unknown/garbled payloads never reach it (the enum is closed) | 4 |
 | **menu dispatch routing (W12, DS-014/DS-020/DS-021/DS-022)** | shell units over the id→action map | each id routes to exactly one action (skin ⇒ mark + record write + `set_theme`; **layout ⇒ mark + record write + a view-only `Render` with `payload: None` and `view.layout`**; **fullscreen ⇒ `is_fullscreen`-read + `set_fullscreen` toggle, NO mark, NO record write**; **zoom ⇒ a view-only `Render` with `payload: None` + the one-shot `view.zoom` step carrying the record's layout, NO mark, NO record write**; print ⇒ `Webview::print`; reload ⇒ the refresh arm); an unknown id is ignored; no path crosses for any of them and no variant is added | 4 |
+| **fullscreen menu-hide sync (W10 step 4a, DS-026)** | shell units over the builder source + the sync's own body (the `config_pin`/source-pin precedent) | **positive**: the `.on_window_event(` closure matches `tauri::WindowEvent::Resized` **and** `tauri::WindowEvent::Moved` and calls the sync, whose body contains `is_fullscreen()`, `is_menu_visible()`, `hide_menu()`, `show_menu()` — and `toggle_fullscreen`'s region calls the same sync **after** `set_fullscreen`; **negatives**: the sync body carries **no mirror** (no `static` / `AtomicBool` / `Mutex<bool>` / `OnceLock`), **no timer** (no interval/sleep loop — DS-021's new-number fence) and **no crossing** (no `.emit(` / `emit_to(` / `invoke(` — already covered on the same region by `drop_arms_add_no_new_crossing_route`) | 4 |
 | **`StoredSettings` read/write (W17, DS-020; legacy restore since O26 → DS-023 (d))** | shell units over a temp config dir | read ⇒ the stored `skin`/`layout` (the three-value layout vocabulary); **the legacy `"a4"` record reads as A4Portrait — a fourth unit pins that read beside it**; absent/unreadable/malformed (any layout string off all four spellings) ⇒ launch defaults (System/Infinite) with one log line, no error surface; write ⇒ only the enum strings round-trip (`layout` emitted as `infinite`/`a4_portrait`/`a4_landscape`) — the record never contains a path or document bytes (C-003) | 4 |
 | **`route_navigation` decision (W13, DS-015)** | shell units, pure function over `(url, state)` | marker ⇒ resolve vs the source dir + gate; `http(s)` ⇒ external browser; fragment ⇒ cancel; app origin ⇒ allow; every other scheme ⇒ external system open; the app page is never allowed to navigate away after the initial load | 4 |
 | **relative-href resolution (W13)** | shell units | a raw href from a document in a subdirectory joins onto that directory (`./x`, `../x`, `docs/x` all land right — *including* `..`, which origin-resolution would have clamped); an absolute `http(s)` href and an in-page anchor are untouched (mdcore's marking unit pins the same triple on the parse side) | 4 |
@@ -5610,7 +5821,7 @@ limit stands):**
 | W7 find — indication, count N, document-order walk with wrap, zero-match | AC-017's fixture-driven run (planted term, known N); its non-regression clause = AC-010/AC-011 re-run with search present | 5 (lint of the TS), packaging/performance runs, test stages |
 | W8 copy — three payloads reaching the clipboard | AC-018's real-app run (selection text / diagram PNG / exact markup / checksum); the Rust seam (port mapping, listener dispatch) is command 4 above | 4 (Rust seam), 5 (lint), test stages |
 | W9 skin derivation — launch = stored pin (or OS default with no record), media-driven switches, live OS flip, restore-on-relaunch | AC-019's run over the document surface's computed colors (its relaunch leg now observes the remembered skin); the *selection* half (mark + record write + theme pin) is W12/AC-022 | 5 (lint), test stages |
-| W10 fullscreen — chord enters and exits (F11 / Ctrl+Cmd+F), chord-alone exit, document stays displayed, skin/search untouched | AC-021's real-app run on all three OSes (enter, restore geometry, cycle twice, relaunch windowed — **unchanged by FR-025**: fullscreen is not one of the three remembered values); the chord *handler* itself has no JS unit home — lint only. **The O24 menu route has no webview home either — it is shell-side by decision (DS-021), so its observations are AC-031's owner-run step and its no-crossing/no-mark claims are the command-4 dispatch unit + source pins above** | 4 (shell seam), 5 (lint of the TS), test stages |
+| W10 fullscreen - chord enters and exits (F11 / Ctrl+Cmd+F), chord-alone exit, document stays displayed, skin/search untouched, **and the MENU BAR hidden on entry / restored on exit on both routes (since T-053 → DS-026)** | AC-021's real-app run on all three OSes (enter, restore geometry, cycle twice, relaunch windowed - **unchanged by FR-025**: fullscreen is not one of the three remembered values); the chord *handler* itself has no JS unit home - lint only. **The O24 menu route has no webview home either - it is shell-side by decision (DS-021), so its observations are AC-031's owner-run step and its no-crossing/no-mark claims are the command-4 dispatch unit + source pins above. The menu-hide sync (W10 step 4a) is shell-side the same way: headless = the command-4 pin row above (positive + no-mirror/no-timer/no-crossing), live = AC-031's / AC-021's owner-run legs plus the P-corner probe (DS-026 (f))** | 4 (shell seam), 5 (lint of the TS), test stages |
 | W11 drag-and-drop open — switch, watch follows the dropped path, rejected drop visible, recovery, checksums unchanged | AC-020's real-app run (drag fixtures onto the view; native events are consumed shell-side, so there is **no frontend file to lint or unit** — that absence is the architecture decision, AD-009); the gate itself is the command-4 shell unit above | 4 (Rust gate), test stages |
 | W12 menu dispatch + theme chain — item mark moves, surface switches, document stays displayed, explicit-wins / system-follows, marks true after relaunch (+ the two-submenu View menu with its ten leaf entries, layout ids, the unmarked fullscreen + zoom ids, chord-as-text labels) | AC-022's / AC-029's owner-run step (mouse selection in the live app, surface colors + menu mark + sheets — the step that also closes T-023's item-dispatch leg), plus **AC-031's and AC-032's menu legs** (the fullscreen toggle and the three zoom entries clicked in the live app); the id→action map, the settings write and the no-cross/no-capability accounting are command 4 + source pins above | 4 (map + source pins), 5 (lint), test stages |
 | W14 zoom — scale steps, clamp, exact reset, remembered-scale restore, **and (since O25) the three menu entries driving the same steps** | AC-023's owner-run step (chords pressed in the live app, scale read before/between/after, relaunch read-back) **+ AC-032's owner-run step (the menu route clicked, same readings — and the relaunch leg with a menu-set zoom)**; headless = lint/typecheck counted zero with the handler present, plus the `localStorage` key's presence in the source, **the three entries declared with their chord labels (source pin) and the round-trip samples pinning `view.zoom`** | 4 (round-trip), 5 (lint), test stages |
@@ -5635,7 +5846,7 @@ limit stands):**
 | W7 in-document search | **AC-017** (FR-012: indication + count N, document-order walk with wrap, zero with a no-match indication) — and its non-regression clause is **AC-010 / AC-011** running unchanged with search present |
 | W8 copy, three payloads | **AC-018** (FR-013: selection text as plain text, diagram as image data with no mermaid source, exact `$$\int_0^1 x\,dx$$` markup; file checksum unchanged ⇒ C-003) |
 | W9 skins | **AC-019** (FR-014 + **FR-025's amended relaunch leg**: OS-dark launch surface, runtime bright/dark/system switches with the document displayed, live OS flip, **relaunch restores the stored skin with its mark — and an empty/absent record starts system**; the old "relaunch in system — not remembered" wording is superseded) |
-| W10 fullscreen toggle | **AC-021** (FR-016: chord enters, the same chord alone exits with no title-bar/chrome button, document stays displayed with no reload, skin and search unaffected, geometry restored, cycle twice, relaunch windowed — no new numbers. **FR-025 leaves this row's relaunch leg untouched by decision**: fullscreen is transient window state, not one of FR-025's three values — "FR-016's fresh-launch-windowed rule stands untouched" (requirements), so AC-021 still observes *windowed* on relaunch) **+ AC-031** (FR-016's menu leg, since O24: the View-menu toggle enters and exits the same window state, both routes alternating over one toggle with the document displayed throughout and no crossing added for the route — the owner-run step also records design's mark-vs-action answer: **plain action, DS-021** — relaunch still windowed) |
+| W10 fullscreen toggle | **AC-021** (FR-016: chord enters, the same chord alone exits with no title-bar/chrome button, document stays displayed with no reload, skin and search unaffected, geometry restored, cycle twice, relaunch windowed - no new numbers **(and, since T-053 / DS-026, this run also observes the MENU BAR gone on F11 entry and restored on exit - no new AC text: FR-016's "the view fills the screen" carries the rule)**. **FR-025 leaves this row's relaunch leg untouched by decision**: fullscreen is transient window state, not one of FR-025's three values — "FR-016's fresh-launch-windowed rule stands untouched" (requirements), so AC-021 still observes *windowed* on relaunch) **+ AC-031** (FR-016's menu leg, since O24: the View-menu toggle enters and exits the same window state, both routes alternating over one toggle with the document displayed throughout and no crossing added for the route — the owner-run step also records design's mark-vs-action answer: **plain action, DS-021** - relaunch still windowed. **SINCE T-053 / DS-026, AC-031 GAINS THE MENU-HIDE LEG**: the menu route's fullscreen state **arrives with the menu bar GONE (File/View/Help absent)** and the second choice **RESTORES it**; over the alternating cycle (menu in / chord out / chord in / menu out) **the bar follows every step on both routes** - headless legs = the existing menu-building / no-crossing pins **plus the new sync pin (W10 step 4a) and its no-mirror / no-timer / no-crossing negatives**; live legs = the N-menu step and the re-keyed P-corner probe (DS-026 (f)). The requirements AC-031 sentence does not yet carry this clause - **flagged for requirements' next touch** (DS-026 (f)(i); non-blocking, this row routes the observation meanwhile) - relaunch still windowed) |
 | W11 drag-and-drop open | **AC-020** (FR-015: B replaces A with none of A's content or badges left, a change to B on disk refreshes — the watch follows the dropped path, a `.png` or folder drop shows a visible FR-006 error with a responsive window and no silent swallow, a later valid drop opens it, checksums unchanged before and after) |
 | W12 menu dispatch (skins / layout / fullscreen / zoom / print / reload) | **AC-022** (FR-017: View opens onto **the two grouped submenus** — the skin submenu listing dark/bright/system with the active skin marked, the second submenu carrying the rest — choosing bright switches the surface while the document stays displayed and the mark moves, system follows the OS, **relaunch restores the stored skin with the mark agreeing (empty store ⇒ system)**, header has no skin row — plus the headless source pins and the File-title label pins, and this step also closes T-023's item-dispatch leg) **+ AC-029** (FR-024: the layout entries **in the second submenu**, both selections moving mark and sheets together, header carries no `#mv-layout`) **+ AC-030** (FR-025's mark-agreement legs) **+ AC-031** (the fullscreen id's shell-side route) **+ AC-032** (the three zoom ids' view-only route); its print half **AC-025**'s owner-run, its reload half **AC-026**'s error-view legs, its Ctrl+O label half **AC-001**'s headless check, and its **About arm (step 3e) half ⇒ AC-033's declaration + no-crossing pins** (the live dialog half is W18's row) |
 | W13 link activation | **AC-027** (FR-022: relative href resolves against the source document's directory headlessly, `http(s)`/anchor untouched, license row if a dependency enters — here none does; owner-run: local link renders with the watch following, http opens the default browser, anchor leaves the view unchanged) |
@@ -5784,6 +5995,26 @@ in this headless round — the owner's no-popups rule):**
    feature depends on accelerator dispatch, the chord is the frontend's, and
    until AR-1 lands the mouse route alone carries FR-001 — stated, not
    silent. Never a hack, never eval.
+
+5. **macOS's menu bar in the app's fullscreen Space** (DS-026's platform
+   note, T-053): the registry establishes the *route* — tao drives AppKit's
+   own fullscreen (`window_delegate.rs:954` "programmatically by
+   `toggleFullScreen:`", called from `set_fullscreen` at `:1184`/`:1188`) —
+   and that tauri's `hide_menu` / `show_menu` / `is_menu_visible` are
+   **Unsupported** there (all three bodies `#[cfg(not(target_os = "macos"))]`
+   → a no-op `Ok(())` and a constant `Ok(false)`,
+   `tauri window/mod.rs:1458`/`:1490`/`:1522`/`:1547`), and it shows tao
+   adding `HideMenuBar` only for **Exclusive** fullscreen
+   (`window_will_use_fullscreen_presentation_options`, `:1845-1848`); it
+   does **not** attest that AppKit hides the menu bar in a *Borderless*
+   fullscreen Space — that is macOS system behavior [known]. Verification:
+   the AC-031 / AC-021 owner-run leg on a macOS machine — bar GONE on entry
+   (pointer-to-top may reveal it, the platform's own affordance), RESTORED
+   on exit. A macOS build that keeps the bar visible in fullscreen sends the
+   answer up through W10's platform-residual rule; no API on this tauri
+   build could fix it (see the Unsupported quote), so it would be a
+   requirements/design round — never a silent `cfg` branch. Never executed
+   here.
 
 Three further carriers, not open questions
 when this stage wrote — **two** since delivered: the **native title bar** is
@@ -6051,7 +6282,10 @@ AC-021's chord legs and DS-002's floor are untouched.
   first F11 (AC-031's alternating cycle would catch it lying), a frontend
   report would cost a sixth message (FR-016: "no message crosses for it"), a
   timer costs a new number, and a `Resized`-piggy-back poll is the drift
-  pattern W10 already rejected. Cost: one handler arm + one menu item; the
+  pattern W10 already rejected **(rejected as a MARK's feed — DS-026 (T-053)
+  takes the same events for a stateless menu-bar *action* that stores
+  nothing, and narrows the inference half instead of assuming it away)**.
+  Cost: one handler arm + one menu item; the
   price list if a mark is ever wanted is recorded in DS-021 (never taken).
 - **DS-022** **the zoom menu reach (O25 / FR-018): W14's decline RE-EXAMINED
   and LIFTED** — the two reasons quoted and judged under DS-020-shipped
@@ -6157,6 +6391,37 @@ AC-021's chord legs and DS-002's floor are untouched.
   "no wrapper / no DOM mutation" constraint is overridden on FR-024's
   precedent with both anti-creep edges intact; the band CSS, T-049/T-050's
   interim and `a4_page_edge_pin` are superseded/re-derived in the same
-  motion. Cost: one frontend file + the CSS/pin re-cuts — zero message, zero
+  motion. Cost: one frontend file + the CSS/pin re-cuts - zero message, zero
   capability, zero dependency, no eval, no storage, no network, no new
   number.
+- **DS-026** **the fullscreen MENU BAR (T-053 / T-051 / owner 2026-11-28:
+  FR-016)** - the bar **hides on fullscreen entry and is restored on exit,
+  both routes**, as a **stateless ACTION**: `sync_menu_bar(window)` reads
+  `is_fullscreen()` then `is_menu_visible()` and applies
+  `hide_menu()`/`show_menu()` (equal = no-op), with TWO call sites - the
+  `Builder::on_window_event` arms on **`Resized` AND `Moved`** (both routes
+  resize; macOS emits `Resized` directly from its fullscreen delegate,
+  Linux rides GTK's configure event) and a **direct apply at the menu
+  route's toggle in both directions** (state-first, so the getter already
+  reads the new value - this alone guarantees the menu route on the
+  monitor-sized edge; the chord route has no shell entry point, so its
+  coverage is events only). The two review links were read from tao's actual
+  sequence and ruled: SO 71013995's GWL_STYLE->WM_SIZE claim is the answer's
+  hedged OLD text but is corroborated INSIDE tao (the style step's
+  `SET_RETAIN_STATE_ON_SIZE` guard doc names `WM_SIZE` arriving there), and
+  the `Moved` gate is a FLAG test (`event_loop.rs:1153`) with the bounds step
+  passing **no `SWP_NOMOVE`** (only the NOSIZE normalization is attested) -
+  so **the edge survives as a NARROWED residual: two independent
+  suppressions must both hold**, disclosed in W10 (wording in DS-026 (d))
+  and probed by the re-keyed owner-run P-corner (only observation (c)
+  discriminates pre-fix). The four options: (1) CHOSEN with link 2's arm,
+  (2) half-taken (`Moved` evidenced, `Focused` not - no evidence line), (3)
+  forbidden resources rejected on FR-016's "no message crosses for it" +
+  DS-002's floor + DS-021's new-number ruling, (4) menu-route-only only as
+  (1)'s add-on. macOS = platform behavior: tauri's three menu APIs are
+  `#[cfg(not(target_os = "macos"))]` (no-op + constant `Ok(false)`) and the
+  route is AppKit's own `toggleFullScreen:` - owner-run/platform note, flag
+  5, no `cfg` branch. Cost: one function + two call sites + one closure arm,
+  a positive pin and three negatives - **zero message, zero timer, zero
+  capability, zero mark/mirror/record, zero dependency, no new number, no
+  new file**.
