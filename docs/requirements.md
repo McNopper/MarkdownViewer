@@ -12,7 +12,7 @@ asked for, and the **contributors** who will take the project through the
 subsequent design, implementation and testing steps. Every requirement below
 traces back to a sentence of the owner's rough requirements (quoted verbatim in
 the *Owner's rough requirements* section and cited per requirement as
-"Source: O1…O25"). Anything the owner's text does not support is either absent or
+"Source: O1…O27"). Anything the owner's text does not support is either absent or
 listed under *Open questions* — never smuggled in as a requirement.
 
 This document says **what** the software must do and **why**. How it is built —
@@ -47,6 +47,9 @@ turn the acceptance criteria here into executable tests.
     menu shows which keyboard shortcuts exist, and the view settings and the
     layout come back the way they were left after a relaunch.
     (Source: O20…O22)
+12. The application identifies itself and what it ships: an About entry shows
+    the software's credits — the third-party components and their licenses.
+    (Source: O27)
 
 ## Users
 
@@ -116,6 +119,10 @@ there).
 - **O24** (owner amendment 18, 2026-11-28) — "fullscreen / window toggle is
   missing."
 - **O25** (owner amendment 19, 2026-11-28) — "also, where is the zoom?"
+- **O26** (owner amendment 20, 2026-11-28) — "feature: dina4 landscape and
+  dina4 portrait. infinite uses the size of the window."
+- **O27** (owner amendment 21, 2026-11-28) — "feasture: about, which is
+  giving credits to the licenses"
 
 **Scope.** MarkdownViewer is a *viewer*: open a file, render it. It is not an
 editor and not a synchronization/collaboration service — see constraint C-003.
@@ -149,7 +156,13 @@ toggle joins FR-016's chord as a second route (FR-016), and Zoom In / Zoom Out
 / Reset join FR-018's chords as a second route (FR-018). These are structure
 and route changes to requirements that already exist, not new features: no
 new display mode, no new state, nothing displayed changes and nothing on disk
-is touched — C-003 stands. The owner's accompanying scope decision keeps the rest of the shortlist
+is touched — C-003 stands. O26–O27 extend that same family in place once
+more: the layout mode set gains its two orientations and infinite's document
+width follows the window (FR-019 — with FR-017's enumeration and FR-024's
+entries updated to match), and an About entry shows the software's credits
+with third-party components and their licenses (FR-026). These are a framing
+rule and an information entry: a dialog over the running window is the only
+surface O27 adds, and nothing on disk is touched — C-003 stands. The owner's accompanying scope decision keeps the rest of the shortlist
 deferred — raw-HTML sanitization, document-relative images, the extra bundled
 mermaid families, diff fences, admonitions, a table of contents with heading
 anchors, KaTeX mhchem, and the rejected set (remote embeds among them —
@@ -202,6 +215,10 @@ stays deferred with (vi).
   skin, zoom and layout to be waiting for me the way I left them when I
   reopen the application, so that I do not set the same things up every
   time. (Source: O20…O22)
+- **US-012:** As a user who cares what software runs on my machine, I want an
+  About entry that shows the viewer's credits — the third-party components
+  and their licenses — so that I can see exactly what I have installed.
+  (Source: O27)
 
 ## Functional Requirements
 
@@ -657,14 +674,17 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   the rest in another submenu." — into **two submenus**: a *skin* submenu
   listing exactly the three skins of FR-014 — dark, bright, system (and
   exactly those three) — and a second submenu carrying **the rest**: FR-024's
-  two layout entries (Infinite, DIN A4), FR-016's fullscreen toggle, and
+  three layout entries (Infinite, DIN A4 Portrait, DIN A4 Landscape — O26's
+  mode set, one entry per mode of FR-019), FR-016's fullscreen toggle, and
   FR-018's three zoom entries (Zoom In, Zoom Out, Reset). That is the full
-  enumeration of what the View menu SHALL reach — skins ×3, Infinite, DIN A4,
-  the fullscreen toggle, zoom in / zoom out / reset — the complete set of
+  enumeration of what the View menu SHALL reach — skins ×3, Infinite, DIN A4
+  Portrait, DIN A4 Landscape, the fullscreen toggle, zoom in / zoom out /
+  reset — the complete set of
   menu-driven items this document requires, and the grouping replaces both
   the flat menu as built (the five check items T-037 put in one row) and this
   document's own earlier text — "FR-024's two layout entries join the same
-  submenu" — which the owner's word supersedes: the skins now live alone in
+  submenu" — which the owner's word supersedes (and O26 then widened the
+  layout pair to FR-019's three modes): the skins now live alone in
   their subelement, the rest in another. WHEN the user chooses one of the three skins (with the
   mouse, from its submenu, the way menu items are used), the MarkdownViewer SHALL apply that
   skin exactly as FR-014 defines it — the appearance switches immediately,
@@ -756,9 +776,9 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   - Oracle: open the View menu — it opens onto the two submenus this
     requirement groups: the skin submenu lists exactly dark, bright and
     system with the active skin marked (and exactly those three), and the
-    second submenu carries the rest — Infinite and DIN A4 with the current
-    mode marked (FR-024), the fullscreen toggle (FR-016), and Zoom In, Zoom
-    Out and Reset (FR-018); choose **bright** — the surface switches to
+    second submenu carries the rest — Infinite, DIN A4 Portrait and DIN A4
+    Landscape with the current mode marked (FR-024), the fullscreen toggle
+    (FR-016), and Zoom In, Zoom Out and Reset (FR-018); choose **bright** — the surface switches to
     the bright skin's colors while the document stays displayed (the
     observed-color method AC-019 uses) and the menu's mark now reads bright;
     flip the OS preference and choose **system** — the surface follows the
@@ -870,39 +890,72 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     chords and the three menu entries in the
     live application and read the scale before, between and after.
 
-- **FR-019 (layout modes: infinite or DIN A4 sheets).** The MarkdownViewer
-  SHALL offer two layout modes for the rendered document, switchable at
-  runtime:
-  - **Infinite — the default.** In the default mode the document flows
-    continuously exactly as the application renders it without this feature:
-    the same content blocks in the same order with the same styling, no
-    sheet boundary, no fixed page width, no segmentation wrapper around the
-    content. That sentence is the zero-regression statement, and what
-    "identical" compares is stated plainly: the default-mode rendering of
-    the existing fixture against the rendering that same fixture produced
-    **before this feature existed** (content, order, styling and continuous
-    scroll alike), plus the absence of any A4-only element or width in the
-    default view.
-  - **DIN A4 separated sheets.** WHEN the user switches to A4 mode, the
-    document SHALL be laid out as visibly separated sheets of the DIN A4
-    format (210 × 297 mm) — the sheet **width** (210 mm at default zoom,
-    O15's "DINA4" made measurable) is the figure of record — and every part
-    of the content SHALL remain reachable: the document flows across the
-    sheets, scrolling reaches the end, and nothing is clipped or hidden at a
-    sheet edge.
+- **FR-019 (layout modes: infinite or DIN A4 sheets, portrait and
+  landscape).** The MarkdownViewer SHALL offer three layout modes for the
+  rendered document, switchable at runtime:
+  - **Infinite — the default; the document width follows the window.** In
+    the default mode the document flows continuously with no sheet
+    boundary, no fixed-width column and no segmentation wrapper around the
+    content: **the document's width follows the window** — O26's rule,
+    quoted: "infinite uses the size of the window." This replaces the
+    fixed column the base style carries today: the committed base
+    `#mv-document` rule in `frontend/index.html` caps the container at
+    `max-width: 60rem` (read and verified for this round) — that cap is
+    exactly what this rule supersedes. The default rendering therefore
+    CHANGES by the owner's word wherever the window's content area is
+    wider than that cap; narrower windows look as they did. Content
+    blocks, their order and their styling stay as the application renders
+    them, and the scroll stays continuous — and the absence of any
+    A4-only element or width in the default view still holds. What
+    "identical" compares restates along with this rule — the oracle flip,
+    stated next.
+  - **Zero-regression basis — restated by O26 (the oracle flip).** Until
+    O26 the sentence above was the zero-regression statement itself, with
+    "identical" compared against the fixture's pre-feature render.
+    Because O26 changes the default on purpose, the comparison basis
+    restates, old → new:
+    - *old (this text until O26):* "identical" = the default-mode
+      rendering of the existing fixture against the rendering that same
+      fixture produced **before this feature existed** — content, order,
+      styling and continuous scroll alike, the base rule's fixed column
+      preserved;
+    - *new (from here on):* "identical" = the default-mode rendering of
+      the existing fixture against **the new window-width default going
+      forward** — content, order, styling and continuous scroll alike,
+      width following the window — plus the absence of any A4-only
+      element or width in the default view. The pre-O26 fixed-column
+      render is no longer the reference; it is what the owner's rule
+      replaces. From the first build that ships the window-width default,
+      THAT render is the baseline later features must not move.
+  - **DIN A4 separated sheets — portrait and landscape, both selectable.**
+    WHEN the user switches to an A4 mode, the document SHALL be laid out as
+    visibly separated sheets of the DIN A4 format (210 × 297 mm) in the
+    orientation that mode names, with the geometry per orientation:
+    - **DIN A4 portrait:** sheet **width 210 mm** at default zoom (O15's
+      "DINA4" made measurable), separator bands one portrait sheet height
+      apart — band pitch **297 mm**;
+    - **DIN A4 landscape:** sheet **width 297 mm** at default zoom (O26's
+      "landscape" made measurable), separator bands one landscape sheet
+      height apart — band pitch **210 mm** — the same vertical sheet
+      stack, the sheet geometry swapped;
+    and in either orientation every part of the content SHALL remain
+    reachable: the document flows across the sheets, scrolling reaches the
+    end, and nothing is clipped or hidden at a sheet edge.
   - **Runtime switch: no loss, position kept.** Switching modes at any time
-    SHALL keep the same document fully rendered in both modes and SHALL keep
+    — between any two of the three, an orientation change included — SHALL
+    keep the same document fully rendered in every mode and SHALL keep
     the reader's place: the content region at the top of the view is the
     anchor across each switch (a switch never jumps to an unrelated part of
     the document), no content is lost or duplicated, and a round trip —
-    infinite → A4 → infinite — leaves the view on the same content region
-    it left, modulo the geometry change: nothing corrupted, nothing dropped.
+    infinite → A4 portrait → A4 landscape → infinite — leaves the view on
+    the same content region it left, modulo the geometry change: nothing
+    corrupted, nothing dropped.
   - **Zoom × mode.** The two controls compose and never reset each other:
     mode decides how content is framed (flow or sheets), zoom decides the
-    scale of whatever is framed. The 210 mm sheet width is defined at
-    default zoom; at any other zoom the sheets keep their A4 proportions and
-    scale with it. Switching mode leaves the zoom level alone; switching
-    zoom leaves the mode alone.
+    scale of whatever is framed. The 210 mm and 297 mm sheet widths are
+    defined at default zoom; at any other zoom the sheets keep their A4
+    proportions and scale with it. Switching mode leaves the zoom level
+    alone; switching zoom leaves the mode alone.
   - **Remembered — reversed by O21 (the mode is a layout setting).** The
     mode is remembered across relaunch (FR-025): a relaunch restores the
     mode last selected, and a launch with nothing stored starts in
@@ -911,21 +964,45 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     reading FR-017 and FR-018 once shared; O21's words — "the settings for
     view and layout" — name layout explicitly, so nothing here is left to
     judge.
+
+  **Contract consequences — cited to design and implementation, not solved
+  here.** The layout mode is a contract value: `LayoutMode` lives in the
+  `render` message's `ViewSettings` field (`ipc-contract`, DS-020's shape,
+  shipped at T-037) and in the settings record FR-025 reads
+  (`StoredSettings.layout`). Giving the A4 mode an orientation moves that
+  vocabulary — the **enum** gains the orientation, the **wire string** for
+  the A4 value changes, and with them the **settings record's stored
+  value** and the contract's **mirrors and round-trip samples** pinning
+  that vocabulary (the same class of shape move T-037 made when the layout
+  mode entered at all). **The message count stays five — no new message:**
+  this is a shape change inside the existing message, nothing else. The
+  exact wire spelling of the two orientations is design's and
+  implementation's call, and so is how a record written by an earlier
+  build restores (mapped to an orientation, or the launch default) —
+  stated behavior either way, never an accident; with nothing sensible
+  stored, the launch default stays infinite (FR-025).
+
   - Source: O15 — "feature: infinite document (default) or DINA4
-    separating".
-  - Oracle: (zero-regression) open the existing fixture in default mode and
-    compare it with the pre-feature rendering of that fixture — same content
-    blocks, order, styling and continuous scroll, and the default view
-    contains no sheet wrapper and imposes no fixed page width; (A4) switch —
-    sheets measure 210 mm wide at default zoom with visible separation, and
-    scrolling reaches the document's end with all content present; (round
-    trip) switch A4 → infinite → A4 — the same document throughout, the
+    separating"; O26 — "feature: dina4 landscape and dina4 portrait.
+    infinite uses the size of the window."
+  - Oracle: (window-width default, under the restated basis) open the
+    existing fixture in default mode in a window wider than the old fixed
+    column — the document's width follows the window (no fixed column, no
+    cap), and the default view contains no sheet wrapper and no fixed or
+    capped width; from this build on, that render IS the reference
+    "identical" means — the pre-feature fixed-column render no longer is
+    (the flip FR-019 states, quoted old → new); (A4, both orientations)
+    switch to DIN A4 portrait — sheets measure 210 mm wide at default zoom
+    with visible separation — and to DIN A4 landscape — sheets measure
+    297 mm wide at default zoom likewise; in both, scrolling reaches the
+    document's end with all content present; (round trip) switch portrait →
+    landscape → infinite → portrait — the same document throughout, the
     view back on the same content region, nothing lost or duplicated; (zoom
-    rule) zoom inside A4 mode — the sheets scale, keeping their A4
+    rule) zoom inside an A4 mode — the sheets scale, keeping their A4
     proportions — and switch mode at a non-default zoom — the zoom level is
     unchanged; relaunch — the mode last selected is active again (remembered
-    per FR-025), and with no stored mode, infinite (the default) is active. The
-    geometry steps are owner-run in the live application, last stage.
+    per FR-025), and with no stored mode, infinite (the default) is active.
+    The geometry steps are owner-run in the live application, last stage.
 
 - **FR-020 (print the rendered document).** WHEN the user invokes print —
   by the browser-typical chord **Ctrl+P**, a frontend keydown chord calling
@@ -1218,17 +1295,24 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
 - **FR-024 (layout selection in the View menu).** The application's menu bar
   SHALL carry, in the **View** submenu's second group — the "rest" submenu
   FR-017's O23 grouping states, where the layout entries now live beside the
-  fullscreen toggle and the zoom entries, the skins being in their own — two
+  fullscreen toggle and the zoom entries, the skins being in their own — three
   layout entries —
-  **Infinite** and **DIN A4** — and WHEN the user chooses one of them (with
+  **Infinite**, **DIN A4 Portrait** and **DIN A4 Landscape**, one per mode of
+  FR-019's set since O26 — and WHEN the user chooses one of them (with
   the mouse, the way menu items are used), the MarkdownViewer SHALL switch
   FR-019's layout mode to that entry and SHALL mark the chosen entry in the
   menu as the current mode, so the View menu always reads true about which
-  layout is active (the marking pattern FR-017's skin entries use). This
+  layout is active (the marking pattern FR-017's skin entries use). The
+  entry set is this document's judgment, stated: one entry per mode — not
+  one A4 entry plus a separate orientation control — because the owner
+  names both orientations as features (O26) and both are selectable modes
+  (FR-019), so a row of three with one mark needs no invented second
+  control. This
   supersedes the flat-menu wording the O20–O22 round wrote — "in the **View**
   submenu (FR-017's menu), two layout entries", which assumed a single menu
-  level: O23's grouping keeps the same two entries in the View menu but
-  places them in its second group, and this sentence now says so. Per O20
+  level: O23's grouping moved those entries into the second group, and O26
+  then widened the set itself — the group carries FR-019's three modes from
+  here on. Per O20
   — "layout also goes to the menu. layout - Infinite or Dina4." — the
   header's layout toggle button (`#mv-layout`, as it sits in
   `frontend/index.html`) **retires**: the control leaves the header and the
@@ -1270,14 +1354,17 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     Dina4."
   - Oracle, split. **Headless:** source-level checks behind the gate (lint
     and TypeScript checks counted zero) assert the menu-building source
-    declares the View submenu's two layout entries (Infinite, DIN A4) and
+    declares the View submenu's three layout entries (Infinite, DIN A4
+    Portrait, DIN A4 Landscape) and
     the header markup carries no layout toggle control (`#mv-layout` gone)
     — there is no JS unit runner, so the runtime legs are the owner-run
-    step, last stage: open the View menu — its second submenu lists Infinite
-    and DIN A4
+    step, last stage: open the View menu — its second submenu lists
+    Infinite, DIN A4 Portrait and DIN A4 Landscape
     with the current mode marked (Infinite on a fresh launch); choose DIN
-    A4 — the sheets appear as FR-019 defines and the mark moves to DIN A4;
-    choose Infinite — the continuous default returns and the mark follows;
+    A4 Portrait — the portrait sheets appear as FR-019 defines and the mark
+    moves to DIN A4 Portrait; choose DIN A4 Landscape — the landscape
+    sheets appear as FR-019 defines and the mark follows; choose Infinite —
+    the continuous default returns and the mark follows;
     the window header shows no layout control.
 
 - **FR-025 (remember view settings and layout across relaunch).** WHEN the
@@ -1337,12 +1424,69 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     (store keys for skin, zoom and layout; defaults applied when the store
     is empty) — there is no JS unit runner, so the restore legs are the
     owner-run step, last stage: set skin **dark**, a non-default zoom and
-    layout **DIN A4** in a running session; quit; relaunch — the surface is
-    dark, the zoom level is the one set, the sheets are DIN A4, and the
-    View menu's marks read dark and DIN A4, agreeing with all three; then
+    layout **DIN A4 Portrait** in a running session; quit; relaunch — the
+    surface is dark, the zoom level is the one set, the sheets are portrait
+    DIN A4 (210 mm wide at default zoom), and the View menu's marks read
+    dark and DIN A4 Portrait, agreeing with all three; then
     clear the store (or launch from a fresh profile) — system skin,
     default zoom, infinite layout. NFR-PERF-003 and NFR-PERF-001 re-run
     unchanged with persistence present (no new numbers).
+
+- **FR-026 (About: the software's credits with licenses).** WHEN the user
+  chooses **Help → About** (with the mouse, the way menu items are used),
+  the MarkdownViewer SHALL display the software's credits: what
+  MarkdownViewer is, and the third-party components it depends on, each
+  with its license — with the floor and the route this requirement fixes:
+  - **Placement — judged, stated.** Help → About: the conventional home
+    for an About entry on the desktop platforms, and it keeps File's
+    identity document-I/O (Open, Print, Reload) and View's presentation —
+    so the menu bar gains a **Help** submenu carrying the About entry. The
+    other candidate, File → About, loses on convention, not on mechanism.
+    Adding that submenu is menu *structure*, the same class as O23's
+    grouping: it claims no new way of reaching the application (FR-017's
+    two-submenu View structure, which the owner ordered, stays exactly as
+    it is).
+  - **What the credits show — the floor.** Every direct third-party
+    dependency declared for the application — the npm manifest's
+    dependency list and the Cargo manifests' external crates (the
+    project's own workspace crates excepted) — SHALL appear with the
+    license the locked tree (`package-lock.json` / `Cargo.lock`) records
+    for it. That is the consistency claim this requirement pins: the
+    credits stay **consistent with the locked tree**, and a license stated
+    that contradicts the tree fails this requirement. Whether the credits
+    are generated or handwritten is design's call; that consistency is
+    not optional. Showing *more* than the floor is allowed (the gate's
+    full approved-license inventory, dev-side tooling included), never
+    less. This is C-005's posture made visible — the gate keeps the tree
+    true, the About shows it: no new constraint, C-005 and its oracle
+    stand untouched.
+  - **Route — cited, not solved (the established zero-crossing pattern).**
+    The favorite is the pattern the menu already runs on: a menu entry
+    handled **shell-side**. The dialog plugin is ALREADY installed and
+    shell-side invoked by Open (`tauri-plugin-dialog`), so a native
+    message dialog carrying the credits text needs **no crossing and no
+    capability** — exactly the pattern this document cites for the
+    shell-side fullscreen toggle (FR-016) and the shell-handled menu
+    actions. The alternative — a frontend About view — would need a
+    crossing inside architecture's closed set of five messages, plus
+    whatever capability that view asks for; none of this document's
+    zero-crossing routes pays that. Design picks between the two and
+    states its choice — never a hack, never a crossing added silently.
+  - **Behavior.** About shows the credits and nothing else: it reads and
+    displays, it never writes (C-003 stands), and the entry is available
+    whenever the menu is — with a document open and with none.
+  - Source: O27 — "feasture: about, which is giving credits to the
+    licenses".
+  - Oracle, split. **Headless:** a credits source exists in the
+    repository and covers every direct third-party dependency of both
+    manifests with its license — asserted against `package.json` and the
+    Cargo manifests and cross-read against the locked trees
+    (`package-lock.json` / `Cargo.lock`), every stated license matching
+    what the tree records (C-005's gate already keeps those licenses on
+    the approved list) — and the menu source declares the Help submenu
+    with its About entry. **Owner-run, last stage:** open Help → About in
+    the live application — the credits are visible, listing components
+    and their licenses; the same holds with no document open.
 
 ## Non-Functional Requirements
 
@@ -1385,7 +1529,12 @@ entries) is in that position once more: it introduces no new numbers — menu
 construction and menu routes read no file and launch nothing, the zoom
 entries drive the scaling feature already covered here, and the one reach
 question the round opens (zoom's, cited in FR-018) is a mechanism question,
-not a budget one. With these features present, the stated envelopes SHALL hold as stated. Thresholds marked
+not a budget one. The O26–O27 round (FR-019's mode set and window-width
+rule, FR-017's and FR-024's enumeration, FR-026's About) is in that
+position once more: it introduces no new numbers — the geometry, the width
+rule and the menu entries read no file and launch nothing, and About shows
+credits over an already-running window (no launch, no document render, no
+trigger re-armed). With these features present, the stated envelopes SHALL hold as stated. Thresholds marked
 *to be confirmed at system stage* depend on the technology stack, which is
 deliberately not chosen yet (C-002); the numbers below are the requirements-stage
 proposals, each defensible from the constraints stated alongside it.
@@ -1630,11 +1779,11 @@ Assumptions (reasonable defaults taken from the owner's text; challenged in
 
 ## Acceptance Criteria
 
-Given/When/Then scenarios, one per functional and non-functional requirement
-(AC-001…AC-032 below, mapping onto FR-001…FR-025 and the five NFRs — one
-scenario per requirement, with two of this round's menu routes carried as a
+Given/When/Then scenarios for every functional and non-functional
+requirement (AC-001…AC-033 below, mapping onto FR-001…FR-026 and the five
+NFRs — one scenario per requirement, except two menu routes that carry a
 *second* scenario on their owning requirement: AC-031 for FR-016's
-fullscreen toggle, AC-032 for FR-018's zoom entries — 32 scenarios over 30
+fullscreen toggle, AC-032 for FR-018's zoom entries — 33 scenarios over 31
 requirements, counted honestly rather than stretched to a 1:1 claim).
 Constraints and assumptions are checked via the Oracles stated alongside
 them rather than by separate scenarios; together, those scenarios and
@@ -1765,8 +1914,8 @@ execute earlier.
   When the user opens the View menu with the mouse, Then it opens onto the
   two grouped submenus FR-017 states — the skin submenu listing exactly
   dark, bright and system with the active skin marked, and the second
-  submenu carrying the rest (Infinite and DIN A4, the fullscreen toggle,
-  Zoom In / Zoom Out / Reset); When the user opens that skin submenu and
+  submenu carrying the rest (Infinite, DIN A4 Portrait, DIN A4 Landscape,
+  the fullscreen toggle, Zoom In / Zoom Out / Reset); When the user opens that skin submenu and
   chooses
   bright, Then the surface switches to bright's colors while the document
   stays displayed (AC-019's observed-color method) and the View menu's mark
@@ -1805,25 +1954,32 @@ execute earlier.
   between and after, and confirming the reset restores the original
   rendering.
 - **AC-024 (FR-019):** Given the existing fixture opened in the default
-  mode, When it is compared with the pre-feature rendering of the same
-  fixture, Then the content blocks, their order, their styling and the
-  continuous scroll are identical, and the default view contains no sheet
-  wrapper and imposes no fixed page width (the zero-regression leg —
-  FR-019 states what "identical" compares); When the user switches to A4
-  mode, Then the sheets measure 210 mm wide at default zoom with visible
-  separation, and scrolling reaches the document's end with every part of
-  the content present; When the user switches A4 → infinite → A4, Then the
-  same document is displayed throughout, the view sits on the same content
-  region after the round trip, and nothing is lost or duplicated; And
+  mode in a window wider than the old fixed column, When it is viewed
+  against the window-width default, Then the content blocks, their order,
+  their styling and the continuous scroll are as before, the document's
+  width follows the window (no fixed column, no cap), and the default view
+  contains no sheet wrapper — the zero-regression leg under FR-019's
+  RESTATED basis: *old*, identical to the pre-feature fixed-column render;
+  *new*, identical to this window-width default going forward (FR-019
+  states and quotes the flip, old → new); When the user switches to DIN A4
+  portrait, Then the sheets measure 210 mm wide at default zoom with
+  visible separation; When the user switches to DIN A4 landscape, Then the
+  sheets measure 297 mm wide at default zoom with visible separation; in
+  both orientations, scrolling reaches the document's end with every part
+  of the content present; When the user switches portrait → landscape →
+  infinite → portrait, Then the same document is displayed throughout, the
+  view sits on the same content region after the round trip, and nothing
+  is lost or duplicated; And
   Given a non-default zoom, When the mode is switched, Then the zoom level
-  is unchanged — and zooming inside A4 mode scales the sheets while they
+  is unchanged — and zooming inside an A4 mode scales the sheets while they
   keep their A4 proportions; When the application is relaunched, Then the
   mode last selected is active — remembered (FR-025) — and with no stored
   mode, infinite (the default) is active. Headless legs, named: static checks —
   the default mode's markup and styles carry no sheet wrapper and no
-  fixed page width (source inspection) and the gate runs counted zero;
-  the measured geometry, the round-trip and the zoom legs are the
-  owner-run steps, last stage.
+  fixed or capped width — the base rule follows the window (source
+  inspection) — and the gate runs counted zero;
+  the measured geometry (both orientations), the round-trip and the zoom
+  legs are the owner-run steps, last stage.
 - **AC-025 (FR-020):** Given a document open, When the stylesheet is
   inspected, Then `@media print` rules exist that hide every chrome element
   on FR-020's list — the check quotes them: a rule hiding `#mv-chrome`
@@ -1889,15 +2045,19 @@ execute earlier.
   and copy — the exact code text is on the clipboard.
 - **AC-029 (FR-024):** Given the application running with a document open,
   When the user opens the View menu, Then its second submenu lists exactly
-  Infinite and DIN A4 — beside the fullscreen toggle and the zoom entries,
+  Infinite, DIN A4 Portrait and DIN A4 Landscape — beside the fullscreen
+  toggle and the zoom entries,
   the skins living in their own submenu (FR-017's O23 grouping) — with the
   current mode marked (Infinite on a
-  fresh launch); When the user chooses DIN A4, Then the sheets appear as
-  FR-019 defines and the View mark moves to DIN A4; When the user chooses
-  Infinite, Then the continuous default returns and the mark follows; And
+  fresh launch); When the user chooses DIN A4 Portrait, Then the sheets
+  appear as FR-019 defines — 210 mm wide at default zoom — and the View
+  mark moves to DIN A4 Portrait; When the user chooses DIN A4 Landscape,
+  Then the sheets appear 297 mm wide at default zoom and the mark follows;
+  When the user chooses Infinite, Then the continuous default returns and
+  the mark follows; And
   the window header carries no layout toggle control. Headless legs, named:
   source-level checks behind the gate (lint and TypeScript checks counted
-  zero) assert the menu-building source declares the two layout entries and
+  zero) assert the menu-building source declares the three layout entries and
   the header markup carries no `#mv-layout` control — there is no JS unit
   runner, so every runtime observation above is the owner-run step, last
   stage: perform the selections with the mouse and read the sheets and the
@@ -1906,10 +2066,11 @@ execute earlier.
   supersedes the flat one this scenario used to assert — "it lists exactly
   Infinite and DIN A4 alongside the three skins".
 - **AC-030 (FR-025):** Given a running session with skin **dark**, a
-  non-default zoom and layout **DIN A4** set, When the application is quit
-  and relaunched, Then the surface is dark, the zoom level is the one set,
-  the sheets are DIN A4, and the View menu's marks read dark and DIN A4 —
-  all three values restored and the menu agreeing; Given no stored values
+  non-default zoom and layout **DIN A4 Portrait** set, When the application
+  is quit and relaunched, Then the surface is dark, the zoom level is the
+  one set, the sheets are portrait DIN A4, and the View menu's marks read
+  dark and DIN A4 Portrait — all three values restored and the menu
+  agreeing; Given no stored values
   (a first run or an empty store), When the application launches, Then the
   launch defaults apply — system skin, default zoom, infinite layout — and
   the marks say so; And the NFR-PERF-003 and NFR-PERF-001 tests still pass
@@ -1961,6 +2122,17 @@ execute earlier.
   perform the three entries in the live application, reading the scale
   before, between and after. This is FR-018's second scenario: AC-023
   covers the chord route and stays as written.
+- **AC-033 (FR-026):** Given the application running (with a document open
+  and, separately, with none), When checked headless, Then a credits source
+  exists in the repository and names every direct third-party dependency of
+  `package.json`'s dependency list and of the Cargo manifests (the
+  project's own workspace crates excepted) with its license, each license
+  matching what the locked tree (`package-lock.json` / `Cargo.lock`)
+  records — the credits consistent with the locked tree, under C-005's
+  gate — and the menu source declares the Help submenu with its About
+  entry; Owner-run step, last stage: open Help → About in the live
+  application — the credits are visible, listing the components and their
+  licenses, with no document open as well as with one.
 
 ## Open Questions
 
