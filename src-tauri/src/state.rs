@@ -1756,3 +1756,303 @@ mod pagination_source_pin {
         );
     }
 }
+
+// ---------------------------------------------------------------------------
+// T-056's added units (T-054's review follow-ups (2) and (3) made
+// checkable) - the honest limit of the module above stands unchanged: no JS
+// unit runner and no browser harness, so what pins headlessly is SOURCE,
+// plus the restore MATH (the shipped delta formula proved scroll-invariant
+// by a unit test over that exact arithmetic):
+//   * follow-up (2), the stale-anchor race: every early return of `runPass`
+//     clears `pendingAnchor`, `unpaginate` clears it on the flatten, and
+//     `paginate` consumes it before its first return - a record can never
+//     outlive the pass window it was recorded for;
+//   * follow-up (3), the mid-pass scroll: `anchorRecord` stores and
+//     `anchorRestore` recomputes the block's DOCUMENT top on both ends, so
+//     a scroll landing during the pass cancels out of the delta instead of
+//     being reverted (MEM-001's "scrolled normally" clause).
+// ---------------------------------------------------------------------------
+#[cfg(test)]
+mod anchor_contract_pin {
+    use super::print_stylesheet_pin::read_repo_file;
+
+    fn paginator() -> String {
+        read_repo_file("../frontend/render-surface/paginator.ts")
+    }
+
+    /// The region of `source` from `start` (inclusive) to the next `end`
+    /// marker - first-declaration slicing, as in the modules above (Q-006:
+    /// no parser).
+    fn region<'a>(source: &'a str, start: &str, end: &str, must: &str) -> &'a str {
+        let from = source
+            .find(start)
+            .unwrap_or_else(|| panic!("the shipped source carries {must}"));
+        let after = from + start.len();
+        let to = source[after..]
+            .find(end)
+            .map(|at| after + at)
+            .unwrap_or_else(|| panic!("{must} ends where `{end}` begins"));
+        &source[from..to]
+    }
+
+    #[test]
+    fn every_run_pass_guard_clears_the_pending_anchor_and_the_flatten_clears_it_too() {
+        let source = paginator();
+        let run_pass = region(
+            &source,
+            "async function runPass(",
+            "function finishPass(",
+            "runPass",
+        );
+
+        // Every early return is preceded, inside its own guard block, by a
+        // clearing: splitting on the return statement puts each guard's text
+        // in the segment before it, so a guard added later WITHOUT a clear
+        // fails here - a silent unhandled return is the defect class the AC
+        // names.
+        let segments: Vec<&str> = run_pass.split("return null;").collect();
+        for (index, segment) in segments.iter().enumerate().take(segments.len() - 1) {
+            assert!(
+                segment.contains("pendingAnchor = null;"),
+                "T-054 review follow-up (2): runPass early return #{} must clear \
+                 pendingAnchor before returning - a pass that never reaches paginate \
+                 must not strand the record for a LATER pass (got runPass: {run_pass})",
+                index + 1,
+            );
+        }
+        assert_eq!(
+            segments.len() - 1,
+            2,
+            "runPass's early-return census: exactly the two guard paths carry \
+             `return null` today - a new early return must be dispositioned here too \
+             (got runPass: {run_pass})",
+        );
+        assert_eq!(
+            run_pass.matches("return result;").count(),
+            1,
+            "runPass's only other return is its final `return result`, after the \
+             consuming paginate call - every remaining return is a `return null` \
+             guard, pinned above (got runPass: {run_pass})",
+        );
+        let consumed = run_pass
+            .find("await paginate(root, mode, generation)")
+            .expect("runPass runs the pass through the consuming paginate call");
+        let returned = run_pass
+            .find("return result;")
+            .expect("runPass returns the pass result at its end");
+        assert!(
+            consumed < returned,
+            "runPass's final return follows the consuming call (got runPass: {run_pass})",
+        );
+
+        // The flatten clears it too: applyLayout's infinite arm deletes the
+        // attribute and calls unpaginate in the SAME synchronous block, so
+        // the flatten is the mode-flip path the race needs covered.
+        let unpaginate = region(
+            &source,
+            "export function unpaginate(",
+            "async function runPass(",
+            "unpaginate",
+        );
+        assert!(
+            unpaginate.contains("pendingAnchor = null;"),
+            "T-054 review follow-up (2): unpaginate clears the pending anchor on the \
+             flatten - a pass scheduled across a flip to infinite must never restore \
+             through a pre-flip record (got unpaginate: {unpaginate})",
+        );
+
+        // `invalidate`'s own early return sits BEFORE its only pending write
+        // (dispositioned, not silently assumed): that guard can neither
+        // create nor strand a record - it returns before the assignment.
+        let invalidate = region(
+            &source,
+            "export function invalidate(",
+            "export function unpaginate(",
+            "invalidate",
+        );
+        let guard = invalidate
+            .find("root.dataset.layout === undefined) return;")
+            .expect("invalidate guards to data-layout (anti-creep edge (b))");
+        let write = invalidate
+            .find("pendingAnchor = anchor;")
+            .expect("invalidate carries the zoom arm's caller-recorded anchor");
+        assert!(
+            guard < write,
+            "invalidate's early return precedes its only pendingAnchor write (got \
+             invalidate: {invalidate})",
+        );
+
+        // `paginate` consumes at its FIRST statements: no return of its own
+        // (mv-empty, empty-blocks, probe failure, both interruption guards)
+        // can run before the read-and-clear.
+        let paginate = region(
+            &source,
+            "async function paginate(",
+            "function createPage(",
+            "paginate",
+        );
+        let consume = paginate
+            .find("pendingAnchor = null;")
+            .expect("paginate consumes the caller's record at its start");
+        let first_return = paginate
+            .find("return ")
+            .expect("paginate returns something eventually");
+        assert!(
+            consume < first_return,
+            "paginate clears the record before its first return - every path INTO \
+             paginate consumes it (got paginate head: {})",
+            &paginate[..first_return],
+        );
+    }
+
+    #[test]
+    fn the_anchor_records_and_restores_in_document_space_on_both_ends() {
+        let source = paginator();
+
+        // RECORD end: BOTH branches (page-descended and flat) store the
+        // document top - never the viewport rect alone.
+        let record = region(
+            &source,
+            "export function anchorRecord(",
+            "export function scrollPageIntoView(",
+            "anchorRecord",
+        );
+        assert_eq!(
+            record.matches("top: rect.top + window.scrollY").count(),
+            2,
+            "T-054 review follow-up (3): both anchorRecord branches store the \
+             DOCUMENT top - rect.top + window.scrollY (got anchorRecord: {record})",
+        );
+        assert!(
+            !record.contains("top: rect.top }"),
+            "no viewport-only top survives in anchorRecord (got anchorRecord: {record})",
+        );
+
+        // RESTORE end: the delta is recomputed in the same space - a document
+        // displacement, not a viewport one.
+        let restore = region(
+            &source,
+            "export function anchorRestore(",
+            "function schedulePass(",
+            "anchorRestore",
+        );
+        assert!(
+            restore.contains("rect.top + window.scrollY - anchor.top"),
+            "T-054 review follow-up (3): anchorRestore recomputes the block's \
+             DOCUMENT top and subtracts the recorded DOCUMENT top (got anchorRestore: \
+             {restore})",
+        );
+        assert!(
+            !restore.contains("getBoundingClientRect().top - anchor.top"),
+            "the old viewport-delta formula is gone from the restore - a mid-pass \
+             scroll would be folded into it and reverted (got anchorRestore: \
+             {restore})",
+        );
+
+        // CONSISTENCY with the gap math: the measure phase's tops read the
+        // SAME space, so record, measure and restore share one coordinate
+        // system with no conversion anywhere the anchor path touches.
+        let measure = region(
+            &source,
+            "function measure(",
+            "function remeasureFrom(",
+            "measure",
+        );
+        assert!(
+            measure.contains("top: rect.top + window.scrollY"),
+            "the gap math's measured tops are document coordinates - the anchor's \
+             space (got measure: {measure})",
+        );
+
+        // The bin's remaining viewport-relative reads (liveTop / straddle /
+        // range probes) never straddle a yield: paginate awaits EXACTLY
+        // once, in the measure loop before the bin marker, so those reads
+        // and the arithmetic over them stay inside one synchronous task.
+        let paginate = region(
+            &source,
+            "async function paginate(",
+            "function createPage(",
+            "paginate",
+        );
+        let awaits = paginate.matches("await yieldToEventLoop()").count();
+        let bin = paginate
+            .find("// ---- BIN:")
+            .expect("the pass marks its bin phase");
+        let yield_after_bin = paginate[bin..].find("await yieldToEventLoop()");
+        assert!(
+            awaits == 1 && yield_after_bin.is_none(),
+            "NFR-MEM-001's read consistency: the pass's only yield sits in the \
+             measure loop BEFORE the bin - the bin's viewport-relative split-boundary \
+             reads never straddle an event-loop yield (got {awaits} awaits in paginate)",
+        );
+    }
+
+    /// The shipped restore arithmetic, in the browser's own terms: a block's
+    /// viewport rect top is its document top minus the current scroll - the
+    /// read `rect.top + window.scrollY` undoes exactly that.
+    fn viewport_top(document_top: f64, scroll: f64) -> f64 {
+        document_top - scroll
+    }
+
+    #[test]
+    fn the_document_space_delta_keeps_a_mid_pass_scroll_content_relative() {
+        // RECORD end: stored top = rect.top + scrollY.
+        let record_scroll = 950.0;
+        let block_doc = 1000.0;
+        let recorded = viewport_top(block_doc, record_scroll) + record_scroll;
+        assert_eq!(recorded, block_doc);
+
+        // A scroll DURING the pass (MEM-001: the window may be scrolled
+        // normally): the user moves to 1350 before the restore runs, and
+        // the block's document place has not shifted (no layout change).
+        let mid_pass_scroll = 1350.0;
+        let delta = viewport_top(block_doc, mid_pass_scroll) + mid_pass_scroll - recorded;
+        assert_eq!(
+            delta, 0.0,
+            "the mid-pass scroll cancels out of both ends of the document-space read"
+        );
+        assert_eq!(
+            mid_pass_scroll + delta,
+            mid_pass_scroll,
+            "the user's mid-pass scroll STANDS - the restore does not revert it",
+        );
+
+        // NEGATIVE CONTROL - the old viewport delta (rect.top minus the
+        // recorded VIEWPORT top) folds the mid-pass scroll in and reverts it
+        // to the recorded position: the defect T-054's review recorded (3).
+        let old_delta = viewport_top(block_doc, mid_pass_scroll) - (block_doc - record_scroll);
+        assert_eq!(
+            mid_pass_scroll + old_delta,
+            record_scroll,
+            "the old viewport delta reverted the mid-pass scroll back to the recorded \
+             one - the defect this unit pins",
+        );
+
+        // A layout shift WITH the mid-pass scroll (a zoom re-split moved the
+        // block's document place 1000 -> 1100): the document delta is
+        // exactly the document displacement, so the content-relative place
+        // holds AND the scroll stays the user's.
+        let shifted_doc = 1100.0;
+        let delta_shift = viewport_top(shifted_doc, mid_pass_scroll) + mid_pass_scroll - recorded;
+        assert_eq!(
+            delta_shift,
+            shifted_doc - recorded,
+            "the delta is the document displacement alone - scroll-free at both reads",
+        );
+        let viewport_before = viewport_top(block_doc, mid_pass_scroll);
+        let viewport_after = viewport_top(shifted_doc, mid_pass_scroll + delta_shift);
+        assert_eq!(
+            viewport_after, viewport_before,
+            "content-relative: the block sits where the user's own scroll had put it",
+        );
+
+        // And without a mid-pass scroll the original zoom-restore behaviour
+        // is kept: the block lands back at its recorded VIEWPORT top.
+        let delta_plain = viewport_top(shifted_doc, record_scroll) + record_scroll - recorded;
+        assert_eq!(
+            viewport_top(shifted_doc, record_scroll + delta_plain),
+            block_doc - record_scroll,
+            "no mid-pass scroll: the reader's place across a scale change is unchanged",
+        );
+    }
+}

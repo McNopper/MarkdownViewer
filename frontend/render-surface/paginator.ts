@@ -75,8 +75,11 @@ export type PaginationMode = "a4_portrait" | "a4_landscape";
 /** Why a pass was invalidated — DS-025's four reasons, verbatim. */
 export type InvalidateReason = "present" | "settle" | "mode" | "zoom";
 
-/** W15 step 4's anchor: the topmost visible block and its pixel offset at
- *  the top of the view — transient, live only across the re-scroll. */
+/** W15 step 4's anchor: the topmost visible block and its pixel offset,
+ *  recorded in DOCUMENT space (`rect.top + window.scrollY` — both ends,
+ *  record and restore) so a scroll landing during the pass (MEM-001 allows
+ *  scrolling) never enters the delta — transient, live only across the
+ *  re-scroll. */
 export interface LayoutAnchor {
   block: Element;
   top: number;
@@ -177,6 +180,13 @@ export function removePrintPageRule(): void {
 // FIRST (the fixed-size page box has an exact rect even while culled, and
 // scrolling it in un-culls its contents), THEN applies the offset inside it.
 // Flat (infinite / pre-pass) restores synchronously exactly as before.
+// The stored offset is DOCUMENT space (`rect.top + window.scrollY`) on BOTH
+// ends: record and restore are separated by the pass's slice yields, and
+// MEM-001 promises the window can be scrolled during a big pass — a
+// viewport delta would fold that scroll in and revert it (T-054 review's
+// follow-up (3)). Viewport reads remain only where the question IS
+// viewport-shaped and consumed in the same task: the intersection tests
+// below and `scrollPageIntoView`'s bring-into-view step.
 // ---------------------------------------------------------------------------
 
 export function anchorRecord(root: HTMLElement): LayoutAnchor | null {
@@ -189,11 +199,11 @@ export function anchorRecord(root: HTMLElement): LayoutAnchor | null {
       if (pageRect.bottom <= 0 || pageRect.top >= window.innerHeight) continue;
       for (const block of Array.from(child.children)) {
         const rect = block.getBoundingClientRect();
-        if (rect.bottom > 0) return { block, top: rect.top };
+        if (rect.bottom > 0) return { block, top: rect.top + window.scrollY };
       }
     } else {
       const rect = child.getBoundingClientRect();
-      if (rect.bottom > 0) return { block: child, top: rect.top };
+      if (rect.bottom > 0) return { block: child, top: rect.top + window.scrollY };
     }
   }
   return null; // empty state: there is no content region to keep
@@ -212,7 +222,14 @@ export function anchorRestore(anchor: LayoutAnchor | null): void {
   if (anchor === null || !anchor.block.isConnected) return;
   const applyDelta = (): void => {
     if (!anchor.block.isConnected) return;
-    const delta = anchor.block.getBoundingClientRect().top - anchor.top;
+    // DOCUMENT space, as at the record end: the delta is the block's
+    // document displacement caused by the pass — a scroll the user makes
+    // DURING the pass cancels out of both reads (rect.top shifts by it,
+    // window.scrollY carries it), so it is never folded in: no layout
+    // shift ⇒ delta 0 ⇒ their scroll stands (MEM-001's "scrolled normally"
+    // clause; T-054 review's follow-up (3)).
+    const rect = anchor.block.getBoundingClientRect();
+    const delta = rect.top + window.scrollY - anchor.top;
     if (delta !== 0) window.scrollBy(0, delta);
   };
   const mapped = state.blockPage.get(anchor.block);
@@ -270,6 +287,12 @@ export function invalidate(reason: InvalidateReason, anchor?: LayoutAnchor | nul
  *  aborts at its next slice boundary. */
 export function unpaginate(root: HTMLElement): void {
   state.generation += 1;
+  // The flatten ENDS the A4 session whose anchor was recorded: clear the
+  // pending record too, so a pass scheduled across the flip (the double-rAF
+  // window) can never restore through a pre-flip anchor — the stale-anchor
+  // race T-054's review recorded as follow-up (2). applyLayout keeps its own
+  // local anchor for the synchronous restore it does right after this call.
+  pendingAnchor = null;
   for (const child of Array.from(root.children)) {
     if (child instanceof HTMLElement && child.classList.contains(PAGE_CLASS)) {
       while (child.firstChild !== null) root.insertBefore(child.firstChild, child);
@@ -289,6 +312,13 @@ async function runPass(): Promise<PaginationResult | null> {
   const reason = pendingReason ?? "present";
   const root = document.getElementById(ROOT_ID);
   if (root === null || root.dataset.layout === undefined) {
+    // Guard path: nothing below reaches `paginate`, where the pending anchor
+    // would be consumed — clear it here, or a LATER A4 pass would restore
+    // through this stale-but-connected record (one wrong scroll jump;
+    // T-054 review's follow-up (2)). This is the mode-flip-inside-the-
+    // double-rAF-window race: invalidate("mode") carries no anchor argument,
+    // so nothing else ever overwrites it.
+    pendingAnchor = null;
     finishPass(generation);
     return null;
   }
@@ -300,6 +330,10 @@ async function runPass(): Promise<PaginationResult | null> {
         ? "a4_landscape"
         : null;
   if (mode === null) {
+    // Guard path 2, same disposition: a `data-layout` value outside the A4
+    // vocabulary never paginates, so `paginate` never consumes the pending
+    // anchor — clear it rather than strand it for a later pass.
+    pendingAnchor = null;
     finishPass(generation); // not an A4 value: nothing paginates
     return null;
   }
@@ -337,8 +371,10 @@ async function paginate(
   generation: number,
 ): Promise<PaginationResult | null> {
   // A caller's pre-zoom record wins (it saw the position before the scale
-  // landed); it is consumed here whatever follows — a stale one is defeated
-  // later by `isConnected`, never allowed to shadow a fresh record.
+  // landed); it is consumed here whatever follows — this read-and-clear is
+  // the ONLY consumption point, and every path that never reaches it clears
+  // the record instead (unpaginate + runPass's two guard paths), so a stale
+  // record can no longer outlive its window and shadow a fresh one.
   const callerAnchor = pendingAnchor;
   pendingAnchor = null;
 
