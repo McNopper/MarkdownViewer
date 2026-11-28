@@ -12,7 +12,7 @@ asked for, and the **contributors** who will take the project through the
 subsequent design, implementation and testing steps. Every requirement below
 traces back to a sentence of the owner's rough requirements (quoted verbatim in
 the *Owner's rough requirements* section and cited per requirement as
-"Source: O1…O27"). Anything the owner's text does not support is either absent or
+"Source: O1…O30"). Anything the owner's text does not support is either absent or
 listed under *Open questions* — never smuggled in as a requirement.
 
 This document says **what** the software must do and **why**. How it is built —
@@ -123,6 +123,17 @@ there).
   dina4 portrait. infinite uses the size of the window."
 - **O27** (owner amendment 21, 2026-11-28) — "feasture: about, which is
   giving credits to the licenses"
+- **O29** (owner amendment 22, 2026-11-28, selected by the owner via the
+  question round) — "True pagination (big feature)" — the owner's pick from
+  the Mathematik2 reference; registered on the ticket as: A4 mode
+  paginates for real — "content actually breaks into separate A4 sheets …
+  text ends at the page bottom and resumes on the next sheet" (that
+  generator's `.page`-divs behavior) instead of flowing under visual
+  bands. (The id follows the ticket's round label: no input has ever
+  carried O28 — that number was never used, so the sequence skips it.)
+- **O30** (owner amendment 23, 2026-11-28) — "the goal is, when it is
+  dina4, that i can properly print it!" — the WHY of O29's feature: the
+  DIN A4 mode exists in order to print properly.
 
 **Scope.** MarkdownViewer is a *viewer*: open a file, render it. It is not an
 editor and not a synchronization/collaboration service — see constraint C-003.
@@ -162,7 +173,19 @@ width follows the window (FR-019 — with FR-017's enumeration and FR-024's
 entries updated to match), and an About entry shows the software's credits
 with third-party components and their licenses (FR-026). These are a framing
 rule and an information entry: a dialog over the running window is the only
-surface O27 adds, and nothing on disk is touched — C-003 stands. The owner's accompanying scope decision keeps the rest of the shortlist
+surface O27 adds, and nothing on disk is touched — C-003 stands. O29 — the
+owner's "True pagination (big feature)" — reframes that same family in
+place once more: the two A4 modes paginate for real, content breaking at
+each sheet's end instead of flowing under painted separator bands (FR-019)
+— for the reason O30 states ("the goal is, when it is dina4, that i can
+properly print it!"), which makes the mode print-faithful (FR-019,
+AC-034).
+It changes only how content is *framed on screen*: no new surface, no new
+state beyond the mode that already persists (FR-025), no file read or
+written — C-003 stands — while the band presentation and its "visible
+separation" oracles are superseded where they live (FR-019, AC-024), and
+T-049's strengthened separator CSS (with T-050's strike-through fix in
+flight) remains the interim A4 presentation until pagination ships. The owner's accompanying scope decision keeps the rest of the shortlist
 deferred — raw-HTML sanitization, document-relative images, the extra bundled
 mermaid families, diff fences, admonitions, a table of contents with heading
 anchors, KaTeX mhchem, and the rejected set (remote embeds among them —
@@ -409,6 +432,13 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     term — the count reads zero with a no-match indication. Then run the
     NFR-PERF-001 and NFR-PERF-002 tests unchanged: both pass with the find
     feature present (no new numbers introduced).
+  One interaction with FR-019 stated since O29: search runs over the
+  document's text in **every layout mode** — pagination changes framing,
+  not text, so the match set and the count are mode-independent — and in
+  a paginated mode next/previous SHALL still land on the match with the
+  indication on it, the indication re-derived after any mode reflow rather
+  than left stale (the invariant FR-019 states; AC-034's find leg
+  exercises it).
 
 - **FR-013 (copy content).** The MarkdownViewer SHALL let the user copy each
   of the three content forms O8 names, each putting a precisely defined
@@ -891,8 +921,8 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     live application and read the scale before, between and after.
 
 - **FR-019 (layout modes: infinite or DIN A4 sheets, portrait and
-  landscape).** The MarkdownViewer SHALL offer three layout modes for the
-  rendered document, switchable at runtime:
+  landscape — the A4 modes paginate for real).** The MarkdownViewer SHALL
+  offer three layout modes for the rendered document, switchable at runtime:
   - **Infinite — the default; the document width follows the window.** In
     the default mode the document flows continuously with no sheet
     boundary, no fixed-width column and no segmentation wrapper around the
@@ -927,20 +957,84 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
       render is no longer the reference; it is what the owner's rule
       replaces. From the first build that ships the window-width default,
       THAT render is the baseline later features must not move.
-  - **DIN A4 separated sheets — portrait and landscape, both selectable.**
-    WHEN the user switches to an A4 mode, the document SHALL be laid out as
-    visibly separated sheets of the DIN A4 format (210 × 297 mm) in the
-    orientation that mode names, with the geometry per orientation:
+  - **DIN A4 sheets that paginate for real — portrait and landscape, both
+    selectable (O29 rewrites this bullet; the band-era text it replaces is
+    quoted inside it).** WHEN the user switches to an A4 mode, the document
+    SHALL be laid out as real DIN A4 sheets (210 × 297 mm) in the
+    orientation that mode names, and the document SHALL **paginate for
+    real**: content is split across those sheets — a page's rendered
+    content ENDS at the sheet's bottom edge and the remainder RESUMES at
+    the top of the next sheet — instead of flowing continuously under
+    painted separator bands. That is the owner's rule, selected verbatim
+    as O29 ("True pagination (big feature)"), and its reference is
+    examined headless: `C:\Development\GitHub\Mathematik2\leistungsnachweis1_uebung1.html`,
+    a generator-built worksheet whose output carries TWO real `.page` divs
+    (595.28 pt × 841.89 pt — A4 at the PostScript point, white sheets on
+    gray, `box-shadow` gaps), the generator splitting the content per page
+    at build time (its README: `build_test.py` "assembles both sheets from
+    the sources"). One difference, named so it lands in design's lap
+    rather than as a surprise: the reference paginates a known,
+    pre-paginated document at build time, while MarkdownViewer SHALL
+    paginate an arbitrary document the user opens, at runtime, after it is
+    rendered — exactly what the mechanism space below puts to design.
+    **The purpose — the owner's goal line, cited like every other verbatim
+    (O30):** "the goal is, when it is dina4, that i can properly print
+    it!" — DIN A4 mode exists IN ORDER TO PRINT PROPERLY, so the mode
+    SHALL be **print-faithful**: the sheets shown on screen ARE the sheets
+    that print — the page ends the reader sees on screen are the page ends
+    that come out on paper: same breaks, same sheet count, content never
+    crossing a page end there either. The reference is itself a printable
+    artifact — its README presents "two fillable, printable HTML
+    documents" with a print path for the two pages — and that is the
+    standard this mode is held to. Fragmentation that is faithful on
+    screen but not on paper satisfies none of it: the guarantee's oracle
+    is AC-034's print leg, and FR-020 carries the print-side statement.
+    Geometry per orientation, unchanged from O15/O26 and still measured at
+    default zoom:
     - **DIN A4 portrait:** sheet **width 210 mm** at default zoom (O15's
-      "DINA4" made measurable), separator bands one portrait sheet height
-      apart — band pitch **297 mm**;
+      "DINA4" made measurable);
     - **DIN A4 landscape:** sheet **width 297 mm** at default zoom (O26's
-      "landscape" made measurable), separator bands one landscape sheet
-      height apart — band pitch **210 mm** — the same vertical sheet
-      stack, the sheet geometry swapped;
+      "landscape" made measurable) — the same vertical sheet stack, the
+      sheet geometry swapped;
     and in either orientation every part of the content SHALL remain
-    reachable: the document flows across the sheets, scrolling reaches the
-    end, and nothing is clipped or hidden at a sheet edge.
+    reachable: scrolling reaches the document's end, every sheet carries
+    its share of the content, and nothing is clipped or hidden.
+    **The core observable, now a requirement in its own right: content
+    SHALL NEVER CROSS A PAGE END.** No rendered line of text, code, table,
+    diagram or formula may overlap a sheet's bottom edge or the gap below
+    it; where something does not fit on the current sheet it starts on the
+    next one. An element taller than a whole sheet is design's stated
+    handling question — cited, never silently clipped, because "nothing is
+    clipped" is the floor this rule keeps.
+    **Empty tail:** the sheets displayed SHALL be exactly the sheets the
+    content needs — every sheet carries content, so a trailing *empty*
+    sheet is a failure, while a partially filled last sheet is the
+    expected tail. Page count follows content, window size and zoom; it is
+    deliberately not pinned to a number here.
+    **What O29 supersedes, quoted old → new.** *Old (this bullet until
+    O29):* "the document SHALL be laid out as **visibly separated sheets**
+    … **separator bands** one portrait sheet height apart — **band pitch
+    297 mm**" (landscape: band pitch **210 mm**), with "the document
+    **flows across the sheets**, scrolling reaches the end, and nothing is
+    clipped or hidden at a sheet edge" — continuous flow under painted
+    bands, where "separation" was a background gradient on the container.
+    *New (from here on):* real sheets with real breaks per the rule above —
+    the separator IS the page boundary, and the band-pitch figures leave
+    with the bands (the widths stay; a pitch has no referent once content
+    ends at the page end).
+    **The bands' fate — interim, stated plainly.** T-049's strengthened
+    separator CSS (the 10 px edge band with a 2 px `--mv-muted` rule,
+    measured 6.11:1 bright / 6.15:1 dark, shipped in `frontend/index.html`)
+    and T-050's strike-through fix (in flight) remain the A4 presentation
+    UNTIL pagination ships: they stand for the current build, their gate
+    pins stay green, and nothing here asks anyone to revert them early.
+    When true pagination lands this bullet supersedes them — and the
+    source pins that assert the band-era truths (`a4_page_edge_pin`'s
+    "one `background-image`, no box property, no sheet wrapper in the
+    markup") must be **re-derived to the new truth in the same motion**,
+    never left behind asserting a mechanism this requirement no longer
+    describes (implementation's round; the re-derivation is cited here,
+    not performed).
   - **Runtime switch: no loss, position kept.** Switching modes at any time
     — between any two of the three, an orientation change included — SHALL
     keep the same document fully rendered in every mode and SHALL keep
@@ -949,13 +1043,21 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     the document), no content is lost or duplicated, and a round trip —
     infinite → A4 portrait → A4 landscape → infinite — leaves the view on
     the same content region it left, modulo the geometry change: nothing
-    corrupted, nothing dropped.
+    corrupted, nothing dropped. Under O29 one clause joins this: page
+    breaks are **re-derived** at each switch, never remembered — the same
+    content is re-split for the mode it lands in, so "no content lost or
+    duplicated" covers the split itself as well as the framing.
   - **Zoom × mode.** The two controls compose and never reset each other:
     mode decides how content is framed (flow or sheets), zoom decides the
     scale of whatever is framed. The 210 mm and 297 mm sheet widths are
     defined at default zoom; at any other zoom the sheets keep their A4
-    proportions and scale with it. Switching mode leaves the zoom level
-    alone; switching zoom leaves the mode alone.
+    proportions and scale with it. Since O29 that scales the PAGINATION
+    too: at every zoom level the page breaks are derived for the scaled
+    geometry, so "content never crosses a page end" holds at a non-default
+    zoom exactly as at default (whether zooming re-splits live or on
+    settle is design's mechanism; the observable is the stated one).
+    Switching mode leaves the zoom level alone; switching zoom leaves the
+    mode alone.
   - **Remembered — reversed by O21 (the mode is a layout setting).** The
     mode is remembered across relaunch (FR-025): a relaunch restores the
     mode last selected, and a launch with nothing stored starts in
@@ -964,6 +1066,177 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     reading FR-017 and FR-018 once shared; O21's words — "the settings for
     view and layout" — name layout explicitly, so nothing here is left to
     judge.
+
+  **The guarantees O29 leaves standing — requirements decides these;
+  design derives the mechanisms.** True pagination needs structure, and
+  structure touches five things this document already promises plus one
+  question it has never had to answer. Each is judged here as **holds**,
+  **re-derived** or **replaced**, with the reasoning stated; the
+  mechanisms remain design's:
+  - **One DOM copy — HOLDS, absolute.** The viewer holds exactly ONE copy
+    of the open document in the page: system.md's mandate is "keep a
+    single DOM copy of the document", design's is "the presented DOM is
+    byte-for-byte the infinite-mode DOM (one copy, replace-never-merge
+    untouched)", and NFR-MEM-001's defense prices the alternative — "a
+    second DOM copy alone adds ≈ 1.15 GB (→ ≈ 2.6 GB)". O29 changes how
+    content is FRAMED, never how many copies exist: page containers may
+    structure THE copy (the wrapper prohibition is released below), but
+    no duplicate may appear — no paginated clone beside a continuous one,
+    no second payload for a second mode (W15 step 1's rejection of
+    mdcore-side sheets stands on exactly this ground), and FR-002's
+    replace-never-merge swap is untouched.
+  - **`content-visibility` culling — RE-DERIVED; the outcome HOLDS.**
+    What is guaranteed is the behavior, not the property name: off-screen
+    content must not be laid out and painted at full cost — that is what
+    keeps the 10 MB fixture inside NFR-MEM-001 and responsive — and the
+    mandate itself allows the spelling to move: system.md's wording is
+    "use `content-visibility` (or equivalent) for off-screen subtrees".
+    What does NOT carry over verbatim is W15's "**content-visibility
+    untouched**": page containers change the containment structure, so
+    where culling sits (per page, per block, per subtree) is design's
+    re-derivation. The failure mode that fails the requirement is plain:
+    NO culling — NFR-MEM-001's measurement shows it.
+  - **The find/highlight coordinate machinery — RE-DERIVED; the behavior
+    HOLDS.** FR-012's four elements are framing-independent: matches are
+    computed over the document's TEXT, so the match set and count are
+    identical in every mode (AC-034 checks exactly that against infinite),
+    and FR-023's highlight rides the same nodes as pure presentation.
+    What is re-derived is the COORDINATE basis: today the overlay draws
+    live viewport rectangles (`range.getClientRects()`), redraws once per
+    frame while scrolling, and falls back to a block's flow position when
+    an off-screen `content-visibility` subtree has no rectangle yet —
+    inside pagination, a match's page may not have been measured or laid
+    out when the match is needed, and a mode switch reflows the column
+    under the anchor rule. Design derives per-page indication and
+    scroll-into-view from that reality; requirements pins the observable:
+    next/previous still lands on the match with the indication on it, in
+    any mode, and a reflow never leaves a stale indication over moved
+    content.
+  - **NFR-MEM-001's envelope — HOLDS as written; re-measured, never
+    adjusted.** 1,600 MiB process-tree peak over the pinned 10 MB
+    fixture, continued responsiveness and a clean exit — the number does
+    not move this round. With pagination ON it SHALL be re-measured and
+    SHALL come back within the bound; the defense's evidence line
+    ("single-DOM copy intact; `content-visibility: auto` present") is
+    re-verified under the new structure — evidence re-derived, the number
+    not. If the mechanism itself breaches, NFR-MEM-001's own printed rule
+    applies: a breach escalates to requirements, never a silent adjust.
+  - **The single-fragment render pipeline — HOLDS where it is observable,
+    RE-DERIVED where it was structural.** (The pipeline as this document
+    records it: one parse, one payload, one swap — "single-fragment" in
+    the sense that the whole document arrives as ONE fragment to present;
+    pagination multiplies the *layout* passes, never the payload.) Holds:
+    one parse, one payload,
+    one whole-document swap per open and per refresh (present replaces
+    the DOM in one operation — replace-never-merge), paint-first (the
+    first frame never waits on async blocks), no second file read,
+    A-002's determinism. Re-derived: the "one layout pass" phrasing that
+    supports NFR-PERF-001 — a paginating layout must MEASURE content
+    against the sheet in order to break it, so a paginated mode is
+    inherently measurement work. Requirements stops promising a single
+    pass there and keeps the observable promise instead: the envelopes
+    below, plus the swap and no-reread properties. Where that measurement
+    runs — after `present()`, during layout, incrementally — is design's
+    half of the mechanism space below.
+  - **The performance question, framed honestly.** Paginating the pinned
+    10 MB fixture — 11,245,106 source characters carrying 1,129 mermaid
+    fences and 1,080 `$$` blocks — means measuring and breaking THOUSANDS
+    of top-level blocks. What NFR-PERF-001 and NFR-PERF-002 permit is
+    exactly their stated numbers and nothing more: with pagination ON —
+    including a cold launch into a stored A4 mode, since FR-025 restores
+    the mode and a launch can therefore START paginated — NFR-PERF-001
+    (1 MB → first fully rendered frame ≤ 2.0 s) and NFR-PERF-002
+    (100 KB → re-render ≤ 300 ms) SHALL be re-measured and SHALL come
+    back unchanged, the clause every rendering-touching round writes
+    (FR-023 set the precedent). What is NOT permitted: a new number
+    invented in this round to make room — this round adds none, so the
+    10 MB fixture's pagination pass gets no time budget of its own; it
+    binds through NFR-MEM-001's responsiveness clause as written ("the
+    window can be scrolled and closed normally", at ≤ 1,600 MiB), and if
+    the thousands-of-blocks pass makes that fixture unacceptable to use,
+    the honest outcome is the escalation NFR-MEM-001 and O4 already
+    provide — measured, judged, and (if it must move) moved by an
+    owner-facing requirements decision — never a pre-excused slowness.
+    Written this way the clause is runnable rather than decorative: a
+    failed re-measure fails the requirement instead of hiding inside it.
+
+  **The constraint this override releases — recorded per the O20
+  pattern.** True pagination needs structure, and the structure is exactly
+  what the band design forbade. W15's decision carries the constraint
+  verbatim: "CSS bands over the same nodes, **no wrapper elements, one
+  DOM copy, `content-visibility` untouched**, the anchor re-scroll" — the
+  three-way judgment block T-049 later quoted as "no wrapper / no DOM
+  mutation / content-visibility untouched", with its construction rule
+  "no box fences the content". O29 releases what true pagination must
+  release: **"no wrapper elements" and "no DOM mutation" are hereby
+  overridden for the A4 modes** — page containers (or a fragmentation
+  mechanism that structures the document) are permitted, because content
+  that actually ends at a page end is the owner's requirement and
+  CSS-only cannot produce it (the impossibility is stated below, so this
+  override cannot be read as optional). The override follows the
+  precedent this document already set for W15 under O20: "O20's owner word
+  overrides that decline (the owner's requirement decides what the design
+  stage is free to pick from)" — the same pattern, the same design
+  decision reopened by the owner's requirement. Two edges are drawn so
+  the release cannot creep: (a) the released constraints are the BAND
+  design's — the one-DOM-copy guarantee is not W15's to release and
+  stands absolutely (above); (b) infinite mode is untouched — no
+  pagination element and no page width enters the default view (the
+  zero-regression leg below keeps excluding them there), so the override
+  binds the A4 modes only, exactly as O29 scopes it: A4-only.
+
+  **Mechanism — cited, not solved (design picks, with architecture where
+  needed; never a hack).** Three routes exist; requirements states the
+  space and the ceiling on each, and chooses none of them:
+  - **(a) A pagination library — a paged.js-class tool.** Such libraries
+    reflow an arbitrary document into real page boxes at runtime, the
+    closest runtime analogue of the reference's build-time `.page`
+    split. Three gates it must clear BEFORE it may be chosen, each a
+    standing rule already: its license must be free/open and land on the
+    gate's approved list — the sixteen-id list O9's rule produced — with
+    any new dependency recorded in `deny.toml`, `system.md` and
+    `tools/verify.mjs` in ONE motion and the gate still running counted
+    zero; it must ship bundled and work OFFLINE (Q-003's decision —
+    nothing is ever fetched, exactly like the mermaid, KaTeX and
+    highlight.js assets); and it must be judged against the guarantees
+    above, because a library that duplicates the content or swallows the
+    DOM wholesale would spend the one-DOM-copy guarantee it may not have.
+    Stated as the option; not chosen here.
+  - **(b) A custom splitter.** Frontend code that, after `present()`,
+    measures the rendered blocks and distributes them into page
+    containers for the active A4 mode. This is the route design's own
+    record judged once and declined *for the band design*: "JS chunking"
+    was rejected because it re-runs whenever async blocks settle, adds a
+    measurement pass to maintain, and "puts a wrapper element in the
+    markup that AC-024's static leg has to keep excluding". O29 changes
+    the premise rather than the reasons: the wrapper is now demanded, the
+    static legs re-derive (AC-024/AC-034 below), and the settling and
+    measurement problems become design's to solve — not a reason not to
+    build. Cited, not chosen.
+  - **(c) CSS-only — IMPOSSIBLE for true screen fragmentation, stated so
+    design does not chase it.** CSS fragmentation rules (`break-*`,
+    `@page`) apply to paged media — print and PDF output — while the
+    on-screen view is one continuous layout the engine never breaks into
+    sheets. No CSS-only combination can make content END at a page
+    boundary and RESUME at the top of the next sheet on screen; every
+    CSS-only result is an approximation of the kind already shipped —
+    bands painted over continuous flow (T-028's mechanism, exactly what
+    O29 supersedes). CSS still contributes to whichever route is picked
+    (sheet geometry, the presentation of the page boxes); what it cannot
+    do alone is the break.
+  One filter runs across all three options, set by O30: whichever
+  mechanism is picked must be **print-faithful, not merely
+  screen-faithful** — its breaks must be the breaks that print (the
+  first-class guarantee FR-020 states, exercised in AC-034's print leg).
+  That filter may re-rank the space rather than merely bound it:
+  paged.js-class polyfills are print-oriented by heritage — they grew up
+  making exactly the screen-to-print correspondence O30 asks for — so
+  option (a) reaches print fidelity closer to out of the box, while
+  option (b) must derive the print mapping itself; option (c) fails the
+  filter outright, being impossible on screen in the first place. Still
+  cite-not-solve: no option is chosen here, and any mechanism that cannot
+  deliver the printed match fails the filter however strong its screen
+  behavior looks.
 
   **Contract consequences — cited to design and implementation, not solved
   here.** The layout mode is a contract value: `LayoutMode` lives in the
@@ -980,29 +1253,49 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   implementation's call, and so is how a record written by an earlier
   build restores (mapped to an orientation, or the launch default) —
   stated behavior either way, never an accident; with nothing sensible
-  stored, the launch default stays infinite (FR-025).
+  stored, the launch default stays infinite (FR-025). To O29's half: the
+  PAGINATION itself adds no message, no capability and no payload change —
+  it runs in the page over the payload already there, beside the attribute
+  flip the mode already rides, so the set stays at five messages and the
+  two-entry capability floor stands untouched.
 
   - Source: O15 — "feature: infinite document (default) or DINA4
     separating"; O26 — "feature: dina4 landscape and dina4 portrait.
-    infinite uses the size of the window."
+    infinite uses the size of the window."; O29 — "True pagination (big
+    feature)" (the A4 modes paginate for real — this bullet set and the
+    guarantees above); O30 — "the goal is, when it is dina4, that i can
+    properly print it!" (the mode's print purpose — the print-faithful
+    clause above).
   - Oracle: (window-width default, under the restated basis) open the
     existing fixture in default mode in a window wider than the old fixed
     column — the document's width follows the window (no fixed column, no
     cap), and the default view contains no sheet wrapper and no fixed or
     capped width; from this build on, that render IS the reference
     "identical" means — the pre-feature fixed-column render no longer is
-    (the flip FR-019 states, quoted old → new); (A4, both orientations)
-    switch to DIN A4 portrait — sheets measure 210 mm wide at default zoom
-    with visible separation — and to DIN A4 landscape — sheets measure
-    297 mm wide at default zoom likewise; in both, scrolling reaches the
-    document's end with all content present; (round trip) switch portrait →
-    landscape → infinite → portrait — the same document throughout, the
-    view back on the same content region, nothing lost or duplicated; (zoom
-    rule) zoom inside an A4 mode — the sheets scale, keeping their A4
-    proportions — and switch mode at a non-default zoom — the zoom level is
-    unchanged; relaunch — the mode last selected is active again (remembered
-    per FR-025), and with no stored mode, infinite (the default) is active.
-    The geometry steps are owner-run in the live application, last stage.
+    (the flip FR-019 states, quoted old → new); (A4, both orientations,
+    paginated since O29) switch to DIN A4 portrait — sheets measure 210 mm
+    wide at default zoom and the document paginates — and to DIN A4
+    landscape — sheets measure 297 mm wide at default zoom, likewise
+    paginated; the break observables — content never crossing a page end,
+    the sheet count with no empty trailing sheet, the tail — are AC-034's
+    scenario, exercised there with the zoom, find and print legs; in both
+    orientations, scrolling reaches the document's end with all content
+    present; (round trip) switch portrait → landscape → infinite →
+    portrait — the same document throughout, the view back on the same
+    content region, nothing lost or duplicated, the breaks re-derived for
+    the mode each leg lands in; (zoom rule) zoom inside an A4 mode — the
+    sheets scale, keeping their A4 proportions, and content still never
+    crosses a page end at the new scale — and switch mode at a non-default
+    zoom — the zoom level is unchanged; relaunch — the mode last selected
+    is active again (remembered per FR-025), and with no stored mode,
+    infinite (the default) is active. Headless legs, named: the
+    default-mode static checks (no sheet wrapper, no fixed or capped width
+    in the default view), the gate's source pins over the A4 mechanism —
+    the band-era assertions re-derived to the pagination truth with the
+    census delta recorded, never left contradicting this text — and
+    FR-020's print pins; the measured geometry, the page-break
+    observations and the round trip are owner-run in the live application,
+    last stage.
 
 - **FR-020 (print the rendered document).** WHEN the user invokes print —
   by the browser-typical chord **Ctrl+P**, a frontend keydown chord calling
@@ -1037,7 +1330,30 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   controls (`.mv-copy-corner` on diagrams and display formulas,
   `.mv-copy-chip` on inline formulas). The document itself (`#mv-document`)
   is fully present in the output, multipage documents paginating naturally
-  across sheets with nothing dropped at a page break.
+  across sheets with nothing dropped at a page break. One interaction with
+  FR-019's pagination is now FIRST-CLASS rather than incidental — O30 is
+  the feature's goal ("the goal is, when it is dina4, that i can properly
+  print it!"): **in an A4 mode, the printed pages SHALL MATCH the
+  on-screen sheets** — same page breaks, same sheet count, content never
+  crossing a page end on paper either (on A4 paper, the dialog being
+  where the paper choice lives; on any other paper size the floor of this
+  paragraph still holds — natural pagination, nothing dropped, nothing
+  crossing). The shipped print stylesheet is the opposite shape today and
+  is superseded on this point when pagination ships: its `@media print`
+  block re-derives the column at paper width and leans on the browser —
+  `max-width: none`, `zoom: 1 !important`, `[data-layout] { width: auto;
+  background-image: none }`, with the rule's own comment reading
+  "pagination is the browser's natural fragmentation" — i.e. print chains
+  its OWN breaks while the screen shows whatever mechanism FR-019
+  selects. Requirements states the guarantee only: the printed result
+  equals the A4 sheets (FR-019's purpose clause); whether design makes
+  print reuse the on-screen pagination model, prints the page boxes
+  themselves, or any other derivation, is design's to choose and state —
+  cited, not solved. Outside an A4 mode nothing changes: natural
+  pagination with all content present remains the print rule, and the
+  headless `@media print` checks above stay exactly as they are (the
+  hide-list, the light-surface rule and the no-culling leg are untouched
+  by this guarantee).
 
   **Color rule — judged and stated:** the printed output always uses the
   light (bright) surface — white background, dark text, content colors as
@@ -1327,7 +1643,10 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   header" instead. O20's owner word overrides that decline (the owner's
   requirement decides what the design stage is free to pick from), so W15's
   header toggle is out and the two View entries are in; the rest of W15 —
-  the CSS sheets, the anchor rule, the default mode — is untouched.
+  the CSS sheets, the anchor rule, the default mode — was untouched *by
+  that override* (O29 later reopened exactly one of the three: the CSS
+  sheets yield to real pagination per FR-019, with the band CSS interim
+  until pagination ships).
 
   Mechanism — cited, not solved: unlike the skins, layout has **no platform
   channel**. Skins earned their zero-crossing menu route because the
@@ -1534,7 +1853,18 @@ rule, FR-017's and FR-024's enumeration, FR-026's About) is in that
 position once more: it introduces no new numbers — the geometry, the width
 rule and the menu entries read no file and launch nothing, and About shows
 credits over an already-running window (no launch, no document render, no
-trigger re-armed). With these features present, the stated envelopes SHALL hold as stated. Thresholds marked
+trigger re-armed). The O29–O30 round (FR-019's true-pagination rewrite,
+with its print purpose) is the
+second feature in this set that touches rendering cost directly, and it
+introduces no new numbers either: infinite mode is untouched;
+NFR-PERF-001 and NFR-PERF-002 are re-measured with pagination ON —
+including a cold launch into a stored A4 mode (FR-025 restores the mode,
+so a launch can start paginated) — and SHALL come back unchanged;
+NFR-MEM-001's bound applies with pagination present (re-measured,
+unchanged — a breach escalates to requirements, never a silent adjust);
+and no time budget is invented for paginating the 10 MB fixture, which
+binds through NFR-MEM-001's responsiveness clause as written (FR-019
+frames this in full). With these features present, the stated envelopes SHALL hold as stated. Thresholds marked
 *to be confirmed at system stage* depend on the technology stack, which is
 deliberately not chosen yet (C-002); the numbers below are the requirements-stage
 proposals, each defensible from the constraints stated alongside it.
@@ -1780,11 +2110,12 @@ Assumptions (reasonable defaults taken from the owner's text; challenged in
 ## Acceptance Criteria
 
 Given/When/Then scenarios for every functional and non-functional
-requirement (AC-001…AC-033 below, mapping onto FR-001…FR-026 and the five
-NFRs — one scenario per requirement, except two menu routes that carry a
-*second* scenario on their owning requirement: AC-031 for FR-016's
-fullscreen toggle, AC-032 for FR-018's zoom entries — 33 scenarios over 31
-requirements, counted honestly rather than stretched to a 1:1 claim).
+requirement (AC-001…AC-034 below, mapping onto FR-001…FR-026 and the five
+NFRs — one scenario per requirement, except three that carry a *second*
+scenario on their owning requirement: AC-031 for FR-016's fullscreen
+toggle, AC-032 for FR-018's zoom entries, AC-034 for FR-019's true
+pagination — 34 scenarios over 31 requirements, counted honestly rather
+than stretched to a 1:1 claim).
 Constraints and assumptions are checked via the Oracles stated alongside
 them rather than by separate scenarios; together, those scenarios and
 Oracles are what the verification stage at the end of the pipeline
@@ -1962,11 +2293,16 @@ execute earlier.
   RESTATED basis: *old*, identical to the pre-feature fixed-column render;
   *new*, identical to this window-width default going forward (FR-019
   states and quotes the flip, old → new); When the user switches to DIN A4
-  portrait, Then the sheets measure 210 mm wide at default zoom with
-  visible separation; When the user switches to DIN A4 landscape, Then the
-  sheets measure 297 mm wide at default zoom with visible separation; in
-  both orientations, scrolling reaches the document's end with every part
-  of the content present; When the user switches portrait → landscape →
+  portrait, Then the sheets measure 210 mm wide at default zoom and the
+  document paginates; When the user switches to DIN A4 landscape, Then the
+  sheets measure 297 mm wide at default zoom and the document paginates —
+  in both orientations, scrolling reaches the document's end with every
+  part of the content present. The band-era observation this scenario used
+  to carry — "the sheets measure 210 mm wide at default zoom **with
+  visible separation**" (and its landscape twin) — is superseded by O29:
+  "visible separation" named the painted-band mechanism, and the real
+  break observables (content never crossing a page end, page count and
+  tail, the printed match) live in AC-034; When the user switches portrait → landscape →
   infinite → portrait, Then the same document is displayed throughout, the
   view sits on the same content region after the round trip, and nothing
   is lost or duplicated; And
@@ -2133,6 +2469,45 @@ execute earlier.
   entry; Owner-run step, last stage: open Help → About in the live
   application — the credits are visible, listing the components and their
   licenses, with no document open as well as with one.
+- **AC-034 (FR-019 — true pagination; FR-019's second scenario):** Given a
+  document open in DIN A4 portrait at default zoom, When it is viewed,
+  Then no rendered content crosses a sheet's bottom edge — content ends at
+  the page end and resumes on the next sheet — the sheets measure 210 mm
+  wide, and the sheets displayed are exactly those the content needs:
+  every sheet carries content (no empty trailing sheet; a partially filled
+  last sheet is the expected tail); the same with DIN A4 landscape (297 mm
+  wide); Given a non-default zoom in an A4 mode, When zoomed, Then
+  content still never crosses a page end at the scaled geometry; Given
+  the same document in infinite mode and in an A4 mode, When the user
+  searches a planted term, Then the match set and the count are identical
+  in both modes, and next/previous in the paginated mode lands on the
+  match with the indication on it — re-derived after the mode switch,
+  never stale; and **the print leg, which is O30's goal made observable**
+  ("the goal is, when it is dina4, that i can properly print it!"): Given
+  an A4 paginated mode active, When the user presses Ctrl+P, Then the
+  print preview shows the same N sheets with the same page breaks as the
+  screen, content never crossing a page end on paper either (on A4 paper,
+  the dialog being where the paper choice lives), with no blank and no
+  double-paginated sheets — the printed pages matching the on-screen
+  sheets. Headless legs, named — and what is headless here is SOURCE, not
+  geometry: this project has no JS unit runner and no browser harness, so
+  the gates are source-level — the shipped frontend source carries the
+  pagination path for both A4 values; the band-era assertions are
+  re-derived to the pagination truth with the gate's census delta recorded
+  (a re-derived pin, never a silent swap); FR-020's `@media print` checks
+  stay green (AC-025's hide-list and light-surface rules unchanged); and
+  the print rule's band-era flattening ("the browser's natural
+  fragmentation", `max-width: none` / `zoom: 1` / `width: auto`) is
+  reconciled with pagination in source per FR-020's supersession. The
+  page-break geometry, the page count and tail, the zoom and find legs,
+  and the printed match itself are the OWNER-RUN step, last stage: count
+  the sheets against the content at default zoom and again after a zoom
+  step (no crossing either way), run the same find in infinite and in the
+  paginated mode and compare the counts, then A4 mode → Ctrl+P and
+  compare the preview's sheets with the screen's — same N, same breaks —
+  in both orientations and both skins (page ends staying clearly
+  readable). AC-024 covers the mode set, geometry, round trip and
+  relaunch, and stays as written.
 
 ## Open Questions
 
