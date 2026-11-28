@@ -13,7 +13,9 @@
 // contract-free except the single copy message, which leaves as a DOM
 // CustomEvent the bridge forwards. Since O13–O19 it also owns two
 // presentation scalars, equally contract-free in their APPLICATION: the zoom
-// scale (FR-018 / DS-017, one CSS property — never crosses, never persists)
+// scale (FR-018 / DS-017, one CSS property — it never crosses, and since
+// FR-025 it persists in the page's own `localStorage` key `zoom` — DS-020's
+// one value only the page ever sees, so the page is the one store for it)
 // and the layout mode (FR-019 / DS-016 → DS-020: one attribute, no control
 // and no store here — this surface applies whatever `view.layout` the render
 // message carries, and the shell is the single writer of that value).
@@ -301,8 +303,13 @@ function dispatchBlockError(detail: BlockError): void {
 // the EFFECTIVE skin (`dark` | `bright` — the DOM carries the derived
 // effective skin; `system` resolves through `prefers-color-scheme` before it
 // ever reaches the attribute). One listener, one attribute, no control, no
-// session state, no storage: launch is system by construction (SW-007 —
-// `tauri.conf.json` carries no `theme` key, so nothing is pinned at start).
+// session state, no storage: since FR-025 the CHOICE persists in the shell's
+// record (DS-020) and the shell pins it via `set_theme` BEFORE the page's
+// first evaluation (W17 step 2), so this surface's launch derivation simply
+// reads the media query *with the pin already in it*; with no record nothing
+// is pinned and `tauri.conf.json` still carries no `theme` key [measured], so
+// launch reads system. The surface itself still reads no storage for the skin
+// (W9 step 1: "the record is read shell-side").
 // ---------------------------------------------------------------------------
 
 /** The effective skin the attribute holds — the derived result, never the
@@ -929,13 +936,28 @@ const ZOOM_RESET_PERCENT = 100;
  *  the unshifted `=` both zoom in, `-` zooms out, `0` resets. */
 const ZOOM_KEYS = new Set(["+", "=", "-", "0"]);
 
-/** The session zoom — one frontend module number over one style property,
- *  never written anywhere: every launch starts at 100 % (SW-007; FR-018's
- *  not-remembered leg). */
+/** W14 step 4 / DS-020's ownership row: the ONE key this page stores — the
+ *  webview's own `localStorage` key `zoom`. Only the page ever sees the
+ *  chords (DS-017 keeps the zoom menu entry declined), and a shell-side copy
+ *  would cost a webview→shell variant beyond the closed set "for no reader"
+ *  (DS-020's zoom row) — so restore and write both live here, and nothing
+ *  else about zoom is kept anywhere (FR-025's three-value fence: this key,
+ *  plus the shell record's two keys, and nothing persists beyond them). */
+const ZOOM_STORAGE_KEY = "zoom";
+
+/** The current zoom — one frontend module number over one style property.
+ *  W14 step 4 (the O21 owner word; the step's original "session-only …
+ *  every launch starts at 100 %" is superseded): the value is RESTORED from
+ *  `localStorage` at module load, before any content can exist (DS-020
+ *  startup step 5: "content can only ever arrive via a `render`, so every
+ *  observable paint carries the stored zoom"), and written back on every
+ *  applied step. Empty/absent ⇒ 100 % (FR-025's default); the restore
+ *  function below decides what counts as malformed. */
 let zoomPercent = ZOOM_RESET_PERCENT;
 
 /** W14 step 3: one step toward the bound. A step PAST the bound holds the
- *  current scale — no error, no wrap, no growth (FR-018's clamp floor). */
+ *  current scale — no error, no wrap, no growth (FR-018's clamp floor). An
+ *  applied step writes the key in the same motion (W14 step 4). */
 function stepZoom(direction: number): void {
   const next = Math.min(
     ZOOM_MAX_PERCENT,
@@ -944,18 +966,24 @@ function stepZoom(direction: number): void {
   if (next === zoomPercent) return; // already at the bound: the scale holds
   zoomPercent = next;
   applyZoom();
+  persistZoom();
 }
 
 /** W14 step 3: Ctrl/Cmd+0 restores `zoom: 1` exactly — the same computed
  *  scale and layout as before the first step (the property at its default
- *  is not "close to" default, it *is* default). */
+ *  is not "close to" default, it *is* default). The reset is an applied step
+ *  too, so it persists like any other (W14 step 4). */
 function resetZoom(): void {
   zoomPercent = ZOOM_RESET_PERCENT;
   applyZoom();
+  persistZoom();
 }
 
 /** W14 step 2: the property goes on the content root only — one inline style
- *  over session state; no message, no capability, no persistence (DS-017). */
+ *  over module state; no message, no capability, no crossing (the shell
+ *  never learns the scale — DS-020 keeps zoom deliberately OUT of the
+ *  render's `view` field). Persistence is [`persistZoom`]'s key write, not
+ *  this line (W14 step 4). */
 function applyZoom(): void {
   const root = document.getElementById(ROOT_ID);
   if (root === null) {
@@ -968,6 +996,54 @@ function applyZoom(): void {
   // keep sharing the scaled visual space. No index rebuild: the index holds
   // node references, which zoom cannot invalidate (DS-011's invariant).
   if (findState.open) drawOverlay();
+}
+
+/** W14 step 4, restore half — called once at module load (DS-020 startup
+ *  step 5): the stored scale becomes the module's value BEFORE any content
+ *  exists, so the first paint that shows content shows it at the stored
+ *  zoom. Design's rows decide every outcome: a launch with "an empty or
+ *  absent key starts at 100 %" (FR-025's default); "`localStorage`
+ *  unavailable ⇒ default scale + log" (DS-020's Failures row). A key holding
+ *  anything this app did not write (off the vocabulary — non-numeric,
+ *  outside 50–300 %, off the 10 % step grid) is the analogue of design's
+ *  "malformed record ⇒ launch defaults with one log line" (W17 step 1): the
+ *  default with one log line, never a partial or clamped guess, so
+ *  `zoomPercent`'s step invariant cannot be broken from outside. */
+function restoreZoom(): number {
+  let stored: string | null;
+  try {
+    stored = window.localStorage.getItem(ZOOM_STORAGE_KEY);
+  } catch (error) {
+    console.log("render-surface: zoom not restored (localStorage unavailable):", error);
+    return ZOOM_RESET_PERCENT;
+  }
+  if (stored === null) return ZOOM_RESET_PERCENT; // absent: FR-025's default
+  const percent = Number(stored);
+  const writtenByUs =
+    Number.isInteger(percent) &&
+    percent >= ZOOM_MIN_PERCENT &&
+    percent <= ZOOM_MAX_PERCENT &&
+    percent % ZOOM_STEP_PERCENT === 0;
+  if (!writtenByUs) {
+    console.log(
+      `render-surface: stored zoom ${JSON.stringify(stored)} is not a value this app wrote - using the default scale`,
+    );
+    return ZOOM_RESET_PERCENT;
+  }
+  return percent;
+}
+
+/** W14 step 4, write half — the key takes the applied scale in the SAME
+ *  frontend step that applies it (W17 step 4: "every clamped step writes
+ *  `localStorage`'s `zoom` key"). A failed write is fail-soft per design's
+ *  failure row: the scale still applied this session, the log line records
+ *  it, and the next launch falls back to whatever was last written. */
+function persistZoom(): void {
+  try {
+    window.localStorage.setItem(ZOOM_STORAGE_KEY, String(zoomPercent));
+  } catch (error) {
+    console.log("render-surface: zoom not stored (localStorage unavailable):", error);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1079,17 +1155,36 @@ function onDocumentClick(event: MouseEvent): void {
 }
 
 mountFindChrome();
-// W9 step 1: launch = system — nothing is pinned at start (`tauri.conf.json`
-// carries no `theme` key), so the first derivation simply reads the OS
-// preference; nothing is read from or written to storage (SW-007).
-applySkin(deriveSkin());
+// W14 step 4 (FR-025): the stored zoom restores at module load — content can
+// only arrive via a `render`, so every observable paint carries the stored
+// scale (DS-020 startup step 5); empty/absent ⇒ 100 % (FR-025's default),
+// and restoreZoom logs its own defaulting outcomes (the design failure row:
+// `localStorage` unavailable ⇒ default scale + log).
+zoomPercent = restoreZoom();
+applyZoom();
 document.addEventListener("keydown", onDocumentKeyDown);
 document.addEventListener("click", onDocumentClick);
 window.addEventListener("scroll", onScrollRedraw, { passive: true });
-// W9 step 2: O8's shipped listener, re-deriving `data-skin` unconditionally
-// now — the explicit shell pin arrives as this same query (W12 step 4), and
-// an unpinned window follows the OS live (DS-012 amended by DS-014).
+// W9 step 2's ordering rule — **ATTACH, THEN DERIVE**: the invariant
+// DS-020's first-paint proof turns on, quoted: "the ordering rule DS-020's
+// first-paint proof turns on requires attach, then derive (a pin landing
+// before the attach is read by the derivation; a pin landing after it fires
+// the listener — no interleaving leaves an unpinned paint)". BEFORE this
+// ticket the module derived FIRST — `applySkin(deriveSkin())` sat above the
+// three listeners with this attach seven lines below — and the derive now
+// runs LAST, immediately after the attach. The listener itself is unchanged
+// (O8's shipped `prefers-color-scheme` listener, re-deriving `data-skin`
+// unconditionally since DS-012's amendment: the explicit shell pin arrives
+// as this same query, W12 step 4, and an unpinned window follows the OS live).
 darkScheme.addEventListener("change", onSystemColorSchemeChange);
+// W9 step 1 (FR-025 rewrite): the shell has already applied the stored skin
+// pin via `set_theme` (W17 step 2 — before any frame could paint; it is a
+// property, not a replayed event, so this FIRST evaluation reads it), and
+// with an empty/absent record nothing is pinned and `tauri.conf.json` still
+// carries no `theme` key [measured], so launch reads the OS preference —
+// restored when remembered, system when not. The surface itself reads and
+// writes no storage for the skin (its input stays the media query alone).
+applySkin(deriveSkin());
 
 // The launch default: an explicit, rendering-only mermaid initialization —
 // no auto-run of any document class (our placeholders are data-attribute

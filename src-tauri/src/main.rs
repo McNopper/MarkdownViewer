@@ -12,6 +12,7 @@ mod launch;
 mod links;
 mod open;
 mod pipeline;
+mod settings;
 mod state;
 
 use std::sync::Mutex;
@@ -25,6 +26,7 @@ use launch::LaunchArgs;
 use pipeline::{
     flush_pending_after_page_load, handle_webview_message, run_drop, run_open, WEBVIEW_TO_SHELL,
 };
+use settings::StoredSettings;
 use state::ShellState;
 
 fn main() {
@@ -65,7 +67,23 @@ fn main() {
         .plugin(links::navigation_plugin())
         .manage(Mutex::new(ShellState::default()))
         .setup(|app| {
-            build_open_menu(app)?;
+            // W17 steps 1–2 — T-038, in the order DS-020's registry-verified
+            // startup guarantees (measured at this ticket in the local
+            // registry: tauri-2.12.7 `app.rs:2691` builds the config windows,
+            // `:2697` runs THIS closure, both from the event loop's `Ready`
+            // arm at `:1443` — "before any further event is dispatched, i.e.
+            // no frame can paint while setup is still running"). Read the
+            // record FIRST, seed the session copies, build both mark sets
+            // from it, then apply the stored skin pin — marks and pin land
+            // before any frame can paint ("the menu reads true before the
+            // owner can look, by construction", W17 step 2), and `set_theme`
+            // is a property, not a replayed event, so the page's FIRST
+            // media-query evaluation reads the pin (DS-020 startup step 4).
+            let stored = settings::view_settings(app.handle());
+            settings::seed(stored); // the session's skin copy for the write half
+            build_open_menu(app, &stored)?; // both mark sets from the record
+            pipeline::seed_layout(stored.layout); // the first render stamps the stored layout (T-037's hand-off)
+            pin_theme(app.handle(), stored.skin); // the stored pin — System included (None = follow the OS)
             listen_to_webview(app)?;
             launch_from_cold_argv(app);
             Ok(())
@@ -226,12 +244,15 @@ fn layout_label(layout: LayoutMode) -> &'static str {
     }
 }
 
-/// W12 step 8 / FR-025's launch default: which layout entry is marked at
-/// build — always **Infinite**, because a launch with an empty or absent
-/// settings record starts infinite (T-038 moves this mark onto the record's
-/// stored value).
-const fn layout_marked_at_launch(layout: LayoutMode) -> bool {
-    matches!(layout, LayoutMode::Infinite)
+/// W12 step 8 / FR-025's launch mark for the layout set — T-038's flip of
+/// T-037's provisional pin. OLD (pre-T-038): "always **Infinite**, because a
+/// launch with an empty or absent settings record starts infinite (T-038
+/// moves this mark onto the record's stored value)" — the parenthesized move
+/// IS this ticket: the mark is the record's stored layout, and the DEFAULT
+/// (absent record ⇒ Infinite, W17 step 1) is exactly what keeps the old
+/// claim true on a first launch. Launch is now stored-or-system, per FR-025.
+fn layout_marked_at_launch(layout: LayoutMode, record: &StoredSettings) -> bool {
+    layout == record.layout
 }
 
 /// One menu id → the single action it runs — design's split-table row
@@ -283,25 +304,41 @@ fn exclusive_layout_marks(chosen: LayoutMode) -> [(LayoutMode, bool); 2] {
     LAYOUTS.map(|layout| (layout, layout == chosen))
 }
 
-/// W12 step 8: which entry the View menu marks at build — always `System`,
-/// because launch is always system: `tauri.conf.json` carries no `theme`
+/// W12 step 8: which skin entry the View menu marks at build — T-038's flip
+/// of T-026's pin. OLD (pre-T-038): `matches!(skin, Skin::System)` under the
+/// doc "because launch is always system: `tauri.conf.json` carries no `theme`
 /// key [measured] and `set_theme` is runtime window state, never written
-/// (SW-007), so the first run of every session starts in system.
-const fn marked_at_launch(skin: Skin) -> bool {
-    matches!(skin, Skin::System)
+/// (SW-007), so the first run of every session starts in system". NEW
+/// (FR-025/DS-020): the mark is **the record's stored skin** — launch is
+/// stored-or-system ("restored when remembered, system when not",
+/// requirements' restatement of FR-014's old clause) — and the no-conf-theme
+/// half of the old claim stands untouched (W17 step 2: `set_theme` stays
+/// runtime window state, never a config key; `tauri.conf.json` still carries
+/// no `theme` key, which command 4's config pin keeps asserting). An absent
+/// record reads [`settings::StoredSettings::LAUNCH_DEFAULT`] (System), so the
+/// old behavior survives exactly as the DEFAULT, not as the rule.
+fn marked_at_launch(skin: Skin, record: &StoredSettings) -> bool {
+    skin == record.skin
 }
 
 /// One `CheckMenuItem`, built the way W12 step 1 specifies: `with_id`, no
 /// accelerator (T-023's both-sub-causes record stands and no menu feature
 /// depends on one — the shortcut route is the frontend-chord class), the
-/// entry enabled, and the launch mark from [`marked_at_launch`].
-fn check_item(app: &tauri::App, skin: Skin) -> tauri::Result<CheckMenuItem<tauri::Wry>> {
+/// entry enabled, and the launch mark from [`marked_at_launch`] — since
+/// T-038 the RECORD's skin, so a stored launch opens marked on the stored
+/// entry (W17 step 2: "the menu is built with both mark sets from the
+/// record").
+fn check_item(
+    app: &tauri::App,
+    skin: Skin,
+    record: &StoredSettings,
+) -> tauri::Result<CheckMenuItem<tauri::Wry>> {
     CheckMenuItem::with_id(
         app,
         skin.id(),
         skin.label(),
         true,
-        marked_at_launch(skin),
+        marked_at_launch(skin, record),
         None::<&str>,
     )
 }
@@ -310,17 +347,19 @@ fn check_item(app: &tauri::App, skin: Skin) -> tauri::Result<CheckMenuItem<tauri
 /// prescribes for the two View layout entries: id from [`layout_id`], label
 /// from [`layout_label`], no accelerator (neither selection has a keyboard
 /// route — FR-017's rule is conditional on one existing), and the launch mark
-/// from [`layout_marked_at_launch`].
+/// from [`layout_marked_at_launch`] — since T-038 the record's stored layout
+/// (an absent record reads Infinite, FR-025's launch default).
 fn layout_check_item(
     app: &tauri::App,
     layout: LayoutMode,
+    record: &StoredSettings,
 ) -> tauri::Result<CheckMenuItem<tauri::Wry>> {
     CheckMenuItem::with_id(
         app,
         layout_id(layout),
         layout_label(layout),
         true,
-        layout_marked_at_launch(layout),
+        layout_marked_at_launch(layout, record),
         None::<&str>,
     )
 }
@@ -335,11 +374,11 @@ struct SkinMarks {
 }
 
 impl SkinMarks {
-    fn build(app: &tauri::App) -> tauri::Result<Self> {
+    fn build(app: &tauri::App, record: &StoredSettings) -> tauri::Result<Self> {
         Ok(Self {
-            dark: check_item(app, Skin::Dark)?,
-            bright: check_item(app, Skin::Bright)?,
-            system: check_item(app, Skin::System)?,
+            dark: check_item(app, Skin::Dark, record)?,
+            bright: check_item(app, Skin::Bright, record)?,
+            system: check_item(app, Skin::System, record)?,
         })
     }
 
@@ -369,7 +408,8 @@ impl SkinMarks {
 /// W12 step 1 (FR-024 → DS-020): the View submenu's TWO layout check items —
 /// **Infinite / DIN A4**, the owner's O20 ask ("layout also goes to the menu.
 /// layout - Infinite or Dina4") — with the launch mark from
-/// [`layout_marked_at_launch`] (infinite on a fresh launch, FR-025). The mark
+/// [`layout_marked_at_launch`] (the record's stored layout since T-038;
+/// Infinite on a first launch, FR-025). The mark
 /// is again the choice's record shell-side: the page keeps no layout store
 /// (DS-020's single-writer rule), it applies whatever `view.layout` the shell
 /// sends.
@@ -379,10 +419,10 @@ struct LayoutMarks {
 }
 
 impl LayoutMarks {
-    fn build(app: &tauri::App) -> tauri::Result<Self> {
+    fn build(app: &tauri::App, record: &StoredSettings) -> tauri::Result<Self> {
         Ok(Self {
-            infinite: layout_check_item(app, LayoutMode::Infinite)?,
-            a4: layout_check_item(app, LayoutMode::A4)?,
+            infinite: layout_check_item(app, LayoutMode::Infinite, record)?,
+            a4: layout_check_item(app, LayoutMode::A4, record)?,
         })
     }
 
@@ -419,10 +459,10 @@ struct ViewMarks {
 }
 
 impl ViewMarks {
-    fn build(app: &tauri::App) -> tauri::Result<Self> {
+    fn build(app: &tauri::App, record: &StoredSettings) -> tauri::Result<Self> {
         Ok(Self {
-            skins: SkinMarks::build(app)?,
-            layouts: LayoutMarks::build(app)?,
+            skins: SkinMarks::build(app, record)?,
+            layouts: LayoutMarks::build(app, record)?,
         })
     }
 }
@@ -458,11 +498,14 @@ fn pin_theme(app: &tauri::AppHandle, skin: Skin) {
 }
 
 /// W12 step 2's dispatch: one handler, routed by id (the pattern design cites
-/// as `build_open_menu`'s). Design's split-table row, cell by cell: the skin
-/// id ⇒ mark + `set_theme`, the **layout id ⇒ mark + a view-only `Render`
-/// with `payload: None`** (W12 step 3b / DS-020; the record write joins this
-/// arm when T-038 lands the settings record — T-037 keeps the shell's current
-/// layout beside the emission in [`pipeline::select_layout`]), print ⇒
+/// as `build_open_menu`'s). Design's split-table row, cell by cell — since
+/// T-038 with the record write landed in both selection arms: the skin id ⇒
+/// mark + **record write** + `set_theme` (W12 step 3), the **layout id ⇒
+/// mark + record write + a view-only `Render` with `payload: None`** (W12
+/// step 3b / DS-020; the shell's current layout rides the emission from
+/// [`pipeline::select_layout`], and the record always carries BOTH keys —
+/// the arm composes them from [`pipeline::current_layout`] /
+/// [`settings::current_skin`], one session copy per value), print ⇒
 /// `Webview::print()`, reload ⇒ the refresh arm, an unknown id never reaches
 /// here. **No path crosses for any of them and no variant is added** — the
 /// render message's shape widened, its count did not.
@@ -486,22 +529,49 @@ fn dispatch_menu_action(app: &tauri::AppHandle, action: MenuAction, marks: &View
         // here and never emitted, so nothing crosses (FR-021: "with no
         // crossing at all"); the answer travels out on the existing `Render`.
         MenuAction::Reload => handle_webview_message(app, WebviewToShell::Refresh),
-        // W12 step 3: mark first, then pin — one selection, two shell-side
-        // effects, zero crossing.
+        // W12 step 3: mark, write-on-select, then pin — one selection, three
+        // shell-side effects, zero crossing. The record carries both keys:
+        // the layout half comes from the shell's session copy (T-037's
+        // single-writer value, seeded from the record at setup).
         MenuAction::Skin(skin) => {
             marks.skins.apply(skin);
+            let record = settings::StoredSettings {
+                skin,
+                layout: pipeline::current_layout(),
+            };
+            persist_view_settings(app, record);
             pin_theme(app, skin);
         }
-        // W12 step 3b (FR-024 → DS-020): mark first, then record the choice
-        // as the shell's current layout and emit the view-only `Render` —
-        // `payload: None` + `view.layout` on the channel the page already
-        // listens to. No file read, no parse, no state transition: in
+        // W12 step 3b (FR-024 → DS-020): mark, write-on-select, then record
+        // the choice as the shell's current layout and emit the view-only
+        // `Render` — `payload: None` + `view.layout` on the channel the page
+        // already listens to. No file read, no parse, no state transition: in
         // `Empty`/`Unreadable` the flip still lands and the document stays
-        // exactly as it is.
+        // exactly as it is. The skin half of the record comes from the
+        // session copy `store_view_settings` keeps in step.
         MenuAction::Layout(layout) => {
             marks.layouts.apply(layout);
+            let record = settings::StoredSettings {
+                skin: settings::current_skin(),
+                layout,
+            };
+            persist_view_settings(app, record);
             pipeline::select_layout(app, layout);
         }
+    }
+}
+
+/// W17 step 4's write-on-select, shared by both menu arms — and design's
+/// failure row decides what an `Err` means: "record write fails ⇒ log, the
+/// session keeps working with correct marks, the next launch falls back to
+/// whatever was last written" (DS-020). So the error is a log line, never a
+/// surface: the mark has already moved and the session skin copy is already
+/// in step ([`settings::store_view_settings`] updates it before the write is
+/// attempted) — only the FILE write can have failed, and only the next
+/// launch would ever notice it. No quit hook exists to add (W17 step 5).
+fn persist_view_settings(app: &tauri::AppHandle, record: StoredSettings) {
+    if let Err(error) = settings::store_view_settings(app, record) {
+        eprintln!("shell: cannot store the view settings: {error}");
     }
 }
 
@@ -538,9 +608,11 @@ fn open_file_dialog(app: &tauri::AppHandle) {
 /// The menu bar (W1 step 3 / W12 step 1 — grown from T-005's open-only
 /// build, which design cites as the id-routing pattern): `File` = Open… +
 /// Print… + Reload, `View` = **five** check entries — FR-014's exactly three
-/// skins (`System` marked at build, W12 step 8 — launch is always system) plus
-/// FR-024's two layouts (**Infinite** marked at build, W12 step 8 / FR-025's
-/// launch default), each set exclusive within itself. **No accelerators on any
+/// skins and FR-024's two layouts, **both mark sets built from the settings
+/// record** (W12 step 1 / W17 step 2: the record read at setup decides which
+/// entries start checked — stored-or-system; an absent record marks System +
+/// Infinite, FR-025's launch defaults), each set exclusive within itself.
+/// **No accelerators on any
 /// entry** (W12 step 1): T-023's record stands and no menu feature depends on
 /// one — chords belong to the frontend lanes (W14/W16), not to this menu.
 ///
@@ -554,14 +626,14 @@ fn open_file_dialog(app: &tauri::AppHandle) {
 /// measured finding stands". Open…'s previously declared `Some("CmdOrCtrl+O")`
 /// retired here (W12 step 1 / T-034's design: it did not dispatch while the
 /// page held focus, and it double-drew the chord beside a label).
-fn build_open_menu(app: &tauri::App) -> tauri::Result<()> {
+fn build_open_menu(app: &tauri::App, record: &StoredSettings) -> tauri::Result<()> {
     let open_item = MenuItem::with_id(app, "open", "Open…\tCtrl+O", true, None::<&str>)?;
     let print_item = MenuItem::with_id(app, "print", "Print…\tCtrl+P", true, None::<&str>)?;
     let reload_item = MenuItem::with_id(app, "reload", "Reload\tCtrl+R", true, None::<&str>)?;
     let file_menu =
         Submenu::with_items(app, "File", true, &[&open_item, &print_item, &reload_item])?;
 
-    let marks = ViewMarks::build(app)?;
+    let marks = ViewMarks::build(app, record)?;
     let view_menu = Submenu::with_items(
         app,
         "View",
@@ -723,15 +795,25 @@ mod config_pin {
         );
     }
 
-    /// W12 step 8 / W9 step 1 headless half: every launch starts in **system**
-    /// because nothing pins a theme at startup — `tauri.conf.json` carries no
-    /// `theme` key anywhere (top level, `app` or window entries), and
-    /// `set_theme` is runtime window state that is never written (SW-007).
-    /// This is the relaunch leg of AC-019/AC-022 that headless evidence *can*
-    /// show: the first derived skin on the next run comes from the OS
-    /// preference alone.
+    /// W12 step 8 / W9 step 1's headless half — T-038 re-cut, old/new in one
+    /// place. OLD (pre-T-038) this pin claimed the whole relaunch leg:
+    /// "`tauri.conf.json` carries no `theme` key anywhere … This is the
+    /// relaunch leg of AC-019/AC-022 that headless evidence *can* show: the
+    /// first derived skin on the next run comes from the OS preference
+    /// alone" (test name `relaunch_starts_in_system_no_theme_key_in_config`).
+    /// PERSISTENCE FLIPS THE CLAIM, NOT THIS FILE'S CONTENT: FR-025 makes
+    /// launch = stored-or-system, so "the next run comes from the OS
+    /// preference alone" is now only the ABSENT-RECORD case — and the live
+    /// relaunch observation (stored skin restored, empty store ⇒ system) is
+    /// the OWNER-RUN leg AC-019/AC-022 amended (design's W9 trace:
+    /// "relaunch-restores-the-stored-skin (empty store ⇒ system) … AC-019's
+    /// amended relaunch leg"). What headless evidence still owns and this
+    /// pin still asserts: no CONFIGURED pin can ever exist — the config
+    /// carries no `theme` key anywhere (top level, `app` or window entries),
+    /// `set_theme` stays runtime window state, and the record is the only
+    /// place a launch pin comes from (W17 step 2).
     #[test]
-    fn relaunch_starts_in_system_no_theme_key_in_config() {
+    fn no_theme_key_in_config_the_launch_pin_comes_only_from_the_record() {
         fn carries_key(value: &Value, key: &str) -> bool {
             match value {
                 Value::Object(map) => {
@@ -744,8 +826,9 @@ mod config_pin {
         let config = read_json_config("tauri.conf.json");
         assert!(
             !carries_key(&config, "theme"),
-            "W12 step 8: tauri.conf.json must carry no `theme` key — launch is always \
-             system (no configured pin survives into a run)",
+            "W12 step 8 / W17 step 2: tauri.conf.json must carry no `theme` key — the launch \
+             pin comes from the settings record read at setup, never from config (a configured \
+             pin can never survive into a run)",
         );
     }
 
@@ -790,7 +873,7 @@ mod config_pin {
 mod menu_dispatch {
     use super::{
         exclusive_layout_marks, exclusive_marks, layout_id, layout_label, layout_marked_at_launch,
-        marked_at_launch, menu_action, MenuAction, Skin, Theme, LAYOUTS,
+        marked_at_launch, menu_action, settings, MenuAction, Skin, Theme, LAYOUTS,
     };
     use ipc_contract::LayoutMode;
 
@@ -901,13 +984,47 @@ mod menu_dispatch {
         }
     }
 
-    /// W12 step 8's build-time mark: System, and only System, starts marked —
-    /// launch is always system (no conf `theme` key, nothing persists).
+    /// W12 step 8 / W17 step 2 — T-038's flip of T-026's pin, old/new in one
+    /// place. OLD (pre-T-038) this test was `launch_marks_system_only`,
+    /// asserting `marked_at_launch(Skin::System)` / `!marked_at_launch(Dark)`
+    /// / `!marked_at_launch(Bright)` under the doc "System, and only System,
+    /// starts marked — launch is always system (no conf `theme` key, nothing
+    /// persists)". NEW: the mark IS the record's stored skin — launch is
+    /// stored-or-system (FR-025: "restored when remembered, system when not") —
+    /// so the pin asserts the DEFAULT the old claim survives as (absent
+    /// record ⇒ System, W17 step 1) AND the stored case the persistence arc
+    /// adds (any stored skin ⇒ exactly that entry marked; the live relaunch
+    /// observation of this leg is owner-run, AC-019/AC-022's amended relaunch
+    /// steps — headless evidence is the record units in `settings` plus this
+    /// mark-from-record pin).
     #[test]
-    fn launch_marks_system_only() {
-        assert!(marked_at_launch(Skin::System));
-        assert!(!marked_at_launch(Skin::Dark));
-        assert!(!marked_at_launch(Skin::Bright));
+    fn launch_marks_follow_the_settings_record() {
+        // The launch default: an absent record marks System — the OLD pin's
+        // surviving case, now expressed as W17 step 1's default.
+        let default = settings::StoredSettings::LAUNCH_DEFAULT;
+        assert_eq!(
+            default.skin,
+            Skin::System,
+            "W17 step 1: an absent record reads the launch default"
+        );
+        assert!(marked_at_launch(Skin::System, &default));
+        assert!(!marked_at_launch(Skin::Dark, &default));
+        assert!(!marked_at_launch(Skin::Bright, &default));
+
+        // A stored launch: exactly the stored skin is marked at build.
+        for stored in Skin::ALL {
+            let record = settings::StoredSettings {
+                skin: stored,
+                ..default
+            };
+            for skin in Skin::ALL {
+                assert_eq!(
+                    marked_at_launch(skin, &record),
+                    skin == stored,
+                    "stored {stored:?}: the {skin:?} entry's build mark is `skin == record.skin`",
+                );
+            }
+        }
     }
 
     /// W12 step 3b's mark state machine over the two layout entries — the same
@@ -930,14 +1047,39 @@ mod menu_dispatch {
         }
     }
 
-    /// W12 step 8 / FR-025's launch default for the layout set: Infinite, and
-    /// only Infinite, starts marked — a first run (or an empty settings
-    /// record) begins in infinite, which is AC-029's "Infinite on a fresh
-    /// launch" headless leg.
+    /// W12 step 8 / FR-025's launch mark for the layout set — T-038's flip of
+    /// T-037's pin. OLD (pre-T-038) this was `launch_marks_infinite_only`,
+    /// asserting `layout_marked_at_launch(Infinite)` /
+    /// `!layout_marked_at_launch(A4)` ("Infinite, and only Infinite, starts
+    /// marked"). NEW: the mark IS the record's stored layout — absent record ⇒
+    /// Infinite (FR-025's launch default, the old claim's surviving case),
+    /// stored DIN A4 ⇒ DIN A4 marked at build (AC-030's "the menu's marks
+    /// read dark and DIN A4", owner-run live; headless here). The labels
+    /// assertion below is T-037's, unchanged.
     #[test]
-    fn launch_marks_infinite_only() {
-        assert!(layout_marked_at_launch(LayoutMode::Infinite));
-        assert!(!layout_marked_at_launch(LayoutMode::A4));
+    fn launch_layout_marks_follow_the_settings_record() {
+        let default = settings::StoredSettings::LAUNCH_DEFAULT;
+        assert_eq!(
+            default.layout,
+            LayoutMode::Infinite,
+            "W17 step 1: an absent record reads the launch default",
+        );
+        assert!(layout_marked_at_launch(LayoutMode::Infinite, &default));
+        assert!(!layout_marked_at_launch(LayoutMode::A4, &default));
+
+        for stored in LAYOUTS {
+            let record = settings::StoredSettings {
+                layout: stored,
+                ..default
+            };
+            for layout in LAYOUTS {
+                assert_eq!(
+                    layout_marked_at_launch(layout, &record),
+                    layout == stored,
+                    "stored {stored:?}: the {layout:?} entry's build mark is `layout == record.layout`",
+                );
+            }
+        }
         assert_eq!(
             LAYOUTS.map(layout_label),
             ["Infinite", "DIN A4"],
@@ -1004,14 +1146,14 @@ mod menu_dispatch {
             );
         }
         for skin in ["Dark", "Bright", "System"] {
-            let declared = format!("check_item(app, Skin::{skin})");
+            let declared = format!("check_item(app, Skin::{skin}, record)");
             assert!(
                 source.contains(&declared),
                 "W12 step 1: the View submenu must declare its {skin} entry ({declared})",
             );
         }
         for layout in ["Infinite", "A4"] {
-            let declared = format!("layout_check_item(app, LayoutMode::{layout})");
+            let declared = format!("layout_check_item(app, LayoutMode::{layout}, record)");
             assert!(
                 source.contains(&declared),
                 "W12 step 1 / FR-024: the View submenu must declare its {layout} layout entry \
@@ -1080,6 +1222,142 @@ mod menu_dispatch {
         assert!(
             source.contains("MenuAction::Open => open_file_dialog(app)"),
             "W3/DS-006: the menu's Open entry still routes into that same pick path",
+        );
+    }
+
+    /// W17 step 2 / AC1's read-at-setup pin — the ORDER design verified
+    /// against the registry (measured at this ticket: tauri-2.12.7
+    /// `app.rs:2691` builds the config windows, `:2697` runs the setup
+    /// closure, both from the `Ready` arm at `:1443`, i.e. before any frame
+    /// can paint). The setup closure must: read the record FIRST, seed the
+    /// session copies, build the menu (both mark sets from the record), apply
+    /// the stored pin — and all of it before the first possible render
+    /// (`launch_from_cold_argv`, which can spawn the open thread). Sliced
+    /// from the SAME non-self-satisfying source the sibling pins use.
+    #[test]
+    fn setup_reads_the_record_builds_marks_from_it_then_pins_the_theme() {
+        let source = menu_source_without_tests();
+        let start = source
+            .find(".setup(|app|")
+            .unwrap_or_else(|| panic!("main.rs: expected the `.setup(|app|` closure"));
+        let setup_end = source[start..]
+            .find(".on_page_load(")
+            .map(|offset| start + offset)
+            .unwrap_or_else(|| panic!("main.rs: expected `.on_page_load(` after setup"));
+        let setup = &source[start..setup_end];
+
+        let read = setup
+            .find("settings::view_settings(app.handle())")
+            .expect("W17 step 1: setup reads the record");
+        let marks = setup
+            .find("build_open_menu(app, &stored)")
+            .expect("W17 step 2: both mark sets are built from the record");
+        let pin = setup
+            .find("pin_theme(app.handle(), stored.skin)")
+            .expect("W17 step 2: the stored skin pin is applied via set_theme");
+        assert!(
+            read < marks && marks < pin,
+            "W17 step 2's order — read the record, build the marks from it, then pin \
+             (read@{read}, marks@{marks}, pin@{pin})",
+        );
+
+        // The session copies seed inside the same closure, and everything is
+        // in place before anything can render: `launch_from_cold_argv` is the
+        // first path that may emit (the open thread), so it comes last.
+        assert!(
+            setup.contains("settings::seed(stored)"),
+            "W17 step 4's session copy is seeded from the record at setup",
+        );
+        let seed_layout = setup
+            .find("pipeline::seed_layout(stored.layout)")
+            .expect("T-037's hand-off: the record seeds the shell's current layout");
+        let launch = setup
+            .find("launch_from_cold_argv(app)")
+            .expect("setup cold-starts the argv intake");
+        assert!(
+            pin < launch && seed_layout < launch,
+            "marks, pin and the seeded layout all land before the first possible render",
+        );
+    }
+
+    /// W17 step 4 / the dispatch row's write cell (design's split table,
+    /// "skin ⇒ mark + record write + `set_theme`; layout ⇒ mark + record
+    /// write + a view-only `Render`"): BOTH selection arms write the record
+    /// in the same motion that moves the mark — write-on-SELECT, never a quit
+    /// hook (W17 step 5: "Quit: writes nothing"). Each arm composes the
+    /// record's two keys from the session copy it does NOT own (skin arm ←
+    /// `pipeline::current_layout`, layout arm ← `settings::current_skin`), so
+    /// neither value is ever written from two sources. The arms are sliced
+    /// apart so each assertion can only be satisfied by ITS arm.
+    #[test]
+    fn both_menu_selection_arms_write_the_settings_record() {
+        let source = menu_source_without_tests();
+        let start = source
+            .find("fn dispatch_menu_action(")
+            .unwrap_or_else(|| panic!("main.rs: expected `fn dispatch_menu_action(`"));
+        let end = source[start..]
+            .find("fn persist_view_settings(")
+            .map(|offset| start + offset)
+            .unwrap_or_else(|| {
+                panic!("main.rs: expected `fn persist_view_settings(` after dispatch")
+            });
+        let dispatch = &source[start..end];
+        let layout_arm_at = dispatch
+            .find("MenuAction::Layout(layout) =>")
+            .expect("the dispatch covers FR-024's layout ids");
+        let (skin_arm, layout_arm) = dispatch.split_at(layout_arm_at);
+
+        assert_eq!(
+            skin_arm
+                .matches("persist_view_settings(app, record)")
+                .count(),
+            1,
+            "W12 step 3 / W17 step 4: the SKIN arm writes the record",
+        );
+        assert!(
+            skin_arm.contains("marks.skins.apply(skin)")
+                && skin_arm.contains("pin_theme(app, skin)")
+                && skin_arm.contains("layout: pipeline::current_layout()"),
+            "W12 step 3: the skin arm marks, writes (chosen skin + the shell's current \
+             layout) and pins",
+        );
+
+        assert_eq!(
+            layout_arm
+                .matches("persist_view_settings(app, record)")
+                .count(),
+            1,
+            "W12 step 3b / W17 step 4: the LAYOUT arm writes the record",
+        );
+        assert!(
+            layout_arm.contains("skin: settings::current_skin()")
+                && layout_arm.contains("pipeline::select_layout(app, layout)"),
+            "W12 step 3b: the layout arm marks, writes (the shell's current skin + chosen \
+             layout) and emits the view-only render",
+        );
+    }
+
+    /// W14 step 4's headless home (design's webview-side row: "headless =
+    /// lint/typecheck counted zero with the handler present, plus the
+    /// `localStorage` key's presence in the source"): the zoom value lives in
+    /// the webview's own `localStorage` key `zoom` — restored at module load
+    /// and written on every applied step (DS-020's ownership row: the one
+    /// value only the page ever sees is the one value the page stores). The
+    /// live restore/chord observations are AC-023's owner-run step.
+    #[test]
+    fn zoom_restores_from_and_writes_the_webview_localstorage_key() {
+        let surface = read_repo_file("../frontend/render-surface/render-surface.ts");
+        assert!(
+            surface.contains("const ZOOM_STORAGE_KEY = \"zoom\""),
+            "DS-020: the page's store is the `localStorage` key `zoom` (exactly one key)",
+        );
+        assert!(
+            surface.contains("window.localStorage.getItem(ZOOM_STORAGE_KEY)"),
+            "W14 step 4: the module READS the key at load, before any content can exist",
+        );
+        assert!(
+            surface.contains("window.localStorage.setItem(ZOOM_STORAGE_KEY"),
+            "W14 step 4: every applied zoom step WRITES the key back",
         );
     }
 }

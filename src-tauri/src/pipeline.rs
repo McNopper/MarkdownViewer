@@ -399,13 +399,31 @@ fn payload_label(payload: &RenderPayload) -> String {
 /// two sides cannot drift). It is stamped on **every** render, per DS-020:
 /// "any paint produced by a render already has the stored layout", so a
 /// re-read or a refresh can never flip the surface back to the launch default
-/// after the owner picked DIN A4. Launch default = `Infinite` (FR-025 /
-/// W12 step 8); T-038 seeds it from the settings record at setup.
+/// after the owner picked DIN A4. The default `Infinite` (FR-025 / W12 step
+/// 8) is what an ABSENT record seeds — since T-038 the value is seeded from
+/// the settings record at setup by [`seed_layout`], and T-038's skin arm also
+/// READS it to compose its record write (W17 step 4: the record always
+/// carries both keys), which is why it is `pub` — still one session copy,
+/// still one writer.
 static CURRENT_LAYOUT: Mutex<LayoutMode> = Mutex::new(LayoutMode::Infinite);
 
-/// The shell's idea of the current layout — one lock read per render.
-fn current_layout() -> LayoutMode {
+/// The shell's idea of the current layout — one lock read per render, plus
+/// the skin arm's record-write read (W17 step 4).
+pub fn current_layout() -> LayoutMode {
     *CURRENT_LAYOUT.lock().expect("current layout lock poisoned")
+}
+
+/// T-037's hand-off to T-038 ("T-038 seeds it from the settings record at
+/// setup"): the record's stored layout becomes the session value BEFORE any
+/// render can be emitted (`launch_from_cold_argv` runs after setup returns),
+/// so the first paint already carries `view.layout` from the record —
+/// DS-020 startup step 6: "the first paint that shows content shows it in
+/// the stored layout". A seed, not a selection: it writes the session copy
+/// only — no emit (nothing subscribes until the page loads), no record write
+/// (setup writes nothing; W17 step 4 is write-on-SELECT, and step 5: "Quit:
+/// writes nothing").
+pub fn seed_layout(layout: LayoutMode) {
+    *CURRENT_LAYOUT.lock().expect("current layout lock poisoned") = layout;
 }
 
 /// One document/error presentation, wrapped the way DS-020's shape carries
