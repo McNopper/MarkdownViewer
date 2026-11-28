@@ -16,7 +16,7 @@ mod state;
 
 use std::sync::Mutex;
 
-use ipc_contract::WebviewToShell;
+use ipc_contract::{LayoutMode, WebviewToShell};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, Submenu};
 use tauri::{Listener, Manager, Theme};
 use tauri_plugin_dialog::{DialogExt, FilePath};
@@ -140,15 +140,19 @@ fn main() {
 
 // ---------------------------------------------------------------------------
 // W12 — menu dispatch (design DS-014, the O13–O19 **crossing decision**, and
-// DS-019/W16's File entries): every menu action executes SHELL-SIDE. The View
-// skins route to the exclusive check mark plus a Rust-side `Window::set_theme`
+// DS-019/W16's File entries; since O20–O22, DS-020's layout entries too):
+// every menu action executes SHELL-SIDE. The View skins route to the
+// exclusive check mark plus a Rust-side `Window::set_theme`
 // pin — no capability (ACL gates frontend *IPC*; this is a plain method call,
-// so DS-013's declined frontend set-theme permission stays declined), no message
-// (the theme chain rides Tauri's window-theme surface into the
-// `prefers-color-scheme` media query the frontend already listens to), no
-// eval — while File→Print runs `Webview::print()` and File→Reload re-runs the
-// existing state-derived refresh arm. The message set stays architecture's
-// four and `capabilities/default.json` stays exactly its two entries.
+// so DS-013's declined frontend set-theme permission stays declined), no eval
+// — while the View's TWO layout entries (FR-024) route to the exclusive check
+// mark plus a **view-only `Render`** (`payload: None` + `view.layout`, W12
+// step 3b / DS-020) on the channel the page already listens to: the render
+// message's SHAPE widened, its variant count did not, so the message set
+// stays architecture's four — and `capabilities/default.json` stays exactly
+// its two entries (the view-only render rides `core:default` like every other
+// message). File→Print runs `Webview::print()` and File→Reload re-runs the
+// existing state-derived refresh arm.
 // ---------------------------------------------------------------------------
 
 /// FR-014's exactly three skins — the requirement's vocabulary, which since
@@ -199,17 +203,50 @@ impl Skin {
     }
 }
 
+/// FR-024's two layout entries — W12 step 1/3b (DS-020). The vocabulary
+/// itself is the contract's [`LayoutMode`] (the wire enum, `infinite`/`a4`);
+/// this file owns only the MENU side of it: which id each entry dispatches
+/// under, and the label the owner reads ("layout - Infinite or Dina4" in
+/// O20's own words, spelled "Infinite" / "DIN A4" here).
+const LAYOUTS: [LayoutMode; 2] = [LayoutMode::Infinite, LayoutMode::A4];
+
+/// The id a layout entry dispatches under (W12 step 2's routing key).
+fn layout_id(layout: LayoutMode) -> &'static str {
+    match layout {
+        LayoutMode::Infinite => "layout-infinite",
+        LayoutMode::A4 => "layout-a4",
+    }
+}
+
+/// The entry text — FR-024's two labels.
+fn layout_label(layout: LayoutMode) -> &'static str {
+    match layout {
+        LayoutMode::Infinite => "Infinite",
+        LayoutMode::A4 => "DIN A4",
+    }
+}
+
+/// W12 step 8 / FR-025's launch default: which layout entry is marked at
+/// build — always **Infinite**, because a launch with an empty or absent
+/// settings record starts infinite (T-038 moves this mark onto the record's
+/// stored value).
+const fn layout_marked_at_launch(layout: LayoutMode) -> bool {
+    matches!(layout, LayoutMode::Infinite)
+}
+
 /// One menu id → the single action it runs — design's split-table row
 /// "**menu dispatch routing (W12, DS-014)** … each id routes to exactly one
-/// action … an unknown id is ignored". There is no fifth kind: the skin ids
-/// carry a `Skin`, the three File ids their shell-side effect, and anything
-/// this app never built comes back `None` and reaches no handler.
+/// action … an unknown id is ignored". The id vocabulary is fixed: the three
+/// File ids carry their shell-side effect, the skin ids carry a `Skin`, the
+/// layout ids a `LayoutMode`, and anything this app never built comes back
+/// `None` and reaches no handler.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MenuAction {
     Open,
     Print,
     Reload,
     Skin(Skin),
+    Layout(LayoutMode),
 }
 
 fn menu_action(id: &str) -> Option<MenuAction> {
@@ -220,7 +257,13 @@ fn menu_action(id: &str) -> Option<MenuAction> {
         id => Skin::ALL
             .into_iter()
             .find(|skin| skin.id() == id)
-            .map(MenuAction::Skin),
+            .map(MenuAction::Skin)
+            .or_else(|| {
+                LAYOUTS
+                    .into_iter()
+                    .find(|layout| layout_id(*layout) == id)
+                    .map(MenuAction::Layout)
+            }),
     }
 }
 
@@ -230,6 +273,14 @@ fn menu_action(id: &str) -> Option<MenuAction> {
 /// the menu always reads true about the current skin.
 fn exclusive_marks(chosen: Skin) -> [(Skin, bool); 3] {
     Skin::ALL.map(|skin| (skin, skin == chosen))
+}
+
+/// W12 step 1/3b's layout half (FR-024): the same rule over the TWO layout
+/// entries — each set exclusive WITHIN ITSELF (the skins and the layouts are
+/// two independent sets of five entries in total), so the View menu always
+/// reads true about the current layout too.
+fn exclusive_layout_marks(chosen: LayoutMode) -> [(LayoutMode, bool); 2] {
+    LAYOUTS.map(|layout| (layout, layout == chosen))
 }
 
 /// W12 step 8: which entry the View menu marks at build — always `System`,
@@ -255,7 +306,26 @@ fn check_item(app: &tauri::App, skin: Skin) -> tauri::Result<CheckMenuItem<tauri
     )
 }
 
-/// W12 steps 1/3/8: the View submenu's three check items. The **mark** is
+/// FR-024's layout twin of [`check_item`] — the same construction W12 step 1
+/// prescribes for the two View layout entries: id from [`layout_id`], label
+/// from [`layout_label`], no accelerator (neither selection has a keyboard
+/// route — FR-017's rule is conditional on one existing), and the launch mark
+/// from [`layout_marked_at_launch`].
+fn layout_check_item(
+    app: &tauri::App,
+    layout: LayoutMode,
+) -> tauri::Result<CheckMenuItem<tauri::Wry>> {
+    CheckMenuItem::with_id(
+        app,
+        layout_id(layout),
+        layout_label(layout),
+        true,
+        layout_marked_at_launch(layout),
+        None::<&str>,
+    )
+}
+
+/// W12 steps 1/3/8: the View submenu's three skin check items. The **mark** is
 /// the choice's record — shell-side state; the frontend keeps no session
 /// skin of its own (DS-012 amended by DS-014).
 struct SkinMarks {
@@ -296,6 +366,67 @@ impl SkinMarks {
     }
 }
 
+/// W12 step 1 (FR-024 → DS-020): the View submenu's TWO layout check items —
+/// **Infinite / DIN A4**, the owner's O20 ask ("layout also goes to the menu.
+/// layout - Infinite or Dina4") — with the launch mark from
+/// [`layout_marked_at_launch`] (infinite on a fresh launch, FR-025). The mark
+/// is again the choice's record shell-side: the page keeps no layout store
+/// (DS-020's single-writer rule), it applies whatever `view.layout` the shell
+/// sends.
+struct LayoutMarks {
+    infinite: CheckMenuItem<tauri::Wry>,
+    a4: CheckMenuItem<tauri::Wry>,
+}
+
+impl LayoutMarks {
+    fn build(app: &tauri::App) -> tauri::Result<Self> {
+        Ok(Self {
+            infinite: layout_check_item(app, LayoutMode::Infinite)?,
+            a4: layout_check_item(app, LayoutMode::A4)?,
+        })
+    }
+
+    fn item(&self, layout: LayoutMode) -> &CheckMenuItem<tauri::Wry> {
+        match layout {
+            LayoutMode::Infinite => &self.infinite,
+            LayoutMode::A4 => &self.a4,
+        }
+    }
+
+    /// W12 step 3b's first half: the same exclusive mark over the two layout
+    /// entries — a mark that cannot be set is logged where it happens, so a
+    /// broken menu never silently reads wrong about the current layout.
+    fn apply(&self, chosen: LayoutMode) {
+        for (layout, checked) in exclusive_layout_marks(chosen) {
+            if let Err(error) = self.item(layout).set_checked(checked) {
+                eprintln!(
+                    "shell: cannot mark the View menu's {} entry: {error}",
+                    layout_label(layout)
+                );
+            }
+        }
+    }
+}
+
+/// W12 step 1's View submenu as the dispatch handler holds it: FIVE entries
+/// in two exclusive sets — three skins (FR-014/FR-017) and two layouts
+/// (FR-024) — each set exclusive within itself (no radio type in this Tauri:
+/// the handler keeps the checks exclusive), both held shell-side because both
+/// marks are shell-side.
+struct ViewMarks {
+    skins: SkinMarks,
+    layouts: LayoutMarks,
+}
+
+impl ViewMarks {
+    fn build(app: &tauri::App) -> tauri::Result<Self> {
+        Ok(Self {
+            skins: SkinMarks::build(app)?,
+            layouts: LayoutMarks::build(app)?,
+        })
+    }
+}
+
 /// W12 step 3, second half — the one shell→view state push this round needs,
 /// riding Tauri's window-theme surface (DS-014's chosen route): a plain
 /// Rust-side `Window::set_theme` call, so **no capability** (ACL gates
@@ -327,11 +458,15 @@ fn pin_theme(app: &tauri::AppHandle, skin: Skin) {
 }
 
 /// W12 step 2's dispatch: one handler, routed by id (the pattern design cites
-/// as `build_open_menu`'s). Every arm executes **shell-side** — per design's
-/// split-table row, *no path and no payload crosses for any of them*: an arm
-/// touches only window state, the platform print entry, or the pipeline the
-/// app already runs.
-fn dispatch_menu_action(app: &tauri::AppHandle, action: MenuAction, marks: &SkinMarks) {
+/// as `build_open_menu`'s). Design's split-table row, cell by cell: the skin
+/// id ⇒ mark + `set_theme`, the **layout id ⇒ mark + a view-only `Render`
+/// with `payload: None`** (W12 step 3b / DS-020; the record write joins this
+/// arm when T-038 lands the settings record — T-037 keeps the shell's current
+/// layout beside the emission in [`pipeline::select_layout`]), print ⇒
+/// `Webview::print()`, reload ⇒ the refresh arm, an unknown id never reaches
+/// here. **No path crosses for any of them and no variant is added** — the
+/// render message's shape widened, its count did not.
+fn dispatch_menu_action(app: &tauri::AppHandle, action: MenuAction, marks: &ViewMarks) {
     match action {
         // W3 / DS-006, unchanged: the dialog stays Rust-side.
         MenuAction::Open => open_file_dialog(app),
@@ -354,16 +489,29 @@ fn dispatch_menu_action(app: &tauri::AppHandle, action: MenuAction, marks: &Skin
         // W12 step 3: mark first, then pin — one selection, two shell-side
         // effects, zero crossing.
         MenuAction::Skin(skin) => {
-            marks.apply(skin);
+            marks.skins.apply(skin);
             pin_theme(app, skin);
+        }
+        // W12 step 3b (FR-024 → DS-020): mark first, then record the choice
+        // as the shell's current layout and emit the view-only `Render` —
+        // `payload: None` + `view.layout` on the channel the page already
+        // listens to. No file read, no parse, no state transition: in
+        // `Empty`/`Unreadable` the flip still lands and the document stays
+        // exactly as it is.
+        MenuAction::Layout(layout) => {
+            marks.layouts.apply(layout);
+            pipeline::select_layout(app, layout);
         }
     }
 }
 
-/// File → Open… with the Ctrl+O / Cmd+O accelerator (design C3 dialog
-/// paragraph, DS-006): the dialog trigger stays Rust-side, so opening a file
-/// adds **no** crossing message — the set stays architecture's four. Its
-/// declared accelerator is untouched (T-023's record; DS-014's closing note).
+/// File → Open… (design C3 dialog paragraph, DS-006): the dialog trigger
+/// stays Rust-side, so opening a file adds **no** crossing message — the set
+/// stays architecture's four. Its chord now lives in the LABEL as text
+/// (`Open…\tCtrl+O`, W12 step 1 / FR-017's menu-label rule); the accelerator
+/// argument is `None::<&str>` — T-023's both-sub-causes record is why the old
+/// `Some("CmdOrCtrl+O")` retired: it did not dispatch while the page held
+/// focus and it double-drew the chord beside any label we add.
 fn open_file_dialog(app: &tauri::AppHandle) {
     let app = app.clone();
     app.dialog()
@@ -384,33 +532,42 @@ fn open_file_dialog(app: &tauri::AppHandle) {
 
 /// The menu bar (W1 step 3 / W12 step 1 — grown from T-005's open-only
 /// build, which design cites as the id-routing pattern): `File` = Open… +
-/// Print… + Reload, `View` = FR-014's exactly three skins as check items with
-/// `System` marked at build (W12 step 8 — launch is always system). **No
-/// accelerators on the new items** (W12 step 1): T-023's record stands and no
-/// menu feature depends on one — chords belong to the frontend lanes
-/// (W14/W16), not to this menu.
+/// Print… + Reload, `View` = **five** check entries — FR-014's exactly three
+/// skins (`System` marked at build, W12 step 8 — launch is always system) plus
+/// FR-024's two layouts (**Infinite** marked at build, W12 step 8 / FR-025's
+/// launch default), each set exclusive within itself. **No accelerators on any
+/// entry** (W12 step 1): T-023's record stands and no menu feature depends on
+/// one — chords belong to the frontend lanes (W14/W16), not to this menu.
 ///
-/// Print and Reload still **show** their chords: FR-017's menu-label rule
-/// (O22's visibility demand, T-036) puts the route in the entry's label as
-/// TEXT — `Print…` TAB `Ctrl+P` and `Reload` TAB `Ctrl+R`, the very tab
-/// column muda itself writes for a native accelerator (`{text}\t{accelerator}`,
-/// so the chord lands right-aligned in Open…'s own accelerator column) — while
-/// the accelerator argument stays `None::<&str>`: "The text is a label, never
-/// an accelerator: T-023's measured finding stands". Open…'s accelerator
-/// object is untouched — its fate rides T-034's design proposal.
+/// All three File entries **show** their chords as LABEL TEXT: FR-017's
+/// menu-label rule (O22's visibility demand, T-036) puts the route in the
+/// entry's label as TEXT — `Open…` TAB `Ctrl+O`, `Print…` TAB `Ctrl+P` and
+/// `Reload` TAB `Ctrl+R`, the very tab column muda itself writes for a native
+/// accelerator (`{text}\t{accelerator}`, so the chord lands right-aligned in
+/// the accelerator column) — while the accelerator argument stays
+/// `None::<&str>`: "The text is a label, never an accelerator: T-023's
+/// measured finding stands". Open…'s previously declared `Some("CmdOrCtrl+O")`
+/// retired here (W12 step 1 / T-034's design: it did not dispatch while the
+/// page held focus, and it double-drew the chord beside a label).
 fn build_open_menu(app: &tauri::App) -> tauri::Result<()> {
-    let open_item = MenuItem::with_id(app, "open", "Open…", true, Some("CmdOrCtrl+O"))?;
+    let open_item = MenuItem::with_id(app, "open", "Open…\tCtrl+O", true, None::<&str>)?;
     let print_item = MenuItem::with_id(app, "print", "Print…\tCtrl+P", true, None::<&str>)?;
     let reload_item = MenuItem::with_id(app, "reload", "Reload\tCtrl+R", true, None::<&str>)?;
     let file_menu =
         Submenu::with_items(app, "File", true, &[&open_item, &print_item, &reload_item])?;
 
-    let marks = SkinMarks::build(app)?;
+    let marks = ViewMarks::build(app)?;
     let view_menu = Submenu::with_items(
         app,
         "View",
         true,
-        &[&marks.dark, &marks.bright, &marks.system],
+        &[
+            &marks.skins.dark,
+            &marks.skins.bright,
+            &marks.skins.system,
+            &marks.layouts.infinite,
+            &marks.layouts.a4,
+        ],
     )?;
 
     app.set_menu(Menu::with_items(app, &[&file_menu, &view_menu])?)?;
@@ -626,7 +783,11 @@ mod config_pin {
 // and W12 step 2 → AC-022 at T-020), never executed from this lane.
 #[cfg(test)]
 mod menu_dispatch {
-    use super::{exclusive_marks, marked_at_launch, menu_action, MenuAction, Skin, Theme};
+    use super::{
+        exclusive_layout_marks, exclusive_marks, layout_id, layout_label, layout_marked_at_launch,
+        marked_at_launch, menu_action, MenuAction, Skin, Theme, LAYOUTS,
+    };
+    use ipc_contract::LayoutMode;
 
     fn read_repo_file(relative: &str) -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(relative);
@@ -646,9 +807,11 @@ mod menu_dispatch {
         source[..tests_at].to_string()
     }
 
-    /// Design's split-table row (W12/DS-014): "each id routes to exactly one
-    /// action … no path and no payload crosses for any of them". One id, one
-    /// action — the ids are distinct and the `Skin` carry is pinned by id.
+    /// Design's split-table row (W12/DS-014/DS-020): "each id routes to
+    /// exactly one action … no path and no payload crosses for any of them"
+    /// (the layout arm's view-only `Render` is that row's own wording — W12
+    /// step 3b). One id, one action — the ids are distinct and the `Skin` /
+    /// `LayoutMode` carries are pinned by id.
     #[test]
     fn every_menu_id_routes_to_exactly_one_action() {
         assert_eq!(menu_action("open"), Some(MenuAction::Open));
@@ -663,15 +826,27 @@ mod menu_dispatch {
             menu_action("skin-system"),
             Some(MenuAction::Skin(Skin::System))
         );
+        assert_eq!(
+            menu_action("layout-infinite"),
+            Some(MenuAction::Layout(LayoutMode::Infinite))
+        );
+        assert_eq!(
+            menu_action("layout-a4"),
+            Some(MenuAction::Layout(LayoutMode::A4))
+        );
 
-        let mut ids: Vec<&str> = Skin::ALL.iter().map(|skin| skin.id()).collect();
+        let mut ids: Vec<&str> = Skin::ALL
+            .iter()
+            .map(|skin| skin.id())
+            .chain(LAYOUTS.iter().map(|layout| layout_id(*layout)))
+            .collect();
         let distinct = ids.len();
         ids.sort_unstable();
         ids.dedup();
         assert_eq!(
             ids.len(),
             distinct,
-            "every skin dispatches under its own id"
+            "every skin and every layout dispatches under its own id"
         );
     }
 
@@ -682,6 +857,7 @@ mod menu_dispatch {
         assert_eq!(menu_action(""), None);
         assert_eq!(menu_action("view"), None);
         assert_eq!(menu_action("skin-purple"), None);
+        assert_eq!(menu_action("layout-landscape"), None);
         assert_eq!(menu_action("print…"), None);
     }
 
@@ -729,6 +905,41 @@ mod menu_dispatch {
         assert!(!marked_at_launch(Skin::Bright));
     }
 
+    /// W12 step 3b's mark state machine over the two layout entries — the same
+    /// rule the skins' `selection_marks_stay_exclusive` holds: exactly the
+    /// chosen layout reads checked (no radio type in this Tauri), for both
+    /// possible choices.
+    #[test]
+    fn layout_marks_stay_exclusive() {
+        for chosen in LAYOUTS {
+            let marked: Vec<LayoutMode> = exclusive_layout_marks(chosen)
+                .into_iter()
+                .filter(|(_, checked)| *checked)
+                .map(|(layout, _)| layout)
+                .collect();
+            assert_eq!(
+                marked,
+                vec![chosen],
+                "{chosen:?}: exactly the chosen layout entry is marked",
+            );
+        }
+    }
+
+    /// W12 step 8 / FR-025's launch default for the layout set: Infinite, and
+    /// only Infinite, starts marked — a first run (or an empty settings
+    /// record) begins in infinite, which is AC-029's "Infinite on a fresh
+    /// launch" headless leg.
+    #[test]
+    fn launch_marks_infinite_only() {
+        assert!(layout_marked_at_launch(LayoutMode::Infinite));
+        assert!(!layout_marked_at_launch(LayoutMode::A4));
+        assert_eq!(
+            LAYOUTS.map(layout_label),
+            ["Infinite", "DIN A4"],
+            "FR-024: exactly these two labels, in this order",
+        );
+    }
+
     /// AC-022's headless source pin, markup half (design's split table:
     /// "frontend/index.html carries no `id="mv-skins"` row"): the selector of
     /// record moved into the native View menu — the button row and its data
@@ -746,19 +957,38 @@ mod menu_dispatch {
         );
     }
 
-    /// AC-022's headless source pin, menu half: the menu-building source (the
-    /// part of `main.rs` above the test modules) declares the `File` entries
-    /// and the `View` submenu's three skin entries — one `check_item` per
-    /// FR-014 skin, all three built from the pinned `Skin` vocabulary. The
-    /// two File label literals carry their chords since T-036 (FR-017's
-    /// menu-label rule — `"Print…\tCtrl+P"` / `"Reload\tCtrl+R"`); everything
-    /// else in this pin is T-026's unchanged.
+    /// AC-029's headless source pin, markup half (design's split table:
+    /// "frontend/index.html carries no `id="mv-layout"` control"): FR-024 /
+    /// O20 moved the layout selector of record into the native View menu, so
+    /// the header's toggle button and its click hook are gone from the
+    /// markup — the same move FR-017 made for the skins.
+    #[test]
+    fn index_html_carries_no_layout_control() {
+        let markup = read_repo_file("../frontend/index.html");
+        assert!(
+            !markup.contains("id=\"mv-layout\""),
+            "AC-029/FR-024: the #mv-layout button left index.html — the View menu is the selector",
+        );
+        assert!(
+            !markup.contains("data-mv-layout"),
+            "AC-029/FR-024: no layout control hooks remain in the markup",
+        );
+    }
+
+    /// AC-022's + AC-029's headless source pin, menu half: the menu-building
+    /// source (the part of `main.rs` above the test modules) declares the
+    /// `File` entries and the `View` submenu's FIVE entries — one `check_item`
+    /// per FR-014 skin, one `layout_check_item` per FR-024 layout (Infinite /
+    /// DIN A4). The three File label literals carry their chords since T-036 +
+    /// T-037 (FR-017's menu-label rule, W12 step 1: `"Open…\tCtrl+O"` /
+    /// `"Print…\tCtrl+P"` / `"Reload\tCtrl+R"`); everything else in this pin is
+    /// T-026's unchanged.
     #[test]
     fn menu_source_declares_the_file_and_view_entries() {
         let source = menu_source_without_tests();
         for literal in [
             "\"File\"",
-            "\"Open…\"",
+            "\"Open…\\tCtrl+O\"",
             "\"Print…\\tCtrl+P\"",
             "\"Reload\\tCtrl+R\"",
             "\"View\"",
@@ -775,11 +1005,53 @@ mod menu_dispatch {
                 "W12 step 1: the View submenu must declare its {skin} entry ({declared})",
             );
         }
+        for layout in ["Infinite", "A4"] {
+            let declared = format!("layout_check_item(app, LayoutMode::{layout})");
+            assert!(
+                source.contains(&declared),
+                "W12 step 1 / FR-024: the View submenu must declare its {layout} layout entry \
+                 ({declared})",
+            );
+        }
+        for label in ["\"Infinite\"", "\"DIN A4\""] {
+            assert!(
+                source.contains(label),
+                "FR-024: the menu source must carry the {label} label text",
+            );
+        }
         assert!(
             source.contains("window.set_theme("),
             "DS-013/DS-014: the skin arm pins the theme with a Rust-side `set_theme` \
              call — a plain method invocation needs no capability, so the floor stays \
              exactly its two entries",
+        );
+    }
+
+    /// W12 step 3b's shell-side half, pinned where it is written (design's
+    /// split-table row: "layout ⇒ mark + a view-only `Render` with
+    /// `payload: None`"). The mark is `LayoutMarks::apply` (pinned above);
+    /// this pins the two lines that carry the crossing: the dispatch arm's
+    /// call into the one emit path, and that path building the view-only
+    /// `RenderView` — `payload: None`, no file read, no `ViewerState`
+    /// transition. The live click is AC-029's owner-run leg; everything a
+    /// headless run can observe is asserted here.
+    #[test]
+    fn layout_menu_arm_emits_the_view_only_render() {
+        let source = menu_source_without_tests();
+        assert!(
+            source.contains("pipeline::select_layout(app, layout)"),
+            "W12 step 3b: the layout arm must record the choice and emit it through the \
+             shell's one render emit path",
+        );
+        let pipeline = read_repo_file("src/pipeline.rs");
+        let start = pipeline.find("pub fn select_layout").unwrap_or_else(|| {
+            panic!("pipeline.rs: expected `pub fn select_layout` (W12 step 3b)")
+        });
+        let wiring: String = pipeline[start..].chars().take(600).collect();
+        assert!(
+            wiring.contains("payload: None") && wiring.contains("view: ViewSettings { layout }"),
+            "W12 step 3b/DS-020: the emitted message is `RenderView {{ payload: None, \
+             view: {{ layout }} }}` — the view-only update (got: {wiring})",
         );
     }
 }
@@ -910,13 +1182,15 @@ mod drop_listener {
 
 // T-036's pin lane — FR-017's menu-label rule (O22's visibility demand):
 // a File entry whose feature has a keyboard route DISPLAYS that route in its
-// label, as TEXT. Both halves are pinned together: the chord text sits in the
-// Print/Reload labels AND their accelerator argument stays `None::<&str>` —
-// "The text is a label, never an accelerator: T-023's measured finding
-// stands" — so this pin fails both when a chord text leaves a label and when
-// someone converts a label into an accelerator object. Same non-self-
-// satisfying slice T-026 (`menu_dispatch`) and T-035 (`drop_listener`) use:
-// the assertions read only the builder code above the first `#[cfg(test)]`.
+// label, as TEXT. Both halves are pinned together: the chord text sits in all
+// THREE File labels (`Open…\tCtrl+O` since T-037 / W12 step 1, plus
+// `Print…\tCtrl+P` and `Reload\tCtrl+R`) AND their accelerator argument stays
+// `None::<&str>` — "The text is a label, never an accelerator: T-023's
+// measured finding stands" — so this pin fails both when a chord text leaves a
+// label and when someone converts a label into an accelerator object. Same
+// non-self-satisfying slice T-026 (`menu_dispatch`) and T-035 (`drop_listener`)
+// use: the assertions read only the builder code above the first
+// `#[cfg(test)]`.
 #[cfg(test)]
 mod menu_labels {
     fn read_main_source() -> String {
@@ -950,18 +1224,21 @@ mod menu_labels {
         &source[start..end]
     }
 
-    /// FR-017's menu-label rule, both halves in one pin (T-036): the Print
-    /// and Reload entries carry their chord IN THE LABEL — `"Print…\tCtrl+P"`
-    /// / `"Reload\tCtrl+R"`, the tab column muda itself writes for a native
-    /// accelerator, so the chord lands in the same right-aligned column
-    /// Open…'s accelerator renders in — and neither entry gains an
-    /// accelerator object (`None::<&str>` stays): the label informs, the
-    /// frontend chord acts (T-023's measured finding stands). Open… is
-    /// asserted unchanged — its accelerator object's fate rides T-034.
+    /// FR-017's menu-label rule, both halves in one pin (T-036, extended by
+    /// T-037): ALL THREE File entries carry their chord IN THE LABEL —
+    /// `"Open…\tCtrl+O"` (W12 step 1's retirement of Open's accelerator —
+    /// T-034's design), `"Print…\tCtrl+P"` and `"Reload\tCtrl+R"`, the tab
+    /// column muda itself writes for a native accelerator, so the chord lands
+    /// right-aligned in the accelerator column — and no entry carries an
+    /// accelerator object (`None::<&str>` everywhere): the label informs, the
+    /// frontend chord acts (T-023's measured finding stands). Open…'s former
+    /// `Some("CmdOrCtrl+O")` is now a FAILING shape here, which is the point
+    /// of moving it in the same motion.
     #[test]
     fn file_entry_labels_carry_the_chord_and_no_accelerator_object_is_added() {
         let source = builder_source();
         for (id, label) in [
+            ("open", "\"Open…\\tCtrl+O\""),
             ("print", "\"Print…\\tCtrl+P\""),
             ("reload", "\"Reload\\tCtrl+R\""),
         ] {
@@ -976,12 +1253,11 @@ mod menu_labels {
                 "T-036/FR-017: the {id} entry keeps no accelerator object — the text \
                  is a label, never an accelerator (T-023's finding stands; got: {entry})",
             );
+            assert!(
+                !entry.contains("Some(\"CmdOrCtrl+O\")"),
+                "W12 step 1 / T-034: Open…'s declared accelerator retired — its chord \
+                 rides the label as text now (got: {entry})",
+            );
         }
-        let open = entry_line(&source, "open");
-        assert!(
-            open.contains("Some(\"CmdOrCtrl+O\")"),
-            "T-036: Open…'s pre-existing accelerator object stays untouched — its fate \
-             rides T-034 (got: {open})",
-        );
     }
 }

@@ -12,9 +12,11 @@
 // controls with their canvas rasterization (FR-013 / W8). All are
 // contract-free except the single copy message, which leaves as a DOM
 // CustomEvent the bridge forwards. Since O13–O19 it also owns two
-// presentation scalars, equally contract-free: the zoom scale (FR-018 /
-// DS-017, one CSS property) and the layout mode (FR-019 / DS-016, one
-// attribute) — neither ever crosses, neither ever persists (SW-007).
+// presentation scalars, equally contract-free in their APPLICATION: the zoom
+// scale (FR-018 / DS-017, one CSS property — never crosses, never persists)
+// and the layout mode (FR-019 / DS-016 → DS-020: one attribute, no control
+// and no store here — this surface applies whatever `view.layout` the render
+// message carries, and the shell is the single writer of that value).
 //
 // Imports: the TypeScript mirror and the DOM only (D4 — no `@tauri-apps/*`,
 // no bridge, no plugin JS package: the `write-clipboard` message *is* the
@@ -37,8 +39,9 @@ import type {
   BlockKind,
   ClipboardWrite,
   DiagnosticKind,
+  LayoutMode,
   ReadErrorKind,
-  RenderPayload,
+  RenderView,
 } from "../contract/messages";
 import { highlightCodeBlocks } from "./highlight";
 
@@ -106,17 +109,25 @@ let epoch = 0;
 let diagramAttempts = 0;
 
 /**
- * Present one payload (design C5's whole contract): synchronously replace
- * the document DOM — one operation, one copy — badge parse-time diagnostics
- * without attempting resolution (W6b step 2), then resolve each remaining
- * placeholder independently: KaTeX over the math source, mermaid.run's
- * `render` over the diagram source, a failure contained at its own block
- * (FR-007: badge in place, `mv:block-error` dispatched, nothing throws past
- * the block); and — since FR-023 — run the highlight post-pass over the
- * presented fences (DS-018: known tag → token spans over the same text,
- * unknown tag → plain block, no badge).
+ * Present one `RenderView` (design C5's whole contract, widened by DS-020):
+ * **apply `view` first, then present** — `view.layout` lands whether or not a
+ * document rides along (in `Empty` the flip is invisible but still applied, so
+ * the surface can never drift from the shell's record), with W15 step 4's
+ * anchor record when the DOM is kept; then, only when `payload` is `Some`,
+ * the rest runs exactly as it always did: synchronously replace the document
+ * DOM — one operation, one copy — badge parse-time diagnostics without
+ * attempting resolution (W6b step 2), then resolve each remaining placeholder
+ * independently: KaTeX over the math source, mermaid.run's `render` over the
+ * diagram source, a failure contained at its own block (FR-007: badge in
+ * place, `mv:block-error` dispatched, nothing throws past the block); and —
+ * since FR-023 — run the highlight post-pass over the presented fences
+ * (DS-018: known tag → token spans over the same text, unknown tag → plain
+ * block, no badge). `payload: None` is the view-only update: attribute flip +
+ * re-scroll, **no swap, no epoch bump, no find invalidation, no block
+ * resolution, no highlight pass**.
  */
-export function present(payload: RenderPayload): void {
+export function present(view: RenderView): void {
+  const { payload, view: settings } = view;
   const root = document.getElementById(ROOT_ID);
   if (!root) {
     // Not success — logged where it happens; the markup is ours, so this
@@ -124,6 +135,12 @@ export function present(payload: RenderPayload): void {
     console.error(`render-surface: #${ROOT_ID} missing from the document`);
     return;
   }
+
+  // C5's "applies `view` first, then presents": the layout lands BEFORE any
+  // payload work, so a menu click and a document render can never disagree
+  // about the mode.
+  applyLayout(root, settings.layout, payload === null);
+  if (payload === null) return; // the view-only update: nothing else runs
 
   epoch += 1;
   // W7 step 6: every presentation invalidates the find state and drops the
@@ -957,19 +974,12 @@ function applyZoom(): void {
 // W15 — layout modes (FR-019 / DS-016): `data-layout` on the document
 // container plus the A4 CSS in index.html. The presented DOM is the same in
 // both modes — bands are backgrounds, no wrapper element, no DOM mutation —
-// the switch crosses nothing (frontend-local, like find), and nothing
-// persists: relaunch starts in infinite (SW-007).
+// and since FR-024 / DS-020 the mode VALUE arrives with every message
+// (`view.layout`, stamped by the shell on document renders and on the View
+// menu's view-only click alike): this surface keeps no layout store and no
+// layout control (the native View menu is the selector of record — W12 step
+// 3b; the header's `#mv-layout` button retired with it, AC-029's markup pin).
 // ---------------------------------------------------------------------------
-
-/** W15 step 2's two states — the default carries NO attribute at all
- *  (attribute absent = infinite; AC-024's static leg checks exactly that). */
-type LayoutMode = "infinite" | "a4";
-
-/** The session layout mode — frontend module state, relaunch = infinite. */
-let layout: LayoutMode = "infinite";
-
-/** The header toggle (index.html's static markup, mounted below). */
-let layoutControl: HTMLButtonElement | null = null;
 
 /** W15 step 4's anchor: the topmost visible block and its pixel offset at
  *  the top of the view — transient, live only across the re-scroll. */
@@ -1000,30 +1010,22 @@ function restoreAnchor(anchor: LayoutAnchor | null): void {
   if (delta !== 0) window.scrollBy(0, delta);
 }
 
-/** W15 step 2/4: flip the attribute (absent ⇄ `a4`) keeping the reader's
- *  place — one record, one flip, one re-scroll. The zoom property is never
- *  touched here, and the mode is never read by `applyZoom`: DS-017's zoom ×
- *  mode compose is orthogonal state (mode frames, zoom scales — neither
- *  resets the other). */
-function toggleLayout(): void {
-  const root = document.getElementById(ROOT_ID);
-  if (root === null) {
-    console.error(`render-surface: #${ROOT_ID} missing from the document`);
-    return;
-  }
-  const anchor = recordAnchor(root);
-  layout = layout === "infinite" ? "a4" : "infinite";
-  if (layout === "a4") root.dataset.layout = "a4";
+/**
+ * W15 step 2/4 + C5's "applies `view` first": set `data-layout="a4"` or clear
+ * the attribute (the default is the attribute ABSENT = infinite), keeping the
+ * reader's place **when the DOM is kept** — that is the view-only form
+ * (`payload: None`: one record, one flip, one re-scroll); a document render
+ * swaps the DOM right after, so nothing is restored there. The zoom property
+ * is never touched, and the mode is never read by `applyZoom`: DS-017's zoom
+ * × mode compose is orthogonal state (mode frames, zoom scales — neither
+ * resets the other). Idempotent: applying the mode the surface already shows
+ * records an anchor whose delta is 0, so a re-stamped render is a no-op.
+ */
+function applyLayout(root: HTMLElement, mode: LayoutMode, keepDom: boolean): void {
+  const anchor = keepDom ? recordAnchor(root) : null;
+  if (mode === "a4") root.dataset.layout = "a4";
   else delete root.dataset.layout; // the default is the attribute ABSENT
-  syncLayoutControl();
-  restoreAnchor(anchor);
-}
-
-/** The toggle states the mode it is in — static text via `textContent` (the
- *  same presentation rule the badge and error copy follow). */
-function syncLayoutControl(): void {
-  if (layoutControl === null) return;
-  layoutControl.textContent = layout === "a4" ? "Layout: A4 sheets" : "Layout: Infinite";
+  if (keepDom) restoreAnchor(anchor);
 }
 
 // ---------------------------------------------------------------------------
@@ -1054,25 +1056,12 @@ function mountFindChrome(): void {
   query.addEventListener("keydown", onQueryKeyDown);
 }
 
-/** W15 step 2's control: static markup, wired here — a shipped-mismatched
- *  header logs and leaves the switch unwired while every other affordance
- *  keeps working (the same failure shape as `mountFindChrome`). */
-function mountLayoutControl(): void {
-  const control = document.getElementById("mv-layout");
-  if (!(control instanceof HTMLButtonElement)) {
-    console.error("render-surface: #mv-layout missing from index.html — layout switch unwired");
-    return;
-  }
-  layoutControl = control;
-  syncLayoutControl();
-}
-
 /** One delegated click handler for every control (design C5's mounting rule):
- *  the find bar's buttons, the layout toggle and the per-block copy controls
- *  — the last are dynamic, so delegation is the only shape that sees them.
- *  The skin has no control here since FR-017: selection lives in the native
- *  View menu (W12), and this surface only derives `data-skin` from the media
- *  query (W9). */
+ *  the find bar's buttons and the per-block copy controls — the last are
+ *  dynamic, so delegation is the only shape that sees them. The skin and the
+ *  layout have no control here since FR-017 / FR-024: both selections live in
+ *  the native View menu (W12), and this surface only derives `data-skin` from
+ *  the media query (W9) and applies the incoming `view.layout` (W15/DS-020). */
 function onDocumentClick(event: MouseEvent): void {
   const target = event.target;
   if (!(target instanceof Element)) return;
@@ -1085,17 +1074,11 @@ function onDocumentClick(event: MouseEvent): void {
     return;
   }
 
-  if (target.closest("[data-mv-layout]") !== null) {
-    toggleLayout();
-    return;
-  }
-
   const copyControl = target.closest<HTMLElement>("[data-mv-copy]");
   if (copyControl !== null) void copyFrom(copyControl);
 }
 
 mountFindChrome();
-mountLayoutControl();
 // W9 step 1: launch = system — nothing is pinned at start (`tauri.conf.json`
 // carries no `theme` key), so the first derivation simply reads the OS
 // preference; nothing is read from or written to storage (SW-007).

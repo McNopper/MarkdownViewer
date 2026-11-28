@@ -18,10 +18,12 @@
 //             CustomEvent — not a module edge; DS-009's second use of the
 //             DS-007 pattern)
 //
-// `start()` routes `ShellToWebview.Render` to `present` with no
+// `start()` routes `ShellToWebview.Render` to `present(view)` with no
 // interpretation and no conversion (DS-001 puts conversion on the Rust side;
-// the mirror type is the same type on both sides — the payload passes
-// through the parse unmodified). The bridge never inspects the clipboard
+// the mirror type is the same type on both sides — the whole `RenderView`
+// (payload + view) passes through the parse unmodified, which is exactly
+// C5's widened `present` contract: one entry, D5's edge unchanged). The
+// bridge never inspects the clipboard
 // payload either: it forwards it unchanged, and it never imports the
 // plugin's JS package — the message *is* the only path to the clipboard
 // (D4/D5, architecture's copy section).
@@ -50,9 +52,11 @@ const WEBVIEW_TO_SHELL = "webview-to-shell";
  *  F5/Ctrl+R reload chord, the fullscreen chord, and the two CustomEvent
  *  forwards. */
 export function start(): void {
-  // shell → webview: the closed one-message channel (design C4). The parse
+  // shell → webview: the closed one-message channel (design C4, its shape
+  // widened by DS-020 — the message now carries `RenderView`). The parse
   // is this side's serde (the mirror's contract): anything off-contract
-  // throws here instead of reaching the surface.
+  // throws here instead of reaching the surface, and what reaches `present`
+  // is the untouched `render` value (payload and view alike).
   void listen(SHELL_TO_WEBVIEW, (event) => {
     present(parseShellToWebview(event.payload).render);
   })

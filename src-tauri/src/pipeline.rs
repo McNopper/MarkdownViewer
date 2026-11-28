@@ -11,10 +11,12 @@
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
-use ipc_contract::{ReadError, RenderPayload, ShellToWebview, WebviewToShell};
+use ipc_contract::{
+    LayoutMode, ReadError, RenderPayload, RenderView, ShellToWebview, ViewSettings, WebviewToShell,
+};
 use tauri::{AppHandle, DragDropEvent, Emitter, Manager};
 
 use crate::clipboard::{self, PluginClipboard};
@@ -154,7 +156,7 @@ fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: R
     match staged {
         Staged::Emit(payload) => {
             trace(&format!("present: emit now ({label})"));
-            emit_render(app, payload);
+            emit_render(app, document_view(payload));
         }
         // The presentation gate's held arm: the payload is parked in `pending`
         // until `flush_pending_after_page_load` delivers it, and that flush's
@@ -279,7 +281,7 @@ pub fn flush_pending_after_page_load(app: &AppHandle) {
                 "page load: flushing the held payload ({})",
                 payload_label(&payload)
             ));
-            emit_render(app, payload);
+            emit_render(app, document_view(payload));
         }
         None => trace("page load: no held payload"),
     }
@@ -380,14 +382,75 @@ fn payload_label(payload: &RenderPayload) -> String {
     }
 }
 
-/// Emit one render payload on the `shell-to-webview` channel; every
-/// non-success outcome is logged where it happens.
-fn emit_render(app: &AppHandle, payload: RenderPayload) {
-    match app.emit(SHELL_TO_WEBVIEW, ShellToWebview::Render(payload)) {
-        Ok(()) => trace("emit render: delivered"),
+/// The shell's CURRENT layout mode — T-037's session-side copy of the value
+/// the View menu marks, with exactly one writer: the menu's layout handler
+/// (DS-020's single-writer rule — the frontend keeps no layout store, so the
+/// two sides cannot drift). It is stamped on **every** render, per DS-020:
+/// "any paint produced by a render already has the stored layout", so a
+/// re-read or a refresh can never flip the surface back to the launch default
+/// after the owner picked DIN A4. Launch default = `Infinite` (FR-025 /
+/// W12 step 8); T-038 seeds it from the settings record at setup.
+static CURRENT_LAYOUT: Mutex<LayoutMode> = Mutex::new(LayoutMode::Infinite);
+
+/// The shell's idea of the current layout — one lock read per render.
+fn current_layout() -> LayoutMode {
+    *CURRENT_LAYOUT.lock().expect("current layout lock poisoned")
+}
+
+/// One document/error presentation, wrapped the way DS-020's shape carries
+/// it: `payload: Some` plus the current `view` (the layout the surface
+/// applies with the swap).
+fn document_view(payload: RenderPayload) -> RenderView {
+    RenderView {
+        payload: Some(payload),
+        view: ViewSettings {
+            layout: current_layout(),
+        },
+    }
+}
+
+/// W12 step 3b (FR-024 → DS-020): the layout menu click's shell-side motion —
+/// record the choice as the shell's current layout, then emit the **view-only**
+/// `Render` on the existing `shell-to-webview` channel: `payload: None` +
+/// `view.layout` set. No file read, no parse, no `ViewerState` transition: the
+/// bridge routes it to `present`, which flips `data-layout` with W15 step 4's
+/// anchor rule and swaps nothing — and in `Empty`/`Unreadable` the flip still
+/// lands, so the surface can never drift from what the menu marks. The variant
+/// count stays four (still one shell→webview message), the capability floor
+/// stays two, no eval.
+///
+/// It deliberately bypasses the presentation gate (`ShellState::stage`): that
+/// gate holds a PAYLOAD waiting for the page to load, while this message
+/// carries none — and if it were emitted into an unsubscribed page, the next
+/// document render still stamps the same [`current_layout`], so no drift is
+/// possible either way.
+pub fn select_layout(app: &AppHandle, layout: LayoutMode) {
+    *CURRENT_LAYOUT.lock().expect("current layout lock poisoned") = layout;
+    emit_render(
+        app,
+        RenderView {
+            payload: None,
+            view: ViewSettings { layout },
+        },
+    );
+}
+
+/// Emit one `RenderView` on the `shell-to-webview` channel — the widened shape
+/// DS-020 picked: `payload: Some` presents a document/error exactly as before,
+/// `payload: None` is the view-only update, and **both ride this one emit
+/// path** (design C5's widened `present` is the receiving half). Every
+/// non-success outcome is logged where it happens, and the trace line records
+/// which form went out.
+fn emit_render(app: &AppHandle, view: RenderView) {
+    let label = match &view.payload {
+        Some(payload) => payload_label(payload),
+        None => "view-only layout update".to_string(),
+    };
+    match app.emit(SHELL_TO_WEBVIEW, ShellToWebview::Render(view)) {
+        Ok(()) => trace(&format!("emit render: delivered ({label})")),
         Err(error) => {
-            trace(&format!("emit render: FAILED {error}"));
-            eprintln!("shell: cannot emit render payload: {error}");
+            trace(&format!("emit render: FAILED {error} ({label})"));
+            eprintln!("shell: cannot emit render view: {error}");
         }
     }
 }

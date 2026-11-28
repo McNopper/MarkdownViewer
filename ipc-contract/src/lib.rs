@@ -11,10 +11,15 @@
 //! **The message set is closed at FOUR** (architecture's C4 row — no fifth
 //! message; DS-009 added `WriteClipboard` as the fourth). One event channel
 //! per direction, and each direction enum *is* the complete set of that
-//! direction:
+//! direction. DS-020 widened the `render` message's **shape** — its payload
+//! is now `RenderView` (document + view state) — and added no variant, so
+//! the count stays FOUR and each channel still carries exactly the messages
+//! listed here:
 //!
 //! ```text
-//! channel "shell-to-webview":  ShellToWebview::Render(RenderPayload)
+//! channel "shell-to-webview":  ShellToWebview::Render(RenderView)
+//!                              RenderView { payload: Option<RenderPayload>, view: ViewSettings }
+//!                              ViewSettings { layout: LayoutMode }  — wire: "infinite" | "a4"
 //! channel "webview-to-shell":  WebviewToShell::{Refresh, BlockError, WriteClipboard}
 //! ```
 //!
@@ -23,18 +28,25 @@
 //! architecture's interface level once: architecture names the messages
 //! `write-clipboard` / `image-png` there; the wire form follows the convention
 //! the set already uses (`block_error`-style snake_case), so the strings are
-//! `render`, `refresh`, `block_error`, `write_clipboard`, `text`, `image_png`.
-//! `RenderPayload` is internally tagged on `state` (design: "serde-tagged on
-//! `state`"). The canonical payloads, byte for byte:
+//! `render`, `refresh`, `block_error`, `write_clipboard`, `text`, `image_png` —
+//! plus the render envelope's field names `payload` / `view` / `layout` and
+//! the layout vocabulary `infinite` / `a4` (DS-020's shape, pinned as
+//! samples). `RenderPayload` is internally tagged on `state` (design:
+//! "serde-tagged on `state`"). The canonical payloads, byte for byte:
 //!
 //! ```json
-//! {"render":{"state":"document","html":"…","diagnostics":[{"block":1,"kind":"unterminated_math"}]}}
-//! {"render":{"state":"unreadable","kind":"permission_denied"}}
+//! {"render":{"payload":{"state":"document","html":"…","diagnostics":[{"block":1,"kind":"unterminated_math"}]},"view":{"layout":"infinite"}}}
+//! {"render":{"payload":{"state":"unreadable","kind":"permission_denied"},"view":{"layout":"infinite"}}}
+//! {"render":{"payload":null,"view":{"layout":"a4"}}}
 //! "refresh"
 //! {"block_error":{"kind":"mermaid","position":3}}
 //! {"write_clipboard":{"text":"$$\\int_0^1 x\\,dx$$"}}
 //! {"write_clipboard":{"image_png":[137,80,78,71,13,10,26,10]}}
 //! ```
+//!
+//! The third line is the **view-only update**: `payload: None` + `view` is
+//! what the layout menu click emits — no document, no parse, no DOM swap
+//! (design W12 step 3b / DS-020).
 //!
 //! The TypeScript mirror under `frontend/contract/` parses the same JSON, and
 //! architecture's C4 conformance round-trip (gate command 4, the unit tests
@@ -98,13 +110,46 @@ pub struct DocumentPayload {
     pub diagnostics: Vec<BlockDiagnostic>,
 }
 
-/// What the render channel carries — serde-tagged on `state`: the two things
-/// that can be presented, one message, one `present` entry (DS-004).
+/// What the render channel's `payload` carries — serde-tagged on `state`: the
+/// two things that can be presented, one message, one `present` entry (DS-004).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum RenderPayload {
     Document(DocumentPayload),
     Unreadable(ReadError),
+}
+
+/// FR-024's two layout modes — the shell-owned, menu-marked view value
+/// (design C4 / DS-020): two enum strings on the wire, never a path and never
+/// document content (C-003). The shell's View menu marks one of these; the
+/// surface applies the one it receives (single writer — the frontend keeps no
+/// layout store of its own).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LayoutMode {
+    Infinite,
+    A4,
+}
+
+/// The `view` half of the render message: what the surface applies with every
+/// render (design C4). Zoom is deliberately **not** here (DS-020): the shell
+/// never learns the scale, so the page's zoom never rides a message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ViewSettings {
+    pub layout: LayoutMode,
+}
+
+/// The render message's body — DS-020's shape change (design C4): `Some` =
+/// present a document/error exactly as before; `None` = the **view-only
+/// update** the layout menu click emits (`data-layout` flip with W15 step 4's
+/// anchor rule, no swap, no file read, no parse — W12 step 3b), which works in
+/// `Empty` and `Unreadable` states too. The field is required on the wire —
+/// the view-only form spells it `null` explicitly (no `serde(default)`), so
+/// the mirror's exact-key check and serde agree on every sample.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RenderView {
+    pub payload: Option<RenderPayload>,
+    pub view: ViewSettings,
 }
 
 /// FR-007's runtime block-error signal: the kind the surface failed on and the
@@ -126,11 +171,15 @@ pub enum ClipboardWrite {
     ImagePng(Vec<u8>),
 }
 
-/// The `shell-to-webview` channel — one message: the render payload.
+/// The `shell-to-webview` channel — one message: the render, whose payload
+/// widened under DS-020 to [`RenderView`] (design C4's shape). ONE variant,
+/// as before — only the shape below is what changed: every document
+/// presentation rides it with `view`, and the layout menu's click rides it as
+/// the `payload: None` view-only update.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ShellToWebview {
-    Render(RenderPayload),
+    Render(RenderView),
 }
 
 /// The `webview-to-shell` channel — the other three messages: the explicit
@@ -154,31 +203,52 @@ mod tests {
     use std::path::Path;
 
     // ------------------------------------------------------------------
-    // The canonical sample set — design's split table: "the sample set is
-    // all four messages, `write_clipboard` with both `text` and
-    // `image_png` included", plus both `RenderPayload` arms. These literals
-    // are the wire contract: every spelling below (`render`, `refresh`,
-    // `block_error`, `write_clipboard`, `text`, `image_png`, `state`,
-    // `document`, `unreadable`, …) is design C4's pinned snake_case.
+    // The canonical sample set — design's Verifiability round-trip row (the
+    // reworked row after DS-020's shape change): "the sample set is all four
+    // messages", webview→shell's four accepts unchanged (`refresh`,
+    // `block_error`, `write_clipboard` with both `text` and `image_png`),
+    // shell→webview's three on the NEW render wire — `payload: Some` over
+    // both `RenderPayload` arms (the crate's own "plus both `RenderPayload`
+    // arms" rule, spent by nothing here) plus the `payload: None` view-only
+    // update — **seven accepts**, with **five Node rejects / seven Rust
+    // closed-set asserts** below. These literals are the wire contract:
+    // every spelling below (`render`, `refresh`, `block_error`,
+    // `write_clipboard`, `text`, `image_png`, `payload`, `view`, `layout`,
+    // `infinite`, `a4`, `state`, `document`, `unreadable`, …) is design C4's
+    // pinned snake_case.
     // ------------------------------------------------------------------
-    const RENDER_DOCUMENT: &str = r#"{"render":{"state":"document","html":"<p>hi</p>\n","diagnostics":[{"block":1,"kind":"unterminated_math"}]}}"#;
-    const RENDER_UNREADABLE: &str =
-        r#"{"render":{"state":"unreadable","kind":"permission_denied"}}"#;
+    const RENDER_DOCUMENT: &str = r#"{"render":{"payload":{"state":"document","html":"<p>hi</p>\n","diagnostics":[{"block":1,"kind":"unterminated_math"}]},"view":{"layout":"infinite"}}}"#;
+    const RENDER_UNREADABLE: &str = r#"{"render":{"payload":{"state":"unreadable","kind":"permission_denied"},"view":{"layout":"infinite"}}}"#;
+    /// DS-020's view-only update — the form the layout menu click emits
+    /// (W12 step 3b): no payload, both enum strings of the layout vocabulary
+    /// exercised (`a4` here, `infinite` in the payload-carrying samples).
+    const RENDER_VIEW_ONLY: &str = r#"{"render":{"payload":null,"view":{"layout":"a4"}}}"#;
     const REFRESH: &str = "\"refresh\"";
     const BLOCK_ERROR: &str = r#"{"block_error":{"kind":"mermaid","position":3}}"#;
     const WRITE_TEXT: &str = r#"{"write_clipboard":{"text":"$$\\int_0^1 x\\,dx$$"}}"#;
     const WRITE_IMAGE: &str = r#"{"write_clipboard":{"image_png":[137,80,78,71,13,10,26,10]}}"#;
 
     /// Out-of-contract payloads: unknown message, cross-channel message,
-    /// unknown enum arms, wrong payload shape — the closed set refuses them.
+    /// unknown enum arms, wrong payload shape — and, since DS-020, the new
+    /// `view.layout` vocabulary — the closed set refuses them. The two
+    /// render rejects are **re-shaped, not left alone**: each now carries a
+    /// valid `payload` + `view` envelope and fails on its INTENDED fault
+    /// (kind / state tag), never on a field the shape change removed.
     const UNKNOWN_MESSAGE: &str = r#""open""#;
     const UNKNOWN_FIFTH_MESSAGE: &str = r#"{"open":null}"#;
-    const BAD_DIAGNOSTIC_KIND: &str = r#"{"render":{"state":"document","html":"x","diagnostics":[{"block":0,"kind":"mystery"}]}}"#;
+    const BAD_DIAGNOSTIC_KIND: &str = r#"{"render":{"payload":{"state":"document","html":"x","diagnostics":[{"block":0,"kind":"mystery"}]},"view":{"layout":"infinite"}}}"#;
     const BAD_CLIPBOARD_SHAPE: &str = r#"{"write_clipboard":{"clip":"x"}}"#;
+    /// The new reject: `view.layout` off the `infinite`/`a4` vocabulary —
+    /// cross-mirror, it fails on the layout string itself.
+    const BAD_LAYOUT: &str = r#"{"render":{"payload":null,"view":{"layout":"nonsense"}}}"#;
 
-    const ACCEPT_SAMPLES: [(&str, &str); 6] = [
+    /// Seven accepts: three shell→webview on the new render wire (both
+    /// `RenderPayload` arms + the view-only form) and the four unchanged
+    /// webview→shell samples.
+    const ACCEPT_SAMPLES: [(&str, &str); 7] = [
         ("shell_to_webview", RENDER_DOCUMENT),
         ("shell_to_webview", RENDER_UNREADABLE),
+        ("shell_to_webview", RENDER_VIEW_ONLY),
         ("webview_to_shell", REFRESH),
         ("webview_to_shell", BLOCK_ERROR),
         ("webview_to_shell", WRITE_TEXT),
@@ -224,11 +294,12 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
 
     /// C4 conformance, Rust half: every sample deserializes into the right
     /// direction enum and re-serializes byte-identically — serde's spelling is
-    /// the pinned one, both `RenderPayload` arms and both `ClipboardWrite`
-    /// variants included.
+    /// the pinned one: both `RenderPayload` arms (inside `payload: Some`) plus
+    /// DS-020's `payload: None` view-only form on the render side, both
+    /// `ClipboardWrite` variants on the other — seven accepts.
     #[test]
     fn all_four_messages_round_trip_on_the_rust_side() {
-        for sample in [RENDER_DOCUMENT, RENDER_UNREADABLE] {
+        for sample in [RENDER_DOCUMENT, RENDER_UNREADABLE, RENDER_VIEW_ONLY] {
             let message: ShellToWebview =
                 serde_json::from_str(sample).expect("shell-to-webview sample must parse");
             assert_eq!(serde_json::to_string(&message).unwrap(), sample);
@@ -240,31 +311,39 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
         }
 
         // The four-message count in one assertion pair: each direction parses
-        // its own enum and refuses the other direction's payloads.
+        // its own enum and refuses the other direction's payloads — the
+        // cross-channel sample rides the NEW render wire (it is the same
+        // accept constant, re-cast by the shape change) and still fails on
+        // DIRECTION, never on its shape.
         assert!(serde_json::from_str::<WebviewToShell>(RENDER_DOCUMENT).is_err());
         assert!(serde_json::from_str::<ShellToWebview>(REFRESH).is_err());
     }
 
-    /// The set is closed on every level: unknown messages, unknown variants,
-    /// unknown payload arms and malformed shapes never deserialize (the enum
+    /// The set is closed on every level — SEVEN asserts: unknown messages,
+    /// unknown variants, unknown payload arms, malformed shapes and (since
+    /// DS-020) an off-vocabulary `view.layout` never deserialize (the enum
     /// *is* the contract — a fifth message would be a new variant, not a new
-    /// wire string).
+    /// wire string). The two render rejects carry a VALID `payload` + `view`
+    /// envelope, so each fails for its intended fault: `kind: "mystery"`,
+    /// then the `state` tag — never because the shape change removed a field.
     #[test]
     fn message_set_is_closed_on_every_level() {
         assert!(serde_json::from_str::<WebviewToShell>(UNKNOWN_MESSAGE).is_err());
         assert!(serde_json::from_str::<WebviewToShell>(UNKNOWN_FIFTH_MESSAGE).is_err());
         assert!(serde_json::from_str::<WebviewToShell>(BAD_CLIPBOARD_SHAPE).is_err());
         assert!(serde_json::from_str::<ShellToWebview>(BAD_DIAGNOSTIC_KIND).is_err());
-        assert!(
-            serde_json::from_str::<ShellToWebview>(r#"{"render":{"state":"nonsense"}}"#).is_err()
-        );
+        assert!(serde_json::from_str::<ShellToWebview>(
+            r#"{"render":{"payload":{"state":"nonsense"},"view":{"layout":"infinite"}}}"#
+        )
+        .is_err());
         assert!(serde_json::from_str::<ShellToWebview>(r#"{"render_payload":{}}"#).is_err());
+        assert!(serde_json::from_str::<ShellToWebview>(BAD_LAYOUT).is_err());
     }
 
     /// C4 conformance, mirror half (architecture's conformance table row):
     /// the SAME payloads the Rust side parsed are handed to the TypeScript
-    /// mirror under Node — six accepts must parse and re-serialize
-    /// byte-identically, four out-of-contract payloads must be rejected.
+    /// mirror under Node — seven accepts must parse and re-serialize
+    /// byte-identically, five out-of-contract payloads must be rejected.
     #[test]
     fn typescript_mirror_parses_the_same_payloads_round_trip() {
         let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -284,11 +363,17 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
                 "expect": "accept",
             }));
         }
+        // Five rejects, each failing for its INTENDED fault on the new wire:
+        // direction (cross-channel, re-cast), unknown message, clipboard
+        // payload shape, diagnostic `kind`, and the new `view.layout`
+        // vocabulary. The re-shaped unknown-state sample is Rust-only (it has
+        // always sat in `message_set_is_closed_on_every_level`, never here).
         for (direction, json) in [
-            ("webview_to_shell", RENDER_DOCUMENT), // cross-channel
+            ("webview_to_shell", RENDER_DOCUMENT), // cross-channel, on the new render wire
             ("webview_to_shell", UNKNOWN_MESSAGE),
             ("webview_to_shell", BAD_CLIPBOARD_SHAPE),
-            ("shell_to_webview", BAD_DIAGNOSTIC_KIND),
+            ("shell_to_webview", BAD_DIAGNOSTIC_KIND), // valid payload + view; fails on `kind`
+            ("shell_to_webview", BAD_LAYOUT),          // fails on `view.layout` vocabulary
         ] {
             samples.push(serde_json::json!({
                 "direction": direction,
@@ -322,7 +407,7 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
             serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
                 panic!("driver output unusable ({error}): {:?}", output.stdout)
             });
-        assert_eq!(summary["accepted"], 6, "{summary}");
-        assert_eq!(summary["rejected"], 4, "{summary}");
+        assert_eq!(summary["accepted"], 7, "{summary}");
+        assert_eq!(summary["rejected"], 5, "{summary}");
     }
 }

@@ -552,17 +552,13 @@
         <button type="button" data-mv-find="next">Next</button>
         <button type="button" data-mv-find="close">Close</button>
       </div>
-      <!-- W15 step 2 / DS-016 (since FR-019): the layout toggle — a
-           frontend-local control in the app header (the same home the find
-           bar has), contract-free like find: clicking flips
-           `data-layout` between the default (absent = infinite) and `a4`,
-           which crosses no message and touches no capability. The label
-           states the ACTIVE mode; render-surface syncs it at mount and on
-           every switch. Browsers have no layout toggle to be typical about
-           (O18's chord rule covers reload/print/zoom), so the mouse control
-           is the honest trigger here — no menu entry (DS-017's declined
-           zoom-entry reason applies to it too). -->
-      <button type="button" id="mv-layout" data-mv-layout>Layout: Infinite</button>
+      <!-- The layout toggle that used to sit here left the header under
+           FR-024 / O20 — "the control leaves the header and the menu
+           becomes the layout selector of record": the native View menu's
+           Infinite / DIN A4 entries mark the mode shell-side and send it to
+           the page on the render message's `view` field (W12 step 3b /
+           DS-020), and this markup carries no layout control at all
+           (AC-029's headless source pin). -->
     </header>
 
     <!-- The single DOM copy of the document lives in this element; its

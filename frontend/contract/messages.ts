@@ -1,10 +1,13 @@
 // ipc-contract — the TypeScript mirror of the four crossing messages
-// (architecture component C4; design DS-003 / DS-009; D5's bridge-side import).
+// (architecture component C4; design DS-003 / DS-009 / DS-020; D5's
+// bridge-side import).
 //
 // This mirrors the Rust crate `ipc-contract` **variant-for-variant over the
 // same wire JSON**: serde's externally tagged form with snake_case variant
-// names, `RenderPayload` internally tagged on `state` — the types below ARE
-// the wire shapes (that is what makes this a mirror and not a second model).
+// names, `RenderPayload` internally tagged on `state`, the render message's
+// DS-020 envelope (`{payload, view}` with `view.layout` in `infinite`/`a4`)
+// — the types below ARE the wire shapes (that is what makes this a mirror
+// and not a second model).
 // The parse functions are this side's serde: they accept exactly those shapes
 // — every key, every tag, every arm, no extras — and throw on anything else,
 // so drift on either side fails the round-trip test in `ipc-contract` (gate
@@ -47,11 +50,30 @@ export type RenderPayload =
   | ({ state: "document" } & DocumentPayload)
   | ({ state: "unreadable" } & ReadError);
 
+/** serde `#[serde(rename_all = "snake_case")]`: `"infinite"` / `"a4"` (design C4 / DS-020). */
+export type LayoutMode = "infinite" | "a4";
+
+/** The `view` half of the render message — the shell-owned, menu-marked
+ *  value the surface applies with every render (zoom is deliberately not
+ *  here: the shell never learns the scale — DS-020). */
+export interface ViewSettings {
+  layout: LayoutMode;
+}
+
+/** DS-020's render body: `payload` `Some` presents a document/error exactly
+ *  as before; `null` is the **view-only update** the layout menu click emits
+ *  (attribute flip + anchor re-scroll, no DOM swap). */
+export interface RenderView {
+  payload: RenderPayload | null;
+  view: ViewSettings;
+}
+
 /** Externally tagged: `{"text": …}` / `{"image_png": [b…]}` (snake_case, bytes as a number array). */
 export type ClipboardWrite = { text: string } | { image_png: number[] };
 
-/** The `shell-to-webview` channel — one message. */
-export type ShellToWebview = { render: RenderPayload };
+/** The `shell-to-webview` channel — one message, its shape widened under
+ *  DS-020 (`RenderView`); the variant count did not move. */
+export type ShellToWebview = { render: RenderView };
 
 /** The `webview-to-shell` channel — the other three; closed at four (DS-009). */
 export type WebviewToShell =
@@ -141,6 +163,32 @@ function checkRenderPayload(value: unknown): RenderPayload {
   return fail(`render payload: unknown state ${describe(value.state)}`);
 }
 
+/** `ViewSettings` — `{layout}` with the two-string vocabulary; anything else fails. */
+function checkViewSettings(value: unknown): ViewSettings {
+  if (!isRecord(value) || !exactKeys(value, ["layout"])) {
+    fail(`view settings must be {layout}, got ${describe(value)}`);
+  }
+  if (value.layout !== "infinite" && value.layout !== "a4") {
+    fail(`view settings: unknown layout ${describe(value.layout)}`);
+  }
+  return value as unknown as ViewSettings;
+}
+
+/** DS-020's render envelope — `{payload, view}`, both keys required (the
+ *  view-only form spells `payload` `null`, never omits it). The payload is
+ *  checked first, so an off-contract payload fails on ITS fault; the layout
+ *  vocabulary check is the last thing a well-formed envelope can fail on. */
+function checkRenderView(value: unknown): RenderView {
+  if (!isRecord(value) || !exactKeys(value, ["payload", "view"])) {
+    fail(`render view must be {payload, view}, got ${describe(value)}`);
+  }
+  if (value.payload !== null) {
+    checkRenderPayload(value.payload);
+  }
+  checkViewSettings(value.view);
+  return value as unknown as RenderView;
+}
+
 function checkBlockError(value: unknown): BlockError {
   if (!isRecord(value) || !exactKeys(value, ["kind", "position"])) {
     fail(`block error must be {kind, position}, got ${describe(value)}`);
@@ -179,7 +227,7 @@ export function parseShellToWebview(value: unknown): ShellToWebview {
   if (!isRecord(value) || !exactKeys(value, ["render"])) {
     fail(`shell-to-webview payload must be {render}, got ${describe(value)}`);
   }
-  checkRenderPayload(value.render);
+  checkRenderView(value.render);
   return value as unknown as ShellToWebview;
 }
 
