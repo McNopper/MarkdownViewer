@@ -79,11 +79,48 @@ record never carries a path or any document content (C-003). One ask is
 today the set is five — architecture granted AR-1 at T-039, and this
 implementation round ships the variant, the chord and the count texts.
 
+The **O23–O25 design round** (this file's menu pass over FR-016/FR-017/FR-018 /
+AC-031/AC-032, committed at 093eb42) adds two decisions — **DS-021** (the
+fullscreen menu entry: mark-with-update vs plain action, decided **plain** on
+registry evidence about what the shell can observe) and **DS-022** (the zoom
+menu reach: `ViewSettings` gains a one-shot `zoom` step field, and W14's
+recorded decline is **re-examined and lifted**) — and amends **DS-014, DS-017,
+DS-020** plus **W1, W10, W12, W14, W15, W17**, the C3/C4/C5 blocks and the
+*Verifiability* rows. W12's build step draws FR-017's **two submenus** (skins
+alone with their exclusive marks; "the rest" = Infinite, DIN A4 Portrait,
+DIN A4 Landscape — O26's three-mode set, read from requirements' final text —
+the fullscreen
+toggle, Zoom In / Zoom Out / Reset) where this document still described T-037's
+flat five-check-item row. **Concurrency, stated:** a requirements micro-round
+(O26's layout modes) and a further owner input (O27 → FR-026, Help → About)
+landed in `requirements.md` *while* this round ran; this pass adopts O26's
+**menu enumeration** (it is FR-017's own text, AC1's subject) and flags the
+rest — O26's rendering mechanics (window-width infinite, A4 geometry per
+orientation, the AC-024 oracle flip, `LayoutMode`'s widened vocabulary and its
+sample/record move) and O27's About mechanism — as **follow-up design touches
+for the coordinator to mint**, not designed here. Accounting for the round, stated once: **no contract
+variant is added** — the set stays at **five** (five since AR-1's grant, T-039)
+and the crate's "no sixth message exists" claim survives untouched; the
+`render` message's **shape** widens the *second* time — `ViewSettings { layout,
+zoom }`, a contract change carrying its mirrors and its round-trip samples
+(**nine accepts / six Node rejects / eight Rust closed-set asserts**, counted
+in DS-022 and C4), with architecture's documentation note **AR-2** widened in
+the same wording-request; the floor stays at **two entries**
+(`core:default` + `core:window:allow-set-fullscreen`, main.rs:217 pin — the
+fullscreen menu route is a plain Rust call, so it grants nothing), no capability
+entry, six commands stay six, no eval, no dependency in either tree, network
+stays none, and **storage is unchanged**: zoom's `localStorage` key and the
+shell's `StoredSettings` record both already exist (T-038/T-037) — the menu
+route writes no new store and no second copy of any value (FR-025's one zoom
+value stays one).
+
 - **Kind:** design definition (V-pipeline stage 4), artifact for
   **T-004** (basis: T-003, architecture DONE); the **O13–O19 round** of this
   document lands under **T-025** (T-001's design division, basis T-001); the
   **O20–O22 round** (this file's layout/persistence/keyboard/labels pass) lands
-  under **T-034** (T-001's design division, basis T-001).
+  under **T-034** (T-001's design division, basis T-001); the **O23–O25 round**
+  (this file's submenu/fullscreen-mark/zoom-reach pass) lands under **T-043**
+  (T-001's design division, basis T-001).
 - **Read by:** the **implementation** stage (it writes code to these
   contracts, creates any file this document marks **PENDING** — none does
   since part 2 landed every file one listed — and finishes
@@ -97,22 +134,34 @@ implementation round ships the variant, the chord and the count texts.
   the view, how links are routed and resolved, how zoom/A4/print/reload
   behave — and, since the O20–O22 round, **DS-020** is in that set too: where
   the three remembered values live, which side owns each one, and which
-  message carries the layout selection).
+  message carries the layout selection) — and, since the O23–O25 round,
+  **DS-021** and **DS-022** are in that set too: the fullscreen menu entry
+  carries **no check mark** (and why — what the shell can and cannot observe
+  about a chord-driven fullscreen change), and the View menu's zoom entries
+  reach the page on a `view.zoom` step field while the stored scale stays the
+  page's own single `localStorage` value.
 - **Input:** `docs/architecture.md` — the boundaries this document must
   **satisfy and never redraw** (components C1–C8, dependency rules D1–D7 with
   their default-deny direction, the conformance table, AD-001…AD-009);
   `docs/system.md` (stack verdict SW-001…SW-012, the confirmed envelope, the
   six-command gate, the external-interface table); `docs/requirements.md`
-  (30 ACs / 25 FRs in its post-amendment state — requirements.md:1469
-  "(AC-001…AC-030 below, mapping 1:1 onto FR-001…FR-025 and the five
-  NFRs)" — including FR-010 association,
+  (at **093eb42**: 32 ACs / 25 FRs — requirements' own line "(AC-001…AC-032
+  below, mapping onto FR-001…FR-025 and the five NFRs)" — including FR-010 association,
   FR-011 path-launch, O8's FR-012 search / FR-013 copy / FR-014 skins, O9's
   C-005, O11's FR-016 fullscreen, O13–O19's FR-017 menu skins / FR-018
   zoom / FR-019 layout / FR-020 print / FR-021 reload / FR-022 links /
   FR-023 highlighting with AC-022…AC-028, and — since the O20–O22 round
   committed at 55aa92a — FR-024's View-menu layout entries / FR-025's
   remembered view settings with AC-029/AC-030, plus FR-001's Ctrl+O keyboard
-  route and FR-017's shortcut-label rule as amended there). Requirement ids (`FR-…`, `NFR-…`,
+  route and FR-017's shortcut-label rule as amended there — and, since the
+  O23–O25 round committed at 093eb42 — FR-017's two-submenu grouping, FR-016's
+  menu toggle with its mark-vs-action flag, FR-018's menu zoom entries with the
+  W14-decline re-examination flag, and AC-031/AC-032) — **plus the concurrent
+  O26/O27 micro-round as it stood uncommitted in the working tree when this
+  round read it** (FR-019's three modes and FR-017's widened enumeration,
+  which this round's menu drawing adopts; FR-026 Help → About and AC-033,
+  which this round does **not** design — flagged as a follow-up touch in the
+  About block). Requirement ids (`FR-…`, `NFR-…`,
   `AC-…`), system ids (`SW-…`, `P…`, `Q-…`) and architecture ids (`C…`,
   `D…`, `AD-…`) are citations back to those files, which remain
   authoritative for *what* and *why*.
@@ -176,6 +225,19 @@ FR-025 authorizes: one shell settings record under the app config dir
 `fs:*`) plus the webview's own `localStorage` key `zoom` (frontend-applied,
 no crossing), three enum-valued keys in total, never a path and never any
 document content (C-003), and nothing beyond them persists.
+The **O23–O25 round** adds no new contract *variant*, no capability, no
+command, no dependency and no store either: FR-017's two submenus are shell-side
+menu structure (the same CheckMenuItem machinery T-026 exercised), FR-016's menu
+toggle is a shell-side window call (read `is_fullscreen` → `set_fullscreen`, the
+same API the chord's capability-gated command runs — DS-021, whose mark verdict
+is *no mark*), and FR-018's menu route rides **one more field on the same `view`
+payload** (`ViewSettings { layout, zoom }` — DS-022): the count stays **five**
+(five since AR-1's grant, T-039), the floor stays exactly
+`["core:default", "core:window:allow-set-fullscreen"]`, six commands stay six,
+no eval, no config change, no dependency — while zoom's store stays the
+`localStorage` key T-038 already ships and the settings record keeps its two
+keys, so the menu route writes no second copy of any value (FR-025: one zoom
+value, one writer).
 File markers in this document read: **exists** = landed in the tree (checked on
 disk this round), **PENDING** = genuinely not created yet — and no marker
 reads PENDING today: part 2 landed every file one listed (see *Landed vs
@@ -233,6 +295,25 @@ architecture-amendment request (AR-1), not as an implementation**: architecture
 GRANTED AR-1 at T-039, so the set is five and the chord ships with this round;
 before that grant the set was four, the chord shipped nowhere, and
 `File → Open…`'s mouse route carried the requirement alone.
+
+The **O23–O25 round** adds **DS-021** and **DS-022** and amends **DS-014,
+DS-017, DS-020** (plus W1, W10, W12, W14, W15, W17) for FR-016's menu route,
+FR-017's two-submenu grouping and FR-018's menu zoom entries — and again moves
+no line: **no contract variant** (the set stays **five** — the `view` payload
+simply gains a second optional field, so the crate's "no sixth message"
+claim stands untouched), **no capability entry** (the menu's fullscreen route is
+a plain Rust call — `is_fullscreen`/`set_fullscreen` invoked from the shell,
+where the ACL does not apply; the chord's frontend call keeps the one granted
+entry, so the floor stays exactly as pinned), no eval, no config change, no Rust dependency, same
+six commands, **no storage change** (zoom already owns the `localStorage` key
+T-038 shipped; the shell record keeps `skin` + `layout`), same no-network
+scope. What the round *does* move is the `render` **shape**, second time:
+`ViewSettings { layout, zoom }`, counted in DS-022 and C4 (nine accepts / six
+Node rejects / eight Rust closed-set asserts). Two decisions are *declines of
+a different kind*: DS-021 **refuses a mark** on evidence (nothing observes a
+chord-driven fullscreen change), and DS-022 **lifts** W14's old decline after
+re-examining it — the owner's O25 ask ("also, where is the zoom?") sits on
+record, so lifting is the verdict the store should read.
 
 Physical layout — organization only; components are responsibilities, and
 architecture delegates package layout to this stage:
@@ -464,18 +545,29 @@ dialog permission the capability floor already denies (DS-002). The dialog
 filters `*.md` (FR-001); cancelling it changes nothing.
 
 **Menu dispatch — the O13–O19 crossing decision (FR-017/020/021, DS-014;
-amended by FR-024 → DS-020).**
+amended by FR-024 → DS-020; amended again by FR-016/FR-017/FR-018 → DS-021,
+DS-022).**
 The O13–O19 round's menu grew the shell-built menu from one item to two
 submenus — **File → Open…/Print/Reload** and **View → Dark/Bright/System** —
-and FR-024 grows the View submenu again, to five entries: the three skins
-**plus Infinite and DIN A4** (O20: "layout also goes to the menu"), with the
-header's `#mv-layout` toggle retired. The one question stays *how a menu
-selection reaches the view*, and layout makes it two selections with two very
-different carriers: the skins have a **platform channel** (the chosen row
-below — no message), while **layout has none** — `data-layout` is pure
-frontend state and there is no `prefers-color-scheme` equivalent for it
-(FR-024 states this as the cited question; requirements quotes design's own
-W15 decline and lets O20's owner word override it). Candidates were verified
+and FR-024 grows the View submenu again: this round's text used to read
+"grows the View submenu again, to five entries: the three skins **plus
+Infinite and DIN A4** (O20: "layout also goes to the menu"), with the header's
+`#mv-layout` toggle retired" — **O23's grouping supersedes that flat row**: the
+View menu now holds **two submenus** of its own (FR-017), the skins alone with
+their marks and "the rest" together — `Infinite`, `DIN A4 Portrait`, `DIN A4 Landscape`, the **fullscreen
+toggle**, `Zoom In / Zoom Out / Reset` — with the header's `#mv-layout` toggle
+retired as before (the **ten** leaf entries — three layout checks since O26's
+mode set — are drawn in W12 step 1). The one
+question stays *how a menu
+selection reaches the view*, and the new items make it four selections with
+three different carriers: the skins have a **platform channel** (the chosen row
+below — no message), while **layout and zoom have none** — `data-layout` and the
+scale are pure frontend state and there is no `prefers-color-scheme` equivalent
+for either (FR-024 states this as the cited question; requirements quotes design's own
+W15 decline and lets O20's owner word override it; FR-018 re-opens the same
+question for zoom with a re-examination flag — DS-022 answers it), while the
+fullscreen toggle needs no carrier at all: it is a shell-side window call
+(DS-021). Candidates were verified
 in the local registry, not recalled; the table below is the disposition
 (layout's pick is DS-020's decision, spelled out there):
 
@@ -483,17 +575,20 @@ in the local registry, not recalled; the table below is the disposition
 |---|---|---|
 | `Webview::eval` | `tauri-2.12.7/src/webview/mod.rs:2173` `pub fn eval(&self, js: …)` | **Rejected** — eval is the banned class (this ticket's constraint; T-003's rejected relay): app data pushed through JS is exactly the hack the five-message set exists to prevent |
 | A fifth `ShellToWebview` variant (e.g. `Menu(…)`) | contract test pins `ipc-contract/src/lib.rs:174-175` `UNKNOWN_FIFTH_MESSAGE = r#"{"open":null}"#`, `:267` "four out-of-contract payloads must be rejected" | **Rejected without the amendment** — the closed-set test would reject it today; growing the enum is architecture's, not this round's (AC1's rule: no fifth message without the amendment) |
-| Payload extension of `Render` | requirements FR-022 mechanism (c): "extending an existing message's payload … is the same count problem in a different shape — not a way around it"; FR-024 (O20 round) re-lists it as a candidate "for design": "the same message with a changed shape, which is a contract change carrying its mirrors and the round-trip test"; the closed-set pin `ipc-contract/src/lib.rs:174-175, :267` counts **variants**, and this row changes none | **Reopened by FR-024, then chosen for layout's view state (DS-020's (a))** — the O13–O19 rejection held for *crossing content the set excludes* (a path / an intent — FR-022(c)'s exact objection, and it still governs `Refresh`); FR-024's candidate carries **two enum-valued fields at most, stated openly** as a contract change: both mirrors and the round-trip samples move, the variant count stayed four at that round (the crate's "no fifth message" claim survived it — AR-1's grant, T-039, later moved both), and architecture gets the note request **AR-2** — "not a way around it" is honored by asking, not by assuming |
+| Payload extension of `Render` | requirements FR-022 mechanism (c): "extending an existing message's payload … is the same count problem in a different shape — not a way around it"; FR-024 (O20 round) re-lists it as a candidate "for design": "the same message with a changed shape, which is a contract change carrying its mirrors and the round-trip test"; the closed-set pin `ipc-contract/src/lib.rs:174-175, :267` counts **variants**, and this row changes none | **Reopened by FR-024, then chosen for layout's view state (DS-020's (a))** — the O13–O19 rejection held for *crossing content the set excludes* (a path / an intent — FR-022(c)'s exact objection, and it still governs `Refresh`); FR-024's candidate carries **two enum-valued fields at most, stated openly** as a contract change: both mirrors and the round-trip samples move, the variant count stayed four at that round (the crate's "no fifth message" claim survived it — AR-1's grant, T-039, later moved both), and architecture gets the note request **AR-2** — "not a way around it" is honored by asking, not by assuming — and the O23–O25 round spends exactly that headroom: the second enum-valued field is DS-022's one-shot `zoom` (`layout` + `zoom`, still two fields, still one variant) |
 | Frontend-invoked `plugin:window\|set_theme` | `tauri-2.12.7/src/window/plugin.rs:102,296` + permission `core:window:allow-set-theme` (auto-generated reference.md:1795), absent from the floor (main.rs:217 pin) | **Rejected** — wrong direction (the menu event originates *shell*-side; the frontend cannot know the user clicked) and it would grow the capability floor |
 | Frontend-built menus via `@tauri-apps/api/menu` | `node_modules/@tauri-apps/api/menu.js:19` "Menus live on the Rust side, the frontend only holds handles"; `core:menu:default` ∈ `core:default` (acl-manifests measured — capability is **not** the blocker); the pinned API *does* wire the click back to the frontend: `menu/base.js:14-18` `const handler = new Channel(); handler.onmessage = i.action` (same in `newMenu`, `base.js:51-57`), registered shell-side (`tauri-2.12.7/src/menu/plugin.rs:137,161-168`, `handler: Channel<MenuId>` at `:364-365,464`) and fed by the click (`plugin.rs:903-913` `if let RunEvent::MenuEvent(e) = e { … channel.send(e.id.clone()) }`) | **Rejected** — that Channel is a shell→webview delivery of app data **outside the closed event channel**: the five-message set counts only `core:event:default`'s two directions, so the click's answer rides a path the contract does not count — the T-003 rejected-relay / FR-022(c) fifth-crossing class wearing a plugin Channel instead of a fifth variant |
 | **`Window::set_theme` (Rust-side) → theme → media query → O8's listener** | `tauri-2.12.7/src/window/mod.rs:1996` `pub fn set_theme(&self, theme: Option<Theme>)`; Windows chain: `tao-0.37.3/platform_impl/windows/window.rs:945` `set_theme` → `CHANGE_THEME_MSG` (`event_loop.rs:621,2211`) → `update_theme` → `WindowEvent::ThemeChanged` (`event_loop.rs:2249`) → `tauri-runtime-wry-2.12.5/lib.rs:4243-4254` (cfg windows) `webview.set_theme(theme)` → `wry-0.57.4/webview2/mod.rs:2053-2061` `COREWEBVIEW2_PREFERRED_COLOR_SCHEME_{DARK,LIGHT,AUTO}`; wry's own doc `wry-0.57.4/lib.rs:1816` "This affects things like `prefers-color-scheme`"; macOS: `tao macos/window_delegate.rs:360` `set_ns_theme` → `NSAppearanceNameDarkAqua/Aqua` on `NSApplication` (app-wide: `tauri webview_window.rs:2420` "Linux / macOS: Theme is app-wide"); Linux: `tao linux/event_loop.rs:976-985` `set_gtk_application_prefer_dark_theme`, "None means *follow the system*" | **Chosen** — zero messages, zero capability (a plain Rust call — capabilities gate frontend IPC only), no eval; the receiving end is **already shipped**: `frontend/render-surface/render-surface.ts:874` `matchMedia("(prefers-color-scheme: dark)").addEventListener("change", onSystemColorSchemeChange)` (W9 step 2) |
 
-So the **one decision**: *menu actions execute shell-side; the two
-shell→view state pushes they need are carried by the two surfaces that fit
+So the **one decision**: *menu actions execute shell-side; the
+shell→view effects they need are carried by the surfaces that fit
 them — the skin rides Tauri's window-theme surface into the media query the
-frontend already observes (no message), and the layout rides the `render`
-message's new `view` field (DS-020's choice (a) — same message, changed
-shape, **no fifth variant**); print and reload complete in the shell without
+frontend already observes (no message), and layout and the zoom step both ride the `render`
+message's `view` field (DS-020's choice (a) — same message, changed
+shape, **no fifth variant**: layout as the settled state it always was, zoom as
+DS-022's one-shot step); fullscreen toggles the window through Tauri's own
+getter/setter pair with no push of any kind (DS-021 — and *no mark*, because
+nothing publishes a fullscreen change to the shell); print and reload complete in the shell without
 any view-facing message at all.*
 Concretely, the dispatch in `on_menu_event` (the `build_open_menu` pattern,
 main.rs:92) routes by id: **skin ids** update the menu mark
@@ -502,11 +597,21 @@ main.rs:92) routes by id: **skin ids** update the menu mark
 mutual exclusion is three checks the handler keeps exclusive) and then calls
 `Window::set_theme` — `Some(Dark)` / `Some(Light)` / `None` (system = follow
 OS, the Linux handler's own wording); **layout ids** update the same kind of
-mark over the two layout `CheckMenuItem`s, persist the choice through
+mark over the layout `CheckMenuItem`s (one per mode — the pair FR-024 opened,
+widened to O26's three-mode set), persist the choice through
 `store_view_settings` (W17 step 4) and emit a **view-only** `Render`
 (`RenderView { payload: None, view }`) so the page flips `data-layout` with
 the anchor rule — no file read, no parse, no `present` of a document that did
-not change; **print** calls
+not change; **the fullscreen id** is a plain `MenuItem` (no check — DS-021) whose
+arm reads `Window::is_fullscreen()` (`tauri window/mod.rs:1599`) and calls
+`Window::set_fullscreen(!current)` (`:2216`) shell-side — no mark written, no
+record written, no message; **the three zoom ids** are plain `MenuItem`s (no
+checks — DS-022) whose arm emits a **view-only** `Render` carrying DS-022's
+one-shot field: `RenderView { payload: None, view: { layout: <record layout>,
+zoom: In|Out|Reset } }` — the shell knows no scale and stores no zoom, so it
+relays the *step* and the page runs the very `stepZoom` / `resetZoom` its
+chords run (persisting to the same `localStorage` key in the same motion);
+**print** calls
 `WebviewWindow::print()` (`webview_window.rs:2430-2435`, a plain Rust action
 — registry note: wry implements it per backend as
 `webview2/mod.rs:1932-1937` (in-page `window.print()`), `webkitgtk/mod.rs:781`
@@ -787,12 +892,17 @@ set):**
 // event channel "shell-to-webview" — payload:
 enum ShellToWebview { Render(RenderView) }   // ONE variant, as before — the shape below is what widened (DS-020)
 
-RenderView {                                 // O20–O22's contract change (FR-024/FR-025):
+RenderView {                                 // O20–O22's contract change (FR-024/FR-025); widened once more by O23–O25 (FR-018 → DS-022):
     payload: Option<RenderPayload>,          // Some = present a document/error exactly as before; None = view-only update, no DOM swap
     view: ViewSettings,                      // applied by the surface with every render
 }
-ViewSettings { layout: LayoutMode }          // the shell-owned, menu-marked value (W17); two enum strings, never a path or content (C-003)
-LayoutMode  = Infinite | A4                  // wire: "infinite" | "a4" — pinned by the round-trip samples
+ViewSettings {                               // the two enum-valued fields FR-024's row called "at most" — spent now:
+    layout: LayoutMode,                      // shell-owned, menu-marked settled state (W17) — replayed on every render
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    zoom: Option<ZoomCommand>,               // DS-022's ONE-SHOT step (wire "in"|"out"|"reset") — set only on the menu click that asked for it, absent on every state delivery, never stored shell-side
+}
+LayoutMode  = Infinite | A4                  // wire: "infinite" | "a4" — pinned by the round-trip samples (the value set is O26's to widen — orientation is that round's move, noted in DS-022)
+ZoomCommand = In | Out | Reset               // wire: "in" | "out" | "reset" — FR-018's three View-menu entries; a STEP the page applies, never the scale (the shell never learns the scale)
 
 // event channel "webview-to-shell" — payload: (O20–O22 added NO variant; AR-1 adds ONE — the field-less fifth below, T-039)
 enum WebviewToShell {
@@ -829,8 +939,9 @@ other O8/O9 item adds a fifth, and the first-render fix adds none either, it
 *reuses* `Refresh`). The **O13–O19 round adds no variant either** (DS-014's
 candidate table): menu effects ride the window-theme surface, the shell-side
 `Webview::print()` and the existing `Render` re-emit; links ride a
-shell-side navigation hook (DS-015); zoom, A4 and highlighting are frontend
-presentation. **The O20–O22 round adds no variant either (DS-020's choice
+shell-side navigation hook (DS-015); A4 and highlighting are frontend
+presentation, and zoom's *chords* are too (its **menu** route joins the view
+field only since O23–O25 — DS-022). **The O20–O22 round adds no variant either (DS-020's choice
 (a)):** FR-024's layout selection and FR-025's restore ride the `render`
 message's widened shape — `RenderView { payload: Option<RenderPayload>, view
 }`, wire `{"render":{"payload":<RenderPayload>|null,"view":{"layout":…}}}`
@@ -838,9 +949,16 @@ message's widened shape — `RenderView { payload: Option<RenderPayload>, view
 layout menu click emits) — so that round left the count at four, and AR-1's
 grant (T-039) moved it to **five**: the crate's doc claim now reads "Closed
 set: five messages, no sixth message exists" (`ipc-contract/src/lib.rs`, on
-`WebviewToShell`). The closed set is *tested*, not just stated — the
-round-trip test pins every accept sample of all five messages (eight accepts
-since AR-1's grant — seven after DS-020's shape change; the sample set is
+`WebviewToShell`). **The O23–O25 round adds no variant either (DS-022's
+extension of that same field list):** FR-018's three menu entries ride
+`ViewSettings`' new optional `zoom` field, so the view-only wire becomes
+`{"render":{"payload":null,"view":{"layout":…,"zoom":"in"|"out"|"reset"}}}`
+on the click that asks for a step and stays byte-identical to the line above
+whenever no step was asked for (`skip_serializing_if` keeps `zoom` off the
+wire on every state delivery, so the three pre-existing render samples do not
+move a byte) — count unchanged at **five**, one variant, two mirrors. The closed set is *tested*, not just stated — the
+round-trip test pins every accept sample of all five messages (nine accepts
+since O23–O25's zoom field — eight after AR-1's grant, seven after DS-020's shape change; the sample set is
 enumerated in the Verifiability
 round-trip row) and rejects unknown payloads:
 `ipc-contract/src/lib.rs:174-175` pins `"open"` and `{"open":null}` as
@@ -848,7 +966,11 @@ out-of-contract, `:267` "four out-of-contract payloads must be rejected" —
 a count text that moved to **five** with DS-020's rejects (the two
 re-shaped plus the new `view.layout` one; implementation's same-file motion,
 per the review hand-off) and stands at five through AR-1's grant ("AR-1
-touches neither reject") — and either way so a sixth message could not land
+touches neither reject") — and moves once more with O23–O25's `zoom`
+vocabulary reject: **six Node rejects / eight Rust closed-set asserts**
+(`{"render":{"payload":null,"view":{"layout":"infinite","zoom":"nonsense"}}}`
+fails on the zoom string with layout valid, so it can never be misread as a
+layout fault — same-file motion again, counted in DS-022) — and either way so a sixth message could not land
 silently even if one were attempted
 without the amendment. `Refresh` is webview→shell because it carries the
 explicit re-open — the user's F5 (and since W4's FR-021 widening, Ctrl+R),
@@ -950,14 +1072,24 @@ derives `data-skin` from the media query — W9).
 present(view: RenderView): void            // DS-020: payload: Option<RenderPayload> + view.layout
 ```
 
-- **Applies `view` first, then presents** (O20–O22): `view.layout` sets or
+- **Applies `view` first, then presents** (O20–O22; O23–O25 adds the zoom
+  arm): `view.layout` sets or
   clears `data-layout` on the container — with W15 step 4's anchor record when
   the DOM is kept, i.e. on the **view-only** form (`payload: None`: attribute
   flip + re-scroll, **no swap, no block resolution, no highlight pass**) —
   and then, only when `payload` is `Some`, the swap below runs as it always
-  did. Zoom is deliberately **not** in `view` (the shell never learns the
-  scale — DS-020): the surface's zoom comes from `localStorage` and its
-  chords, never from a message.
+  did. The zoom half used to read "**Zoom is deliberately not in `view`** (the
+  shell never learns the scale — DS-020): the surface's zoom comes from
+  `localStorage` and its chords, never from a message" — **DS-022 supersedes
+  it**: what the shell never learns (and still never learns) is the *scale*;
+  the **step** now rides `view.zoom` when — and only when — a View-menu zoom
+  entry clicked, and the arm that consumes it is the same code the chords use:
+  `zoom: In` ⇒ `stepZoom(+1)`, `zoom: Out` ⇒ `stepZoom(-1)`, `zoom: Reset` ⇒
+  `resetZoom()` (`render-surface.ts:961,976`) — each applying, then persisting
+  to the `localStorage` key in the same motion. `view.layout` is compared,
+  not blindly re-applied, so a zoom delivery reflows the scale and nothing
+  else (no attribute write, no anchor re-scroll); a delivery with `view.zoom`
+  absent does exactly what it did before this round.
 - Synchronously replaces the document DOM — the `Document` arm swaps `html`
   in one operation (single DOM copy, NFR-MEM-001; replace-never-merge,
   FR-002/AC-002) — then resolves placeholders per block: KaTeX over the math
@@ -1029,7 +1161,7 @@ present(view: RenderView): void            // DS-020: payload: Option<RenderPayl
   bullet):** this used to prescribe "**a small header control** switching
   `data-layout` between infinite and A4 — frontend-local state, no crossing".
   O20's owner word moves the selector into the native **View** menu
-  (Infinite / DIN A4, W12 step 1) and retires the header's `#mv-layout`
+  (Infinite, DIN A4 Portrait, DIN A4 Landscape — O26's three-mode set, one entry per mode — W12 step 1) and retires the header's `#mv-layout`
   button — "the control leaves the header and the menu becomes the layout
   selector of record" (FR-024). This surface keeps no layout control and no
   layout store: it applies `view.layout` from the incoming `render` with the
@@ -1289,7 +1421,13 @@ page sees the chords), while `layout` is *derived* from the shell-owned
 needs it), so the page holds **no layout store at all** (DS-020's
 one-source-of-truth rows; this block used to read "both session-only (SW-007 —
 relaunch = zoom 1 + infinite), neither ever crosses" — layout now crosses on
-every render, zoom never crosses, and a relaunch restores both). The anchor
+every render, zoom's *scale* never crosses (neither before nor since O23–O25:
+the shell has never seen a percent), and a relaunch restores both). **Since
+O23–O25 (DS-022):** the shell→view direction additionally carries the one-shot
+`view.zoom` **step** on a menu click — it is an instruction to this module's
+existing `stepZoom` / `resetZoom`, not a value this module stores or reports:
+`zoom` the *state* stays exactly what it was (page-owned, `localStorage`-backed,
+written by the apply step), so the two-source rows above are untouched. The anchor
 record for a mode switch (topmost
 block + offset) is transient, live only across the re-scroll.
 
@@ -1672,7 +1810,7 @@ route 2 declined unchanged, and leaves the deliverable-deferred call above
 intact — the watch carries its decision and this round's side-effect
 disclosure instead of drifting.
 
-## DS-014 — menu dispatch: shell-side actions, theme as the one shell→view signal (O13/O16/O17, decided)
+## DS-014 — menu dispatch: shell-side actions, theme as the one shell→view signal (O13/O16/O17, decided; amended by FR-024 → DS-020, and by FR-016/017/018 → DS-021, DS-022)
 
 **The tension.** FR-017 puts the skin selector in a native **View** menu
 (shell-built, muda) while the skins live in the webview's CSS — so a menu
@@ -1763,6 +1901,20 @@ shell→view state push they need" (this decision's original wording) becomes
 and this decision's three rejections (eval, fifth variant, capability) still
 standing for every other menu effect.
 
+**Amended by FR-016/FR-017/FR-018 → DS-021, DS-022 (O23–O25):** the build
+grows to FR-017's **two submenus** (W12 step 1 draws the exact enumeration) and
+the table gains **four more ids**: the **fullscreen** id — a plain `MenuItem`
+toggling `Window::is_fullscreen` → `set_fullscreen`, no mark, no record write,
+no push (**DS-021**, including why *no mark can be kept true*: nothing
+publishes a fullscreen change back to the shell) — and the three **zoom** ids,
+plain `MenuItem`s emitting the same view-only `Render` with DS-022's one-shot
+`view.zoom` field. So "the two pushes these two surfaces fit" becomes **the two
+pushes these two surfaces fit, one of them now carrying two things** (layout as
+settled state, zoom as a one-shot step — same message, same variant count **five**),
+while fullscreen joins print and reload as the *no-push* actions. This
+decision's three rejections (eval, fifth variant, capability) stand unchanged
+for every menu effect — the new ids each ride a surface already chosen above.
+
 **Costs and side effects, stated:** the same call refreshes the native title
 bar (`tao windows/dark_mode.rs` — `try_window_theme` `:118`,
 `refresh_titlebar_theme_color` called `:134`, defined `:165`) and
@@ -1784,11 +1936,18 @@ data crosses it). **Reload** rides the shell running W4 step 5's arm
 directly — FR-021's own words: "with no crossing at all".
 
 **Rejected future path, recorded:** a menu feature whose view effect cannot
-ride these surfaces — a **zoom menu entry** is the named example (W14 step
+ride these surfaces — a **zoom menu entry** was the named example (W14 step
 6) — would require a message beyond the closed set (a fifth then, a sixth since AR-1's grant, T-039) or a capability entry; the rule this
 round leaves behind: *never a message beyond the closed set without an explicit
 architecture-amendment request, never capability growth without the
-decision, never eval.* `File → Open…` keeps its declared accelerator
+decision, never eval.* **Superseded in part by O23–O25 (the example, not the
+rule):** the zoom entry the owner asked for (O25) did **not** take that path —
+FR-018's own headless leg requires the chosen mechanism to "stay inside the
+closed message set", so DS-022 extends the *existing* view field instead (one
+variant, zero capability, no eval): the shape change this paragraph treated as
+the last resort is the sanctioned candidate (a) FR-024 already reopened, and it
+is *why* the fallback rule above still stands untouched for anything that would
+need a real sixth message. `File → Open…` keeps its declared accelerator
 untouched (T-023's both-sub-causes record stands; no menu feature depends on
 an accelerator — the shortcut class is the frontend chord per O18).
 
@@ -1908,14 +2067,17 @@ DOM — 210 mm column (the figure of record), a visible separator every
   trip lands on the same content region (FR-019's sentence), nothing lost,
   nothing duplicated (the same nodes through one reflow).
 
-## DS-017 — zoom: the CSS `zoom` property on the content root (O14/O18/FR-018, decided)
+## DS-017 — zoom: the CSS `zoom` property on the content root (O14/O18/FR-018, decided; the "no zoom menu entry" tail superseded by O25 → DS-022)
 
 **Decision: `#mv-document` scales with the CSS `zoom` property; range
 50%–300% in 10% steps (this stage's numbers — FR-018 delegates them);
 clamp at the bounds; Ctrl/Cmd+0 restores `zoom: 1` exactly; remembered
 across relaunch in `localStorage` since FR-025 (this decision's original
 "session-only" is superseded — W14 step 4, DS-020's ownership row);
-chords are frontend keydown; no zoom menu entry.**
+chords are frontend keydown; no zoom menu entry — **this tail is superseded
+by O25: the three View-menu entries exist as of the O23–O25 round, reaching
+the page on DS-022's one-shot `view.zoom` step field (the decline is
+re-examined and lifted there; W14 step 6 quotes what it used to read).**
 
 - **Mechanism, judged against the three named candidates:** `transform:
   scale` — rejected: layout does not reflow, so scroll extents and the find
@@ -1939,12 +2101,26 @@ chords are frontend keydown; no zoom menu entry.**
   under focus; and native zoom hotkeys are off at their defaults (wry
   `lib.rs:876` `zoom_hotkeys_enabled: false`, Tauri config default `false`
   at `config.rs:2456`, no key in `tauri.conf.json` [measured]) — the
-  frontend chords are the only zoom trigger.
-- **No zoom menu entry:** FR-018 *may* offer one riding FR-017's mechanism —
-  declined with reason: the theme surface carries a color scheme, not a
-  scale; a menu-driven zoom needs a shell→view signal these surfaces lack,
-  i.e. exactly the fifth message DS-014 refuses absent an architecture
-  amendment (a fifth at that pass, a sixth since AR-1's grant, T-039). The required chords stand without it.
+  frontend chords are the only **keyboard** zoom trigger (no native hotkey, no
+menu accelerator — T-023), and since the O23–O25 round the View menu's three
+entries are the mouse route into the very same step functions (DS-022).
+- **No zoom menu entry — the recorded decline, superseded by O25 → DS-022
+  (quoted then replaced, per this file's convention).** What this bullet used
+  to read: "**No zoom menu entry:** FR-018 *may* offer one riding FR-017's
+  mechanism — declined with reason: the theme surface carries a color scheme,
+  not a scale; a menu-driven zoom needs a shell→view signal these surfaces
+  lack, i.e. exactly the fifth message DS-014 refuses absent an architecture
+  amendment (a fifth at that pass, a sixth since AR-1's grant, T-039). The
+  required chords stand without it." **Replaced:** O25 — "also, where is the
+  zoom?" — exercises FR-018's option and overrides the verdict (the same
+  override pattern O20 applied to W15), and the *reason* is re-examined rather
+  than inherited: the first clause still describes the theme surface truthfully
+  but is no longer binding (a second shell→view surface exists since DS-020
+  shipped at T-037), and the second clause's conclusion does not follow once
+  the field carries the **step** instead of a scale (the shell needs no
+  report, so nothing grows: one variant, no capability). **DS-022 holds the
+  full re-examination, the mechanism and the sample consequences**; the
+  required chords stand unchanged either way — they remain the keyboard route.
 - **Compose:** zoom × mode (independent state; sheets scale with it —
   FR-019's own sentence — and mode switches never re-scale), zoom × find
   (overlay rects and highlight boxes share the scaled visual space; the
@@ -2104,7 +2280,7 @@ under a manual reload it is exactly FR-021's retry. Triggers: F5 (existing
 bridge listener), Ctrl+R (joined into it — browser-typical, same message,
 no variant), and File→Reload (DS-014 step 7, shell-direct, zero crossing).
 
-## DS-020 — view settings: the layout–menu crossing and the two stores (O20–O22 / FR-024 / FR-025, decided)
+## DS-020 — view settings: the layout–menu crossing and the two stores (O20–O22 / FR-024 / FR-025, decided; extended by FR-018 → DS-022)
 
 **The tension.** O20 moves the layout selector into the native **View** menu
 ("layout also goes to the menu. layout - Infinite or Dina4.") and O21 asks the
@@ -2132,6 +2308,14 @@ parse, no `present` of a document that did not change, and it works in
 `Empty`/`Unreadable` states too (no shell-side payload retention needed,
 no identity-skip trick in `present`). Every document render carries `view`
 with it, so **any paint produced by a render already has the stored layout**.
+**Extended by FR-018 → DS-022 (O23–O25):** the same pick, one field wider —
+`ViewSettings { layout, zoom: Option<ZoomCommand> }`, wire
+`{"render":{"payload":<…>|null,"view":{"layout":…[,"zoom":"in"|"out"|"reset"]}}}`
+— the *first* field unchanged (settled shell-owned state, replayed on every
+delivery) and the new one one-shot (set only by the menu click that asked for a
+step, absent everywhere else, never persisted shell-side). Candidates (b) and
+(c) are re-rejected there for zoom with this section's own quotes, so the
+variant count, the floor and the "no sixth message" claim all stand.
 
 - **Why (a), with the registry quotes.** The closed set counts **variants**,
   not fields: `ipc-contract/src/lib.rs:174-175` pins `{"open":null}` as
@@ -2182,7 +2366,7 @@ second crossing, so each value goes to the one side that both *sees* it and
 |---|---|---|---|
 | `skin` | **shell settings record** (`StoredSettings.skin`) | shell: `set_theme(pin)` at setup → the media query's first evaluation (W9/W17) | the explicit-vs-system distinction exists **only** shell-side (the pin; DS-014: "the frontend keeps no session state of its own"), and the mark is shell-side |
 | `layout` | **shell settings record** (`StoredSettings.layout`) | shell marks the menu at setup; the page applies `view.layout` with the first render (and on every menu click) | O20 coupling: the mark is shell-side. The frontend keeps **no** layout store — its module value is *derived* from `view`, single writer (the shell) ⇒ split-brain is structurally impossible |
-| `zoom` | **webview `localStorage`** (`zoom`) | page, at module load, before any content exists | only the page ever sees the chords; no menu mark exists to need it shell-side (DS-017 keeps the zoom entry declined), and a shell-side copy would cost a *webview→shell* variant beyond the closed set (a fifth then, a sixth since AR-1's grant, T-039) for no reader |
+| `zoom` | **webview `localStorage`** (`zoom`) | page, at module load, before any content exists | only the page ever sees the chords; the three menu entries carry **no mark** (DS-022: the scale is never reported shell-side, so a mark could not be kept true — same observability wall as DS-021's fullscreen entry), and a shell-side copy of the *scale* would cost a *webview→shell* variant beyond the closed set (a fifth then, a sixth since AR-1's grant, T-039) for a reader that must not exist — which is why O23–O25's menu route relays the **step** shell→view instead: the store, the writer and this row are unchanged by DS-022 |
 
 Neither store is a mirror of the other: **no value is written twice**, every
 mark is rebuilt from the record the page is also served from, and the record
@@ -2210,7 +2394,7 @@ decision").
 3. **What setup does, in order:** `view_settings()` reads the record
    (absent/unreadable/corrupt ⇒ launch defaults + a log line, never an error
    surface) → the menu is built **with both mark sets from it** (three skins +
-   Infinite/DIN A4) → the stored pin is applied via `set_theme`. Marks are
+   Infinite/DIN A4-Portrait/DIN A4-Landscape) → the stored pin is applied via `set_theme`. Marks are
    therefore correct before the event loop can paint or dispatch: **the menu
    reads true before the owner can look**, by construction.
 4. **`set_theme` needs no subscription — it is state, not a replayed event.**
@@ -2244,7 +2428,10 @@ live menu click → mark + `store_view_settings` + `set_theme` (W12 step 3).
 `view.layout`; live menu click → mark + `store_view_settings` + a view-only
 `Render` (payload `None`) → attribute flip with the anchor rule (W15).
 *Zoom:* `localStorage` read at module load → `zoomPercent` → applied; every
-clamped step writes back (W14). *Quit writes nothing* — each change was
+clamped step writes back (W14); **and since O23–O25 a View-menu zoom click
+arrives as a view-only `Render` carrying `view.zoom` → the same step function
+→ the same `localStorage` write** — one value, one writer, whatever the route
+(DS-022; FR-025's "one zoom value"). *Quit writes nothing* — each change was
 persisted at the moment it happened (no quit hook to miss).
 *Failures:* record unreadable ⇒ defaults + log; record write fails ⇒ log,
 the session keeps working with correct marks, the next launch falls back to
@@ -2260,7 +2447,8 @@ export), **round-trip samples: all five messages** — webview→shell's four
 accepts are untouched and `open_dialog` joins them (AR-1's grant, T-039); shell→webview's become **three on the new wire**
 (`Some(document-form)`, `Some(unreadable-form)` — both `RenderPayload` arms,
 the crate's lib.rs:156-159/:226-228 rule intact — and the `payload: None`
-view-only form: **eight accepts** in total), and the reject side is
+view-only form: **eight accepts** in total *as of DS-020 — DS-022's `zoom`
+field takes the same row to nine, stated in the paragraph below*), and the reject side is
 **re-shaped, not left alone**: the cross-channel sample re-cast to the new
 wire (fails on direction), `BAD_DIAGNOSTIC_KIND` and the unknown-state sample
 re-cut so each still fails for its *intended* fault, plus one new
@@ -2268,6 +2456,295 @@ re-cut so each still fails for its *intended* fault, plus one new
 — with the crate's "six accepts … four out-of-contract payloads" count text
 moving in the same implementation motion (its same-file shape texts, per the
 review hand-off; the Verifiability round-trip row quotes the sample set).
+**Since the O23–O25 round (DS-022's field, same accounting discipline):** the
+message set is still **five** (four webview→shell, one shell→webview) and the
+floor still two — only `ViewSettings` widened, so shell→webview's accepts grow
+**three → four** (the three above, byte-identical because `skip_serializing_if`
+keeps `zoom` off every state delivery, plus the zoom-carrying view-only form)
+= **nine accepts** in total; the reject side grows **one** —
+`{"render":{"payload":null,"view":{"layout":"infinite","zoom":"nonsense"}}}`
+failing on the `zoom` vocabulary with `layout` valid — = **six Node rejects /
+eight Rust closed-set asserts**, with the crate's count and canonical-payload
+texts moving in the same implementation motion (same-file shape texts again).
+
+## DS-021 — the fullscreen menu entry: mark-with-update vs plain action, decided PLAIN (O24 / FR-016, decided)
+
+**The tension (requirements' own flag, quoted).** FR-016 gained a second route
+— the View menu's fullscreen toggle — and flagged one question for this stage:
+"should the menu entry carry a **check mark** for "fullscreen is on", or act
+as a plain toggle without one? The shell can read the window's fullscreen
+state when it builds the menu, but the *chord* route changes that state
+without the menu being told, so a mark could go stale and make the menu lie
+about the window — a mark would have to be updated on every route's change, a
+plain action never can be wrong. Design decides mark-with-update versus plain
+action, states how any mark would stay true under both routes, and that
+decision is cited, not solved, here." The mechanism itself is already decided
+upstream and is **not** re-opened here: shell-side `set_fullscreen`, "no
+message crosses for it", the two-entry floor standing (FR-016; W10).
+
+**What the shell can OBSERVE about a chord-driven fullscreen change — verified
+in the local registry this round, not recalled:**
+
+1. **There is no window-state event for fullscreen, on either layer.**
+   Tauri 2.12.7's `WindowEvent` (`tauri-2.12.7/src/app.rs:111-170`) enumerates
+   exactly `Resized`, `Moved`, `CloseRequested { api }`, `Destroyed`,
+   `Focused(bool)`, `ScaleFactorChanged { … }`, `DragDrop(DragDropEvent)`,
+   `ThemeChanged(Theme)` plus the `#[cfg(mobile)]` `Suspended` / `Resumed` —
+   **no `FullscreenChanged`** (the `From<RuntimeWindowEvent>` match at
+   `app.rs:172+` forwards the same list). The layer below, tao 0.37.3
+   (`tao-0.37.3/src/event.rs:271-470`), adds input/lifecycle variants
+   (`Started`, `Suspended`, `Resumed`, `Stopped`, `DroppedFile`,
+   `HoveredFile`, `HoveredFileCancelled`, `ReceivedImeText`, `KeyboardInput`,
+   `ModifiersChanged`, cursor/mouse/touch, `ScaleFactorChanged`,
+   `ThemeChanged`, `DecorationsClick`) — again **no fullscreen variant**.
+   T-015's enumeration therefore still holds: fullscreen state is *readable*,
+   never *published*.
+2. **Nothing tells the shell "the menu is opening" either.** muda 0.20.0's
+   `MenuEvent` is `{ id: MenuId }` (`muda-0.20.0/src/menu_event.rs:13-15`),
+   sent on **activation** (`platform_impl/windows/mod.rs:1129,1139`
+   `MenuEvent::send(MenuEvent { id })`), and a registry search for an
+   about-to-show / will-open hook returns nothing — so there is no "just in
+   time" moment where a mark could be refreshed before the owner reads it.
+3. **A getter exists — that is all.** `Window::is_fullscreen() ->
+   crate::Result<bool>` (`tauri-2.12.7/src/window/mod.rs:1599`, the same
+   authoritative state W10 step 2 already trusts, the counterpart of
+   `set_fullscreen` at `:2216`; the `WebviewWindow` twin is
+   `webview/webview_window.rs:1848` / `:2183`; tao's own `Window::fullscreen() ->
+   Option<Fullscreen>`, `tao-0.37.3/src/window.rs:1080`). A getter answers
+   when asked; it does not wake anyone.
+
+**The options, judged against that evidence:**
+
+| Option | Why it fails / holds |
+|---|---|
+| **Mark updated only at menu clicks** | **Fails by construction on FR-016's own oracle.** AC-031 drives menu-in → chord-out → chord-in → menu-out: after "chord out" a menu-click-only mark still reads *on* — the menu lies, exactly what requirements predicted ("a mark could go stale and make the menu lie"). No polling, no event: nothing corrects it. |
+| **Mark fed by the frontend's chord result** (the bridge knows — it computed `!current`) | Costs a **webview→shell report**: a message beyond the closed set (a sixth since AR-1's grant, T-039) — against FR-016's own words for this route: "**no message crosses for it** … this route adds no crossing and no capability". Rejected on the requirement, not on taste. |
+| **Poll on a timer** (`is_fullscreen` every N ms to refresh one menu item) | A **new number** (the interval) and a background loop whose only product is chrome truth — the scope guard ("no new numbers") and Q-006 discipline rule it out; a tick would also be the only timer in the app. |
+| **Re-read on `Resized`** (piggy-back: a fullscreen transition resizes, so poll in the window-event arm) | An *inference chain*: correctness now depends on every enter/exit fullscreen producing a resize **on all three OSes** — platform behavior [known], unverified on FR-008's matrix — plus on the internal state already being updated when the resize lands. It is the same "mirrored state that can only drift" pattern W10 step 2 rejected for a local boolean; here it would drift precisely where a platform does not cooperate, and the mark would lie *silently*. Not taken. |
+| **App-side hook on the chord's path** (the chord's write runs Tauri's own capability-gated `core:window\|set_fullscreen`, so the shell executes it — could app code see it?) | The core command is Tauri's, not ours: no application hook exists on it, and replacing it with an app command would grow the command set (six stays six) or the capability (the floor pin, DS-002) — two rejections to buy a checkbox. |
+
+**Decision: the menu entry is a plain `MenuItem` — an action, NO check mark.**
+The handler performs the same read-then-toggle the chord performs, shell-side:
+`let current = window.is_fullscreen()?; window.set_fullscreen(!current)?` —
+the getter is authoritative state (W10 step 2's own argument, now applied on
+the second route), so the *action* cannot desync, and the *label* cannot lie
+because there is no state in it to lie about. Both entry points are therefore
+coherent under FR-016's single either-or trigger: the chord (bridge reads
+`isFullscreen()` → capability-gated `setFullscreen(!current)`, W10 steps 2–3)
+and the menu (shell reads `is_fullscreen()` → `set_fullscreen(!current)`)
+each consult the authoritative getter immediately before writing, each toggles
+the same window state in both directions, and neither carries a mirrored
+boolean. Mark-vs-action is decided *plain action* with the reason recorded:
+**the observation surface for a chord-driven change does not exist** (points
+1–2), and every way to synthesize it costs something this round may not spend
+(a crossing, a new number, an unverified platform inference, a command or
+capability).
+
+**Costs and side effects, stated:** no message, no capability, no mark, no
+store (fullscreen stays transient window state — FR-025's fence, W10 step 8),
+no new number, six commands stay six. What a mark would have added is the
+*state* read — and fullscreen vs windowed is visible in the window itself,
+while the entry's **label carries its chord as text** (`Full Screen\tF11`,
+FR-017's label rule, macOS arm `Ctrl+Cmd+F`; label text, no declared
+accelerator — T-023), so discoverability and the shortcut are both on the
+entry without a checkbox. **Escalation path, recorded (not taken):** should the
+owner ever want a true mark, the price is one of (i) a window-state event
+upstream does not ship (tao/tauri would have to add `FullscreenChanged`),
+(ii) a frontend report — an architecture-amendment-shaped sixth message, or
+(iii) polling — a new number; that is a requirements-round ask, never a silent
+choice at implementation time.
+
+**Traces:** the decision + the entry's plain form ⇒ W10 step 7 (with step 8's
+no-growth accounting) and W12 step
+3c; the observability evidence ⇒ this section (registry quotes); the oracle
+⇒ **AC-031**, whose owner-run step asks in so many words "note whether design
+gave the entry a mark or made it a plain action (FR-016's flagged question)
+and whether the mark — if any — stayed true after a chord-driven change" —
+the honest answer is *plain action, no mark exists to go stale* — with
+AC-021's chord legs untouched.
+
+## DS-022 — the zoom menu reach: `ViewSettings.zoom` as a one-shot step; W14's decline RE-EXAMINED and LIFTED (O25 / FR-018, decided)
+
+**The flag, quoted.** FR-018 exercises the option this design once declined
+("Design may also offer zoom in the View menu, riding FR-017's single menu
+mechanism decision") and requires the decline's *reason* to be re-examined
+rather than inherited: "the decline's reason was that a menu-driven zoom needs
+a shell→view signal the surfaces lack ('the theme surface carries a color
+scheme, not a scale'; 'DS-020's view field carries only what the shell owns
+(`layout`), while zoom's steps happen page-side') — and DS-020's view-carrying
+render has since **shipped** (T-037 built the layout entries on it), so that
+'shell-owned, no channel' basis must be **re-examined rather than inherited**:
+… whether the decline's reason still holds against it is design's judgment to
+make, not this document's." The owner has also asked twice — O25 "also, where
+is the zoom?" and the confirmation on T-001 "also, for zoom, of course zoom in
+and zoom out." — so a *re-decline* would have been the exceptional verdict,
+one that must be surfaced to the owner rather than absorbed. **The verdict here
+is: LIFTED.**
+
+### (a) The two reasons, quoted verbatim, then judged against DS-020-shipped reality
+
+**Reason 1 — DS-017 (and W14 step 6's first clause), quoted verbatim:**
+"FR-018 *may* offer one riding FR-017's mechanism — declined with reason: the
+theme surface carries a color scheme, not a scale; a menu-driven zoom needs a
+shell→view signal these surfaces lack, i.e. exactly the fifth message DS-014
+refuses absent an architecture amendment (a fifth at that pass, a sixth since
+AR-1's grant, T-039). The required chords stand without it."
+*Verdict: still TRUE, no longer dispositive.* The registry chain this document
+quotes for `Window::set_theme` (DS-014's table) carries `Theme` and nothing
+else — a scale cannot ride it, and nothing here claims otherwise. But the
+reason only ever ruled out **one** surface, and DS-020 has since built a
+second: the `render` message's `view` field shipped at T-037 with the layout
+entries, and every paint already carries it. A reason that says "surface A
+cannot carry a scale" cannot decline a route riding surface B.
+
+**Reason 2 — W14 step 6, quoted verbatim:** "… and DS-020's view field carries
+only what the **shell** owns (`layout`), while zoom's steps happen page-side: a
+menu-driven zoom
+would need a webview→shell report *and* a shell→view push, i.e. exactly the
+count growth DS-014 refuses without an architecture amendment, paid twice."
+*Verdict: the FACT stands, the CONCLUSION is superseded.* Splitting it honestly:
+
+- *"the view field carries only what the shell owns (`layout`)"* — a
+  **description of the shape T-037 shipped**, not a rule design is bound by:
+  architecture delegates exactly this axis — "the precise type and serde
+  spelling is design's" (architecture.md:175) — and DS-020's own candidate
+  table settles the counting rule: "**The closed set counts variants, not
+  fields**." One field more on the same struct costs no variant, no capability
+  and no amendment.
+- *"zoom's steps happen page-side"* — **TRUE, and it *shapes* the field
+  instead of killing the route.** Because the scale lives in the page
+  (`localStorage`, the chords, `stepZoom`) and is never reported shell-side,
+  the shell can never know an *absolute* level to send — so the field must
+  carry the **step the user asked for** (`in | out | reset`), never a percent.
+  Under that shape the reason's conclusion ("a webview→shell report *and* a
+  shell→view push … paid twice") does not follow: **no report is needed** (the
+  shell has nothing to compute from and stores nothing) and the **push reuses
+  the existing variant**. "Paid twice" was true only of the absolute-level
+  reading — which is in fact unattainable inside the closed set for the very
+  reasons this reason gives: the shell cannot read `localStorage` (DS-002: no
+  frontend `fs:*`; the shell's only route into the webview is the counted
+  channel, `Webview::eval` banned) and a report would be the count growth it
+  itself refuses.
+
+### (b) The mechanism, and why it is forced rather than chosen
+
+1. **Candidate set, closed by AC-032 itself:** FR-018's headless leg asserts
+   "whichever reach mechanism design picks from FR-018's cited candidates —
+   that it **stays inside the closed message set**". That puts **(b)** (a
+   sixth message — an architecture amendment, "architecture's call and not
+   design's") and **(c)** (the plugin Channel — "shell→webview delivery of
+   app data **outside the closed event channel**", DS-014's quote) *outside
+   the allowed answer set*, leaving **(a), the `view` payload extension** —
+   which requirements itself names "the established candidate".
+2. **Inside (a), the field's content is forced too:** an absolute level needs
+   the shell to know the level (rejected above), so the field carries the
+   **step**. *Stated openly as a delta against requirements' own wording* —
+   FR-018 sketches (a) as the view field "extended to carry the **zoom
+   level** as well"; design puts a **step** in that field instead of a level,
+   for the reason this section just gave (a level would need the report the
+   closed set and FR-016's crossing rule forbid). Read this way the
+   requirement's phrase names the *route* — the `view` field — not the unit,
+   and what the requirement's oracle can observe is untouched: the menu step
+   equals the chord step, the clamp holds, reset is exact, and one value
+   persists.
+3. **Execution, exactly symmetric with the chords:** the view-only update
+   (`payload: None`) arrives as `view: { layout: <record>, zoom: In|Out|Reset }`
+   and the surface runs the functions the chords already run — `In` ⇒
+   `stepZoom(+1)`, `Out` ⇒ `stepZoom(-1)`, `Reset` ⇒ `resetZoom()`
+   (`render-surface.ts:961` / `:976`) — so FR-018's oracle ("the same measured
+   step the chord produces", "exactly as Ctrl+0 does", "the clamp holds on the
+   menu route too") is satisfied **by construction**: one implementation, two
+   triggers. `layout` is delivered unchanged on that message and compared
+   (not re-applied), so a zoom delivery reflows the scale and nothing else —
+   no attribute write, no anchor re-scroll, no `present`.
+
+**The asymmetry the design had to confront (stated, not waved through):**
+layout is applied where it lands — the shell stamps an attribute the page
+sets; zoom needs the frontend's **apply + persist** step. Does a one-shot
+action inside `view` fit DS-020's shape? DS-020's shape is "*the shell stamps
+`view`, the surface applies it*" — and application was **always** the page's
+job (the shell never touches the DOM), so the apply half fits unchanged; what
+widens is that `view` now carries **two kinds of thing**, and the extension is
+drawn here with three invariants that keep it honest:
+
+- **(i) one-shot, never replayed.** `zoom` is written only by the menu-click
+  emission and never copied into a later document render — the field is
+  `Option` + `skip_serializing_if`, so a state delivery is byte-identical to
+  T-037's wire and a stale step cannot be re-applied by a re-render or a
+  file-watch refresh (W4's re-render carries `zoom: None`, always).
+- **(ii) one writer, one store — unchanged.** The page owns the scale and its
+  `localStorage` write (`persistZoom` fires inside the very functions the
+  instruction calls, so FR-025's persistence follows for free — "the menu
+  writes that same single value" lands as *the page writing it through the
+  menu's instruction*). The shell gains **no** zoom state: `StoredSettings`
+  keeps `skin` + `layout`, there is no mark, no report, no third key.
+- **(iii) layout stays settled state.** The first field keeps its meaning
+  (replayed on every delivery, single writer shell-side) — the two fields do
+  not trade places.
+
+**Sample and count consequences (counted like T-037/AR-1 did):**
+
+| Axis | Before (AR-1 / DS-020 as shipped) | After this round |
+|---|---|---|
+| Variants | **five** (four webview→shell, one shell→webview) | **five** — unchanged; the crate's "no sixth message exists" claim untouched |
+| `ViewSettings` | `{ layout: LayoutMode }` | `{ layout, zoom: Option<ZoomCommand> }`, `ZoomCommand = In \| Out \| Reset`, wire `"in" \| "out" \| "reset"` (snake_case), `#[serde(default, skip_serializing_if = "Option::is_none")]` |
+| Round-trip accepts | **8** (`ACCEPT_SAMPLES: [(&str, &str); 8]`) | **9** — + `{"render":{"payload":null,"view":{"layout":"a4","zoom":"in"}}}`; the three pre-existing render accepts stay **byte-identical** (absent field ⇒ skipped ⇒ same bytes) |
+| Node rejects | **5** | **6** — + `{"render":{"payload":null,"view":{"layout":"infinite","zoom":"nonsense"}}}` (layout valid ⇒ fails on `zoom` only) |
+| Rust closed-set asserts | **7** | **8** — the same new constant asserted Rust-side |
+| Mirror | `checkViewSettings`: `exactKeys(value, ["layout"])` | accepts exactly `["layout"]` or `["layout","zoom"]` with `zoom` on the three-string vocabulary; any other key set or string fails closed, as today |
+| Permissiveness note | Rust `Option` accepts an omitted `payload`; "the two sides agree on every sample that actually crosses" (`RenderView` doc) | same discipline: Rust `Option` also accepts an omitted/`null` `zoom`, the mirror fails closed on anything but the two key sets, and **the shell never writes `zoom: null`** — samples are the contract |
+| Same-file texts moving in the implementation motion (same-file shape texts per the review hand-off, NOT an architecture question) | — | the crate doc's `ViewSettings { layout: LayoutMode }` line + canonical-payload list + "eight accepts … five Node rejects / seven Rust closed-set asserts" comments; the `ViewSettings` doc sentence "**Zoom is deliberately not here (DS-020)**"; `messages.ts`'s `ViewSettings` comment — plus **AR-2** widened to "+ the view-state carry/apply (FR-024/FR-018)" (still a wording note, no decision) |
+| Floor / commands / eval / dependency / network / storage | two entries / six / none / none / none / record + `zoom` key | **all unchanged** — the `zoom` key already exists (T-038), the record keeps two keys |
+
+**O26 compatibility, flagged not decided here:** `LayoutMode`'s value set is
+the concurrent O26 round's to widen (DIN A4 portrait / landscape) — that moves
+the *layout* vocabulary, its stored string and its samples; this round touches
+only the *other* key. The two widenings compose on the same struct (two keys,
+two vocabularies, one variant): whichever lands second re-pins the render
+samples once, and the count texts above are the numbers to re-count then.
+
+### (c) The menu entries: plain actions, no marks (and why that is not a shortcut)
+
+- **Shape:** three plain `MenuItem`s in FR-017's second submenu —
+  `Zoom In`, `Zoom Out`, `Reset` — labels carrying their chords as text per
+  FR-017's label rule (`Zoom In\tCtrl++`, `Zoom Out\tCtrl+-`,
+  `Reset\tCtrl+0`; label text, **no declared accelerator** — T-023's measured
+  rule; the frontend chords remain the keyboard route).
+- **No check marks, for three independent reasons:** (i) the value space is
+  26 steps (50 %–300 % in 10 % steps — DS-017's numbers), so "a check item
+  per step does not fit" (requirements' own judgment); (ii) *any* mark — even a
+  single "not default" flag — would have to follow **chord-driven** changes,
+  and nothing publishes the scale to the shell (the same observability wall
+  DS-021 documents for fullscreen, here absolute: the page never reports);
+  (iii) `Reset` is an action, not a state, and marking an action lies the
+  moment it has been performed. Plain actions can never be wrong — FR-016's
+  flag logic applies verbatim, which is why FR-018 cross-references it.
+- **Persistence interaction (FR-025), stated:** there is **one zoom value**
+  whatever sets it. The menu route introduces no second store, no mirror and
+  no shell-side copy: the instruction's handler runs the same
+  `applyZoom()`-then-`persistZoom()` motion the chord's step runs, so a menu-set
+  zoom persists across relaunch exactly as a chord-set one, and a relaunch
+  restores the scale before content exists (DS-020 startup step 5, unchanged).
+  FR-025's "the View menu's marks are rebuilt to agree with them" covers skin
+  and layout — zoom has no mark to rebuild by this decision, and the restored
+  scale is observed directly (AC-030's zoom leg, AC-032's relaunch leg).
+- **Clamp and reset come for free:** `stepZoom`/`resetZoom` already clamp and
+  reset exactly; the menu route adds no second clamping rule to get wrong.
+
+**What this decision does NOT change:** DS-017's mechanism (CSS `zoom` on
+`#mv-document`), its numbers, its clamp and exact reset; the chords as the
+keyboard route; `localStorage` ownership; the record's keys; the capability
+floor; the six commands; the five-message set; no eval, no dependency, no new
+number (a keydown and a menu click re-arm no envelope — NFR-PERF-001/002's
+triggers untouched).
+
+**Traces:** the re-examination + mechanism + entry shape ⇒ W14 step 6 (rewritten) and
+W12 step 3d; the ownership/store invariants ⇒ DS-020's table and W17; the
+sample arithmetic ⇒ C4 and the *Verifiability* round-trip row; the oracle ⇒
+**AC-032** (added to W14's oracle row) alongside AC-023's chord legs, which
+stay as written, and **AC-030** for the relaunch leg — the headless half of
+AC-032 (entries declared; reach "stays inside the closed message set") is the
+source pin + the round-trip accepts/rejects above.
 
 ## Files — landed state and content shape
 
@@ -2304,8 +2781,11 @@ AC-027, W14 → AC-023, W15 → AC-024, W16 → AC-025.
 2. shell: `LaunchArgs::parse(env::args_os())` ⇒ `path: None`. No file work,
    no mdcore call, no watcher (architecture: zero arguments ⇒ empty viewer;
    QA-001: the shell does no document work before the window shows).
-3. shell: window created and shown; **File + View menus built** (Open… /
-   Print / Reload + the three checked skins — W12 step 1, since O13);
+3. shell: window created and shown; **File + View menus built** (File = Open… /
+   Print / Reload; View = the two submenus — Skins ×3 with their marks from the
+   record, and "the rest" ×7 = Infinite, DIN A4 Portrait, DIN A4 Landscape,
+   Full Screen, Zoom In / Out / Reset — W12 step 1, since O13, grouped since O23,
+   modes widened since O26);
    single-instance
    plugin registered; `webview-to-shell` listener attached; state =
    `ViewerState::Empty`.
@@ -2704,11 +3184,15 @@ relaunch-restores-the-stored-skin (empty store ⇒ system) ⇒ steps 1 and 5
 each observable as the document surface's computed background/text colors,
 which the skin set owns.
 
-### W10 — fullscreen toggle (FR-016, O11)
+### W10 — fullscreen toggle (FR-016, O11; the View-menu route added by O24 → DS-021)
 
 The chord handling lives where architecture put it — the bridge (C6 owns the
 chord and its `set_fullscreen` call) — and the path crosses no contract type
-at any step. Ordered steps with the types they touch:
+at any step. Since O24 a **second route** toggles the same window state from
+the other side of the boundary (the menu lives shell-side, FR-016: "the shell
+owns the window and calls its own fullscreen API directly, so **no message
+crosses for it**"), so both routes are drawn below: same getter, same setter,
+one toggle — ordered steps with the types they touch:
 
 1. **The chord.** The user presses the platform chord: **F11** on Windows
    and Linux, **Ctrl+Cmd+F** on macOS (FR-016's exact bindings). A `keydown`
@@ -2759,26 +3243,58 @@ at any step. Ordered steps with the types they touch:
    skin switch works in fullscreen exactly as in the windowed view, and
    W7's find runs unchanged (FR-016's skins/search clauses): the toggle
    changes no document text and no skin variable.
-7. **Nothing else grows.** No new message, no new type, no capability
-   beyond DS-002's one entry, no dependency, no menu entry, no new number
-   (FR-016: no new time or size budget — NFR-PERF-001/-002's triggers are
+7. **The menu route (O24 → DS-021) — a plain action, no mark.** The View
+   menu's **`Full Screen`** item (label carries `F11` as text — FR-017's
+   label rule; **no declared accelerator**, T-023) lives in FR-017's second
+   submenu and is a plain `MenuItem`, **not** a `CheckMenuItem`: the shell
+   has no way to learn about a *chord-driven* fullscreen change (tauri's
+   `WindowEvent` and tao's both ship no fullscreen variant; muda's
+   `MenuEvent { id }` fires on activation only — DS-021's registry evidence),
+   so a mark would go stale after the first F11 and the menu would lie. The
+   handler runs the same read-then-toggle the chord runs, in Rust:
+   `window.is_fullscreen()` (`tauri window/mod.rs:1599`) ⇒
+   `window.set_fullscreen(!current)` (`:2216`) — one call each direction,
+   authoritative getter in front of it, so neither route can desync from the
+   other (the AC-031 cycle alternates both routes over one and the same
+   toggle). No message, no capability, no record write (fullscreen is
+   transient — FR-025's fence, step 8), no mark to maintain.
+8. **Nothing else grows.** No new message, no new type, no capability
+   beyond DS-002's one entry, no dependency, **no new number** — and the menu
+   entry added by O24 adds none of those either (a shell-side getter/setter
+   pair and one menu item; this line used to read "no menu entry", superseded
+   by FR-016's menu route) — (FR-016: no new time or size budget —
+   NFR-PERF-001/-002's triggers are
    not re-armed and nothing launches), and fullscreen is never remembered —
    there is nothing to persist (SW-007), so a relaunch starts windowed
    (AC-021's last leg).
 
-**Discoverability is not designed here, on purpose.** FR-016 as written
-requires only the chord — requirements leaves how a reader *finds* the
-feature *unguaranteed* (a View/menu entry is not required by FR-016 as
-written) — so this design invents none; the deferred note lives under
-*Open questions*.
+**Discoverability — this used to read "is not designed here, on purpose."**
+The retired text, quoted then replaced: "**Discoverability is not designed
+here, on purpose.** FR-016 as written requires only the chord — requirements
+leaves how a reader *finds* the feature *unguaranteed* (a View/menu entry is
+not required by FR-016 as written) — so this design invents none; the deferred
+note lives under *Open questions*." **Superseded by O24:** FR-016 now *requires*
+the second route — "the View menu's fullscreen toggle (O24's route, in the
+grouped menu FR-017 states)" — so the entry exists by requirement (step 7),
+carries its chord as label text (FR-017's label rule), and the *Open questions*
+note that repeated this deferral is retired there. What this design still does
+**not** invent beyond the requirement: no status bar text, no first-run hint, no
+mark (DS-021 — and the mark is the one addition FR-016 itself flagged and
+left to this stage, decided *without*).
 
 Traces: chord entry and exit ⇒ steps 1–2; the exit carried by the chord
 alone, with no title-bar or window-chrome button involved ⇒ steps 1–2
 (the chord path consults no chrome — DS-013's deferred native title bar
 does not participate); document still displayed ⇒ step 5; skin and search
-unchanged across the toggle ⇒ step 6; no new numbers, relaunch windowed ⇒
-step 7 — all under **AC-021**, whose legs (enter, restore, cycle twice,
-chord-alone exit, relaunch windowed) are the oracle.
+unchanged across the toggle ⇒ step 6; **the menu route toggling the same
+window state both ways with no crossing added, and the plain (unmarked)
+entry ⇒ step 7 (DS-021's decision + evidence)**; no new numbers, relaunch windowed ⇒
+step 8 — all under **AC-021** (its legs — enter, restore, cycle twice,
+chord-alone exit, relaunch windowed — unchanged) **and AC-031** (FR-016's
+menu-route scenario: menu in / chord out / chord in / menu out over one
+toggle, document displayed throughout, relaunch windowed — plus its owner-run
+note asking whether design chose a mark or a plain action: DS-021's answer is
+*plain action*).
 
 ### W11 — drag-and-drop open (FR-015, AD-009)
 
@@ -2895,19 +3411,57 @@ dropped path ⇒ steps 5–6 (FR-002, FR-015, Q-002); drop = open, nothing else
 folder drop shows a visible FR-006 error with a responsive window and a
 later valid drop opening it, checksums unchanged — are the oracle.
 
-### W12 — menu dispatch (FR-017/020/021 menu entries, O13 — grown and labelled by FR-024/FR-017's label rule, O20/O22; DS-014, DS-020)
+### W12 — menu dispatch (FR-017/020/021 menu entries, O13 — grown and labelled by FR-024/FR-017's label rule, O20/O22; grouped into two submenus by O23 and given the fullscreen + zoom ids by O24/O25 — O23–O25; DS-014, DS-020, DS-021, DS-022)
 
 The menu lives in the shell; the effects split by owner. Ordered steps:
 
 1. **Build (shell, at setup — W1 step 3 gains these):** `File` submenu =
-   Open…, **Print**…, **Reload**; `View` submenu =
-   **Dark / Bright / System** as three `CheckMenuItem`s **plus Infinite /
-   DIN A4 as two more** (FR-024's entries joining the same submenu — five
-   entries total, each set exclusive within itself; `tauri
-   menu/check.rs:49 with_id`, no radio type in this Tauri — the
-   handler keeps the checks exclusive). Both mark sets are built **from the
-   settings record** (`view_settings()` — W17 step 2), so on a stored launch
-   the View menu already reads dark and DIN A4 when the window appears.
+   Open…, **Print**…, **Reload**; `View` submenu = **two submenus** per
+   FR-017's O23 grouping. This step used to read "`View` submenu = **Dark /
+   Bright / System** as three `CheckMenuItem`s **plus Infinite / DIN A4 as
+   two more** (FR-024's entries joining the same submenu — five entries
+   total, each set exclusive within itself; `tauri menu/check.rs:49 with_id`,
+   no radio type in this Tauri — the handler keeps the checks exclusive)" —
+   **quoted, then replaced by the exact menu this round draws** (FR-017 fixes
+   *which* items live in *which* group; the labels, order and separators are
+   this stage's detail, exactly as FR-017 delegates):
+
+   ```text
+   View
+   ├─ Skins ▸            (submenu name = design's label, requirements says "a skin submenu")
+   │   ├─ Dark           CheckMenuItem — exclusive within the set
+   │   ├─ Bright         CheckMenuItem — exclusive within the set
+   │   └─ System         CheckMenuItem — exclusive within the set
+   └─ Display ▸          (the second submenu = "the rest"; name = design's label)
+       ├─ Infinite             CheckMenuItem — exclusive within the set   (FR-024)
+       ├─ DIN A4 Portrait      CheckMenuItem — exclusive within the set   (FR-024, O26's mode set)
+       ├─ DIN A4 Landscape     CheckMenuItem — exclusive within the set   (FR-024, O26's mode set)
+       ├─ ─────────      separator (layout | window)
+       ├─ Full Screen     MenuItem, NO check — DS-021's plain action   (FR-016)
+       ├─ ─────────      separator (window | zoom)
+       ├─ Zoom In        MenuItem, NO check — DS-022                    (FR-018)
+       ├─ Zoom Out       MenuItem, NO check — DS-022                    (FR-018)
+       └─ Reset          MenuItem, NO check — DS-022                    (FR-018)
+   ```
+
+   **Ten leaf entries across two submenus** (3 skins + 3 layout
+   + 1 fullscreen + 3 zoom — the layout pair grew to O26's three-mode set in
+   requirements' final FR-017 text, read at the end of this round), both mark
+   sets built **from the settings record**
+   (`view_settings()` — W17 step 2), so on a stored launch the View menu
+   already reads dark and the stored layout mode when the window appears. Judgments stated:
+   the two submenu **names** (`Skins`, `Display`) are design's wording —
+   requirements enumerates membership, not labels; the **separators** split
+   layout / window / zoom so the one "rest" group still reads in three
+   moves; and a **nested Zoom submenu was judged and not taken** — FR-017
+   names the three entries as members of the second submenu, three items
+   read flat beside the others, and one more level costs a click for no
+   information (FR-017 itself lists "a nested zoom group" as optional
+   design detail). The grouping is **structure only**: skins still ride the
+   theme chain, layout the view field (T-037), fullscreen the shell-side
+   window call, zoom this round's field — **no new crossing is claimed for
+   the regrouping itself** (FR-017's own clause; the zoom reach is DS-022's,
+   the fullscreen toggle is DS-021's).
    **Labels carry their chord as text, no activators (FR-017's rule, O22):**
    `Open…\tCtrl+O`, `Print…\tCtrl+P`, `Reload\tCtrl+R` — "the text is a
    label, never an accelerator" (the macOS arm spells `Cmd+…`, FR-001's own
@@ -2915,10 +3469,26 @@ The menu lives in the shell; the effects split by owner. Ordered steps:
    **no accelerator is declared on any File item** — including Open, whose
    previously declared `Some("CmdOrCtrl+O")` retires here (T-023's both-
    sub-causes record: it does not dispatch while the page holds focus, and it
-   double-drew the chord beside any label we add). The View entries carry no
-   text (neither selection has a keyboard route — FR-017's rule is
-   conditional on one existing). The shortcut route is the frontend-chord
-   class (W3's Ctrl+O, W4 step 5, W14, W16).
+   double-drew the chord beside any label we add). This step used to read
+   "**The View entries carry no text** (neither selection has a keyboard
+   route — FR-017's rule is conditional on one existing)" — true then for
+   the skins and layout (neither has a chord, so neither takes text: their
+   entries stay bare), **superseded by O24/O25**: the fullscreen entry carries
+   `Full Screen\tF11` (macOS `Ctrl+Cmd+F` — FR-016's chords and FR-017's
+   rule applied literally: the rule binds *any* entry whose feature has a
+   keyboard route) and the three zoom entries carry `Zoom In\tCtrl++`,
+   `Zoom Out\tCtrl+-`, `Reset\tCtrl+0` — label text only, **no declared
+   accelerator on any of them** (the acting route stays the frontend chord:
+   W10's F11 listener, W14's zoom chords). The shortcut route is the
+   frontend-chord class (W3's Ctrl+O, W4 step 5, W10, W14, W16).
+   **Flagged, not designed — the menu bar's *third* menu:** requirements'
+   concurrent O27 round adds **FR-026 (Help → About)** with its own cited
+   mechanism question (shell-side native dialog vs a frontend view, design's
+   pick). It is a requirements-decided structure addition *outside* this
+   round's three clusters, so this build step does not draw it and no
+   dispatch id for it is designed here — **follow-up design touch**, named in
+   the About block (FR-026's own text keeps FR-017's two-submenu View
+   structure exactly as drawn above).
 2. **Mouse dispatch (the guaranteed route):** the user clicks an item with
    the mouse ⇒ muda delivers `MenuEvent` ⇒ the shell's `on_menu_event`
    (the `build_open_menu` pattern, main.rs:92) routes by id. T-023's
@@ -2937,7 +3507,7 @@ The menu lives in the shell; the effects split by owner. Ordered steps:
    rejections of DS-014's
    candidate table.
 3b. **Layout id ⇒ mark + write + a view-only `Render` (FR-024 → DS-020):**
-   the same exclusive mark over Infinite/DIN A4, `store_view_settings`
+   the same exclusive mark over the layout set (Infinite + the A4 modes — the pair FR-024 opened, three since O26), `store_view_settings`
    persists `layout`, then the shell emits `RenderView { payload: None,
    view: { layout: <chosen> } }` on the existing `shell-to-webview` channel —
    the message the page already listens to, in its widened shape: **the
@@ -2946,6 +3516,40 @@ The menu lives in the shell; the effects split by owner. Ordered steps:
    and swaps nothing (no file read, no parse, no `present` of unchanged
    content). In `Empty` the flip is invisible (no content) and still applied,
    so the surface's derived value can never drift from the record.
+3c. **Fullscreen id ⇒ read + toggle, NO mark, NO write (O24 → DS-021):** the
+   handler reads `Window::is_fullscreen()` (`tauri window/mod.rs:1599`) and
+    calls `Window::set_fullscreen(!current)` (`:2216`) — the same
+    read-then-toggle the chord performs (W10 step 2), the same API the
+    capability-gated command invokes, executed here as plain Rust. **No
+    `set_checked` call exists for this item** (it is a `MenuItem`, not a
+    `CheckMenuItem`) and **`store_view_settings` is not touched** (fullscreen
+    is transient window state — FR-025's fence): no mark to go stale, no
+    record growth, **no message** — the route adds exactly what FR-016 says
+    it adds: "no crossing and no capability". The chord route (W10 steps 1–3)
+    and this one drive *one and the same toggle* (AC-031's alternating
+    cycle), each consulting the authoritative getter before writing.
+3d. **Zoom ids ⇒ a view-only `Render` carrying a one-shot step (O25 →
+   DS-022):** `Zoom In` / `Zoom Out` / `Reset` write **nothing** — no mark
+   (DS-022's three reasons; the scale is never reported shell-side), no
+   `store_view_settings` (the shell owns no zoom), no `set_theme` — and emit
+   `RenderView { payload: None, view: { layout: <record layout>,
+   zoom: In | Out | Reset } }` on the existing `shell-to-webview` channel,
+   the message the page already listens to, in its widened shape: **the
+   variant count stays five, the floor stays two, no capability, no eval**
+   (the three rejections of DS-014's table — this id is candidate (a) for the
+   second time, riding the field DS-020 added). `layout` goes along unchanged
+   (the record's value — single writer, so nothing can drift); `zoom` is
+   present **only on this click's emission** and never on a document render
+   (step 1's build and W4's re-render emit `view` without it — `None` +
+   `skip_serializing_if` ⇒ byte-identical to today's wire). The bridge routes
+   it to `present`, which runs the **same functions the chords run** — `In` ⇒
+   `stepZoom(+1)`, `Out` ⇒ `stepZoom(-1)`, `Reset` ⇒ `resetZoom()` — each
+   applying the scale and writing `localStorage`'s `zoom` key in that same
+   motion (FR-025's one value, one writer: the page), clamped and reset by
+   the code that already implements W14 step 3. FR-018's oracle — "the same
+   measured step the chord produces", "exactly as Ctrl+0 does", "the clamp
+   holds on the menu route too" — is satisfied by construction: one
+   implementation, two triggers.
 4. **The chain to the view:** theme change ⇒ `ThemeChanged`
    (`tao windows/event_loop.rs:2249`) ⇒ runtime-wry forwards to
    `webview.set_theme` (`lib.rs:4243-4254`, cfg windows) ⇒
@@ -2992,23 +3596,36 @@ The menu lives in the shell; the effects split by owner. Ordered steps:
    record starts system + infinite (FR-025's defaults).
 
 No new contract variant (the set stays five — five since AR-1's grant, T-039; C4's note; the `render` *shape*
-widens under FR-024/DS-020, restated there), no capability
+widens under FR-024/DS-020 — `layout` — and again under FR-018/DS-022 — the
+one-shot `zoom`, restated in both), no capability
 entry, no eval, no dependency. A menu feature whose value is **not
-shell-owned** — a zoom menu entry remains the declined example (W14) — still
-cannot ride these surfaces and remains the trigger for an explicit
-**architecture-amendment request**, never a message on this side of it beyond the closed set (a fifth at that pass, a sixth since AR-1's grant, T-039).
+shell-owned** used to name a zoom menu entry as the declined example (W14) —
+**that example is gone (O25 → DS-022)**: what remains of the rule is that such
+a feature needs either a sanctioned *field* on the existing message (this
+round's zoom: candidate (a), stated openly with its mirrors and samples) or an
+explicit **architecture-amendment request**, never a message on this side of
+it beyond the closed set (a fifth at that pass, a sixth since AR-1's grant,
+T-039).
 
-Traces: the menu source declaring all five View entries + the File titles
-carrying their chord text + the header losing
+Traces: the menu source declaring **the two submenus with their ten leaf
+entries** (three skin checks, three layout checks, the unmarked fullscreen item,
+the three unmarked zoom items) + the File titles
+carrying their chord text + `Full Screen` and the zoom titles carrying theirs
++ the header losing
 `#mv-skins` and `#mv-layout` ⇒ step 1 (AC-022's and AC-029's headless source
-checks, plus AC-001's label check); item dispatch ⇒
+checks, AC-031's and AC-032's "entries are declared in the second group" pins,
+plus AC-001's label check); item dispatch ⇒
 step 2 (AC-022 owner-run — T-023's step 1); the mark moving with each
-selection ⇒ steps 3/3b; the surface switching while the document stays
+selection ⇒ steps 3/3b; the fullscreen toggle reaching the same window state
+from the menu with no crossing ⇒ step 3c (AC-031 — DS-021's plain-action
+answer observed there); the menu zoom step matching the chord's measured step
+⇒ step 3d (AC-032 — DS-022); the surface switching while the document stays
 displayed ⇒ steps 3–4 (AC-022); the layout mark moving with the sheets
 following ⇒ step 3b (AC-029); explicit-wins and system-follows legs ⇒
 step 5; relaunch restoring both stored values with the marks agreeing (empty
 store ⇒ system + infinite) ⇒ steps 1 and 8 (**AC-022's amended relaunch leg,
-AC-030**) — all under **AC-022**, **AC-029**, **AC-030**, plus print's
+AC-030**; zoom's restored scale has no mark to agree with — DS-022) —
+all under **AC-022**, **AC-029**, **AC-030**, **AC-031**, **AC-032**, plus print's
 owner-run leg ⇒ step 6 (AC-025) and reload's error-view legs ⇒ step 7
 (AC-026).
 
@@ -3087,7 +3704,7 @@ click a local link (renders + the watch follows), click an http link
 (default browser opens with that URL), click an `#…` anchor (view unchanged)
 — all under **AC-027**.
 
-### W14 — zoom (FR-018, O14/O18; DS-017)
+### W14 — zoom (FR-018, O14/O18; DS-017 — the menu route added by O25, W14 step 6's decline superseded → DS-022)
 
 1. **The chords:** frontend `keydown` in render-surface's existing handler
    (the class find's Ctrl+F rides — self-mounted, C5) —
@@ -3098,6 +3715,7 @@ click a local link (renders + the watch follows), click an http link
    `f`; zoom matches on ctrl-or-meta with `key` in the set, so no keydown
    satisfies both handlers, and none collides with the bridge's F11
    (both modifiers on macOS) or F5/Ctrl+R (no modifier) listeners.
+   **The menu is a second trigger, not a second mechanism (O25, step 6).**
 2. **The mechanism: the CSS `zoom` property on `#mv-document` only** — the
    content scales, the chrome (`#mv-chrome`, find bar) and the native menu
    do not (FR-018's scope sentence). Judged against the three named
@@ -3129,21 +3747,38 @@ click a local link (renders + the watch follows), click an http link
    disabled at their defaults — wry's `WebviewAttributes` ships
    `zoom_hotkeys_enabled: false` (`wry lib.rs:876`) and Tauri's config
    default is `false` (`tauri-utils config.rs:2456`, no key in
-   `tauri.conf.json` [measured]) — so the frontend chords are the only zoom
-   trigger; page keydowns arrive despite WebView2's browser accelerator keys
+   `tauri.conf.json` [measured]) — so the frontend chords are the only
+   **keyboard** zoom trigger (no menu accelerator can act either — T-023);
+   page keydowns arrive despite WebView2's browser accelerator keys
    (`wry lib.rs:1772` default `true`) — *measured in this repo*: F5's chord
    works today (`bridge.ts:78-84` preventDefaults its keydown) and T-023's
    capture saw page keydowns under focus.
-6. **No zoom menu entry (declined — reason updated, verdict unchanged):**
-   FR-018 *may* offer one riding
-   FR-017's mechanism, but the theme surface carries a color scheme, not a
-   scale — and DS-020's view field carries only what the **shell** owns
+6. **The menu route (O25) — this step's decline, quoted then replaced:**
+   **What it read (verbatim, the post-O20–O22 record):** "**No zoom menu entry
+   (declined — reason updated, verdict unchanged):** FR-018 *may* offer one
+   riding FR-017's mechanism, but the theme surface carries a color scheme,
+   not a scale — and DS-020's view field carries only what the **shell** owns
    (`layout`), while zoom's steps happen page-side: a menu-driven zoom would
    need a webview→shell report *and* a shell→view push, i.e. exactly the
    count growth DS-014 refuses without an architecture amendment, paid twice.
-   Declined with that reason recorded; the required
-   chords stand — and because zoom is frontend-stored, no menu entry exists
-   for it to disagree with (no split-brain mark by construction).
+   Declined with that reason recorded; the required chords stand — and because
+   zoom is frontend-stored, no menu entry exists for it to disagree with (no
+   split-brain mark by construction)."
+   **O25 — "also, where is the zoom?" — overrides the verdict, and FR-018
+   re-examines the reason under DS-020-shipped reality; the re-examination
+   (both reasons quoted and judged) is DS-022, and its verdict is LIFTED.**
+   What replaces the decline, in this workflow's terms: the View menu's three
+   plain items (`Zoom In`, `Zoom Out`, `Reset` — labels carry their chords,
+   no marks: 26 values cannot be marked, and nothing ever reports the scale
+   shell-side) emit a **view-only `Render`** carrying the one-shot field
+   `view.zoom: In | Out | Reset` (W12 step 3d), and `present` consumes it with
+   the functions the chords already call — `stepZoom(+1)` / `stepZoom(-1)` /
+   `resetZoom()` — so the clamp (step 3), the exact reset (step 3) and the
+   `localStorage` write (step 4) all apply **unchanged on the menu route**.
+   What the decline got right, kept: the shell still never learns the *scale*
+   (no report, no mark, no store — the split-brain note above survives as a
+   statement about the *value*, not about an entry), and the required chords
+   still stand as the keyboard route.
 
 **Compose rules (the three named):**
 *zoom × mode* — orthogonal state: zoom scales the A4 presentation like any
@@ -3157,21 +3792,34 @@ painted in, so rects and highlight boxes scale together — no index rebuild
 invariant); *zoom × mermaid* — the resolved SVG is replaced content scaled by
 the same layout property; no re-run, no re-render, and the copy control
 rides along (W8 is unaffected); *zoom × persistence × print* — the stored
-scale is a screen value only: the view-only `render` carries no zoom field
-(the shell never learns the scale — DS-020), and the print rules still pin
+scale is a screen value only: **this used to read "the view-only `render`
+carries no zoom field (the shell never learns the scale — DS-020)" — DS-022
+supersedes it**: the view-only render now carries a zoom **step** on the one
+click that asks for it (never a percent, never a persisted field — the shell
+still never learns the *scale*, which is the part DS-020 protects), and the
+print rules still pin
 `zoom: 1` at `@media print` (DS-019 / W16 step 5), so a restored non-default
-zoom changes nothing on paper and a layout restore never re-scales.
+zoom changes nothing on paper, a menu-delivered step changes nothing on paper
+either (the print stylesheet pins regardless of how the scale was set), and a
+layout restore never re-scales.
 
 Traces: chords and clamping have **no headless home in this project (no JS
 unit runner — the honest-limit row below)**: lint + typecheck counted zero
-with the handler present (AC-023's headless leg), source inspection for the
-declined menu entry, and the owner-run step — press each chord in the live
+with the handler present (AC-023's headless leg), **source inspection of the
+three declared menu entries + their chord-as-text labels (AC-032's headless
+leg) and the round-trip samples that pin the `view.zoom` vocabulary (DS-022's
+accepts/rejects — the "stays inside the closed message set" half of that leg)**,
+and the owner-run steps — press each chord in the live
 application reading the scale before, between and after, confirming clamp
 and exact reset, then quit and relaunch for the **remembered-scale leg
 (AC-023's amended relaunch observation: the stored scale is back; empty
-store ⇒ default — AC-030)** — all under **AC-023** and **AC-030**.
+store ⇒ default — AC-030)** — and, since O25, **AC-032's menu leg**: choose
+each entry in the live application and read the same scale steps, confirming
+the menu route matches the chord route exactly and that a menu-set zoom
+survives the relaunch (FR-025's one value) — all under **AC-023**,
+**AC-032** and **AC-030**.
 
-### W15 — layout modes: infinite / DIN A4 (FR-019, O15; trigger and persistence amended by FR-024/FR-025 — O20/O21; DS-016, DS-020)
+### W15 — layout modes: infinite / DIN A4 (FR-019, O15; trigger and persistence amended by FR-024/FR-025 — O20/O21; DS-016, DS-020; O26's mode set adopted at menu level, its mechanics = a FOLLOW-UP design touch — flagged below)
 
 1. **Where it renders: the frontend, not mdcore.** Mode *application* stays
    frontend (the attribute on the container); the mode *value* is now
@@ -3187,7 +3835,16 @@ store ⇒ default — AC-030)** — all under **AC-023** and **AC-030**.
 2. **The switch, its trigger and its crossing (FR-024 supersedes this step's
    original text):** render-surface sets `data-layout="a4"` (or removes the
    attribute — infinite, the untouched default) on the document container. The
-   trigger is the **View menu's two entries — Infinite and DIN A4** (the
+   trigger is the **View menu's layout entries — Infinite, DIN A4 Portrait,
+   DIN A4 Landscape** (the pair FR-024 opened, widened to O26's three-mode set
+   in requirements' final text), in FR-017's
+   second submenu (O23's grouping is structure only: same ids, same marks, same
+   crossing — and O26's mode set has since landed in requirements' own final
+   FR-017/FR-019 text, so the three entries named above *are* the enumeration;
+   what O26 additionally asks for — landscape sheet geometry, the window-width
+   infinite rule and the AC-024 oracle flip, plus `LayoutMode`'s widened
+   vocabulary — is a **follow-up design touch, flagged here, not designed in
+   this round**) (the
    marking pattern FR-017's skins use), and the header's `#mv-layout` toggle
    **retires**: "the control leaves the header and the menu becomes the layout
    selector of record" (FR-024, per O20). This step used to prescribe "a small
@@ -3197,7 +3854,7 @@ store ⇒ default — AC-030)** — all under **AC-023** and **AC-030**.
    menu entries live shell-side" — **O20's owner word overrides that decline**
    (requirements records the override and both quotes side by side; the owner's
    requirement decides what design may pick from), so the header toggle is out
-   and the two View entries are in; the rest of this workflow — the CSS sheets,
+   and the View's layout entries are in (two then, **three since O26**); the rest of this workflow — the CSS sheets,
    the anchor rule, the default mode — is untouched. The click reaches the page
    on DS-020's pick (candidate (a)): the shell marks the entry, writes the
    record, and emits a **view-only** `Render` (`payload: None`,
@@ -3248,11 +3905,35 @@ store ⇒ default — AC-030)** — all under **AC-023** and **AC-030**.
    about the attribute changes: it is still set only by `present`/the
    view-only update, never read from anywhere but the record-fed message.
 
+**O26 supersession, stated — mechanics deliberately NOT designed in this
+round (the follow-up touch this document's About block names):** requirements'
+final FR-019 / FR-024 / AC-024 / AC-029 text — read from the working tree at
+the end of this round, landed concurrently — supersedes three parts of the
+steps above: **(i) three modes**, not two: `DIN A4 Portrait` (the geometry
+step 3 draws: 210 mm width, 297 mm band pitch) gains `DIN A4 Landscape`
+(297 mm width, 210 mm band pitch — the same vertical stack, the sheet
+geometry swapped), so step 3's single figure set is now half of the story;
+**(ii) infinite uses the window's width** — O26's own words "infinite uses the
+size of the window" replace the base style's `max-width: 60rem` cap, which
+*changes the default rendering on purpose* and flips AC-024's comparison basis
+(requirements restates it: the baseline going forward is the **new**
+window-width default, not the pre-feature fixed column); **(iii) `LayoutMode`'s
+vocabulary widens** — the enum lives in the contract's `ViewSettings` (C4), so
+the wire strings, the settings record's stored value, the marks and the
+round-trip samples move with it (the same class as T-037's shape move, and the
+reason DS-022 flags this axis as O26's rather than deciding it alongside the
+`zoom` field). What this round *did* take from O26 is only what its own AC1
+owns: the **menu enumeration** (W12 step 1 draws all three mode entries, per
+FR-017's final text). The rest — the per-orientation CSS, the window-width base
+rule, the attribute vocabulary and the sample/record move — is the follow-up
+design touch to mint.
+
 Traces: the zero-regression leg (default markup/styles: no wrapper, no
 fixed width) ⇒ headless source inspection (AC-024's static leg); the 210 mm
 width, visible separation, end-reached scrolling, round-trip anchoring ⇒ the
-owner-run step; **the menu listing Infinite and DIN A4 with the current mode
-marked, both selections moving the mark and the sheets, and the header
+owner-run step; **the menu listing the layout entries (Infinite, DIN A4 Portrait,
+DIN A4 Landscape) with the current mode
+marked, each selection moving the mark and the sheets, and the header
 carrying no `#mv-layout` control ⇒ AC-029's owner-run step (its headless leg
 is the source pin of the menu entries + the retired button in
 index.html)**; relaunch-restores-the-stored-mode + empty-store ⇒ infinite ⇒
@@ -3340,9 +4021,15 @@ their restore legs. Ordered steps, with the types they touch:
    are built (`tauri app.rs:2691` then `:2695`) and *inside* the event
    loop's `Ready` arm (`:1443`), i.e. before any further event or frame is
    processed — the menu is built with **both mark sets from the record**
-   (three skins, two layout entries) and the stored skin pin is applied via
+   (three skins, one check per layout mode — the pair FR-024 opened, three since O26) and the stored skin pin is applied via
    `set_theme`. The owner therefore opens the View menu onto marks that
-   already read true (**AC-030's "the menu's marks read dark and DIN A4"**).
+   already read true (**AC-030's "the View menu's marks read dark and DIN A4 Portrait"** — the O26-widened wording; the store still holds one `layout` value)).
+   Since O23–O25 the same build also emits the **four unmarked items**
+   (the fullscreen toggle and the three zoom entries — DS-021/DS-022): they
+   read no record value, so they change this ordering claim not at all —
+   there is no state for them to disagree with at startup (fullscreen starts
+   windowed by FR-016's rule; the scale is the page's own at module load,
+   step 3).
 3. **First paint (page):** zoom comes from `localStorage` at module load
    (before any content exists); skin comes from the media query, which the
    step-2 pin set *before* the document's first evaluation (DS-020's measured
@@ -3354,7 +4041,11 @@ their restore legs. Ordered steps, with the types they touch:
    the record in the same handler that moves the mark (W12 steps 3/3b) —
    no quit hook, no periodic flush; a killed process loses only what was never
    chosen. Zoom steps write `localStorage` in the same frontend step that
-   applies them (W14 step 4).
+   applies them (W14 step 4) — **including a menu-delivered step**: the View
+   menu's instruction reaches `stepZoom`/`resetZoom`, which perform that same
+   write (W12 step 3d; FR-025's one value whatever the route), while the
+   fullscreen toggle writes nothing at all (it is transient window state —
+   FR-025's fence, W10 step 8).
 5. **Quit:** writes nothing (step 4 already did) — `set_theme` stays runtime
    window state, `tauri.conf.json` keeps no `theme` key [measured].
 6. **Empty store ⇒ defaults everywhere:** system skin, default scale,
@@ -3400,6 +4091,8 @@ envelope's trigger).
 | Print dialog cancelled | no state change, no message, document untouched | FR-020 (the dialog is optional input) |
 | Unknown language tag on a fenced block | the block stays plain code with no badge — an unhighlighted block is not a rendering failure | FR-023's rule (FR-007 stays reserved), DS-018 |
 | `setFullscreen` rejects (capability absent, platform refuses) | the bridge logs it and the workflow ends; no message, no crash, no invented error UI; window state unchanged — a platform that fails the toggle or the geometry restore is a finding that carries up, never shell bookkeeping | FR-016 has no failure oracle; Q-006 discipline; architecture's fullscreen section |
+| The **menu** route's fullscreen call rejects (`is_fullscreen`/`set_fullscreen` `Err` shell-side) | logged, workflow ends; no mark and no record exist for this item to leave wrong (DS-021), window state unchanged — identical containment to the row above, on the second route | FR-016 (no failure oracle for either route); Q-006 discipline; DS-021 |
+| A view-only `render` arrives carrying `view.zoom` | the step applies through the same `stepZoom`/`resetZoom` the chords call — clamped, persisted, `layout` compared so nothing else moves; in `Empty` it behaves exactly as the unconditional chord handler does today (scale on an empty surface, no error, no invented UI) | FR-018 (the trigger behaves the same in the named case); AC-032; DS-022 |
 
 ## Verifiability — the component-test split this design implies
 
@@ -3421,18 +4114,19 @@ into cases; nothing below is written now.
 | **`to_payload` (DS-001)** | shell units | field-by-field projection; both `RenderPayload` arms; span dropped, block id preserved; enum variants equal across crates | 4 |
 | `ViewerState` transitions | shell units | watcher armed only in `Document`; disarm on every exit from `Document`; `block_errors` reset per presentation | 4 |
 | **presentation gate + `Refresh` arm (C3, since the first-render fix; retry rule since FR-021)** | shell units | `stage` holds before page load and flushes once, emits straight out after; the `Refresh` arm re-derives per state — `Document` ⇒ re-run the open path, `Unreadable` ⇒ re-run the recorded retry entry (`Open`/`Gated` re-yield the same kind; `retry: None` re-presents), `Empty` ⇒ no-op — so a post-subscription startup request yields an emission whenever the state holds a presentation (`Empty` stays a no-op) and startup/manual need no intent field (the live ordering itself is W2's AC-010 run; the two retry cells are AC-026's new units) | 4 |
-| contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror, byte-identically; drift fails. Sample set = **all five messages**: webview→shell = the four unchanged (`refresh`, `block_error`, `write_clipboard` with both `text` and `image_png`) plus AR-1's field-less `open_dialog` (T-039) = **five accepts**, and shell→webview = **three accepts on the new render wire** — `payload: Some(<document-form>)`, `payload: Some(<unreadable-form>)` (**both `RenderPayload` arms kept** — the crate's own "plus both `RenderPayload` arms" rule, lib.rs:156-159/:226-228, is spent by nothing here), and `payload: None` + `view` (the view-only update) — so the driver runs **eight accepts**; rejects: the three constants the shape change cannot misread (`"open"`, the cross-channel sample **re-cast to the new render wire** so it fails on direction, `{"write_clipboard":{"clip":"x"}}`), **two re-shaped so each fails for its intended fault** — `BAD_DIAGNOSTIC_KIND` now carries a valid `payload` + `view` and fails on `kind: "mystery"`, and the unknown-state sample is now `{"render":{"payload":{"state":"nonsense"},"view":{"layout":"infinite"}}}` failing on the `state` tag (not on missing fields) — **plus one new reject** `{"render":{"payload":null,"view":{"layout":"nonsense"}}}` pinning the new `layout` vocabulary cross-mirror: **five Node rejects / seven Rust closed-set asserts** (AR-1's grant adds an accept, not a reject — it "touches neither reject"; a non-object `payload` is rejected by serde's type check itself, so it earns no pin of its own). The crate's count and shape texts ("six accepts … four out-of-contract payloads must be rejected" as this round first found them, plus "both `RenderPayload` arms", its diagram and canonical-payload lines) moved **in the same implementation motion** — same-file shape texts per the review hand-off, explicitly NOT an architecture hand-off — and AR-1's grant (T-039) moved the count texts once more (**eight accepts / five rejects / five variants**) — while the claim under test is unchanged in kind: the closed set is tested at its current size, **five variants** | 4 |
+| contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror, byte-identically; drift fails. Sample set = **all five messages**: webview→shell = the four unchanged (`refresh`, `block_error`, `write_clipboard` with both `text` and `image_png`) plus AR-1's field-less `open_dialog` (T-039) = **five accepts**, and shell→webview = **three accepts on the new render wire** — `payload: Some(<document-form>)`, `payload: Some(<unreadable-form>)` (**both `RenderPayload` arms kept** — the crate's own "plus both `RenderPayload` arms" rule, lib.rs:156-159/:226-228, is spent by nothing here), and `payload: None` + `view` (the view-only update) — so the driver runs **eight accepts** (**nine since O23–O25**: the zoom-carrying view-only form joins as DS-022's fourth shell→webview accept, the other three byte-identical); rejects: the three constants the shape change cannot misread (`"open"`, the cross-channel sample **re-cast to the new render wire** so it fails on direction, `{"write_clipboard":{"clip":"x"}}`), **two re-shaped so each fails for its intended fault** — `BAD_DIAGNOSTIC_KIND` now carries a valid `payload` + `view` and fails on `kind: "mystery"`, and the unknown-state sample is now `{"render":{"payload":{"state":"nonsense"},"view":{"layout":"infinite"}}}` failing on the `state` tag (not on missing fields) — **plus one new reject** `{"render":{"payload":null,"view":{"layout":"nonsense"}}}` pinning the new `layout` vocabulary cross-mirror: **five Node rejects / seven Rust closed-set asserts** — **six Node rejects / eight Rust closed-set asserts** since O23–O25, the `view.zoom` vocabulary reject joining (`{"render":{"payload":null,"view":{"layout":"infinite","zoom":"nonsense"}}}`, layout valid so it fails on `zoom` only — DS-022 counts the movement) (AR-1's grant adds an accept, not a reject — it "touches neither reject"; a non-object `payload` is rejected by serde's type check itself, so it earns no pin of its own). The crate's count and shape texts ("six accepts … four out-of-contract payloads must be rejected" as this round first found them, plus "both `RenderPayload` arms", its diagram and canonical-payload lines) moved **in the same implementation motion** — same-file shape texts per the review hand-off, explicitly NOT an architecture hand-off — and AR-1's grant (T-039) moved the count texts once more (**eight accepts / five rejects / five variants** — and **nine accepts / six
+rejects / five variants** since O23–O25's `zoom` field) — while the claim under test is unchanged in kind: the closed set is tested at its current size, **five variants** | 4 |
 | **`withGlobalTauri` pin (DS-002)** | shell unit reading `tauri.conf.json` | `app.withGlobalTauri == false` | 4 |
 | **capability-floor pin, expected set (DS-002, since O11)** | shell unit reading `capabilities/default.json` | the permissions array is exactly `["core:default", "core:window:allow-set-fullscreen"]` — no `dialog:*` / `http:*` / `fs:*` creeps in; the set change and the config land in one round, so this unit is what fails if either half moves alone | 4 |
 | **`ClipboardPort` write mapping (DS-009/DS-010)** | shell units with a recording fake port | `Text` ⇒ exactly one `write_text`; `ImagePng` ⇒ exactly one `write_image`; **no read call ever**; a tiny fixture PNG decodes through `Image::from_bytes` to its pinned width × height | 4 |
 | **`WriteClipboard` listener dispatch (C3)** | shell units over the deserialized message | a `{"write_clipboard": …}` payload reaches the port byte- and string-identical; unknown/garbled payloads never reach it (the enum is closed) | 4 |
-| **menu dispatch routing (W12, DS-014/DS-020)** | shell units over the id→action map | each id routes to exactly one action (skin ⇒ mark + record write + `set_theme`; **layout ⇒ mark + record write + a view-only `Render` with `payload: None`**; print ⇒ `Webview::print`; reload ⇒ the refresh arm); an unknown id is ignored; no path crosses for any of them and no variant is added | 4 |
+| **menu dispatch routing (W12, DS-014/DS-020/DS-021/DS-022)** | shell units over the id→action map | each id routes to exactly one action (skin ⇒ mark + record write + `set_theme`; **layout ⇒ mark + record write + a view-only `Render` with `payload: None` and `view.layout`**; **fullscreen ⇒ `is_fullscreen`-read + `set_fullscreen` toggle, NO mark, NO record write**; **zoom ⇒ a view-only `Render` with `payload: None` + the one-shot `view.zoom` step carrying the record's layout, NO mark, NO record write**; print ⇒ `Webview::print`; reload ⇒ the refresh arm); an unknown id is ignored; no path crosses for any of them and no variant is added | 4 |
 | **`StoredSettings` read/write (W17, DS-020)** | shell units over a temp config dir | read ⇒ the stored `skin`/`layout`; absent/unreadable/malformed ⇒ launch defaults (System/Infinite) with one log line, no error surface; write ⇒ only the two enum strings round-trip — the record never contains a path or document bytes (C-003) | 4 |
 | **`route_navigation` decision (W13, DS-015)** | shell units, pure function over `(url, state)` | marker ⇒ resolve vs the source dir + gate; `http(s)` ⇒ external browser; fragment ⇒ cancel; app origin ⇒ allow; every other scheme ⇒ external system open; the app page is never allowed to navigate away after the initial load | 4 |
 | **relative-href resolution (W13)** | shell units | a raw href from a document in a subdirectory joins onto that directory (`./x`, `../x`, `docs/x` all land right — *including* `..`, which origin-resolution would have clamped); an absolute `http(s)` href and an in-page anchor are untouched (mdcore's marking unit pins the same triple on the parse side) | 4 |
 | **href marking (DS-015)** | mdcore units | scheme-less non-fragment hrefs ⇒ marker form with the raw text recoverable; `http(s):`, other schemes and `#…` byte-identical; output stays deterministic (A-002) and path-free (D2) | 4 |
 | **`language-*` emission (DS-018)** | mdcore units | a fence tagged `rust`/`ts` ⇒ `class="language-…"` on the `pre>code` (the surface highlight.js consumes); a mermaid fence stays a placeholder without it (existing assertion `mdcore/src/lib.rs:602`) | 4 |
-| **source pins: markup + menu + labels + print stylesheet (AC-001/AC-022/AC-025/AC-029)** | shell units reading files, the config-pin pattern (`main.rs config_pin` precedent) | `frontend/index.html` carries no `id="mv-skins"` row **and no `id="mv-layout"` control**; the menu-building source declares the View submenu's three skin entries **and its two layout entries (Infinite, DIN A4)**; the three File titles carry their chord text (`Ctrl+O`/`Ctrl+P`/`Ctrl+R`) with **no declared accelerators**; the stylesheet's `@media print` block contains each element of FR-020's hide-list and keeps `#mv-document` shown | 4 |
+| **source pins: markup + menu + labels + print stylesheet (AC-001/AC-022/AC-025/AC-029/AC-031/AC-032)** | shell units reading files, the config-pin pattern (`main.rs config_pin` precedent) | `frontend/index.html` carries no `id="mv-skins"` row **and no `id="mv-layout"` control**; the menu-building source declares the View menu's **two submenus with their ten leaf entries** — the skin submenu's three skin checks, the second submenu's three layout checks (Infinite, DIN A4 Portrait, DIN A4 Landscape), the **unmarked fullscreen item** (handler a shell-side `is_fullscreen`/`set_fullscreen` call — no message for the route) and the **three unmarked zoom items**; the three File titles carry their chord text (`Ctrl+O`/`Ctrl+P`/`Ctrl+R`) **and the fullscreen/zoom titles theirs** (`F11`, `Ctrl++`, `Ctrl+-`, `Ctrl+0`) with **no declared accelerators**; the stylesheet's `@media print` block contains each element of FR-020's hide-list and keeps `#mv-document` shown | 4 |
 
 **By lint — gate command 5:** the D4/D5 import denial and the DS-002
 global-API ban, as configuration of `eslint.config.js`, exactly where
@@ -3473,10 +4167,10 @@ limit stands):**
 | W7 find — indication, count N, document-order walk with wrap, zero-match | AC-017's fixture-driven run (planted term, known N); its non-regression clause = AC-010/AC-011 re-run with search present | 5 (lint of the TS), packaging/performance runs, test stages |
 | W8 copy — three payloads reaching the clipboard | AC-018's real-app run (selection text / diagram PNG / exact markup / checksum); the Rust seam (port mapping, listener dispatch) is command 4 above | 4 (Rust seam), 5 (lint), test stages |
 | W9 skin derivation — launch = stored pin (or OS default with no record), media-driven switches, live OS flip, restore-on-relaunch | AC-019's run over the document surface's computed colors (its relaunch leg now observes the remembered skin); the *selection* half (mark + record write + theme pin) is W12/AC-022 | 5 (lint), test stages |
-| W10 fullscreen — chord enters and exits (F11 / Ctrl+Cmd+F), chord-alone exit, document stays displayed, skin/search untouched | AC-021's real-app run on all three OSes (enter, restore geometry, cycle twice, relaunch windowed — **unchanged by FR-025**: fullscreen is not one of the three remembered values); the chord *handler* itself has no JS unit home — lint only | 5 (lint of the TS), test stages |
+| W10 fullscreen — chord enters and exits (F11 / Ctrl+Cmd+F), chord-alone exit, document stays displayed, skin/search untouched | AC-021's real-app run on all three OSes (enter, restore geometry, cycle twice, relaunch windowed — **unchanged by FR-025**: fullscreen is not one of the three remembered values); the chord *handler* itself has no JS unit home — lint only. **The O24 menu route has no webview home either — it is shell-side by decision (DS-021), so its observations are AC-031's owner-run step and its no-crossing/no-mark claims are the command-4 dispatch unit + source pins above** | 4 (shell seam), 5 (lint of the TS), test stages |
 | W11 drag-and-drop open — switch, watch follows the dropped path, rejected drop visible, recovery, checksums unchanged | AC-020's real-app run (drag fixtures onto the view; native events are consumed shell-side, so there is **no frontend file to lint or unit** — that absence is the architecture decision, AD-009); the gate itself is the command-4 shell unit above | 4 (Rust gate), test stages |
-| W12 menu dispatch + theme chain — item mark moves, surface switches, document stays displayed, explicit-wins / system-follows, marks true after relaunch (+ the five-entry View menu, layout ids, chord-as-text labels) | AC-022's / AC-029's owner-run step (mouse selection in the live app, surface colors + menu mark + sheets — the step that also closes T-023's item-dispatch leg); the id→action map, the settings write and the no-cross/no-capability accounting are command 4 + source pins above | 4 (map + source pins), 5 (lint), test stages |
-| W14 zoom — scale steps, clamp, exact reset, remembered-scale restore | AC-023's owner-run step (chords pressed in the live app, scale read before/between/after, relaunch read-back); headless = lint/typecheck counted zero with the handler present, plus the `localStorage` key's presence in the source | 5 (lint), test stages |
+| W12 menu dispatch + theme chain — item mark moves, surface switches, document stays displayed, explicit-wins / system-follows, marks true after relaunch (+ the two-submenu View menu with its ten leaf entries, layout ids, the unmarked fullscreen + zoom ids, chord-as-text labels) | AC-022's / AC-029's owner-run step (mouse selection in the live app, surface colors + menu mark + sheets — the step that also closes T-023's item-dispatch leg), plus **AC-031's and AC-032's menu legs** (the fullscreen toggle and the three zoom entries clicked in the live app); the id→action map, the settings write and the no-cross/no-capability accounting are command 4 + source pins above | 4 (map + source pins), 5 (lint), test stages |
+| W14 zoom — scale steps, clamp, exact reset, remembered-scale restore, **and (since O25) the three menu entries driving the same steps** | AC-023's owner-run step (chords pressed in the live app, scale read before/between/after, relaunch read-back) **+ AC-032's owner-run step (the menu route clicked, same readings — and the relaunch leg with a menu-set zoom)**; headless = lint/typecheck counted zero with the handler present, plus the `localStorage` key's presence in the source, **the three entries declared with their chord labels (source pin) and the round-trip samples pinning `view.zoom`** | 4 (round-trip), 5 (lint), test stages |
 | W15 A4 layout — 210 mm sheets, visible separation, end-reached scroll, round trip, menu-driven switch, stored-mode restore | AC-024's static source inspection (default markup/styles carry no wrapper and no fixed width) + AC-029's headless pins (View entries in the menu source, `#mv-layout` gone from index.html) + their owner-run geometry/mouse steps | 5 (lint), source inspection, test stages |
 | W16 print — chrome hidden, light surface, multipage pagination | AC-025's stylesheet source pin (command 4 above) + owner-run Ctrl/Cmd+P step; WebKitGTK's in-page `window.print()` availability = the owner-run design-verification flag (DS-019), never executed here | 4 (source pin), 5 (lint), test stages |
 | Highlight pass (inside `present`, DS-018) — token colors on tagged fences, unknown tag plain, copy unchanged | mdcore's `language-*` emission unit (command 4) + AC-028's owner-run step (colored tokens, three skins legible via DS-012's contrast method, exact text copied); the npm inventory counts the engine's license | 4 (emission unit), 5 (lint), npm inventory (step 6), test stages |
@@ -3498,14 +4192,14 @@ limit stands):**
 | W7 in-document search | **AC-017** (FR-012: indication + count N, document-order walk with wrap, zero with a no-match indication) — and its non-regression clause is **AC-010 / AC-011** running unchanged with search present |
 | W8 copy, three payloads | **AC-018** (FR-013: selection text as plain text, diagram as image data with no mermaid source, exact `$$\int_0^1 x\,dx$$` markup; file checksum unchanged ⇒ C-003) |
 | W9 skins | **AC-019** (FR-014 + **FR-025's amended relaunch leg**: OS-dark launch surface, runtime bright/dark/system switches with the document displayed, live OS flip, **relaunch restores the stored skin with its mark — and an empty/absent record starts system**; the old "relaunch in system — not remembered" wording is superseded) |
-| W10 fullscreen toggle | **AC-021** (FR-016: chord enters, the same chord alone exits with no title-bar/chrome button, document stays displayed with no reload, skin and search unaffected, geometry restored, cycle twice, relaunch windowed — no new numbers. **FR-025 leaves this row's relaunch leg untouched by decision**: fullscreen is transient window state, not one of FR-025's three values — "FR-016's fresh-launch-windowed rule stands untouched" (requirements), so AC-021 still observes *windowed* on relaunch) |
+| W10 fullscreen toggle | **AC-021** (FR-016: chord enters, the same chord alone exits with no title-bar/chrome button, document stays displayed with no reload, skin and search unaffected, geometry restored, cycle twice, relaunch windowed — no new numbers. **FR-025 leaves this row's relaunch leg untouched by decision**: fullscreen is transient window state, not one of FR-025's three values — "FR-016's fresh-launch-windowed rule stands untouched" (requirements), so AC-021 still observes *windowed* on relaunch) **+ AC-031** (FR-016's menu leg, since O24: the View-menu toggle enters and exits the same window state, both routes alternating over one toggle with the document displayed throughout and no crossing added for the route — the owner-run step also records design's mark-vs-action answer: **plain action, DS-021** — relaunch still windowed) |
 | W11 drag-and-drop open | **AC-020** (FR-015: B replaces A with none of A's content or badges left, a change to B on disk refreshes — the watch follows the dropped path, a `.png` or folder drop shows a visible FR-006 error with a responsive window and no silent swallow, a later valid drop opens it, checksums unchanged before and after) |
-| W12 menu dispatch (skins / layout / print / reload) | **AC-022** (FR-017: View lists dark/bright/system with the active skin marked, choosing bright switches the surface while the document stays displayed and the mark moves, system follows the OS, **relaunch restores the stored skin with the mark agreeing (empty store ⇒ system)**, header has no skin row — plus the headless source pins and the File-title label pins, and this step also closes T-023's item-dispatch leg) **+ AC-029** (FR-024: the five-entry View menu, both layout selections moving mark and sheets together, header carries no `#mv-layout`) **+ AC-030** (FR-025's mark-agreement legs); its print half **AC-025**'s owner-run, its reload half **AC-026**'s error-view legs, its Ctrl+O label half **AC-001**'s headless check |
+| W12 menu dispatch (skins / layout / fullscreen / zoom / print / reload) | **AC-022** (FR-017: View opens onto **the two grouped submenus** — the skin submenu listing dark/bright/system with the active skin marked, the second submenu carrying the rest — choosing bright switches the surface while the document stays displayed and the mark moves, system follows the OS, **relaunch restores the stored skin with the mark agreeing (empty store ⇒ system)**, header has no skin row — plus the headless source pins and the File-title label pins, and this step also closes T-023's item-dispatch leg) **+ AC-029** (FR-024: the layout entries **in the second submenu**, both selections moving mark and sheets together, header carries no `#mv-layout`) **+ AC-030** (FR-025's mark-agreement legs) **+ AC-031** (the fullscreen id's shell-side route) **+ AC-032** (the three zoom ids' view-only route); its print half **AC-025**'s owner-run, its reload half **AC-026**'s error-view legs, its Ctrl+O label half **AC-001**'s headless check |
 | W13 link activation | **AC-027** (FR-022: relative href resolves against the source document's directory headlessly, `http(s)`/anchor untouched, license row if a dependency enters — here none does; owner-run: local link renders with the watch following, http opens the default browser, anchor leaves the view unchanged) |
-| W14 zoom | **AC-023** (FR-018: two distinct measured scales, stepping down, exact reset to the pre-zoom default, clamped at the maximum with no error, **relaunch restores the stored scale — empty store ⇒ default scale** (FR-025's supersession of "relaunch at default") — the scale/chord observations are the owner-run step; headless = lint/typecheck counted zero) |
-| W15 layout modes | **AC-024** (FR-019: default matches the pre-feature rendering with no sheet wrapper and no fixed width — static source inspection; A4 sheets 210 mm wide at default zoom with visible separation and end-reached scroll, round trip on the same content region — owner-run geometry; **relaunch now restores the stored mode, empty store ⇒ infinite** — FR-025) **+ AC-029** (FR-024's menu legs: two entries listed and marked, selections swap sheets and marks together, no `#mv-layout` control in the header — headless source pins + owner-run mouse step) |
+| W14 zoom (chords **and**, since O25, the View menu's three entries) | **AC-023** (FR-018: two distinct measured scales, stepping down, exact reset to the pre-zoom default, clamped at the maximum with no error, **relaunch restores the stored scale — empty store ⇒ default scale** (FR-025's supersession of "relaunch at default") — the scale/chord observations are the owner-run step; headless = lint/typecheck counted zero) **+ AC-032** (FR-018's menu leg: `Zoom In` scales by the same measured step as Ctrl++, `Zoom Out` steps back, `Reset` returns exactly to the pre-zoom default, the clamp holds on the menu route, and a menu-set zoom survives relaunch as the same single value — owner-run step; headless = the three entries + their chord labels in the menu source and the round-trip samples that keep `view.zoom` inside the closed message set, DS-022's nine-accept / six-reject sample set) |
+| W15 layout modes | **AC-024** (FR-019: default matches the pre-feature rendering with no sheet wrapper and no fixed width — static source inspection; A4 sheets 210 mm wide at default zoom with visible separation and end-reached scroll, round trip on the same content region — owner-run geometry; **relaunch now restores the stored mode, empty store ⇒ infinite** — FR-025) **+ AC-029** (FR-024's menu legs: **the three layout entries** listed in the second submenu and marked, selections swap sheets and marks together, no `#mv-layout` control in the header — headless source pins + owner-run mouse step). **O26's supersessions on this row (landscape geometry, the window-width infinite rule, AC-024's restated basis) ride the follow-up touch named in this document's About block — not designed by this round** |
 | W16 print | **AC-025** (FR-020: every enumerated chrome element appears in a print-hidden rule with `#mv-document` shown — source pin; owner-run: Ctrl/Cmd+P opens the platform dialog with the light-surface preview, chrome absent, paginating with all content present) |
-| W17 view settings (store → restore → live switches) | **AC-030** (FR-025: set skin/zoom/layout in one session, quit, relaunch — surface dark, stored scale, DIN A4 sheets **and** the View marks agreeing; then clear the store ⇒ system + default scale + infinite with the marks saying so; headless: the settings unit (read ⇒ values or defaults) + the menu/label/button source pins; NFR-PERF-003/001 re-run unchanged) |
+| W17 view settings (store → restore → live switches) | **AC-030** (FR-025: set skin/zoom/layout in one session, quit, relaunch — surface dark, stored scale, portrait DIN A4 sheets **and** the View marks agreeing; then clear the store ⇒ system + default scale + infinite with the marks saying so; headless: the settings unit (read ⇒ values or defaults) + the menu/label/button source pins; NFR-PERF-003/001 re-run unchanged) |
 | Reload retry cells (inside W4/C3's arm) | **AC-026** (FR-021: disk edit + Ctrl+R and F5 show the changed content, empty-view Ctrl+R is a silent no-op, an error over a healed document replaces with content, a still-broken one keeps its visible error — units for the two new cells + the existing `refresh_with_a_presented_document_re_runs_the_open_path` anchor) |
 | Highlight pass (inside `present`, DS-018) | **AC-028** (FR-023: tagged fences token-colored and unknown tags plain — mdcore's emission unit + owner-run color/copy legs; gate counted zero with the engine's dependency and license recorded — the npm inventory step; NFR-PERF-001/002 re-measured with highlighting ON, unchanged) |
 
@@ -3563,7 +4257,8 @@ counts (`all_four_messages_round_trip_on_the_rust_side` → five messages;
 `typescript_mirror_parses_the_same_payloads_round_trip` → **eight accepts**
 (the seven of this round's shape, plus `"open_dialog"` joining the
 webview→shell side) and **five rejects** — AR-1 touches neither reject
-(`{"open":null}` and the re-shaped set stand)); the TS mirror's `parseWebviewToShell`; architecture.md's
+(`{"open":null}` and the re-shaped set stand) — *counts as of AR-1: **nine
+accepts / six rejects** since O23–O25's `zoom` field, DS-022*); the TS mirror's `parseWebviewToShell`; architecture.md's
 Interfaces bullet ("ipc-contract messages — FOUR" → FIVE, with `OpenDialog`
 named), its C4 row and conformance row ("all four messages" → five), its
 diagram labels ("FOUR messages in total"), and this document's C4 enum block
@@ -3578,8 +4273,11 @@ intake. Grant or refusal, the mouse route ships either way (W3) — and architec
 sought).** Architecture.md:167 reads "shell → webview `render(payload)`
 (initial paint and every replacement)"; after FR-024 the same message also
 carries the view state and may arrive as a view-only update
-(`RenderView { payload: Option<RenderPayload>, view }` — DS-020). Requested
-note: that parenthetical gains "+ the view-state carry/apply (FR-024)". No
+(`RenderView { payload: Option<RenderPayload>, view }` — DS-020), and since
+FR-018 the same `view` may also carry the one-shot zoom step
+(`ViewSettings { layout, zoom: Option<ZoomCommand> }` — DS-022, O23–O25).
+Requested note: that parenthetical gains "+ the view-state carry/apply
+(FR-024/FR-018 — the settled `layout` plus the one-shot `zoom` step)". No
 count, direction, D-rule or floor changes — and the same bullet already
 delegates the type to design ("the precise type and serde spelling is
 design's"), so this is a wording sync, not a decision. Until it lands, this
@@ -3644,20 +4342,28 @@ in this headless round — the owner's no-popups rule):**
    silent. Never a hack, never eval.
 
 Three further carriers, not open questions
-when this stage wrote — one since delivered: the **native title bar** is
+when this stage wrote — **two** since delivered: the **native title bar** is
 *decided* deferred (DS-013 — with its escalation
 path to requirements if the owner wants it), and architecture's O9 compliance
 pin `bundle.windows.nsis.compression: "zlib"` — **genuinely pending part-2
 implementation** when this document read the file (then absent) — has since
 been applied in `tauri.conf.json` (part 2, 2f7aaa5): this document tracked it,
 the implementation stage applied it. The third is **fullscreen
-discoverability (O11)**: FR-016 as written requires only the platform chord,
-so requirements leaves how a reader *finds* the feature **unguaranteed** —
-a View-menu entry is *not* required, and W10 deliberately invents none. If
-the owner wants one, it is a requirements-round ask first (it would add menu
-chrome FR-016 never asked for, and architecture rejected exactly that as the
-chord-grab route); nothing in W10, DS-002 or AC-021's oracle depends on it.
-Deferred, not designed.
+discoverability (O11)** — and it is **retired by O24 in this round**. The
+text it used to carry, quoted then replaced: "FR-016 as written requires only
+the platform chord, so requirements leaves how a reader *finds* the feature
+**unguaranteed** — a View-menu entry is *not* required, and W10 deliberately
+invents none. If the owner wants one, it is a requirements-round ask first
+(it would add menu chrome FR-016 never asked for, and architecture rejected
+exactly that as the chord-grab route); nothing in W10, DS-002 or AC-021's
+oracle depends on it. Deferred, not designed." **Superseded:** O24 *is* that
+requirements round — FR-016 now requires "the View menu's fullscreen toggle
+(O24's route, in the grouped menu FR-017 states)", so the entry exists by
+requirement (W10 step 7 / W12 step 3c), carries `F11` as label text
+(FR-017's label rule), and its form is decided in DS-021 (plain action — the
+*mark* is the one part of it this round declined, with the price list
+recorded for the owner there). AC-031 observes the route end to end;
+AC-021's chord legs and DS-002's floor are untouched.
 
 ## Decision index (DS-ids)
 
@@ -3751,12 +4457,18 @@ Deferred, not designed.
   line in C3's table. Frontend holds no session skin (W9 amended);
   `File→Open`'s accelerator retired to a **label** this round (FR-017's
   label rule + T-023's both-sub-causes record, both kept; the acting chord is
-  the frontend's, gated on AR-1); the dispatch now also covers the two layout
-  ids (mark + record write + view-only `Render` — DS-020);
+  the frontend's, gated on AR-1); the dispatch now also covers the layout
+  ids (two at FR-024, three since O26's mode set;
+  mark + record write + view-only `Render` — DS-020), the **fullscreen**
+  id (read + toggle, no mark, no write — DS-021) and the **three zoom** ids
+  (view-only `Render` with the one-shot `view.zoom`, no mark, no write —
+  DS-022), all under FR-017's **two-submenu** build;
   a menu effect whose *value* is not shell-owned
-  (zoom menu: declined) still triggers an architecture-amendment
+  now reaches the page through a sanctioned *field* on the existing message
+  (zoom since O25 — DS-022) or still triggers an architecture-amendment
   request, never a hack. Cost: one menu-dispatch map + its unit, no
-  contract-variant/capability/config change (one shape change — DS-020).
+  contract-variant/capability/config change (two shape changes — DS-020's
+  `layout`, DS-022's `zoom`).
 - **DS-015** **links: one shell-side `on_navigation` handler decides every
   navigation** — Tauri's plugin hook (`plugin.rs:442-463`, applied to all
   webviews by `manager/webview.rs:601-629`; builder surfaces quoted
@@ -3790,10 +4502,13 @@ Deferred, not designed.
   10 % (FR-018's delegated figures), clamp holds, Ctrl/Cmd+0 restores
   `zoom: 1` exactly; **remembered across relaunch in `localStorage`**
   (FR-025 supersedes this entry's "session-only"); chords are frontend keydown with native
-  zoom hotkeys off at their measured defaults; **no zoom menu entry**
-  (the theme surface cannot carry a scale, and the shell never learns the
-  scale to mark one — declined with DS-014's
-  amendment rule attached). Cost: one scale scalar + three chords, no
+  zoom hotkeys off at their measured defaults; ~~**no zoom menu entry**~~ —
+  **this entry's decline is superseded by O25 → DS-022**: the three View-menu
+  entries exist, ride the one-shot `view.zoom` step field (the theme surface
+  still cannot carry a scale and the shell still never learns the *scale* —
+  what changed is that the field now carries the *step*, so nothing is marked
+  and nothing is reported: no crossing, no mark, no split brain). Cost: one
+  scale scalar + three chords + one optional field, no
   crossing.
 - **DS-018** **highlight engine: frontend `highlight.js` post-pass** —
   BSD-3-Clause already on all three sixteen-id mirrors [measured], UMD
@@ -3843,6 +4558,43 @@ Deferred, not designed.
   closing the residual window. **AR-1** carries FR-001's Ctrl+O (field-less
   fifth variant on the webview→shell channel — capability, commands,
   path-crossing and dependency all untouched), written for architecture and
-  GRANTED at T-039, shipped by this round. Cost: one shape change (both mirrors +
-  samples), one settings file, one `localStorage` key, no variant, no
+  GRANTED at T-039, shipped by this round. **Extended by FR-018 → DS-022
+  (O23–O25):** `ViewSettings` gains the one-shot `zoom: Option<ZoomCommand>`
+  field on the same pick — same variant, same stores, same writer discipline
+  (the *scale* still never crosses; the *step* rides one field on an already
+  counted message), the round-trip sample set moving **eight accepts / five
+  Node rejects / seven Rust asserts → nine / six / eight**. Cost: one shape change (both mirrors +
+  samples) **plus DS-022's field (both mirrors + one accept + one reject)**,
+  one settings file, one `localStorage` key, no variant, no
   capability, no dependency, no new number.
+- **DS-021** **the fullscreen menu entry is a PLAIN action (O24 / FR-016)** —
+  `MenuItem`, no check mark, handler = `is_fullscreen()`-read →
+  `set_fullscreen(!current)` shell-side, so both entry points (chord, menu)
+  consult the authoritative getter and toggle one and the same state; **no
+  message, no capability, no mark, no record, no new number**. The reason is
+  observation, verified in the registry: tauri's `WindowEvent`
+  (`app.rs:111-170`) and tao's (`event.rs:271-470`) ship **no fullscreen
+  variant**, muda's `MenuEvent { id }` fires **on activation only** (no
+  about-to-show), so a mark updated only at menu clicks goes stale on the
+  first F11 (AC-031's alternating cycle would catch it lying), a frontend
+  report would cost a sixth message (FR-016: "no message crosses for it"), a
+  timer costs a new number, and a `Resized`-piggy-back poll is the drift
+  pattern W10 already rejected. Cost: one handler arm + one menu item; the
+  price list if a mark is ever wanted is recorded in DS-021 (never taken).
+- **DS-022** **the zoom menu reach (O25 / FR-018): W14's decline RE-EXAMINED
+  and LIFTED** — the two reasons quoted and judged under DS-020-shipped
+  reality: the theme-surface reason still true but no longer dispositive (a
+  second shell→view surface shipped at T-037), the view-field reason's fact
+  standing ("steps happen page-side") while its conclusion is superseded —
+  because the field carries the **step** (`in|out|reset`), not a scale, no
+  webview→shell report is needed and no variant is added. Mechanism: the
+  view-only `Render` with `ViewSettings { layout, zoom }` (serde: `default` +
+  `skip_serializing_if`, so state deliveries stay byte-identical), consumed
+  by `present` through the very functions the chords call (`stepZoom` /
+  `resetZoom`) ⇒ same measured step, same clamp, same `localStorage` write
+  (FR-025's one value, one writer). Entries: three plain `MenuItem`s with
+  chord-as-text labels, **no marks** (26 values; nothing reports the scale).
+  Candidates (b) sixth message and (c) plugin Channel are out of bounds per
+  AC-032's closed-set leg. Cost: one optional field, both mirrors, +1 accept
+  / +1 reject, zero capability, zero store, no new number — with
+  `LayoutMode`'s vocabulary left to O26 (flagged, not decided).
