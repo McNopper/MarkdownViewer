@@ -103,8 +103,9 @@ variant is added** — the set stays at **five** (five since AR-1's grant, T-039
 and the crate's "no sixth message exists" claim survives untouched; the
 `render` message's **shape** widens the *second* time — `ViewSettings { layout,
 zoom }`, a contract change carrying its mirrors and its round-trip samples
-(**nine accepts / six Node rejects / eight Rust closed-set asserts**, counted
-in DS-022 and C4), with architecture's documentation note **AR-2** widened in
+(**nine accepts / six Node rejects / eight Rust closed-set asserts** for that
+field alone, counted in DS-022 and C4 — and **re-counted to ten / seven /
+nine** by this delta round's one-motion endpoint, DS-023), with architecture's documentation note **AR-2** widened in
 the same wording-request; the floor stays at **two entries**
 (`core:default` + `core:window:allow-set-fullscreen`, main.rs:217 pin — the
 fullscreen menu route is a plain Rust call, so it grants nothing), no capability
@@ -114,16 +115,53 @@ shell's `StoredSettings` record both already exist (T-038/T-037) — the menu
 route writes no new store and no second copy of any value (FR-025's one zoom
 value stays one).
 
+The **O26/O27 design delta round** (this file's follow-up pass over FR-019's
+three-mode mechanics and FR-026's About mechanism — the two touches the
+O23–O25 round flagged "for the coordinator to mint", with requirements'
+O26/O27 text committed at 30461b5) adds two decisions — **DS-023** (the
+three-mode geometry, the window-width base rule, the AC-024 baseline capture
+and `LayoutMode`'s widened vocabulary) and **DS-024** (the About route: the
+already-installed dialog plugin's message dialog over build-time credits) —
+and one workflow — **W18** — and amends **DS-016, DS-022** plus **C3, C4, C8,
+W1, W12, W15, W17**, the *Files* table and the *Verifiability* rows.
+Accounting for the round, stated once: **no contract variant is added** — the
+set stays at **five** (five since AR-1's grant, T-039) and the crate's "no
+sixth message exists" claim survives untouched; what widens is the `render`
+message's **value vocabulary** (`LayoutMode` gains the orientation — the same
+class as T-037's shape move: mirrors, samples and count texts with it, variant
+count five) and — under FR-019 — the **base style** (the `max-width: 60rem`
+cap leaves; the owner's window-width rule lands, so the default rendering
+changes on purpose, which is exactly why AC-024's comparison basis restates).
+The floor stays at **two entries** (the About arm is a plain Rust call over
+the already-installed dialog plugin — main.rs:217's pin exact), six commands
+stay six (the credits freshness check rides **inside** step 6, the
+npm-inventory precedent — no seventh command), no eval, **no dependency in
+either tree** (the plugin ships today; the two new tools are Node-stdlib plus
+`cargo metadata`), network stays none, and **storage is unchanged**: still
+exactly FR-025's three values — the credits are compile-time-embedded
+(`include_str!`), the baseline is repository files, neither is runtime state.
+Because both flagged designs (T-043's `zoom` field and this round's layout
+vocabulary) are written before any implementation starts, they land in **one
+implementation motion**: the render samples are re-pinned once, straight to
+the endpoint (**ten accepts / seven Node rejects / nine Rust closed-set
+asserts**, counted in DS-023 and C4) — the tree never holds the intermediate
+nine/six/eight DS-022's table projects as a shipped state.
+
 - **Kind:** design definition (V-pipeline stage 4), artifact for
   **T-004** (basis: T-003, architecture DONE); the **O13–O19 round** of this
   document lands under **T-025** (T-001's design division, basis T-001); the
   **O20–O22 round** (this file's layout/persistence/keyboard/labels pass) lands
   under **T-034** (T-001's design division, basis T-001); the **O23–O25 round**
   (this file's submenu/fullscreen-mark/zoom-reach pass) lands under **T-043**
-  (T-001's design division, basis T-001).
+  (T-001's design division, basis T-001); the **O26/O27 delta round** (this
+  file's three-mode/window-width/vocabulary + About-mechanism pass) lands
+  under **T-044** (T-001's design division, basis T-001).
 - **Read by:** the **implementation** stage (it writes code to these
-  contracts, creates any file this document marks **PENDING** — none does
-  since part 2 landed every file one listed — and finishes
+  contracts, creates any file this document marks **PENDING** — since the
+  O26/O27 delta round that is its four artifacts: the two new tools, the
+  credits file and the committed baseline, exactly as the Files table and
+  *Landed vs pending* list them; before this round part 2 had landed every
+  file the earlier blocks listed — and finishes
   what the landed files marked **exists** still lack), the **test-design**
   stage (the component-test split in *Verifiability* is the skeleton it turns
   into cases — nothing here is a test), and the **owner** (DS-001, DS-002,
@@ -139,7 +177,11 @@ value stays one).
   carries **no check mark** (and why — what the shell can and cannot observe
   about a chord-driven fullscreen change), and the View menu's zoom entries
   reach the page on a `view.zoom` step field while the stored scale stays the
-  page's own single `localStorage` value.
+  page's own single `localStorage` value — and, since the O26/O27 delta round,
+  **DS-023** and **DS-024** are in that set too: the three-mode sheet geometry
+  and the window-width base rule the default render now follows (with the
+  AC-024 baseline capture that pins it, and the legacy `"a4"` record's restore
+  rule), and where the About credits come from and how they reach the screen.
 - **Input:** `docs/architecture.md` — the boundaries this document must
   **satisfy and never redraw** (components C1–C8, dependency rules D1–D7 with
   their default-deny direction, the conformance table, AD-001…AD-009);
@@ -156,12 +198,18 @@ value stays one).
   route and FR-017's shortcut-label rule as amended there — and, since the
   O23–O25 round committed at 093eb42 — FR-017's two-submenu grouping, FR-016's
   menu toggle with its mark-vs-action flag, FR-018's menu zoom entries with the
-  W14-decline re-examination flag, and AC-031/AC-032) — **plus the concurrent
-  O26/O27 micro-round as it stood uncommitted in the working tree when this
-  round read it** (FR-019's three modes and FR-017's widened enumeration,
-  which this round's menu drawing adopts; FR-026 Help → About and AC-033,
-  which this round does **not** design — flagged as a follow-up touch in the
-  About block). Requirement ids (`FR-…`, `NFR-…`,
+  W14-decline re-examination flag, and AC-031/AC-032) — **plus the O26/O27
+  micro-round, committed at 30461b5 while the O23–O25 round ran** (now
+  **33 ACs / 26 FRs** in requirements' final text — "AC-001…AC-033 below,
+  mapping onto FR-001…FR-026 and the five NFRs": FR-019's
+  three modes and window-width rule, FR-017's widened enumeration, which that
+  round's menu drawing adopts; FR-026 Help → About with AC-033, which it
+  flagged but did not design — the follow-up touch in the About block) — and
+  **this delta round (T-044) takes both as its subject**: FR-019's mechanics
+  (the per-orientation geometry, the window-width base rule, the oracle flip,
+  `LayoutMode`'s widened vocabulary and its sample/record move) → **DS-023**,
+  and FR-026's mechanism (route + credits generation + AC-033's pin) →
+  **DS-024** / **W18**. Requirement ids (`FR-…`, `NFR-…`,
   `AC-…`), system ids (`SW-…`, `P…`, `Q-…`) and architecture ids (`C…`,
   `D…`, `AD-…`) are citations back to those files, which remain
   authoritative for *what* and *why*.
@@ -238,10 +286,25 @@ no eval, no config change, no dependency — while zoom's store stays the
 `localStorage` key T-038 already ships and the settings record keeps its two
 keys, so the menu route writes no second copy of any value (FR-025: one zoom
 value, one writer).
+The **O26/O27 delta round** adds no new contract *variant*, no capability, no
+command, no dependency, no store and no network either: the three-mode
+geometry is CSS over the same nodes (DS-016's rule, figures widened —
+DS-023), the window-width base rule is one style line (FR-019's owner word),
+the widened `LayoutMode` moves **values inside one field** (five messages
+stand), and Help → About runs shell-side on the **already-installed** dialog
+plugin (DS-024: no crate, no capability — DS-006's dialog-in-shell rule
+extends to its message sibling) with the credits compiled in (`include_str!` —
+repository/build-plane files, not runtime state) — while the base rule's
+**intentional default-render change** is the one thing this round does change
+that a user can see, and it is fenced by AC-024's restated basis plus the
+baseline capture DS-023 specifies.
 File markers in this document read: **exists** = landed in the tree (checked on
-disk this round), **PENDING** = genuinely not created yet — and no marker
-reads PENDING today: part 2 landed every file one listed (see *Landed vs
-pending* in the Overview).
+disk this round), **PENDING** = genuinely not created yet — part 2 left no
+marker reading PENDING (it landed every file one listed — see *Landed vs
+pending* in the Overview), and the **O26/O27 delta round's two new rows read
+PENDING by design**: `tools/gen-credits.mjs` + `src-tauri/credits.txt` and
+`tools/capture-baseline.mjs` + `fixtures/baseline/*`, created by that round's
+implementation.
 
 ## Overview — inherited boundaries, chosen internals
 
@@ -309,11 +372,36 @@ six commands, **no storage change** (zoom already owns the `localStorage` key
 T-038 shipped; the shell record keeps `skin` + `layout`), same no-network
 scope. What the round *does* move is the `render` **shape**, second time:
 `ViewSettings { layout, zoom }`, counted in DS-022 and C4 (nine accepts / six
-Node rejects / eight Rust closed-set asserts). Two decisions are *declines of
+Node rejects / eight Rust closed-set asserts for that delta alone — the
+O26/O27 delta below re-pins both widenings in ONE motion, so the shipped
+endpoint is ten / seven / nine, DS-023). Two decisions are *declines of
 a different kind*: DS-021 **refuses a mark** on evidence (nothing observes a
 chord-driven fullscreen change), and DS-022 **lifts** W14's old decline after
 re-examining it — the owner's O25 ask ("also, where is the zoom?") sits on
 record, so lifting is the verdict the store should read.
+
+The **O26/O27 delta round** adds **DS-023** and **DS-024** plus **W18** and
+amends **DS-016, DS-022** (plus C3, C4, C8, W1, W12, W15, W17) for FR-019's
+three-mode mechanics and FR-026's About — and again moves no line: **no
+contract variant** (the set stays **five** — the layout *vocabulary* widens
+inside `ViewSettings`, which is a value set, not a variant, so the crate's
+"no sixth message exists" claim stands untouched), **no capability entry**
+(Help → About is a plain Rust call over the dialog plugin the shell already
+initializes — main.rs:217's two-entry pin exact), no eval, no config change,
+no Rust dependency (the plugin is already a direct dependency), same six
+commands (the credits freshness check is an in-step check inside step 6, the
+npm-inventory precedent), **no storage change** (the record keeps `skin` +
+`layout` — the `layout` value's *vocabulary* widens, the key set does not —
+and neither the embedded credits nor the committed baseline is runtime
+state), same no-network scope. What the round *does* move is visible in two
+places: the `render` message's **value vocabulary** (`LayoutMode = Infinite |
+A4Portrait | A4Landscape`) and the **default render itself** — the base rule
+loses its `60rem` cap by O26's own word ("infinite uses the size of the
+window"), which is why FR-019 restates AC-024's basis and this design pins
+the new default with the baseline capture (both in DS-023). The samples are
+re-pinned **once**, in the same single implementation motion as DS-022's
+field, straight to **ten accepts / seven Node rejects / nine Rust closed-set
+asserts** (DS-023's table) — five variants throughout.
 
 Physical layout — organization only; components are responsibilities, and
 architecture delegates package layout to this stage:
@@ -332,8 +420,12 @@ MarkdownViewer/
     …                      entry script, index markup, bundled assets
   registration/            C7 repo-owned bare-exe scripts (exists — T-005)
   tools/                   C8 (verify.mjs, gen-fixtures.mjs — exists — T-005;
-                           build-frontend.mjs — exists since part 2, 2f7aaa5)
-  fixtures/                generated test inputs (gitignored)
+                           build-frontend.mjs — exists since part 2, 2f7aaa5;
+                           gen-credits.mjs, capture-baseline.mjs — designed
+                           here, this round — T-044)
+  fixtures/                generated test inputs (gitignored) + the committed
+                           `baseline/` golden manifest + PNG (un-ignored via a
+                           `!` exception — DS-023)
   docs/
 ```
 
@@ -345,7 +437,11 @@ icons), `frontend/` (`index.html` from part 1; `contract/`, `render-surface/`
 and `bridge/` sources plus `entry.ts` since part 2), `registration/`,
 `tools/`, `fixtures/`, plus the build-plane configs (`Cargo.toml` workspace,
 root `eslint.config.js`, `deny.toml`, `package.json` + lock, `tsconfig.json`);
-**PENDING** — none. Part 2 landed every entry this block once listed as
+**PENDING** — the four artifacts the O26/O27 delta round (T-044) designs and
+does not create: `tools/gen-credits.mjs`, `tools/capture-baseline.mjs`,
+`src-tauri/credits.txt`, `fixtures/baseline/*` (Files table's two *PENDING*
+rows — implementation creates them); nothing else. Part 2 landed every entry
+these blocks once listed as
 pending — 9e5d049 brought `ipc-contract/` and the TS mirror, 2f7aaa5 brought
 `watcher/`, the frontend sources and the bundler wiring (Files table below)
 — so this snapshot and the Files table's "exists since part 2" read one
@@ -557,7 +653,9 @@ View menu now holds **two submenus** of its own (FR-017), the skins alone with
 their marks and "the rest" together — `Infinite`, `DIN A4 Portrait`, `DIN A4 Landscape`, the **fullscreen
 toggle**, `Zoom In / Zoom Out / Reset` — with the header's `#mv-layout` toggle
 retired as before (the **ten** leaf entries — three layout checks since O26's
-mode set — are drawn in W12 step 1). The one
+mode set — are drawn in W12 step 1). The menu **bar** itself gains its third
+menu this round: **Help → About** (O27 → DS-024 — W12 step 1 draws it, W18's
+workflow carries the arm). The one
 question stays *how a menu
 selection reaches the view*, and the new items make it four selections with
 three different carriers: the skins have a **platform channel** (the chosen row
@@ -619,7 +717,9 @@ chords run (persisting to the same `localStorage` key in the same motion);
 (`printOperationWithPrintInfo`) — the *design* calls Tauri's API, not eval);
 **reload** re-runs the pipeline shell-side and re-emits the **existing**
 `Render` (FR-021's own words: "re-read entirely shell-side, with no crossing
-at all"). The contract stays closed at five (five since AR-1's grant, T-039 —
+at all"); the **about** id runs W18's arm — `app.dialog().message(<credits>)`
+over the already-installed plugin — a native dialog, not a message: it crosses
+nothing at all. The contract stays closed at five (five since AR-1's grant, T-039 —
 C4's note restates the accounting — the
 `render` *shape* widens, the *variant set* does not), the
 floor stays at two entries, and `tauri.conf.json` carries **no `theme` key**
@@ -901,7 +1001,7 @@ ViewSettings {                               // the two enum-valued fields FR-02
     #[serde(default, skip_serializing_if = "Option::is_none")]
     zoom: Option<ZoomCommand>,               // DS-022's ONE-SHOT step (wire "in"|"out"|"reset") — set only on the menu click that asked for it, absent on every state delivery, never stored shell-side
 }
-LayoutMode  = Infinite | A4                  // wire: "infinite" | "a4" — pinned by the round-trip samples (the value set is O26's to widen — orientation is that round's move, noted in DS-022)
+LayoutMode  = Infinite | A4Portrait | A4Landscape   // wire: "infinite" | "a4_portrait" | "a4_landscape" — O26's widened value set (DECIDED → DS-023): explicit #[serde(rename)] per variant (the wire is this design's pin, not derived luck), pinned by the round-trip samples on both mirrors; the LEGACY string "a4" is off the wire — only the settings record reads it (DS-023 (d))
 ZoomCommand = In | Out | Reset               // wire: "in" | "out" | "reset" — FR-018's three View-menu entries; a STEP the page applies, never the scale (the shell never learns the scale)
 
 // event channel "webview-to-shell" — payload: (O20–O22 added NO variant; AR-1 adds ONE — the field-less fifth below, T-039)
@@ -958,7 +1058,10 @@ whenever no step was asked for (`skip_serializing_if` keeps `zoom` off the
 wire on every state delivery, so the three pre-existing render samples do not
 move a byte) — count unchanged at **five**, one variant, two mirrors. The closed set is *tested*, not just stated — the
 round-trip test pins every accept sample of all five messages (nine accepts
-since O23–O25's zoom field — eight after AR-1's grant, seven after DS-020's shape change; the sample set is
+since O23–O25's zoom field — eight after AR-1's grant, seven after DS-020's shape change — and **ten at the O26/O27 delta's combined
+endpoint, one motion (DS-023)**: the widened vocabulary adds the landscape
+view-only accept `{"render":{"payload":null,"view":{"layout":"a4_landscape"}}}`
+so every layout value crosses byte-exactly; the sample set is
 enumerated in the Verifiability
 round-trip row) and rejects unknown payloads:
 `ipc-contract/src/lib.rs:174-175` pins `"open"` and `{"open":null}` as
@@ -970,7 +1073,12 @@ touches neither reject") — and moves once more with O23–O25's `zoom`
 vocabulary reject: **six Node rejects / eight Rust closed-set asserts**
 (`{"render":{"payload":null,"view":{"layout":"infinite","zoom":"nonsense"}}}`
 fails on the zoom string with layout valid, so it can never be misread as a
-layout fault — same-file motion again, counted in DS-022) — and either way so a sixth message could not land
+layout fault — same-file motion again, counted in DS-022) — and a last time
+with O26's widened layout vocabulary (**DS-023**: **seven Node rejects / nine
+Rust closed-set asserts** — the legacy `{"render":{"payload":null,"view":{"layout":"a4"}}}`
+fails on the layout vocabulary on BOTH mirrors: the wire refuses the old
+string while the settings record reads it as A4Portrait — DS-023 (d), same-file
+motion again) — and either way so a sixth message could not land
 silently even if one were attempted
 without the amendment. `Refresh` is webview→shell because it carries the
 explicit re-open — the user's F5 (and since W4's FR-021 widening, Ctrl+R),
@@ -1283,6 +1391,16 @@ decisions of this stage become checks:
 - declared path scopes for vendored assets (`mermaid.min.js`, `katex/…`
   dist) and `node_modules/` — system.md's no-suppression rule: scopes are
   declared up front; diagnostics are never filtered by message text.
+- **(since the O26/O27 delta round) the credits-freshness check inside step
+  6** (DS-024): `tools/verify.mjs` regenerates the About credits in memory
+  (the same manifests + locks `tools/gen-credits.mjs` reads) and compares
+  them with the committed `src-tauri/credits.txt` — stale or mismatched ⇒ a
+  counted error beside the npm license inventory, remedy named. It is an
+  **in-step check, not a seventh command** (the npm-inventory precedent), and
+  `tools/gen-credits.mjs` + `tools/capture-baseline.mjs` are C8's two new
+  tools (the baseline tool is test-stage-only — DS-023 (b)); system.md's
+  step-6 description gains this check's mention at its next sync — **flagged
+  verbatim here, `docs/system.md` not edited this round.**
 
 Everything else about the gate (six steps, counted zero/zero, order, exit
 semantics) is system.md's and unchanged here.
@@ -1413,7 +1531,7 @@ nothing else (FR-025; DS-020 — this line previously read "nothing persists
 **`render-surface` view scalars (since FR-018/FR-019 — two numbers/flags; the
 FR-025 rewrite of "both session-only"):** `zoom: number` (the CSS `zoom` value on `#mv-document`; clamp
 50–300 %, steps of 10 %, reset exactly to 1 — DS-017) and
-`layout: "infinite" | "a4"` (the `data-layout` attribute — DS-016). Both are
+`layout: "infinite" | "a4_portrait" | "a4_landscape"` (the `data-layout` attribute value — DS-016 as amended by O26 → DS-023; the pre-O26 pair `"infinite" | "a4"` is superseded, and the attribute is absent for infinite either way). Both are
 frontend module state, but **neither is stored there**: `zoom` is restored
 from and written to `localStorage`'s `zoom` key (the page owns it — only the
 page sees the chords), while `layout` is *derived* from the shell-owned
@@ -2028,12 +2146,23 @@ document's directory from shell state.**
   ever swaps in a helper crate (the local registry carries no
   `open`/`webbrowser` crate to verify offline anyway — Q-003 posture kept).
 
-## DS-016 — layout modes: frontend CSS sheets over the same nodes (O15/FR-019, decided)
+## DS-016 — layout modes: frontend CSS sheets over the same nodes (O15/FR-019, decided; the figures and the base width rule amended by O26 → DS-023)
 
 **Decision: mode is frontend state (`data-layout` on the document
 container); infinite is the untouched default; A4 is CSS over the identical
 DOM — 210 mm column (the figure of record), a visible separator every
 297 mm, continuous flow — with a content-anchor re-scroll on every switch.**
+
+**O26 amendment (decided in DS-023, this document's delta round):** the
+*figures* above were portrait-only when this decision was written — DS-023
+widens them to the three-mode set (portrait 210 mm / 297 mm pitch,
+landscape 297 mm / 210 mm pitch — two `data-layout` **values** on this same
+one attribute, geometry parameterized over both) and amends the *default*
+half: infinite's base rule loses its `max-width: 60rem` cap so the document
+width follows the window (FR-019/O26's owner word). Everything else in this
+decision stands as written: frontend application (never mdcore), CSS bands
+over the same nodes, no wrapper elements, one DOM copy, `content-visibility`
+untouched, the anchor re-scroll.
 
 - **Why frontend, not mdcore:** the payload must stay mode-independent —
   sheets in the html would put A4 structures into the *default* markup
@@ -2466,6 +2595,16 @@ keeps `zoom` off every state delivery, plus the zoom-carrying view-only form)
 failing on the `zoom` vocabulary with `layout` valid — = **six Node rejects /
 eight Rust closed-set asserts**, with the crate's count and canonical-payload
 texts moving in the same implementation motion (same-file shape texts again).
+**Since the O26/O27 delta (DS-023's widened `LayoutMode`, landing with that
+field in ONE implementation motion — DS-023 (e)):** the message set is still
+**five** and the floor still two — only the *layout value set* widened
+(`Infinite | A4Portrait | A4Landscape`), so shell→webview's accepts grow
+**four → five** (the landscape view-only form joins; the four above keep their
+key set, the layout strings re-pinned once) = **ten accepts** in total; the
+reject side grows **one more** — the legacy
+`{"render":{"payload":null,"view":{"layout":"a4"}}}` failing on the layout
+vocabulary — = **seven Node rejects / nine Rust closed-set asserts**, with
+the same count and canonical-payload texts moving in that single motion.
 
 ## DS-021 — the fullscreen menu entry: mark-with-update vs plain action, decided PLAIN (O24 / FR-016, decided)
 
@@ -2688,7 +2827,7 @@ drawn here with three invariants that keep it honest:
 |---|---|---|
 | Variants | **five** (four webview→shell, one shell→webview) | **five** — unchanged; the crate's "no sixth message exists" claim untouched |
 | `ViewSettings` | `{ layout: LayoutMode }` | `{ layout, zoom: Option<ZoomCommand> }`, `ZoomCommand = In \| Out \| Reset`, wire `"in" \| "out" \| "reset"` (snake_case), `#[serde(default, skip_serializing_if = "Option::is_none")]` |
-| Round-trip accepts | **8** (`ACCEPT_SAMPLES: [(&str, &str); 8]`) | **9** — + `{"render":{"payload":null,"view":{"layout":"a4","zoom":"in"}}}`; the three pre-existing render accepts stay **byte-identical** (absent field ⇒ skipped ⇒ same bytes) |
+| Round-trip accepts | **8** (`ACCEPT_SAMPLES: [(&str, &str); 8]`) | **9** for this field alone — **10 at the combined endpoint (DS-023 (e))** — + `{"render":{"payload":null,"view":{"layout":"a4_portrait","zoom":"in"}}}` (the `layout` string re-pinned once by the same motion, plus DS-023's landscape view-only accept); the two `payload: Some` accepts stay **byte-identical** (absent field ⇒ skipped ⇒ same bytes), the view-only form's only change is that one re-pinned string |
 | Node rejects | **5** | **6** — + `{"render":{"payload":null,"view":{"layout":"infinite","zoom":"nonsense"}}}` (layout valid ⇒ fails on `zoom` only) |
 | Rust closed-set asserts | **7** | **8** — the same new constant asserted Rust-side |
 | Mirror | `checkViewSettings`: `exactKeys(value, ["layout"])` | accepts exactly `["layout"]` or `["layout","zoom"]` with `zoom` on the three-string vocabulary; any other key set or string fails closed, as today |
@@ -2696,12 +2835,18 @@ drawn here with three invariants that keep it honest:
 | Same-file texts moving in the implementation motion (same-file shape texts per the review hand-off, NOT an architecture question) | — | the crate doc's `ViewSettings { layout: LayoutMode }` line + canonical-payload list + "eight accepts … five Node rejects / seven Rust closed-set asserts" comments; the `ViewSettings` doc sentence "**Zoom is deliberately not here (DS-020)**"; `messages.ts`'s `ViewSettings` comment — plus **AR-2** widened to "+ the view-state carry/apply (FR-024/FR-018)" (still a wording note, no decision) |
 | Floor / commands / eval / dependency / network / storage | two entries / six / none / none / none / record + `zoom` key | **all unchanged** — the `zoom` key already exists (T-038), the record keeps two keys |
 
-**O26 compatibility, flagged not decided here:** `LayoutMode`'s value set is
-the concurrent O26 round's to widen (DIN A4 portrait / landscape) — that moves
-the *layout* vocabulary, its stored string and its samples; this round touches
-only the *other* key. The two widenings compose on the same struct (two keys,
-two vocabularies, one variant): whichever lands second re-pins the render
-samples once, and the count texts above are the numbers to re-count then.
+**O26 compatibility — RESOLVED by DS-023 (the O26/O27 delta round, T-044);
+the "whichever lands second" order this block left open is DECIDED as
+*neither*: one implementation round lands both widenings in one motion.**
+`LayoutMode`'s value set widens (`Infinite | A4Portrait | A4Landscape`, wire
+`"infinite" | "a4_portrait" | "a4_landscape"`) *together with* this field —
+the two widenings compose on the same struct (two keys, two vocabularies, one
+variant) and the samples are re-pinned **once**, straight past this table's
+"After" column to DS-023's combined endpoint: **ten accepts / seven Node
+rejects / nine Rust closed-set asserts** (one landscape accept and the legacy
+`"a4"` wire reject on top of this round's +1/+1) — five variants throughout.
+The table above stays as what the `zoom` field alone adds; DS-023 (e) holds
+the endpoint and the one-motion rule the implementation follows.
 
 ### (c) The menu entries: plain actions, no marks (and why that is not a shortcut)
 
@@ -2746,6 +2891,381 @@ stay as written, and **AC-030** for the relaunch leg — the headless half of
 AC-032 (entries declared; reach "stays inside the closed message set") is the
 source pin + the round-trip accepts/rejects above.
 
+## DS-023 — O26's rendering mechanics: three modes over one attribute, the window-width base rule, the widened `LayoutMode`, and the AC-024 baseline (O26 / FR-019 / FR-017's enumeration / AC-024, decided)
+
+**The pickup, stated once.** W15's supersession block, C4's comment, DS-022's
+compatibility flag and the About block all named the same three mechanics as
+"the follow-up touch": (i) three modes — the per-orientation sheet geometry;
+(ii) "infinite uses the size of the window" — the base rule's cap leaves, a
+*deliberate* default-render change whose oracle basis restates with it;
+(iii) `LayoutMode`'s widened vocabulary — wire strings, stored value, mirrors,
+samples. This section decides all three; nothing here re-derives FR-019,
+FR-017's enumeration or requirements' oracle flip (all committed at 30461b5).
+
+### (a) The geometry: SEPARATE `data-layout` values, one parameterized body
+
+- **Selector strategy — judged: separate values on the ONE attribute, with
+  the two figures parameterized by CSS custom properties.** Two value
+  selectors set the variables, one shared rule consumes them:
+
+  ```css
+  #mv-document[data-layout="a4_portrait"]  { --mv-sheet-width: 210mm; --mv-band-pitch: 297mm; }
+  #mv-document[data-layout="a4_landscape"] { --mv-sheet-width: 297mm; --mv-band-pitch: 210mm; }
+  #mv-document[data-layout] {
+    width: var(--mv-sheet-width);
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(var(--mv-band-pitch) - 1px),
+      var(--mv-border) calc(var(--mv-band-pitch) - 1px),
+      var(--mv-border) var(--mv-band-pitch)
+    );
+  }
+  ```
+
+  The stylesheet body is written **once** (`[data-layout]` — any non-default
+  value), the figures of record live in exactly two places each, and the
+  print neutralization widens identically: `#mv-document[data-layout] { width:
+  auto; background-image: none; }` covers both values in one rule
+  (state.rs's print unit selector follows — its `[data-layout="a4"]` pin is
+  re-cut to the shared selector so the unit keeps pinning what W16 step 5
+  promises).
+- **The wire/attribute spelling — one vocabulary end to end:**
+  `LayoutMode = Infinite | A4Portrait | A4Landscape`, wire
+  `"infinite" | "a4_portrait" | "a4_landscape"` — spelled with an **explicit
+  `#[serde(rename = …)` per variant**, so the wire is this design's literal
+  pin rather than a derived-spelling question, and pinned byte-exactly by the
+  samples on both mirrors regardless. The attribute reuses the wire string
+  **verbatim**: infinite ⇒ attribute absent (today's default, untouched —
+  DS-016's rule and AC-024's "no wrapper" leg), otherwise
+  `data-layout="<wire string>"`. The page's `applyLayout` therefore needs no
+  mapping table (one vocabulary, one place to drift), and the menu ids/labels
+  follow requirements' names: `layout-infinite` / `layout-a4-portrait` /
+  `layout-a4-landscape`, `Infinite` / `DIN A4 Portrait` / `DIN A4 Landscape`.
+- **The rejected shapes, with reasons (the ticket's judge-and-state):**
+  a parameterized enum `A4 { dir: Orientation }` would put a nested JSON
+  object on a wire that today carries two flat enum strings — serde
+  internally-tagged cost, mirror branching cost and a round-trip shape nobody
+  consumes, for a vocabulary two strings express exactly; a second attribute
+  (`data-orientation="landscape"` beside `data-layout="a4"`) would split ONE
+  state across two sources the shell must keep in step — the split-brain
+  shape DS-020's single-writer rule exists to prevent; and keeping a bare
+  `a4` value + orientation flag is the ambiguity O26 itself removes (two A4s
+  exist now — an unqualified `"a4"` on the wire or in the record can no longer
+  say which one it means). Separate values on one attribute is the shape the
+  selector, the wire, the record and the menu can all share.
+
+### (b) The window-width base rule, the narrow-window nuance, and the AC-024 baseline capture
+
+- **The rule:** the base `#mv-document` rule loses `max-width: 60rem`
+  (`margin: 0 auto` and the padding stay) — the content column now spans the
+  window, O26's words: "infinite uses the size of the window" (FR-019 quotes
+  the cap *and* the requirement read the committed line before restating —
+  `frontend/index.html:106-110` at 30461b5). The default rendering **changes
+  on purpose** wherever the content area exceeded 60rem (960 px at the 16 px
+  root); **narrower windows look as they did** — below the old cap the two
+  rules coincide, which is FR-019's own nuance and this design's stated one.
+  No wrapper, no sheet element, no `width:` enters the default styles:
+  AC-024's static leg now asserts the **absence of a cap** (a command-4
+  source-pin unit over `index.html`, the same file-reading family as
+  state.rs's print pins — there is **no** unit pinning the old cap today
+  (grep over `*.{rs,mjs,ts}`: zero `60rem` hits), so the removal breaks no
+  existing pin). Print's own `max-width: none` becomes redundant and is kept
+  anyway (defensive against any future cap, free of charge).
+- **The AC-024 baseline-capture mechanism — what / when / where / how.**
+  - **Observable (judged):** a checked-in **manifest + screenshot** pair —
+    `fixtures/baseline/default-render.json` + `fixtures/baseline/default-render.png`.
+    The manifest records **raw observables, not derived verdicts**: the pinned
+    viewport (1280 × 800 — deliberately **wider than the old 960 px cap**, or
+    the anchor could not tell the window-width default from the retired cap),
+    the `data-layout` state (absent), the computed `max-width` of
+    `#mv-document` (`"none"`), its measured width at that viewport, the band
+    probe (`background-image: none`), the fixture's own sha256
+    (`fixtures/basic.md` — the generator is seeded, so this hash moves only
+    when the fixture shape moves: a *deliberate* re-capture), the screenshot's
+    sha256, the app version and the capture date.
+  - **A fixture render hash ALONE was judged insufficient — stated, not
+    waved:** mdcore's payload is mode-independent by DS-016 (same input ⇒
+    same payload in every mode), so no payload hash can observe the O26
+    default *at all* — the cap lived in CSS, and CSS is observable only in
+    geometry and pixels. Content-order coverage rides mdcore's existing
+    fixture units plus the screenshot (order and styling recorded in one
+    image), which is why the anchor is the pair, not the hash.
+  - **Captured when:** at the O26 implementation round's delta acceptance —
+    requirements fix the moment verbatim: "From the first build that ships
+    the window-width default, THAT render is the baseline later features must
+    not move." An earlier capture would anchor the retired cap, so nothing
+    captures it before then.
+  - **Recorded where:** `fixtures/baseline/…`, **committed** — the golden
+    reference is repository data unlike the regenerable fixtures around it,
+    so implementation adds the one `.gitignore` exception
+    (`!/fixtures/baseline/` beside the existing `!fixtures/.gitkeep`; the
+    `/fixtures/*` ignore line itself stays).
+  - **How (headless — the lane this repo already runs):**
+    `tools/capture-baseline.mjs` follows the `measure-*.mjs` pattern: release
+    exe launched with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=
+    --remote-debugging-port=<port>`, CDP attach, the viewport pinned via
+    `Emulation.setDeviceMetricsOverride`, the probe read from the page after
+    the existing settle polling (measure-perf's fully-rendered wait), the
+    screenshot via CDP. **`--check`** re-captures and compares field by field
+    — any manifest difference is reported as the regression, with the diff.
+    The screenshot hash is asserted **only** in `--reference` mode (the
+    capture machine — fonts and webview rasterization differ per machine,
+    exactly like the perf envelopes' reference-machine constraint) and is
+    otherwise **recorded as skipped, never as a pass** (measure-window's own
+    rule, quoted: "recorded as not-confirmed - never as a pass"). It is a
+    **test-stage tool, not a gate command** — system.md's six-command gate
+    stays six; the gate's piece of AC-024 is the command-4 source pin above.
+
+### (c) `LayoutMode` widened — the move spelled end to end (every site, T-037-style)
+
+One coordinated change, seven site clusters, all in ONE implementation motion
+(the coordination ruling is (e)):
+
+| # | Site (file) | The move |
+|---|---|---|
+| 1 | `ipc-contract/src/lib.rs` — the enum + header docs | `LayoutMode` → `Infinite / A4Portrait / A4Landscape` with explicit renames; the doc header's wire lines (the `ViewSettings { layout }` note, the vocabulary line, the canonical payload list `"infinite" \| "a4"` → three strings) move with it — same-file shape texts, not an architecture hand-off |
+| 2 | `ipc-contract/src/lib.rs` — samples, rejects, count texts | `RENDER_VIEW_ONLY` re-pinned `"a4"` → `"a4_portrait"`; NEW accept `{"render":{"payload":null,"view":{"layout":"a4_landscape"}}}` (every value crosses byte-exactly once — the crate's "both arms spent by nothing" discipline applied to a flat enum); NEW reject the legacy `{"render":{"payload":null,"view":{"layout":"a4"}}}` (off the WIRE vocabulary on both mirrors — the existing `BAD_LAYOUT` `"nonsense"` literal stays, its vocabulary comment moves `infinite`/`a4` → three); the count-text comments re-counted once to **10 accepts / 7 Node rejects / 9 Rust closed-set asserts** together with DS-022's zoom accept/reject/assert in the same commit |
+| 3 | `frontend/contract/messages.ts` | `LayoutMode` union → the three strings; `checkViewSettings`'s vocabulary check → three; the envelope/type comments (`infinite`/`a4` → three) |
+| 4 | `src-tauri/src/settings.rs` | `StoredSettings.layout`'s *type* is unchanged (the contract enum); the **read side** gains the legacy mapping (d); the round-trip unit iterates the three variants and pins the three written strings; the malformed fixtures keep their intended faults exactly as written — none of them fails *on the layout string* (skin is read first; verified against `parse_record`), so only a future layout-fault fixture would need re-cutting, off all FOUR record spellings (`infinite` / `a4_portrait` / `a4_landscape` / legacy `a4`); NEW unit pins the legacy read (d) |
+| 5 | `src-tauri/src/main.rs` | `LAYOUTS` → three; `layout_id` → `layout-infinite`/`layout-a4-portrait`/`layout-a4-landscape`; `layout_label` → `Infinite`/`DIN A4 Portrait`/`DIN A4 Landscape`; `LayoutMarks` gains its third check (build/item/apply go three-way) and the menu wiring lists it; dispatch tests gain the two new ids as `Some(..)` **and the old `menu_action("layout-a4")` flips to `None`** (a stale id may never dispatch — pinned beside the pre-existing `layout-landscape` → `None`); the launch-mark assert covers the third variant. (Help → About's menu build and `about` id are DS-024's, same file, same motion) |
+| 6 | `frontend/render-surface/render-surface.ts` | `applyLayout`: infinite ⇒ delete the attribute (default unchanged); otherwise `root.dataset.layout = mode` **verbatim** — the wire string is the attribute value; the comment's `"a4"` citation moves to the three-string vocabulary |
+| 7 | `frontend/index.html` (+ `dist/` by rebuild, never by hand) | the A4 block becomes the two value-selectors + shared rule of (a); the base rule loses the cap (b); the print selector widens to `[data-layout]` |
+
+`pipeline.rs` carries the type only (no string site — grep-verified); `deny.toml`,
+`system.md`'s NFR rows and architecture.md touch nothing (no dependency, no
+count, no boundary).
+
+### (d) The old-record restore: legacy `"a4"` ⇒ A4Portrait, judged
+
+Today's shipped records (T-037/T-038 onward) hold `"layout": "a4"` — written
+when A4 named exactly ONE mode: the portrait-shaped sheets of T-028's CSS (a
+210 mm column, 297 mm bands — the only A4 that ever existed, and the
+orientation FR-019 quotes first). The restore maps that legacy string to
+**`A4Portrait`**, in the record's **read side**: `settings.rs` reads the
+`layout` value as its raw string and maps
+`{ "infinite" | "a4_portrait" | "a4_landscape" }` plus legacy `"a4"` ⇒
+`A4Portrait` (with this reason in a comment), anything else ⇒ the malformed
+arm exactly as before. The two alternatives are rejected **on the record**:
+falling to the malformed arm would silently downgrade the user's stored mode
+to infinite — an accident, against this project's own "stated behavior,
+never an accident" rule; a contract-level `#[serde(alias = "a4")]` would make
+the WIRE enum accept a string the TypeScript mirror refuses — a permanent,
+testable mirror drift on a protocol that has no past (shell and webview ship
+together; **only the stored record has history**, so the record is where the
+history lives). The write side always emits the new spelling, so the migration
+completes on the next selection; `LAUNCH_DEFAULT` stays `LayoutMode::Infinite`
+(absent record ⇒ infinite — FR-025) — a different case from legacy-present,
+and both are pinned as separate units.
+
+### (e) The repin order, DECIDED — one implementation round lands BOTH widenings
+
+DS-022 left the order open ("whichever lands second re-pins the render
+samples once"). **Ruling: neither lands second — DS-022's `zoom` field and
+DS-023's layout vocabulary land in ONE motion**, on three
+grounds that are all observable today: (1) both designs are committed before
+any implementation exists (the tree at 6de9d24 has no `zoom` field and the
+two-value enum — read from source this round); (2) they edit the SAME
+constant blocks and the SAME functions (`ACCEPT_SAMPLES`, the reject list,
+the count-text comments, `messages.ts`'s `checkViewSettings`,
+`main.rs`'s menu build), so sequential rounds would churn and re-review that
+block twice for one end state; (3) the endpoint is order-independent — both
+orders arrive at exactly:
+
+| Axis | Today (tree at 6de9d24) | DS-022's field alone (T-043's table) | After BOTH, one motion |
+|---|---|---|---|
+| Variants | five | five | **five — unchanged** (no message, ever) |
+| Round-trip accepts | 8 | 9 | **10** (+ the zoom-carrying view-only, + the landscape view-only) |
+| Node rejects | 5 | 6 | **7** (+ the zoom vocabulary, + the legacy `"a4"` wire reject) |
+| Rust closed-set asserts | 7 | 8 | **9** (the two new constants asserted Rust-side) |
+
+So the tree never holds 9/6/8: the first implementation round to touch
+`ViewSettings`/`LayoutMode` commits the endpoint, and the second (if the
+division yields two implementation tickets) must find the samples already
+there and touch them **not at all**. Since the two tickets also share
+`main.rs`'s menu build and `index.html`, **the coordinator should run them as
+ONE implementation round** (one worker, one claim) — this design's explicit
+instruction to implementation, so the samples move once. These numbers are
+the ones C4, DS-020's accounting, DS-022's resolved note and the
+*Verifiability* round-trip row quote.
+
+**What DS-023 does NOT change:** the five-message set (the crate's "no sixth
+message exists" claim untouched — a value set inside one field is not a
+variant, the count rule T-037 already used); the two-entry capability floor
+(main.rs:217's pin exact); six commands; no eval; no dependency in either
+tree; network none; storage (the record keeps its two keys and ONE `layout`
+value — the vocabulary widens, the key set does not; no migration runs at
+startup — the mapping happens on read); mdcore and A-002 (the payload never
+learns the mode); DS-016's anchor rule and one-copy rationale; DS-017's
+zoom × mode compose; the print stylesheet's re-derivation (selector widened
+as in (a)).
+
+**Traces:** geometry + width + vocabulary ⇒ W15 steps 2/3 (rewritten) and
+C4's enum block; the legacy restore ⇒ W17 step 1 + settings.rs's new unit;
+the baseline ⇒ AC-024's headless legs (command-4 no-cap source pin in-gate;
+the manifest re-capture at the test stages) and W15's oracle row; menu
+spelling ⇒ W12 step 1's drawn entries (ids/labels pinned). Oracles:
+**AC-024** (both orientation legs, the restated basis, the baseline
+mechanism), **AC-029** (the three entries with their ids/labels), **AC-030**
+(restore — the legacy unit is its headless companion).
+
+## DS-024 — the About mechanism: shell-side message dialog over build-time credits (O27 / FR-026 / AC-033, decided)
+
+**The route — picked on registry evidence: Help → About runs ENTIRELY
+shell-side, on the already-installed dialog plugin's message dialog.**
+FR-026's own favorite ("a menu entry handled shell-side … a native message
+dialog carrying the credits text needs no crossing and no capability") is
+confirmed against the local registry, not recalled:
+
+- **The API exists and takes plain, arbitrarily long text:**
+  `tauri-plugin-dialog-2.8.4/src/lib.rs:188` —
+  `pub fn message(&self, message: impl Into<String>) -> MessageDialogBuilder<R>`;
+  the builder carries `title` (`:298`), `buttons` (`:321`), `kind` (`:330`) and
+  `show` (`:338`) / `blocking_show` (`:372`), with `kind: Info` and
+  `buttons: Ok` as the defaults (`models.rs` `#[default]` on both) — exactly
+  the shape About needs: a heading, a body, one OK. The shell already
+  initializes this plugin (`tauri_plugin_dialog::init()`, main.rs:47) and
+  already drives it from this very menu handler (`DialogExt`, main.rs:23;
+  `open_file_dialog` at main.rs:590 — File→Open's shipped pattern).
+- **The capacity/format finding — the decisive read:** the chain is plain
+  text end to end, with no markup, no rich text and no truncation anywhere.
+  Windows: the plugin enables rfd with `common-controls-v6` (its
+  `Cargo.toml`: `features = ["common-controls-v6"]`) ⇒ `TaskDialogIndirect`
+  with `pszContent` + `TDF_SIZE_TO_CONTENT`
+  (`rfd-0.17.2/src/backend/win_cid/message_dialog.rs:134-139`) — a wrapped
+  plain-text body sized to fit; Linux/GTK: `gtk_message_dialog_new` +
+  `gtk_message_dialog_format_secondary_text` — the **plain-text** formatter,
+  deliberately not the markup variant, so `<`, `>`, `&` in license strings
+  render literally, with selectable labels
+  (`gtk3/message_dialog.rs:85,94,112`); macOS: `NSAlert` `setMessageText` +
+  `setInformativeText` (`macos/message_dialog.rs:69,71`) — plain text.
+  Neither the plugin nor rfd performs any length check or truncation (a
+  `String` all the way down — read both sources this round: none exists).
+  Line breaks are the body's line breaks on all three backends [known: the
+  three plain-text API shapes read here; the live rendering is AC-033's
+  owner-run leg]. Buttons are the one fixed knob
+  (`MessageDialogButtons`: Ok / OkCancel / YesNo / YesNoCancel ± custom
+  labels — `models.rs:51-69`); there is no HTML, no link, no custom content
+  region and no scroll region — and About needs none of them.
+- **The verdict: it FITS — so this is the route.** FR-026's floor resolves
+  to every *direct* manifest declaration (judged scope below): five npm
+  `dependencies` + four npm `devDependencies`, and nine unique external
+  crates across the four Cargo manifests (workspace path crates excepted;
+  `serde_json` counted once) = **18 entries**, i.e. a two-line header plus
+  three short sections ≈ **25 lines of `name version — license`** [estimate,
+  counted from the manifests read this round] — comfortably inside a
+  size-to-content dialog. The honest boundary is recorded with the verdict:
+  if the owner later asks for the gate's *full* inventory (the whole resolved
+  tree — dozens to hundreds of lines), a dialog with no scroll region is the
+  wrong surface and the route must be re-questioned — that growth would be a
+  requirements-permitted "showing more" pushing past this finding, not a
+  defect in it. Today's floor is nowhere near the boundary.
+- **How it is invoked:** the `about` id's arm (W12 step 3e → W18) calls
+  `app.dialog().message(CREDITS).title("About MarkdownViewer").show(|_| {})`
+  — **never `blocking_show` on the main thread** (the plugin's own doc,
+  `lib.rs:165-170`: it "cannot be executed on the main thread as it will
+  freeze your application"; `show` is the sanctioned form — it hops
+  `run_on_main_thread` and blocks on a worker thread, `desktop.rs:215-256`).
+  About needs no result, so the callback is a no-op.
+- **The rejected alternative — a frontend About view — with the reason it is
+  rejected:** rendering credits inside the webview needs a crossing inside
+  the closed five (a sixth `ShellToWebview` variant — architecture's, per
+  DS-014's table and this file's five-message rule) or a banned delivery
+  (`Webview::eval`), plus whatever the view would then need to be a view;
+  the plugin-Channel variant is DS-014's re-rejection verbatim (a shell→webview
+  delivery outside the closed channel). The capacity finding above removes
+  the only reason a frontend view might have earned that cost. The route is
+  therefore decided **inside the zero-crossing set — no architecture-amendment
+  request is written** (the architecture-question path is not taken; AR-1 and
+  AR-2 stand untouched).
+
+**The credits content — GENERATED from the locked tree, never handwritten.**
+FR-026 makes consistency non-optional ("a license stated that contradicts the
+tree fails this requirement") and delegates generated-vs-handwritten to this
+stage. Handwritten is rejected: it drifts the moment any dependency moves,
+and its consistency would be a claim to re-verify; generated-from-locks makes
+consistency *structural* — the file cannot disagree with the trees that
+produced it, and AC-033's pin becomes mechanically executable.
+
+- **Source of truth:** the manifests declare *what*; the locks resolve
+  *which version with which license*. Concretely — npm: `package.json`'s
+  `dependencies` **and** `devDependencies` keys, versions/licenses from the
+  resolved `package-lock.json` tree with the license field read from the
+  installed package's `package.json` (the same read verify.mjs's inventory
+  already performs — O27's distilling note lists the dev-side tooling among
+  the credits' natural content); Cargo: every external crate named in the
+  four manifests' `[dependencies]`, `[build-dependencies]` and
+  `[dev-dependencies]` (workspace path crates excepted), resolved through
+  `Cargo.lock`, licenses from **`cargo metadata --offline --locked
+  --format-version 1`** (every package's `license` field; `--offline` keeps
+  Q-003's no-network posture; cargo is a documented gate prerequisite).
+  Covering every manifest section is the *safe* reading of FR-026's "declared
+  for the application" — under either reading of "the dependency list" the
+  floor holds ("never less" is the requirement's hard edge), and the gate's
+  own inventory already treats the dev-side tree as ours to account for.
+  License expressions are carried **verbatim** from the locks (an `OR`
+  expression stays the whole expression — the gate's approval semantics live
+  in the gate, not in the credits).
+- **Generator:** `tools/gen-credits.mjs` — the C8 lane (Node stdlib only: no
+  new npm dependency, no new crate; linted by command 5 like every other
+  `tools/*.mjs`), deterministic output (fixed section order, entries sorted
+  by name → byte-identical re-runs), writing **`src-tauri/credits.txt`**:
+  a header (`MarkdownViewer <version> — a cross-platform Markdown viewer.`
+  with the version from `src-tauri/tauri.conf.json`, then one line naming
+  the file: third-party components and their licenses, from the locked tree)
+  and the sections (`npm`, `npm dev`, `Cargo`) each entry
+  `name version — license`.
+- **Generation point — both halves, stated:** (1) `npm run build` chains the
+  generator after the bundler (`"build": "node tools/build-frontend.mjs &&
+  node tools/gen-credits.mjs"`) — i.e. every `tauri build`/`tauri dev`
+  regenerates from the locks before the binary compiles (beforeBuildCommand's
+  lane, so a build can never embed stale credits); (2) **gate command 6**
+  verifies freshness: `tools/verify.mjs` regenerates in memory and compares
+  with the committed file — stale or mismatched ⇒ a **COUNTED ERROR inside
+  step 6**, beside the npm license inventory (the in-step precedent —
+  **no seventh command**; system.md's step-6 description gains this check's
+  mention at its next sync, **flagged verbatim here, `docs/system.md` not
+  edited this round** — the same discipline DS-018's NFR-row hand-off used).
+  The gate's report names the remedy (run the generator / `npm run build`).
+- **Consumption:** the shell embeds the file with `include_str!` —
+  compile-time data, not runtime state: no file read at launch, no path, no
+  packaging resource, no fourth store (FR-025's three values unchanged;
+  C-003's fence untouched — credits are dependencies' names and licenses,
+  never a path and never document content).
+- **Scope of the listing (judged):** every direct declaration as enumerated
+  above — the floor under strict and lenient readings alike, ~25 lines, all
+  of it true by construction. "Showing more" (the gate's whole-tree
+  inventory) is available on the owner's word and is exactly what the
+  capacity boundary at the top of this section marks as the route
+  re-question.
+
+**AC-033's pin shape (it follows this choice):**
+
+1. **Gate 6 — freshness ⇒ coverage AND consistency by construction:** the
+   regeneration compares the committed credits against what the manifests +
+   locks produce *now*, so "names every direct dependency with its license,
+   matching the locked tree" is executed, not re-asserted; staleness is the
+   failure the check reports, by name.
+2. **Command-4 source pins (the W12/config-pin method):** the menu source
+   declares the `Help` submenu and its `About` entry; `menu_action("about")`
+   ⇒ `Some(MenuAction::About)`; and the About arm contains the dialog call
+   while containing **no crossing** (no `emit`, no channel write — the
+   dispatch unit's "no path crosses / no variant is added" discipline
+   extended to this arm by the same source-reading method).
+3. **Owner-run (last stage):** open Help → About in the live application —
+   the credits are visible, with a document open and with none (FR-026's and
+   AC-033's own live wording).
+
+**What DS-024 does NOT change:** no message variant (five stand — the About
+arm crosses nothing at all), no capability entry (a shell-side Rust call;
+main.rs:217's pin exact; DS-006's "the dialog stays in C3" rule extends to
+its message sibling), no eval, six commands stay six (freshness rides inside
+step 6), no dependency in either tree (the plugin is already direct — its
+license already on the approved list, `deny.toml` untouched), storage
+unchanged (compile-time embed), network none (every input is local: manifests,
+locks, registry cache), mdcore untouched, and no new number (a menu click
+re-arms no envelope).
+
 ## Files — landed state and content shape
 
 Status read on disk this round: **every** entry below reads **exists** —
@@ -2753,7 +3273,12 @@ T-005's scaffold plus part 2 (9e5d049 brought `ipc-contract/` and the TS
 mirror; 2f7aaa5 brought `watcher/`, the frontend sources, the bundler wiring
 and the zlib pin) — each cell states what the file does, and no entry is
 uncreated, so none of them is pending (the Overview's *Landed vs pending*
-block reads the same truth).
+block reads the same truth). **The O26/O27 delta round (T-044) is the one
+exception it introduces:** its two new rows are *designed here, PENDING* —
+`tools/gen-credits.mjs` + `src-tauri/credits.txt` and
+`tools/capture-baseline.mjs` + `fixtures/baseline/*` do not exist yet and are
+created by the O26/O27 implementation (with the single `.gitignore`
+exception); every other row reads exists as before.
 
 | File | Component | Content shape (what it does) |
 |---|---|---|
@@ -2763,7 +3288,9 @@ block reads the same truth).
 | `registration/unregister.ps1` | C7 | **exists** (T-005): the mirror — deletes exactly the keys `register.ps1` created and nothing else — the bare path's uninstall-cleanup counterpart (architecture's association table). |
 | frontend build config (bundler config) | C8/build | **exists since part 2 (2f7aaa5; read this pass)** - `tools/build-frontend.mjs`, the design this row then marked PENDING: typechecks the TypeScript tree (`tsc --noEmit`), transpiles it (mirror, render-surface, bridge) with the pinned **esbuild-wasm** into the static directory `tauri.conf.json` names (`dist/`), and copies the pinned `mermaid`/`katex` npm dist into the bundle (SW-003/Q-003: offline assets, pinned once in `package-lock.json`). **FR-023 handoff (DS-018):** the copy list gains `highlight.min.js` beside them when the `highlight.js` package enters `package.json` — same pinned-asset pattern, implementation's motion. No network imports; runs via `beforeBuildCommand`, i.e. under `tauri build`/`tauri dev` - not as a seventh gate command. |
 | `eslint.config.js` (ESLint 9 flat) | C8 | **exists** (T-005's gate-gap round; read this pass): gate command 5 over `*.js` **and** `*.ts` with typescript-eslint bound — `no-restricted-imports` on `@tauri-apps/*` outside `bridge/` (D4/D5), the global-API ban in all four identifier forms (DS-002), declared path scopes for vendored assets and `node_modules/` (system.md's no-suppression rule), zero-warning semantics matching `--max-warnings=0`. The O8 frontend code (W7–W9) rides this command with no new command. |
-| `tools/verify.mjs`, `tools/gen-fixtures.mjs` | C8 | **exists** (T-005; read this pass): behavior fixed by system.md's gate table — the driver carries exactly the six steps (1 fmt, 2 clippy, 3 build, 4 test, 5 eslint, 6 deny + the npm license inventory inside that step) with counted zero/zero; the generator is seeded and size-asserted, and produced the `fixtures/` set (basic, mermaid, math, malformed, 100 KB, 1 MB, 10 MB). Nothing in this design changes them — and DS-018's npm entry is *counted* by them, not added to them: the inventory walks the new `package-lock.json` entry against the same sixteen approved ids (BSD-3-Clause already among them), so the gate runs counted zero without a code change here. |
+| `tools/verify.mjs`, `tools/gen-fixtures.mjs` | C8 | **exists** (T-005; read this pass): behavior fixed by system.md's gate table — the driver carries exactly the six steps (1 fmt, 2 clippy, 3 build, 4 test, 5 eslint, 6 deny + the npm license inventory inside that step) with counted zero/zero; the generator is seeded and size-asserted, and produced the `fixtures/` set (basic, mermaid, math, malformed, 100 KB, 1 MB, 10 MB). Nothing in this design changes them — and DS-018's npm entry is *counted* by them, not added to them: the inventory walks the new `package-lock.json` entry against the same sixteen approved ids (BSD-3-Clause already among them), so the gate runs counted zero without a code change here. **The O26/O27 delta round (T-044) does touch `tools/verify.mjs`** — one credits-freshness check inside step 6 (DS-024, the npm-inventory in-step precedent — the six steps, their order and the exit semantics stay system.md's); `package.json`'s `build` script chains the generator (`build-frontend.mjs && gen-credits.mjs`). |
+| `tools/gen-credits.mjs` + `src-tauri/credits.txt` (new this round — **PENDING**) | C8 + C3 | **designed here (DS-024), created by the O26/O27 implementation:** the generator reads the manifests + both locks (`cargo metadata --offline --locked`, package-lock + installed license fields) and writes the committed credits deterministically (sorted, byte-identical re-runs); the shell embeds `credits.txt` with `include_str!` at compile time (no runtime read, no store), gate 6 verifies freshness (regenerate-and-compare ⇒ counted error when stale). |
+| `tools/capture-baseline.mjs` + `fixtures/baseline/default-render.{json,png}` (new this round — **PENDING**) | C8 + C5's observable | **designed here (DS-023 (b)), created at the O26 implementation's delta acceptance:** the AC-024 baseline capture — measure-*.mjs-pattern launch (release exe + CDP), viewport pinned to 1280 × 800 (wider than the old cap), raw observables + screenshot recorded into the committed manifest; `--check` re-captures and diffs field-by-field (test-stage tool, never a gate command), `--reference` alone asserts the screenshot hash. The committed subdirectory rides one `.gitignore` exception (`!/fixtures/baseline/`). |
 
 ## Key workflows
 
@@ -2773,7 +3300,10 @@ W4 → AC-011, W5 → AC-016, W6 → AC-006 and AC-007) — and since the O8 rou
 W7 → AC-017, W8 → AC-018, W9 → AC-019 (the three new workflows below), since
 O11, W10 → AC-021, and since the drop round, W11 → AC-020; since the
 O13–O19 round, W12 → AC-022 (with print/reload owner-run legs), W13 →
-AC-027, W14 → AC-023, W15 → AC-024, W16 → AC-025.
+AC-027, W14 → AC-023, W15 → AC-024, W16 → AC-025; since the O20–O22 round,
+W17 → AC-030 (its restore legs shared with W9/W12/W15); and since the
+O26/O27 delta round, W18 → AC-033 — W12/W15/W17 gaining their designed arms
+and legs there (DS-023, DS-024).
 
 ### W1 — cold start, no argument
 
@@ -2785,7 +3315,8 @@ AC-027, W14 → AC-023, W15 → AC-024, W16 → AC-025.
    Print / Reload; View = the two submenus — Skins ×3 with their marks from the
    record, and "the rest" ×7 = Infinite, DIN A4 Portrait, DIN A4 Landscape,
    Full Screen, Zoom In / Out / Reset — W12 step 1, since O13, grouped since O23,
-   modes widened since O26);
+   modes widened since O26; **and since O27 the bar carries a third menu,
+   Help → About** — W12 step 1, DS-024);
    single-instance
    plugin registered; `webview-to-shell` listener attached; state =
    `ViewerState::Empty`.
@@ -3411,13 +3942,15 @@ dropped path ⇒ steps 5–6 (FR-002, FR-015, Q-002); drop = open, nothing else
 folder drop shows a visible FR-006 error with a responsive window and a
 later valid drop opening it, checksums unchanged — are the oracle.
 
-### W12 — menu dispatch (FR-017/020/021 menu entries, O13 — grown and labelled by FR-024/FR-017's label rule, O20/O22; grouped into two submenus by O23 and given the fullscreen + zoom ids by O24/O25 — O23–O25; DS-014, DS-020, DS-021, DS-022)
+### W12 — menu dispatch (FR-017/020/021 menu entries, O13 — grown and labelled by FR-024/FR-017's label rule, O20/O22; grouped into two submenus by O23 and given the fullscreen + zoom ids by O24/O25 — O23–O25; the Help submenu + About arm by O27 — O26/O27 delta round; DS-014, DS-020, DS-021, DS-022, DS-024)
 
 The menu lives in the shell; the effects split by owner. Ordered steps:
 
 1. **Build (shell, at setup — W1 step 3 gains these):** `File` submenu =
    Open…, **Print**…, **Reload**; `View` submenu = **two submenus** per
-   FR-017's O23 grouping. This step used to read "`View` submenu = **Dark /
+   FR-017's O23 grouping; **`Help` submenu = About (one leaf — O27 →
+   DS-024/W18, designed this round; FR-026 fixed the placement, this step
+   draws it)**. This step used to read "`View` submenu = **Dark /
    Bright / System** as three `CheckMenuItem`s **plus Infinite / DIN A4 as
    two more** (FR-024's entries joining the same submenu — five entries
    total, each set exclusive within itself; `tauri menu/check.rs:49 with_id`,
@@ -3481,14 +4014,25 @@ The menu lives in the shell; the effects split by owner. Ordered steps:
    accelerator on any of them** (the acting route stays the frontend chord:
    W10's F11 listener, W14's zoom chords). The shortcut route is the
    frontend-chord class (W3's Ctrl+O, W4 step 5, W10, W14, W16).
-   **Flagged, not designed — the menu bar's *third* menu:** requirements'
-   concurrent O27 round adds **FR-026 (Help → About)** with its own cited
-   mechanism question (shell-side native dialog vs a frontend view, design's
-   pick). It is a requirements-decided structure addition *outside* this
-   round's three clusters, so this build step does not draw it and no
-   dispatch id for it is designed here — **follow-up design touch**, named in
-   the About block (FR-026's own text keeps FR-017's two-submenu View
-   structure exactly as drawn above).
+   **The menu bar's *third* menu — designed this round (O27 → DS-024):**
+   requirements' O27 round added **FR-026 (Help → About)** with its route
+   cited-not-solved; this delta round decides it (the shell-side message
+   dialog — DS-024), so this build step draws it:
+
+   ```text
+   Help
+   └─ About        MenuItem, NO check, NO chord — About has no keyboard route,
+                   so FR-017's label rule yields the bare label "About"
+   ```
+
+   Judgments stated: the submenu **name** (`Help`) is FR-026's placement
+   decision (the desktop convention — File keeps document-I/O, View keeps
+   presentation), not a mechanism claim; the dispatch **id** is `about`; it
+   carries **no mark and no record value** (About displays, never selects —
+   there is no state a check could track, same reasoning as DS-021's plain
+   action); and FR-017's two-submenu **View** structure stays exactly as drawn
+   above (About is a bar menu, not a View entry). The dispatch arm is step
+   3e; the generation and dialog flow are W18.
 2. **Mouse dispatch (the guaranteed route):** the user clicks an item with
    the mouse ⇒ muda delivers `MenuEvent` ⇒ the shell's `on_menu_event`
    (the `build_open_menu` pattern, main.rs:92) routes by id. T-023's
@@ -3550,6 +4094,18 @@ The menu lives in the shell; the effects split by owner. Ordered steps:
    measured step the chord produces", "exactly as Ctrl+0 does", "the clamp
    holds on the menu route too" — is satisfied by construction: one
    implementation, two triggers.
+3e. **About id ⇒ the shell's native message dialog (O27 → DS-024, W18):**
+    `MenuAction::About` routes to W18's arm — a plain `MenuItem` (no mark:
+    nothing selects), **no `store_view_settings`** (no record value — step 8's
+    write-on-select covers skin and layout only), **no view-facing message of
+    any kind** (the dialog is a native shell window; the page is untouched —
+    the document stays displayed, `Empty` stays empty): the arm calls
+    `app.dialog().message(<credits>).title("About MarkdownViewer").show(|_| {})`
+    over the very plugin this same handler already drives for File→Open — the
+    async `show`, **never `blocking_show` on the main thread** (DS-024 quotes
+    the plugin's own rule). Every count statement below is untouched by this
+    arm because it crosses *nothing*: five messages, two entries, six commands,
+    no eval, no dependency — DS-024's accounting.
 4. **The chain to the view:** theme change ⇒ `ThemeChanged`
    (`tao windows/event_loop.rs:2249`) ⇒ runtime-wry forwards to
    `webview.set_theme` (`lib.rs:4243-4254`, cfg windows) ⇒
@@ -3598,7 +4154,9 @@ The menu lives in the shell; the effects split by owner. Ordered steps:
 No new contract variant (the set stays five — five since AR-1's grant, T-039; C4's note; the `render` *shape*
 widens under FR-024/DS-020 — `layout` — and again under FR-018/DS-022 — the
 one-shot `zoom`, restated in both), no capability
-entry, no eval, no dependency. A menu feature whose value is **not
+entry, no eval, no dependency — and the **About** arm (step 3e, O27) crosses
+nothing at all (a native dialog is not a message), so this accounting is
+untouched by it too (DS-024). A menu feature whose value is **not
 shell-owned** used to name a zoom menu entry as the declined example (W14) —
 **that example is gone (O25 → DS-022)**: what remains of the rule is that such
 a feature needs either a sanctioned *field* on the existing message (this
@@ -3609,7 +4167,9 @@ T-039).
 
 Traces: the menu source declaring **the two submenus with their ten leaf
 entries** (three skin checks, three layout checks, the unmarked fullscreen item,
-the three unmarked zoom items) + the File titles
+the three unmarked zoom items) **+ the bar's third menu `Help` with its
+`About` leaf (step 1's O27 drawing — AC-033's headless declaration half)**
++ the File titles
 carrying their chord text + `Full Screen` and the zoom titles carrying theirs
 + the header losing
 `#mv-skins` and `#mv-layout` ⇒ step 1 (AC-022's and AC-029's headless source
@@ -3619,7 +4179,9 @@ step 2 (AC-022 owner-run — T-023's step 1); the mark moving with each
 selection ⇒ steps 3/3b; the fullscreen toggle reaching the same window state
 from the menu with no crossing ⇒ step 3c (AC-031 — DS-021's plain-action
 answer observed there); the menu zoom step matching the chord's measured step
-⇒ step 3d (AC-032 — DS-022); the surface switching while the document stays
+⇒ step 3d (AC-032 — DS-022); the About arm reaching the native dialog with
+its credits and no crossing at all ⇒ step 3e (AC-033 — DS-024, W18); the
+surface switching while the document stays
 displayed ⇒ steps 3–4 (AC-022); the layout mark moving with the sheets
 following ⇒ step 3b (AC-029); explicit-wins and system-follows legs ⇒
 step 5; relaunch restoring both stored values with the marks agreeing (empty
@@ -3819,7 +4381,7 @@ the menu route matches the chord route exactly and that a menu-set zoom
 survives the relaunch (FR-025's one value) — all under **AC-023**,
 **AC-032** and **AC-030**.
 
-### W15 — layout modes: infinite / DIN A4 (FR-019, O15; trigger and persistence amended by FR-024/FR-025 — O20/O21; DS-016, DS-020; O26's mode set adopted at menu level, its mechanics = a FOLLOW-UP design touch — flagged below)
+### W15 — layout modes: infinite / DIN A4 portrait + landscape (FR-019, O15; trigger and persistence amended by FR-024/FR-025 — O20/O21; DS-016, DS-020; O26's mode set adopted at menu level by T-043 and its MECHANICS designed here by T-044 — DS-023)
 
 1. **Where it renders: the frontend, not mdcore.** Mode *application* stays
    frontend (the attribute on the container); the mode *value* is now
@@ -3833,18 +4395,21 @@ survives the relaunch (FR-025's one value) — all under **AC-023**,
    `&str → html`, mode-independent (A-002's determinism unchanged: the same
    document always yields the same payload, in either mode).
 2. **The switch, its trigger and its crossing (FR-024 supersedes this step's
-   original text):** render-surface sets `data-layout="a4"` (or removes the
-   attribute — infinite, the untouched default) on the document container. The
+   original text):** render-surface sets `data-layout` to the mode's wire
+   string **verbatim** (`a4_portrait` / `a4_landscape`) or removes the
+   attribute — infinite, the untouched default (DS-023 (a)'s vocabulary, one
+   spelling end to end: no mapping table between the message and the
+   attribute) on the document container. The
    trigger is the **View menu's layout entries — Infinite, DIN A4 Portrait,
    DIN A4 Landscape** (the pair FR-024 opened, widened to O26's three-mode set
    in requirements' final text), in FR-017's
    second submenu (O23's grouping is structure only: same ids, same marks, same
    crossing — and O26's mode set has since landed in requirements' own final
    FR-017/FR-019 text, so the three entries named above *are* the enumeration;
-   what O26 additionally asks for — landscape sheet geometry, the window-width
-   infinite rule and the AC-024 oracle flip, plus `LayoutMode`'s widened
-   vocabulary — is a **follow-up design touch, flagged here, not designed in
-   this round**) (the
+   the ids, labels and per-orientation geometry O26 additionally asks for —
+   landscape sheet geometry, the window-width infinite rule, the AC-024 oracle
+   flip and `LayoutMode`'s widened vocabulary — are **designed this round in
+   DS-023**, woven into these steps) (the
    marking pattern FR-017's skins use), and the header's `#mv-layout` toggle
    **retires**: "the control leaves the header and the menu becomes the layout
    selector of record" (FR-024, per O20). This step used to prescribe "a small
@@ -3863,16 +4428,30 @@ survives the relaunch (FR-025's one value) — all under **AC-023**,
    no DOM swap; the shell never needs a payload to answer a menu click, and the
    page keeps no layout store of its own (single writer: the shell — no
    split-brain mark).
-   **Infinite (default):** the attribute is absent and the styling is
-   untouched — same content, same order, same styling, continuous scroll;
-   no sheet element exists in the markup at all (AC-024's static leg: source
-   inspection finds no wrapper and no fixed width in the default styles).
-3. **The A4 presentation is CSS over the same nodes:** width pinned to
-   **210 mm at default zoom** (FR-019: "the sheet width … is the figure of
-   record"), a visible sheet separator every **297 mm** of content
-   (background bands on the container — no wrapper elements, no DOM
-   mutation), centered with the sheet gap outside the column — screen-scoped
-   styling: the print stylesheet re-derives the column at page width, so
+   **Infinite (default), as O26 restyles it (FR-019's rule, DS-023 (b)):**
+   the attribute is absent **and the base rule is now the window's width** —
+   the committed `max-width: 60rem` cap leaves `#mv-document` (`margin: 0
+   auto` and the padding stay), so the content column follows the window
+   wherever the content area was wider than the old cap; **narrower windows
+   look as they did** (below the cap the two rules coincide — FR-019's own
+   nuance). Same content, same order, same styling otherwise, continuous
+   scroll; no sheet element exists in the markup at all (AC-024's static leg
+   now reads: source inspection finds no wrapper and **no fixed or capped
+   width — the base rule follows the window** — enforced in-gate by the
+   command-4 no-cap source pin, with DS-023 (b)'s baseline manifest anchoring
+   the shipped default from the first build that carries this rule).
+3. **The A4 presentation is CSS over the same nodes, per orientation
+   (DS-023 (a)):** two value selectors set the figures — **portrait: sheet
+   width 210 mm, band pitch 297 mm** (FR-019's figure of record, O15's) and
+   **landscape: sheet width 297 mm, band pitch 210 mm** (O26's "landscape"
+   made measurable) — and ONE shared `[data-layout]` rule consumes them
+   (`width: var(--mv-sheet-width)`; the visible separator is the same
+   repeating background band one sheet height apart, now over
+   `var(--mv-band-pitch)`), both figures defined at default zoom (FR-019:
+   both widths are measured there), centered with the sheet gap outside the
+   column — screen-scoped
+   styling: the print stylesheet re-derives the column at page width and
+   neutralizes both values in a single `[data-layout]` rule, so
    bands never double-print (W16 step 5). Content flows
    continuously across the bands — nothing is clipped or hidden at a sheet
    edge *by construction* (there is no edge that can clip: no box fences the
@@ -3893,51 +4472,63 @@ survives the relaunch (FR-025's one value) — all under **AC-023**,
    the column width, so render-surface records the content region at the top
    of the view — the topmost visible block and its pixel offset — before
    applying the attribute, and re-scrolls to that block after layout settles.
-   A4 → infinite → A4 (or either direction) lands on the same content
-   region, nothing lost, nothing duplicated (the same nodes moved through
+   A4 → infinite → A4 (or either direction — an **orientation change
+   included**, portrait ↔ landscape: same rule, same anchor — FR-019's
+   three-mode round trip) lands on the same
+   content region, nothing lost, nothing duplicated (the same nodes moved through
    one layout change — FR-019's round-trip sentence).
 5. **Restored, not session-only (FR-025 supersedes this step):** this step
    read "the attribute lives for the session; relaunch starts in infinite
    (SW-007; FR-019's not-remembered leg)" — the owner's O21 reverses it: the
    relaunch restores `StoredSettings.layout`, the menu's marks are rebuilt
    from the same record at setup (W17 step 2), and a launch with an empty or
-   absent record starts **infinite** (FR-025's launch default). Nothing else
+   absent record starts **infinite** (FR-025's launch default). **And since
+   O26 a record written by an earlier build reads too:** the legacy stored
+   `"a4"` restores as **A4Portrait** — the one A4 that existed when it was
+   written (DS-023 (d)'s read-side mapping, with its reason; distinct from
+   the malformed arm, which still yields the defaults). Nothing else
    about the attribute changes: it is still set only by `present`/the
    view-only update, never read from anywhere but the record-fed message.
 
-**O26 supersession, stated — mechanics deliberately NOT designed in this
-round (the follow-up touch this document's About block names):** requirements'
-final FR-019 / FR-024 / AC-024 / AC-029 text — read from the working tree at
-the end of this round, landed concurrently — supersedes three parts of the
-steps above: **(i) three modes**, not two: `DIN A4 Portrait` (the geometry
-step 3 draws: 210 mm width, 297 mm band pitch) gains `DIN A4 Landscape`
-(297 mm width, 210 mm band pitch — the same vertical stack, the sheet
-geometry swapped), so step 3's single figure set is now half of the story;
-**(ii) infinite uses the window's width** — O26's own words "infinite uses the
-size of the window" replace the base style's `max-width: 60rem` cap, which
-*changes the default rendering on purpose* and flips AC-024's comparison basis
-(requirements restates it: the baseline going forward is the **new**
-window-width default, not the pre-feature fixed column); **(iii) `LayoutMode`'s
-vocabulary widens** — the enum lives in the contract's `ViewSettings` (C4), so
-the wire strings, the settings record's stored value, the marks and the
-round-trip samples move with it (the same class as T-037's shape move, and the
-reason DS-022 flags this axis as O26's rather than deciding it alongside the
-`zoom` field). What this round *did* take from O26 is only what its own AC1
-owns: the **menu enumeration** (W12 step 1 draws all three mode entries, per
-FR-017's final text). The rest — the per-orientation CSS, the window-width base
-rule, the attribute vocabulary and the sample/record move — is the follow-up
-design touch to mint.
+**O26 supersession — RESOLVED (the follow-up touch is designed: DS-023, this
+document's O26/O27 delta round; the block's old "deliberately NOT designed"
+stance is what T-043 recorded and this round closes).** Requirements' final
+FR-019 / FR-024 / AC-024 / AC-029 text (committed at 30461b5) superseded
+three parts of the steps above, and each is now designed, quoted old → new:
+**(i) three modes, not two** — `DIN A4 Portrait` (210 mm width, 297 mm band
+pitch) gained `DIN A4 Landscape` (297 mm width, 210 mm band pitch — same
+vertical stack, sheet geometry swapped): step 3 now draws **both** figure sets
+as two `data-layout` values over one parameterized rule (DS-023 (a));
+**(ii) infinite uses the window's width** — O26's own words "infinite uses
+the size of the window" replace the base style's `max-width: 60rem` cap
+(old: a fixed column capped at 60rem; new: the column follows the window,
+narrower windows unchanged), which *changes the default rendering on purpose*
+and flips AC-024's comparison basis (requirements restated it: the baseline
+going forward is the **new** window-width default) — step 2's Infinite
+paragraph carries the rule, and DS-023 (b) specifies the baseline capture
+that pins it; **(iii) `LayoutMode`'s vocabulary widens** — the enum lives in
+the contract's `ViewSettings` (C4): old wire `"infinite" | "a4"`, new wire
+`"infinite" | "a4_portrait" | "a4_landscape"`, with the settings record's
+stored value, both mirrors, the menu ids/labels and the round-trip samples
+moving with it (the same class as T-037's shape move — DS-023 (c) enumerates
+every site, (d) decides the legacy record's restore, (e) fixes the one-motion
+sample re-pin beside DS-022's field). What T-043 itself took from O26 — the
+**menu enumeration** (W12 step 1's three entries) — stands as written.
 
-Traces: the zero-regression leg (default markup/styles: no wrapper, no
-fixed width) ⇒ headless source inspection (AC-024's static leg); the 210 mm
-width, visible separation, end-reached scrolling, round-trip anchoring ⇒ the
+Traces: the zero-regression leg (default markup/styles: no wrapper, **no
+fixed or capped width — the base rule follows the window**, DS-023 (b)'s
+command-4 source pin) ⇒ headless source inspection (AC-024's static leg) +
+the shipped-default anchor ⇒ the baseline manifest's test-stage re-capture
+(DS-023 (b)); both orientations' sheet widths (portrait 210 mm / landscape
+297 mm), visible separation, end-reached scrolling, round-trip anchoring ⇒ the
 owner-run step; **the menu listing the layout entries (Infinite, DIN A4 Portrait,
 DIN A4 Landscape) with the current mode
 marked, each selection moving the mark and the sheets, and the header
 carrying no `#mv-layout` control ⇒ AC-029's owner-run step (its headless leg
 is the source pin of the menu entries + the retired button in
-index.html)**; relaunch-restores-the-stored-mode + empty-store ⇒ infinite ⇒
-**AC-030** — all under **AC-024**, **AC-029** and **AC-030**.
+index.html)**; relaunch-restores-the-stored-mode + empty-store ⇒ infinite,
+legacy `"a4"` ⇒ portrait ⇒ **AC-030** (the settings unit pins the legacy read
+— DS-023 (d)) — all under **AC-024**, **AC-029** and **AC-030**.
 
 ### W16 — print (FR-020, O16/O18; DS-019)
 
@@ -4015,7 +4606,13 @@ their restore legs. Ordered steps, with the types they touch:
    directory for your app's config files … `config_dir()/${bundle_identifier}`"
    [measured]); absent, unreadable or malformed ⇒ **launch defaults**
    (`skin = System`, `layout = Infinite`) with one log line — never an error
-   surface, never a retry loop (Q-006 discipline).
+   surface, never a retry loop (Q-006 discipline). **One value between
+   malformed and default, decided by DS-023 (d):** a record whose `layout`
+   holds the **legacy `"a4"`** written by pre-O26 builds is *not* malformed —
+   it reads as **A4Portrait** (the only A4 that ever existed when it was
+   written), by the read-side mapping in `settings.rs`; the write side always
+   emits the new spelling, so the record upgrades on the next selection. Any
+   other off-vocabulary string still falls to the defaults exactly as before.
 2. **Marks and pin, before anything can paint (W17's ordering claim):** in
    the setup closure — which the registry places *after* the config windows
    are built (`tauri app.rs:2691` then `:2695`) and *inside* the event
@@ -4052,14 +4649,59 @@ their restore legs. Ordered steps, with the types they touch:
    infinite layout, and the marks say so (FR-025's WHERE-clause; AC-030's
    second Given).
 
-Traces: the record read + defaults + both mark sets at build ⇒ headless
-source pins (the settings unit, the menu-entry and label pins —
+Traces: the record read + defaults + **the legacy `"a4"` ⇒ portrait restore**
++ both mark sets at build ⇒ headless source pins (the settings unit — with
+DS-023 (d)'s legacy-read pin — the menu-entry and label pins —
 *Verifiability*); the three restore legs with the marks agreeing, then the
 cleared-store launch ⇒ **AC-030's owner-run step** (set three values, quit,
 relaunch, read back; clear the store, relaunch, read the defaults);
 NFR-PERF-003/001 re-run unchanged with persistence present (no new number —
 one small file read and one `localStorage` read, both off any measured
 envelope's trigger).
+
+### W18 — About: build-time credits → embedded text → menu arm → native dialog (FR-026, O27; DS-024)
+
+1. **Generate (build plane, before the binary exists):** `npm run build`
+   chains `tools/gen-credits.mjs` after the bundler — read the manifests and
+   the two locks (`cargo metadata --offline --locked --format-version 1`;
+   `package-lock.json` with each license read from the installed package,
+   the same read step 6's inventory performs) → deterministic
+   `src-tauri/credits.txt` (header + `npm` / `npm dev` / `Cargo` sections,
+   every entry `name version — license` verbatim from the tree). A manifest
+   edit made without a regeneration is caught by gate command 6 (freshness:
+   regenerate-in-memory vs the committed file ⇒ counted error, remedy
+   printed) — the file cannot drift from the locks while the gate is green.
+2. **Embed (compile):** the shell compiles the file in with `include_str!` —
+   the credits are binary data, not state: no store, no runtime read, no path
+   (FR-025's three values stand; C-003 untouched). A missing file fails at
+   compile time — the honest failure point, before any dialog can lie.
+3. **Build (setup — W12 step 1):** the menu bar gains its third menu —
+   `Help ▸ About` — a plain `MenuItem` with id `about`, bare label (About has
+   no keyboard route, so FR-017's label rule yields no chord text). No mark,
+   no record value, nothing to rebuild at startup.
+4. **Click (dispatch — W12 step 2 → 3e):** muda delivers the id ⇒
+   `menu_action("about")` ⇒ `MenuAction::About` ⇒ the arm:
+   `app.dialog().message(CREDITS).title("About MarkdownViewer").show(|_| {})`
+   — `kind: Info` + `buttons: Ok` by the plugin's own defaults, the async
+   `show` the plugin's docs sanction for the main thread (never
+   `blocking_show` there). The dialog is a native shell window: **no message,
+   no capability, no eval, no crossing** — the page is untouched (a presented
+   document stays displayed; `Empty` stays empty), no record write, no mark.
+5. **Close:** the callback is a no-op — About is pure display. FR-026's rule
+   in one line: it reads and displays, it never writes; nothing persisted,
+   nothing re-rendered, no envelope re-armed (no new number either — a menu
+   click re-arms no envelope).
+
+Traces: the generation + freshness ⇒ gate 6's in-step check (C8) and the
+*Verifiability* credits row; the menu declaration + the no-crossing arm ⇒
+command-4 source pins (W12 step 1/3e — AC-033's headless half); the live
+dialog ⇒ **AC-033**'s owner-run step (credits visible with a document open
+and with none). Error behavior: stale credits ⇒ gate failure naming the file
+and the remedy; missing credits ⇒ compile failure at the embed; the message
+API offers **no failure signal** (fire-and-forget callback — the plugin's own
+design, read this round), so the dialog's actual appearance is precisely what
+AC-033's owner-run leg observes, on the same API File→Open already ships on
+all three platforms (DS-024's evidence).
 
 ## Error handling (condition → expected behaviour)
 
@@ -4093,6 +4735,8 @@ envelope's trigger).
 | `setFullscreen` rejects (capability absent, platform refuses) | the bridge logs it and the workflow ends; no message, no crash, no invented error UI; window state unchanged — a platform that fails the toggle or the geometry restore is a finding that carries up, never shell bookkeeping | FR-016 has no failure oracle; Q-006 discipline; architecture's fullscreen section |
 | The **menu** route's fullscreen call rejects (`is_fullscreen`/`set_fullscreen` `Err` shell-side) | logged, workflow ends; no mark and no record exist for this item to leave wrong (DS-021), window state unchanged — identical containment to the row above, on the second route | FR-016 (no failure oracle for either route); Q-006 discipline; DS-021 |
 | A view-only `render` arrives carrying `view.zoom` | the step applies through the same `stepZoom`/`resetZoom` the chords call — clamped, persisted, `layout` compared so nothing else moves; in `Empty` it behaves exactly as the unconditional chord handler does today (scale on an empty surface, no error, no invented UI) | FR-018 (the trigger behaves the same in the named case); AC-032; DS-022 |
+| Settings record written by a pre-O26 build (`layout: "a4"`) | reads as **A4Portrait** (DS-023 (d)'s read-side mapping) — never the malformed arm, never a silent downgrade to infinite; the next selection writes the new spelling and the record is upgraded | FR-019/FR-025; AC-030 (the settings unit pins both halves) |
+| About credits stale or missing (`src-tauri/credits.txt` out of step with the locks) | caught **before any runtime exists**: stale ⇒ a counted error inside gate 6 (freshness check, remedy named); missing ⇒ compile failure at `include_str!` — never a dialog showing wrong credits, never a runtime surface | FR-026's consistency rule; AC-033 (gate 6); DS-024 |
 
 ## Verifiability — the component-test split this design implies
 
@@ -4114,19 +4758,29 @@ into cases; nothing below is written now.
 | **`to_payload` (DS-001)** | shell units | field-by-field projection; both `RenderPayload` arms; span dropped, block id preserved; enum variants equal across crates | 4 |
 | `ViewerState` transitions | shell units | watcher armed only in `Document`; disarm on every exit from `Document`; `block_errors` reset per presentation | 4 |
 | **presentation gate + `Refresh` arm (C3, since the first-render fix; retry rule since FR-021)** | shell units | `stage` holds before page load and flushes once, emits straight out after; the `Refresh` arm re-derives per state — `Document` ⇒ re-run the open path, `Unreadable` ⇒ re-run the recorded retry entry (`Open`/`Gated` re-yield the same kind; `retry: None` re-presents), `Empty` ⇒ no-op — so a post-subscription startup request yields an emission whenever the state holds a presentation (`Empty` stays a no-op) and startup/manual need no intent field (the live ordering itself is W2's AC-010 run; the two retry cells are AC-026's new units) | 4 |
-| contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror, byte-identically; drift fails. Sample set = **all five messages**: webview→shell = the four unchanged (`refresh`, `block_error`, `write_clipboard` with both `text` and `image_png`) plus AR-1's field-less `open_dialog` (T-039) = **five accepts**, and shell→webview = **three accepts on the new render wire** — `payload: Some(<document-form>)`, `payload: Some(<unreadable-form>)` (**both `RenderPayload` arms kept** — the crate's own "plus both `RenderPayload` arms" rule, lib.rs:156-159/:226-228, is spent by nothing here), and `payload: None` + `view` (the view-only update) — so the driver runs **eight accepts** (**nine since O23–O25**: the zoom-carrying view-only form joins as DS-022's fourth shell→webview accept, the other three byte-identical); rejects: the three constants the shape change cannot misread (`"open"`, the cross-channel sample **re-cast to the new render wire** so it fails on direction, `{"write_clipboard":{"clip":"x"}}`), **two re-shaped so each fails for its intended fault** — `BAD_DIAGNOSTIC_KIND` now carries a valid `payload` + `view` and fails on `kind: "mystery"`, and the unknown-state sample is now `{"render":{"payload":{"state":"nonsense"},"view":{"layout":"infinite"}}}` failing on the `state` tag (not on missing fields) — **plus one new reject** `{"render":{"payload":null,"view":{"layout":"nonsense"}}}` pinning the new `layout` vocabulary cross-mirror: **five Node rejects / seven Rust closed-set asserts** — **six Node rejects / eight Rust closed-set asserts** since O23–O25, the `view.zoom` vocabulary reject joining (`{"render":{"payload":null,"view":{"layout":"infinite","zoom":"nonsense"}}}`, layout valid so it fails on `zoom` only — DS-022 counts the movement) (AR-1's grant adds an accept, not a reject — it "touches neither reject"; a non-object `payload` is rejected by serde's type check itself, so it earns no pin of its own). The crate's count and shape texts ("six accepts … four out-of-contract payloads must be rejected" as this round first found them, plus "both `RenderPayload` arms", its diagram and canonical-payload lines) moved **in the same implementation motion** — same-file shape texts per the review hand-off, explicitly NOT an architecture hand-off — and AR-1's grant (T-039) moved the count texts once more (**eight accepts / five rejects / five variants** — and **nine accepts / six
-rejects / five variants** since O23–O25's `zoom` field) — while the claim under test is unchanged in kind: the closed set is tested at its current size, **five variants** | 4 |
+| contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror, byte-identically; drift fails. Sample set = **all five messages**: webview→shell = the four unchanged (`refresh`, `block_error`, `write_clipboard` with both `text` and `image_png`) plus AR-1's field-less `open_dialog` (T-039) = **five accepts**, and shell→webview = **three accepts on the new render wire** — `payload: Some(<document-form>)`, `payload: Some(<unreadable-form>)` (**both `RenderPayload` arms kept** — the crate's own "plus both `RenderPayload` arms" rule, lib.rs:156-159/:226-228, is spent by nothing here), and `payload: None` + `view` (the view-only update) — so the driver runs **eight accepts** (**nine since O23–O25**: the zoom-carrying view-only form joins as DS-022's fourth shell→webview accept, the other three byte-identical; **ten at the combined O23–O25 + O26 endpoint — one motion, DS-023 (e)**: DS-023's landscape view-only accept joins, `{"render":{"payload":null,"view":{"layout":"a4_landscape"}}}`, so every layout value crosses byte-exactly — `infinite` in both payload-carrying samples, `a4_portrait`/`a4_landscape` in the view-only forms, the zoom form re-pinned in the same pass); rejects: the three constants the shape change cannot misread (`"open"`, the cross-channel sample **re-cast to the new render wire** so it fails on direction, `{"write_clipboard":{"clip":"x"}}`), **two re-shaped so each fails for its intended fault** — `BAD_DIAGNOSTIC_KIND` now carries a valid `payload` + `view` and fails on `kind: "mystery"`, and the unknown-state sample is now `{"render":{"payload":{"state":"nonsense"},"view":{"layout":"infinite"}}}` failing on the `state` tag (not on missing fields) — **plus one new reject** `{"render":{"payload":null,"view":{"layout":"nonsense"}}}` pinning the new `layout` vocabulary cross-mirror: **five Node rejects / seven Rust closed-set asserts** — **six Node rejects / eight Rust closed-set asserts** since O23–O25, the `view.zoom` vocabulary reject joining (`{"render":{"payload":null,"view":{"layout":"infinite","zoom":"nonsense"}}}`, layout valid so it fails on `zoom` only — DS-022 counts the movement) — **and one more at the O26 endpoint (DS-023)**: the legacy `{"render":{"payload":null,"view":{"layout":"a4"}}}` fails on the layout vocabulary on BOTH mirrors — the wire refuses the old string while the settings record reads it as A4Portrait (DS-023 (d)) — giving **seven Node rejects / nine Rust closed-set asserts** in the same single motion (AR-1's grant adds an accept, not a reject — it "touches neither reject"; a non-object `payload` is rejected by serde's type check itself, so it earns no pin of its own). The crate's count and shape texts ("six accepts … four out-of-contract payloads must be rejected" as this round first found them, plus "both `RenderPayload` arms", its diagram and canonical-payload lines) moved **in the same implementation motion** — same-file shape texts per the review hand-off, explicitly NOT an architecture hand-off — and AR-1's grant (T-039) moved the count texts once more (**eight accepts / five rejects / five variants** — and **nine accepts / six rejects / five variants** since O23–O25's `zoom` field); and **ten accepts / seven rejects / five variants** at the combined O26 endpoint (DS-023's widened layout vocabulary landed with that field in ONE motion — the legacy `"a4"` wire reject is the seventh) — while the claim under test is unchanged in kind: the closed set is tested at its current size, **five variants** | 4 |
 | **`withGlobalTauri` pin (DS-002)** | shell unit reading `tauri.conf.json` | `app.withGlobalTauri == false` | 4 |
 | **capability-floor pin, expected set (DS-002, since O11)** | shell unit reading `capabilities/default.json` | the permissions array is exactly `["core:default", "core:window:allow-set-fullscreen"]` — no `dialog:*` / `http:*` / `fs:*` creeps in; the set change and the config land in one round, so this unit is what fails if either half moves alone | 4 |
 | **`ClipboardPort` write mapping (DS-009/DS-010)** | shell units with a recording fake port | `Text` ⇒ exactly one `write_text`; `ImagePng` ⇒ exactly one `write_image`; **no read call ever**; a tiny fixture PNG decodes through `Image::from_bytes` to its pinned width × height | 4 |
 | **`WriteClipboard` listener dispatch (C3)** | shell units over the deserialized message | a `{"write_clipboard": …}` payload reaches the port byte- and string-identical; unknown/garbled payloads never reach it (the enum is closed) | 4 |
 | **menu dispatch routing (W12, DS-014/DS-020/DS-021/DS-022)** | shell units over the id→action map | each id routes to exactly one action (skin ⇒ mark + record write + `set_theme`; **layout ⇒ mark + record write + a view-only `Render` with `payload: None` and `view.layout`**; **fullscreen ⇒ `is_fullscreen`-read + `set_fullscreen` toggle, NO mark, NO record write**; **zoom ⇒ a view-only `Render` with `payload: None` + the one-shot `view.zoom` step carrying the record's layout, NO mark, NO record write**; print ⇒ `Webview::print`; reload ⇒ the refresh arm); an unknown id is ignored; no path crosses for any of them and no variant is added | 4 |
-| **`StoredSettings` read/write (W17, DS-020)** | shell units over a temp config dir | read ⇒ the stored `skin`/`layout`; absent/unreadable/malformed ⇒ launch defaults (System/Infinite) with one log line, no error surface; write ⇒ only the two enum strings round-trip — the record never contains a path or document bytes (C-003) | 4 |
+| **`StoredSettings` read/write (W17, DS-020; legacy restore since O26 → DS-023 (d))** | shell units over a temp config dir | read ⇒ the stored `skin`/`layout` (the three-value layout vocabulary); **the legacy `"a4"` record reads as A4Portrait — a fourth unit pins that read beside it**; absent/unreadable/malformed (any layout string off all four spellings) ⇒ launch defaults (System/Infinite) with one log line, no error surface; write ⇒ only the enum strings round-trip (`layout` emitted as `infinite`/`a4_portrait`/`a4_landscape`) — the record never contains a path or document bytes (C-003) | 4 |
 | **`route_navigation` decision (W13, DS-015)** | shell units, pure function over `(url, state)` | marker ⇒ resolve vs the source dir + gate; `http(s)` ⇒ external browser; fragment ⇒ cancel; app origin ⇒ allow; every other scheme ⇒ external system open; the app page is never allowed to navigate away after the initial load | 4 |
 | **relative-href resolution (W13)** | shell units | a raw href from a document in a subdirectory joins onto that directory (`./x`, `../x`, `docs/x` all land right — *including* `..`, which origin-resolution would have clamped); an absolute `http(s)` href and an in-page anchor are untouched (mdcore's marking unit pins the same triple on the parse side) | 4 |
 | **href marking (DS-015)** | mdcore units | scheme-less non-fragment hrefs ⇒ marker form with the raw text recoverable; `http(s):`, other schemes and `#…` byte-identical; output stays deterministic (A-002) and path-free (D2) | 4 |
 | **`language-*` emission (DS-018)** | mdcore units | a fence tagged `rust`/`ts` ⇒ `class="language-…"` on the `pre>code` (the surface highlight.js consumes); a mermaid fence stays a placeholder without it (existing assertion `mdcore/src/lib.rs:602`) | 4 |
-| **source pins: markup + menu + labels + print stylesheet (AC-001/AC-022/AC-025/AC-029/AC-031/AC-032)** | shell units reading files, the config-pin pattern (`main.rs config_pin` precedent) | `frontend/index.html` carries no `id="mv-skins"` row **and no `id="mv-layout"` control**; the menu-building source declares the View menu's **two submenus with their ten leaf entries** — the skin submenu's three skin checks, the second submenu's three layout checks (Infinite, DIN A4 Portrait, DIN A4 Landscape), the **unmarked fullscreen item** (handler a shell-side `is_fullscreen`/`set_fullscreen` call — no message for the route) and the **three unmarked zoom items**; the three File titles carry their chord text (`Ctrl+O`/`Ctrl+P`/`Ctrl+R`) **and the fullscreen/zoom titles theirs** (`F11`, `Ctrl++`, `Ctrl+-`, `Ctrl+0`) with **no declared accelerators**; the stylesheet's `@media print` block contains each element of FR-020's hide-list and keeps `#mv-document` shown | 4 |
+| **source pins: markup + menu + labels + print stylesheet + the window-width base + About (AC-001/AC-022/AC-024/AC-025/AC-029/AC-031/AC-032/AC-033)** | shell units reading files, the config-pin pattern (`main.rs config_pin` precedent) | `frontend/index.html` carries no `id="mv-skins"` row **and no `id="mv-layout"` control**, and **the base `#mv-document` rule carries no `max-width` and no fixed `width` (the window-width default — AC-024's static leg, DS-023 (b)) with both `[data-layout="a4_portrait"]`/`[data-layout="a4_landscape"]` value selectors present**; the menu-building source declares the View menu's **two submenus with their ten leaf entries** — the skin submenu's three skin checks, the second submenu's three layout checks (Infinite, DIN A4 Portrait, DIN A4 Landscape), the **unmarked fullscreen item** (handler a shell-side `is_fullscreen`/`set_fullscreen` call — no message for the route) and the **three unmarked zoom items** — **plus the bar's third menu, `Help` with its `About` leaf (id `about`), and the About arm containing the dialog call and NO emit/channel write (DS-024's no-crossing pin)**; the three File titles carry their chord text (`Ctrl+O`/`Ctrl+P`/`Ctrl+R`) **and the fullscreen/zoom titles theirs** (`F11`, `Ctrl++`, `Ctrl+-`, `Ctrl+0`) with **no declared accelerators** (About carries no chord text — it has no route); the stylesheet's `@media print` block contains each element of FR-020's hide-list and keeps `#mv-document` shown | 4 |
+
+**Beside command 4 — the gate's other lanes for this round (no seventh
+command):** the **credits-freshness check** runs *inside* gate command 6
+beside the npm license inventory (DS-024: regenerate-in-memory vs the
+committed `src-tauri/credits.txt`, stale ⇒ counted error with the remedy
+named — system.md's step-6 description gains this check at its next sync,
+flagged verbatim in C8), and the **AC-024 baseline re-capture** is a
+**test-stage tool**, never a gate command (`tools/capture-baseline.mjs
+--check`: field-by-field manifest diff, screenshot hash asserted only
+`--reference` — DS-023 (b)); the gate's piece of AC-024 is the command-4
+source pin named above.
 
 **By lint — gate command 5:** the D4/D5 import denial and the DS-002
 global-API ban, as configuration of `eslint.config.js`, exactly where
@@ -4171,7 +4825,7 @@ limit stands):**
 | W11 drag-and-drop open — switch, watch follows the dropped path, rejected drop visible, recovery, checksums unchanged | AC-020's real-app run (drag fixtures onto the view; native events are consumed shell-side, so there is **no frontend file to lint or unit** — that absence is the architecture decision, AD-009); the gate itself is the command-4 shell unit above | 4 (Rust gate), test stages |
 | W12 menu dispatch + theme chain — item mark moves, surface switches, document stays displayed, explicit-wins / system-follows, marks true after relaunch (+ the two-submenu View menu with its ten leaf entries, layout ids, the unmarked fullscreen + zoom ids, chord-as-text labels) | AC-022's / AC-029's owner-run step (mouse selection in the live app, surface colors + menu mark + sheets — the step that also closes T-023's item-dispatch leg), plus **AC-031's and AC-032's menu legs** (the fullscreen toggle and the three zoom entries clicked in the live app); the id→action map, the settings write and the no-cross/no-capability accounting are command 4 + source pins above | 4 (map + source pins), 5 (lint), test stages |
 | W14 zoom — scale steps, clamp, exact reset, remembered-scale restore, **and (since O25) the three menu entries driving the same steps** | AC-023's owner-run step (chords pressed in the live app, scale read before/between/after, relaunch read-back) **+ AC-032's owner-run step (the menu route clicked, same readings — and the relaunch leg with a menu-set zoom)**; headless = lint/typecheck counted zero with the handler present, plus the `localStorage` key's presence in the source, **the three entries declared with their chord labels (source pin) and the round-trip samples pinning `view.zoom`** | 4 (round-trip), 5 (lint), test stages |
-| W15 A4 layout — 210 mm sheets, visible separation, end-reached scroll, round trip, menu-driven switch, stored-mode restore | AC-024's static source inspection (default markup/styles carry no wrapper and no fixed width) + AC-029's headless pins (View entries in the menu source, `#mv-layout` gone from index.html) + their owner-run geometry/mouse steps | 5 (lint), source inspection, test stages |
+| W15 A4 layout — portrait 210 mm / landscape 297 mm sheets, visible separation, end-reached scroll, round trip, menu-driven switch, stored-mode restore, **and the window-width infinite default (since O26)** | AC-024's static source inspection (default markup/styles carry no wrapper and **no fixed or capped width — the base rule follows the window**, the in-gate no-cap pin of DS-023 (b)) + AC-029's headless pins (View entries in the menu source, `#mv-layout` gone from index.html) + the **baseline manifest's test-stage re-capture** (DS-023 (b) — geometry/fields portable, screenshot hash `--reference`) + their owner-run geometry/mouse steps (both orientations) | 5 (lint), source inspection, test stages |
 | W16 print — chrome hidden, light surface, multipage pagination | AC-025's stylesheet source pin (command 4 above) + owner-run Ctrl/Cmd+P step; WebKitGTK's in-page `window.print()` availability = the owner-run design-verification flag (DS-019), never executed here | 4 (source pin), 5 (lint), test stages |
 | Highlight pass (inside `present`, DS-018) — token colors on tagged fences, unknown tag plain, copy unchanged | mdcore's `language-*` emission unit (command 4) + AC-028's owner-run step (colored tokens, three skins legible via DS-012's contrast method, exact text copied); the npm inventory counts the engine's license | 4 (emission unit), 5 (lint), npm inventory (step 6), test stages |
 | W13 link decisions (the pure part) | command 4's `route_navigation` + resolution units above; the live legs (click opens, browser spawns, anchor unchanged) are AC-027's owner-run step | 4 |
@@ -4194,12 +4848,13 @@ limit stands):**
 | W9 skins | **AC-019** (FR-014 + **FR-025's amended relaunch leg**: OS-dark launch surface, runtime bright/dark/system switches with the document displayed, live OS flip, **relaunch restores the stored skin with its mark — and an empty/absent record starts system**; the old "relaunch in system — not remembered" wording is superseded) |
 | W10 fullscreen toggle | **AC-021** (FR-016: chord enters, the same chord alone exits with no title-bar/chrome button, document stays displayed with no reload, skin and search unaffected, geometry restored, cycle twice, relaunch windowed — no new numbers. **FR-025 leaves this row's relaunch leg untouched by decision**: fullscreen is transient window state, not one of FR-025's three values — "FR-016's fresh-launch-windowed rule stands untouched" (requirements), so AC-021 still observes *windowed* on relaunch) **+ AC-031** (FR-016's menu leg, since O24: the View-menu toggle enters and exits the same window state, both routes alternating over one toggle with the document displayed throughout and no crossing added for the route — the owner-run step also records design's mark-vs-action answer: **plain action, DS-021** — relaunch still windowed) |
 | W11 drag-and-drop open | **AC-020** (FR-015: B replaces A with none of A's content or badges left, a change to B on disk refreshes — the watch follows the dropped path, a `.png` or folder drop shows a visible FR-006 error with a responsive window and no silent swallow, a later valid drop opens it, checksums unchanged before and after) |
-| W12 menu dispatch (skins / layout / fullscreen / zoom / print / reload) | **AC-022** (FR-017: View opens onto **the two grouped submenus** — the skin submenu listing dark/bright/system with the active skin marked, the second submenu carrying the rest — choosing bright switches the surface while the document stays displayed and the mark moves, system follows the OS, **relaunch restores the stored skin with the mark agreeing (empty store ⇒ system)**, header has no skin row — plus the headless source pins and the File-title label pins, and this step also closes T-023's item-dispatch leg) **+ AC-029** (FR-024: the layout entries **in the second submenu**, both selections moving mark and sheets together, header carries no `#mv-layout`) **+ AC-030** (FR-025's mark-agreement legs) **+ AC-031** (the fullscreen id's shell-side route) **+ AC-032** (the three zoom ids' view-only route); its print half **AC-025**'s owner-run, its reload half **AC-026**'s error-view legs, its Ctrl+O label half **AC-001**'s headless check |
+| W12 menu dispatch (skins / layout / fullscreen / zoom / print / reload) | **AC-022** (FR-017: View opens onto **the two grouped submenus** — the skin submenu listing dark/bright/system with the active skin marked, the second submenu carrying the rest — choosing bright switches the surface while the document stays displayed and the mark moves, system follows the OS, **relaunch restores the stored skin with the mark agreeing (empty store ⇒ system)**, header has no skin row — plus the headless source pins and the File-title label pins, and this step also closes T-023's item-dispatch leg) **+ AC-029** (FR-024: the layout entries **in the second submenu**, both selections moving mark and sheets together, header carries no `#mv-layout`) **+ AC-030** (FR-025's mark-agreement legs) **+ AC-031** (the fullscreen id's shell-side route) **+ AC-032** (the three zoom ids' view-only route); its print half **AC-025**'s owner-run, its reload half **AC-026**'s error-view legs, its Ctrl+O label half **AC-001**'s headless check, and its **About arm (step 3e) half ⇒ AC-033's declaration + no-crossing pins** (the live dialog half is W18's row) |
 | W13 link activation | **AC-027** (FR-022: relative href resolves against the source document's directory headlessly, `http(s)`/anchor untouched, license row if a dependency enters — here none does; owner-run: local link renders with the watch following, http opens the default browser, anchor leaves the view unchanged) |
-| W14 zoom (chords **and**, since O25, the View menu's three entries) | **AC-023** (FR-018: two distinct measured scales, stepping down, exact reset to the pre-zoom default, clamped at the maximum with no error, **relaunch restores the stored scale — empty store ⇒ default scale** (FR-025's supersession of "relaunch at default") — the scale/chord observations are the owner-run step; headless = lint/typecheck counted zero) **+ AC-032** (FR-018's menu leg: `Zoom In` scales by the same measured step as Ctrl++, `Zoom Out` steps back, `Reset` returns exactly to the pre-zoom default, the clamp holds on the menu route, and a menu-set zoom survives relaunch as the same single value — owner-run step; headless = the three entries + their chord labels in the menu source and the round-trip samples that keep `view.zoom` inside the closed message set, DS-022's nine-accept / six-reject sample set) |
-| W15 layout modes | **AC-024** (FR-019: default matches the pre-feature rendering with no sheet wrapper and no fixed width — static source inspection; A4 sheets 210 mm wide at default zoom with visible separation and end-reached scroll, round trip on the same content region — owner-run geometry; **relaunch now restores the stored mode, empty store ⇒ infinite** — FR-025) **+ AC-029** (FR-024's menu legs: **the three layout entries** listed in the second submenu and marked, selections swap sheets and marks together, no `#mv-layout` control in the header — headless source pins + owner-run mouse step). **O26's supersessions on this row (landscape geometry, the window-width infinite rule, AC-024's restated basis) ride the follow-up touch named in this document's About block — not designed by this round** |
+| W14 zoom (chords **and**, since O25, the View menu's three entries) | **AC-023** (FR-018: two distinct measured scales, stepping down, exact reset to the pre-zoom default, clamped at the maximum with no error, **relaunch restores the stored scale — empty store ⇒ default scale** (FR-025's supersession of "relaunch at default") — the scale/chord observations are the owner-run step; headless = lint/typecheck counted zero) **+ AC-032** (FR-018's menu leg: `Zoom In` scales by the same measured step as Ctrl++, `Zoom Out` steps back, `Reset` returns exactly to the pre-zoom default, the clamp holds on the menu route, and a menu-set zoom survives relaunch as the same single value — owner-run step; headless = the three entries + their chord labels in the menu source and the round-trip samples that keep `view.zoom` inside the closed message set — DS-022's field plus DS-023's vocabulary land in ONE motion, so the sample set this leg rides is the combined **ten-accept / seven-reject** endpoint, DS-023 (e)) |
+| W15 layout modes | **AC-024** (FR-019's **restated** basis: the default follows the window — no sheet wrapper, **no fixed or capped width** — static source inspection + DS-023 (b)'s in-gate no-cap pin; portrait sheets **210 mm** wide and landscape sheets **297 mm** wide at default zoom, each with visible separation and end-reached scroll, the round trip portrait → landscape → infinite → portrait on the same content region — owner-run geometry; the zoom × mode legs; **relaunch restores the stored mode, empty store ⇒ infinite, legacy `"a4"` ⇒ portrait** — FR-025 + DS-023 (d) — and the **baseline manifest** anchors the shipped default from the first window-width build, re-captured headlessly at the test stages (DS-023 (b))) **+ AC-029** (FR-024's menu legs: **the three layout entries** listed in the second submenu and marked with their `layout-*` ids, selections swap sheets and marks together, no `#mv-layout` control in the header — headless source pins + owner-run mouse step). **O26's supersessions — landscape geometry, the window-width infinite rule, AC-024's restated basis and the widened `LayoutMode` vocabulary — are DESIGNED this round (DS-023); this row quotes them as designed, closing the earlier "follow-up touch" flag** |
 | W16 print | **AC-025** (FR-020: every enumerated chrome element appears in a print-hidden rule with `#mv-document` shown — source pin; owner-run: Ctrl/Cmd+P opens the platform dialog with the light-surface preview, chrome absent, paginating with all content present) |
-| W17 view settings (store → restore → live switches) | **AC-030** (FR-025: set skin/zoom/layout in one session, quit, relaunch — surface dark, stored scale, portrait DIN A4 sheets **and** the View marks agreeing; then clear the store ⇒ system + default scale + infinite with the marks saying so; headless: the settings unit (read ⇒ values or defaults) + the menu/label/button source pins; NFR-PERF-003/001 re-run unchanged) |
+| W17 view settings (store → restore → live switches) | **AC-030** (FR-025: set skin/zoom/layout in one session, quit, relaunch — surface dark, stored scale, portrait DIN A4 sheets **and** the View marks agreeing; then clear the store ⇒ system + default scale + infinite with the marks saying so; headless: the settings unit (read ⇒ values or defaults **+ the legacy `"a4"` ⇒ portrait read, DS-023 (d)**) + the menu/label/button source pins; NFR-PERF-003/001 re-run unchanged) |
+| **W18 About (credits → embed → arm → dialog)** | **AC-033** (FR-026: **headless** — the credits source `src-tauri/credits.txt` exists and names every direct dependency of both manifests with its license, matching the locked tree: executed by gate 6's freshness check (regenerate-and-compare — coverage + consistency by construction) + the menu-source declaration pins (`Help`, its `About` leaf, the no-crossing arm); **owner-run** — open Help → About live with a document open and with none, the components and licenses visible) |
 | Reload retry cells (inside W4/C3's arm) | **AC-026** (FR-021: disk edit + Ctrl+R and F5 show the changed content, empty-view Ctrl+R is a silent no-op, an error over a healed document replaces with content, a still-broken one keeps its visible error — units for the two new cells + the existing `refresh_with_a_presented_document_re_runs_the_open_path` anchor) |
 | Highlight pass (inside `present`, DS-018) | **AC-028** (FR-023: tagged fences token-colored and unknown tags plain — mdcore's emission unit + owner-run color/copy legs; gate counted zero with the engine's dependency and license recorded — the npm inventory step; NFR-PERF-001/002 re-measured with highlighting ON, unchanged) |
 
@@ -4257,8 +4912,8 @@ counts (`all_four_messages_round_trip_on_the_rust_side` → five messages;
 `typescript_mirror_parses_the_same_payloads_round_trip` → **eight accepts**
 (the seven of this round's shape, plus `"open_dialog"` joining the
 webview→shell side) and **five rejects** — AR-1 touches neither reject
-(`{"open":null}` and the re-shaped set stand) — *counts as of AR-1: **nine
-accepts / six rejects** since O23–O25's `zoom` field, DS-022*); the TS mirror's `parseWebviewToShell`; architecture.md's
+(`{"open":null}` and the re-shaped set stand) — *counts at the combined endpoint those texts move to: **ten
+accepts / seven rejects** — O23–O25's `zoom` field (DS-022) and O26's widened layout vocabulary (DS-023) landing in ONE implementation motion, five variants throughout*); the TS mirror's `parseWebviewToShell`; architecture.md's
 Interfaces bullet ("ipc-contract messages — FOUR" → FIVE, with `OpenDialog`
 named), its C4 row and conformance row ("all four messages" → five), its
 diagram labels ("FOUR messages in total"), and this document's C4 enum block
@@ -4493,6 +5148,11 @@ AC-021's chord legs and DS-002's floor are untouched.
   shell-owned and **persisted in the record** since FR-025, delivered with
   each `render`'s `view` field (the original "session-only" and "no message"
   wording is superseded — DS-020: no *variant*, no capability).
+  **Amended by O26 → DS-023:** the figures become per-orientation values on
+  the same attribute (portrait 210/297 mm, landscape 297/210 mm over one
+  parameterized rule) and infinite's base rule loses the 60rem cap
+  (window-width — FR-019's owner word); the anchor rule and every rationale
+  above stand.
   Cost: stylesheet rules + one anchor bookkeeping routine, no message
   variant.
 - **DS-017** **zoom: the CSS `zoom` property on `#mv-document`** —
@@ -4563,8 +5223,8 @@ AC-021's chord legs and DS-002's floor are untouched.
   field on the same pick — same variant, same stores, same writer discipline
   (the *scale* still never crosses; the *step* rides one field on an already
   counted message), the round-trip sample set moving **eight accepts / five
-  Node rejects / seven Rust asserts → nine / six / eight**. Cost: one shape change (both mirrors +
-  samples) **plus DS-022's field (both mirrors + one accept + one reject)**,
+  Node rejects / seven Rust asserts → nine / six / eight** (DS-022's field alone) — and **→ ten / seven / nine at the combined O26 endpoint** (DS-023's widened vocabulary lands with it in ONE motion — DS-023 (e)). Cost: one shape change (both mirrors +
+  samples) **plus DS-022's field (both mirrors + one accept + one reject) plus DS-023's widened value set (both mirrors + one accept + one reject + one Rust assert — the two committed together)**,
   one settings file, one `localStorage` key, no variant, no
   capability, no dependency, no new number.
 - **DS-021** **the fullscreen menu entry is a PLAIN action (O24 / FR-016)** —
@@ -4597,4 +5257,57 @@ AC-021's chord legs and DS-002's floor are untouched.
   Candidates (b) sixth message and (c) plugin Channel are out of bounds per
   AC-032's closed-set leg. Cost: one optional field, both mirrors, +1 accept
   / +1 reject, zero capability, zero store, no new number — with
-  `LayoutMode`'s vocabulary left to O26 (flagged, not decided).
+  `LayoutMode`'s vocabulary left to O26 — **decided now, in DS-023**, which
+  lands both widenings in ONE motion (its (e) endpoint: ten accepts / seven
+  Node rejects / nine Rust closed-set asserts, five variants).
+- **DS-023** **O26's rendering mechanics (FR-019 / FR-017's enumeration /
+  AC-024)** — three modes over ONE attribute: two value selectors
+  (`a4_portrait` = 210 mm / 297 mm, `a4_landscape` = 297 mm / 210 mm) feed a
+  single parameterized `[data-layout]` rule (print neutralization widens to
+  the same shared selector); the wire IS the attribute, spelled
+  `infinite | a4_portrait | a4_landscape` with an explicit per-variant
+  `serde(rename)` (the pin is design's, not derived luck); the base
+  `#mv-document` rule loses `max-width: 60rem` — the window-width default,
+  changing only where the old cap bound (narrower windows unchanged) — and
+  AC-024's restated basis is anchored by the **baseline capture**: committed
+  `fixtures/baseline/` manifest + PNG (viewport wider than the old cap,
+  geometry/style fields + hashes), captured at the first window-width build,
+  re-captured headlessly by `tools/capture-baseline.mjs --check` (screenshot
+  hash asserted `--reference` only — skipped, never passed, elsewhere); a
+  payload-hash-only anchor was rejected (the payload is mode-independent —
+  DS-016). `LayoutMode` widens end to end — enum + both mirrors + samples +
+  menu ids/labels + the record — the legacy stored `"a4"` reading as
+  **A4Portrait** through a read-side mapping (the WIRE refuses that string,
+  pinned as a reject; the RECORD remembers it, pinned as a unit), and the
+  render samples are re-pinned **once** beside DS-022's field (combined
+  endpoint: ten / seven / nine). Cost: three variants + explicit renames,
+  both mirrors, **+1 accept / +1 reject / +1 Rust assert on top of DS-022's
+  +1/+1/+1 — committed together**, two stylesheet value-selectors + one
+  shared rule + the base-rule line, one read-side mapping + two units, one
+  capture tool + two committed artifacts + one `.gitignore` exception — and
+  zero variant, zero capability, zero dependency, no eval, no new number,
+  storage keys unchanged (the record keeps `skin` + one `layout` value).
+- **DS-024** **O27's About mechanism (FR-026 / AC-033)** — route: the menu's
+  `about` id runs **shell-side** on the ALREADY-installed
+  `tauri-plugin-dialog`'s message dialog
+  (`app.dialog().message(<credits>).title(…).show(|_| {})` — the async form
+  only, per the plugin's own main-thread rule); the capacity finding that
+  decides it was read in the local registry: plain-text, multiline, no
+  markup, no truncation, buttons-only knob (`Ok` default) across
+  `TaskDialogIndirect` (`pszContent`, `TDF_SIZE_TO_CONTENT`), GTK's plain
+  `format_secondary_text` and NSAlert's `setInformativeText` — FR-026's
+  ~25-line floor fits, so the zero-crossing favorite stands; a frontend About
+  view is rejected on the closed-five + capability cost (the
+  architecture-question path is NOT taken — no request written). Content is
+  **generated, never handwritten**: `tools/gen-credits.mjs` reads the
+  manifests + both locks (`cargo metadata --offline --locked` + the
+  package-lock tree; every direct declaration, license expressions verbatim)
+  into the committed `src-tauri/credits.txt`, wired into `npm run build` and
+  freshness-checked **inside** gate 6 (regenerate-and-compare — coverage and
+  consistency by construction, no seventh command), embedded with
+  `include_str!` (compile-time data: no store, no runtime read, C-003
+  untouched). AC-033's pin follows: gate-6 freshness + command-4
+  declaration/no-crossing source pins + the owner-run dialog. Cost: two
+  build-plane files + one script + one in-step check — zero message, zero
+  capability, zero dependency, no eval, no storage, no network, no new
+  number.
