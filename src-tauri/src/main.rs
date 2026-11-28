@@ -16,8 +16,8 @@ mod state;
 use std::sync::Mutex;
 
 use ipc_contract::WebviewToShell;
-use tauri::menu::{Menu, MenuItem, Submenu};
-use tauri::{Listener, Manager};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, Submenu};
+use tauri::{Listener, Manager, Theme};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use launch::LaunchArgs;
@@ -82,30 +82,280 @@ fn main() {
         .expect("error while running MarkdownViewer");
 }
 
+// ---------------------------------------------------------------------------
+// W12 — menu dispatch (design DS-014, the O13–O19 **crossing decision**, and
+// DS-019/W16's File entries): every menu action executes SHELL-SIDE. The View
+// skins route to the exclusive check mark plus a Rust-side `Window::set_theme`
+// pin — no capability (ACL gates frontend *IPC*; this is a plain method call,
+// so DS-013's declined frontend set-theme permission stays declined), no message
+// (the theme chain rides Tauri's window-theme surface into the
+// `prefers-color-scheme` media query the frontend already listens to), no
+// eval — while File→Print runs `Webview::print()` and File→Reload re-runs the
+// existing state-derived refresh arm. The message set stays architecture's
+// four and `capabilities/default.json` stays exactly its two entries.
+// ---------------------------------------------------------------------------
+
+/// FR-014's exactly three skins — the requirement's vocabulary, which since
+/// FR-017 is held **menu-side** (design's data-structures note: the
+/// three-value `Skin` shape stays as the requirement's vocabulary — menu
+/// items, oracles — while the DOM carries only the derived effective skin).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Skin {
+    Dark,
+    Bright,
+    System,
+}
+
+impl Skin {
+    /// The menu routes exactly these three — FR-014's three, no fourth
+    /// option, in FR-014's own enumeration order.
+    const ALL: [Skin; 3] = [Skin::Dark, Skin::Bright, Skin::System];
+
+    /// The id each skin dispatches under (W12 step 2's routing key).
+    fn id(self) -> &'static str {
+        match self {
+            Skin::Dark => "skin-dark",
+            Skin::Bright => "skin-bright",
+            Skin::System => "skin-system",
+        }
+    }
+
+    /// The entry text — exactly FR-014's three labels.
+    fn label(self) -> &'static str {
+        match self {
+            Skin::Dark => "Dark",
+            Skin::Bright => "Bright",
+            Skin::System => "System",
+        }
+    }
+
+    /// W12 step 3's `set_theme` argument: `Dark` / `Light` pins an explicit
+    /// choice (FR-014's explicit-wins rides the pin short-circuiting OS
+    /// flips — W12 step 5), `None` = system (the Linux handler's own
+    /// wording), i.e. launch-equivalent. Nothing pinned is ever written
+    /// anywhere (SW-007 — `set_theme` is runtime window state).
+    fn theme_pin(self) -> Option<Theme> {
+        match self {
+            Skin::Dark => Some(Theme::Dark),
+            Skin::Bright => Some(Theme::Light),
+            Skin::System => None,
+        }
+    }
+}
+
+/// One menu id → the single action it runs — design's split-table row
+/// "**menu dispatch routing (W12, DS-014)** … each id routes to exactly one
+/// action … an unknown id is ignored". There is no fifth kind: the skin ids
+/// carry a `Skin`, the three File ids their shell-side effect, and anything
+/// this app never built comes back `None` and reaches no handler.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MenuAction {
+    Open,
+    Print,
+    Reload,
+    Skin(Skin),
+}
+
+fn menu_action(id: &str) -> Option<MenuAction> {
+    match id {
+        "open" => Some(MenuAction::Open),
+        "print" => Some(MenuAction::Print),
+        "reload" => Some(MenuAction::Reload),
+        id => Skin::ALL
+            .into_iter()
+            .find(|skin| skin.id() == id)
+            .map(MenuAction::Skin),
+    }
+}
+
+/// W12 step 3's selection-mark state machine (pure): this Tauri ships no
+/// radio type, so the handler keeps the three checks exclusive itself —
+/// exactly the chosen skin reads checked, the other two read unchecked, so
+/// the menu always reads true about the current skin.
+fn exclusive_marks(chosen: Skin) -> [(Skin, bool); 3] {
+    Skin::ALL.map(|skin| (skin, skin == chosen))
+}
+
+/// W12 step 8: which entry the View menu marks at build — always `System`,
+/// because launch is always system: `tauri.conf.json` carries no `theme`
+/// key [measured] and `set_theme` is runtime window state, never written
+/// (SW-007), so the first run of every session starts in system.
+const fn marked_at_launch(skin: Skin) -> bool {
+    matches!(skin, Skin::System)
+}
+
+/// One `CheckMenuItem`, built the way W12 step 1 specifies: `with_id`, no
+/// accelerator (T-023's both-sub-causes record stands and no menu feature
+/// depends on one — the shortcut route is the frontend-chord class), the
+/// entry enabled, and the launch mark from [`marked_at_launch`].
+fn check_item(app: &tauri::App, skin: Skin) -> tauri::Result<CheckMenuItem<tauri::Wry>> {
+    CheckMenuItem::with_id(
+        app,
+        skin.id(),
+        skin.label(),
+        true,
+        marked_at_launch(skin),
+        None::<&str>,
+    )
+}
+
+/// W12 steps 1/3/8: the View submenu's three check items. The **mark** is
+/// the choice's record — shell-side state; the frontend keeps no session
+/// skin of its own (DS-012 amended by DS-014).
+struct SkinMarks {
+    dark: CheckMenuItem<tauri::Wry>,
+    bright: CheckMenuItem<tauri::Wry>,
+    system: CheckMenuItem<tauri::Wry>,
+}
+
+impl SkinMarks {
+    fn build(app: &tauri::App) -> tauri::Result<Self> {
+        Ok(Self {
+            dark: check_item(app, Skin::Dark)?,
+            bright: check_item(app, Skin::Bright)?,
+            system: check_item(app, Skin::System)?,
+        })
+    }
+
+    fn item(&self, skin: Skin) -> &CheckMenuItem<tauri::Wry> {
+        match skin {
+            Skin::Dark => &self.dark,
+            Skin::Bright => &self.bright,
+            Skin::System => &self.system,
+        }
+    }
+
+    /// W12 step 3, first half: mark the chosen entry, clear the other two —
+    /// a mark that cannot be set is logged where it happens, so a broken
+    /// menu never silently reads wrong about the current skin.
+    fn apply(&self, chosen: Skin) {
+        for (skin, checked) in exclusive_marks(chosen) {
+            if let Err(error) = self.item(skin).set_checked(checked) {
+                eprintln!(
+                    "shell: cannot mark the View menu's {} entry: {error}",
+                    skin.label()
+                );
+            }
+        }
+    }
+}
+
+/// W12 step 3, second half — the one shell→view state push this round needs,
+/// riding Tauri's window-theme surface (DS-014's chosen route): a plain
+/// Rust-side `Window::set_theme` call, so **no capability** (ACL gates
+/// frontend IPC; the set-theme permission stays absent — DS-013's declined
+/// frontend route is untouched), **no message** (the platform chain reaches O8's
+/// already-shipped `prefers-color-scheme` listener: tao `CHANGE_THEME_MSG` →
+/// `COREWEBVIEW2_PREFERRED_COLOR_SCHEME` → the page's media query
+/// re-evaluates), **no eval** — the document stays displayed: no `present`,
+/// no parse, no envelope re-armed (W12 step 4).
+///
+/// Disclosed side effect, quoted from design (DS-013 §4 / W12 step 5): "the
+/// same call refreshes the native title bar … and menu bar where the platform
+/// propagates it, and it re-skins the page's native scrollbars and form
+/// controls (they ride `prefers-color-scheme` — arguably inside FR-014's
+/// "controls" scope) — more of FR-014's stated scope, delivered with no
+/// capability; platforms that don't propagate keep DS-013's recorded boundary
+/// untouched." Disclosed, not designed: no oracle rests on it. Platform
+/// honesty: the Windows chain is registry-verified end-to-end; macOS/Linux
+/// propagation into WebKit's media query is platform behavior [known] —
+/// owner-run AC-022 (design's Open questions #2, never executed here).
+fn pin_theme(app: &tauri::AppHandle, skin: Skin) {
+    let Some(window) = app.get_webview_window("main") else {
+        eprintln!("shell: set_theme({}) skipped: no main window", skin.label());
+        return;
+    };
+    if let Err(error) = window.set_theme(skin.theme_pin()) {
+        eprintln!("shell: set_theme({}) failed: {error}", skin.label());
+    }
+}
+
+/// W12 step 2's dispatch: one handler, routed by id (the pattern design cites
+/// as `build_open_menu`'s). Every arm executes **shell-side** — per design's
+/// split-table row, *no path and no payload crosses for any of them*: an arm
+/// touches only window state, the platform print entry, or the pipeline the
+/// app already runs.
+fn dispatch_menu_action(app: &tauri::AppHandle, action: MenuAction, marks: &SkinMarks) {
+    match action {
+        // W3 / DS-006, unchanged: the dialog stays Rust-side.
+        MenuAction::Open => open_file_dialog(app),
+        // W12 step 6 / W16 step 2: the platform print dialog opens (wry
+        // implements `print` per backend — webview2 / webkitgtk / wkwebview);
+        // Cancel changes nothing.
+        MenuAction::Print => match app.get_webview_window("main") {
+            Some(window) => {
+                if let Err(error) = window.print() {
+                    eprintln!("shell: File→Print failed: {error}");
+                }
+            }
+            None => eprintln!("shell: File→Print skipped: no main window"),
+        },
+        // W12 step 7: the shell runs the SAME state-derived refresh arm the
+        // bridge's `Refresh` message feeds (W4 step 5) — the value is built
+        // here and never emitted, so nothing crosses (FR-021: "with no
+        // crossing at all"); the answer travels out on the existing `Render`.
+        MenuAction::Reload => handle_webview_message(app, WebviewToShell::Refresh),
+        // W12 step 3: mark first, then pin — one selection, two shell-side
+        // effects, zero crossing.
+        MenuAction::Skin(skin) => {
+            marks.apply(skin);
+            pin_theme(app, skin);
+        }
+    }
+}
+
 /// File → Open… with the Ctrl+O / Cmd+O accelerator (design C3 dialog
 /// paragraph, DS-006): the dialog trigger stays Rust-side, so opening a file
-/// adds **no** crossing message — the set stays architecture's four.
+/// adds **no** crossing message — the set stays architecture's four. Its
+/// declared accelerator is untouched (T-023's record; DS-014's closing note).
+fn open_file_dialog(app: &tauri::AppHandle) {
+    let app = app.clone();
+    app.dialog()
+        .file()
+        // FR-001: the dialog filters on `*.md`. Cancelling it (None)
+        // changes nothing (W3 step 2).
+        .add_filter("Markdown", &["md"])
+        .pick_file(move |selection| match selection {
+            None => {}
+            Some(file_path) => match file_path {
+                FilePath::Path(path) => run_open(&app, &path),
+                FilePath::Url(url) => {
+                    eprintln!("shell: dialog returned a non-file URL, ignored: {url}")
+                }
+            },
+        });
+}
+
+/// The menu bar (W1 step 3 / W12 step 1 — grown from T-005's open-only
+/// build, which design cites as the id-routing pattern): `File` = Open… +
+/// Print… + Reload, `View` = FR-014's exactly three skins as check items with
+/// `System` marked at build (W12 step 8 — launch is always system). **No
+/// accelerators on the new items** (W12 step 1): T-023's record stands and no
+/// menu feature depends on one — chords belong to the frontend lanes
+/// (W14/W16), not to this menu.
 fn build_open_menu(app: &tauri::App) -> tauri::Result<()> {
     let open_item = MenuItem::with_id(app, "open", "Open…", true, Some("CmdOrCtrl+O"))?;
-    let file_menu = Submenu::with_items(app, "File", true, &[&open_item])?;
-    app.set_menu(Menu::with_items(app, &[&file_menu])?)?;
-    app.on_menu_event(|app, event| {
-        if event.id() == "open" {
-            let app = app.clone();
-            app.dialog()
-                .file()
-                // FR-001: the dialog filters on `*.md`. Cancelling it (None)
-                // changes nothing (W3 step 2).
-                .add_filter("Markdown", &["md"])
-                .pick_file(move |selection| match selection {
-                    None => {}
-                    Some(file_path) => match file_path {
-                        FilePath::Path(path) => run_open(&app, &path),
-                        FilePath::Url(url) => {
-                            eprintln!("shell: dialog returned a non-file URL, ignored: {url}")
-                        }
-                    },
-                });
+    let print_item = MenuItem::with_id(app, "print", "Print…", true, None::<&str>)?;
+    let reload_item = MenuItem::with_id(app, "reload", "Reload", true, None::<&str>)?;
+    let file_menu =
+        Submenu::with_items(app, "File", true, &[&open_item, &print_item, &reload_item])?;
+
+    let marks = SkinMarks::build(app)?;
+    let view_menu = Submenu::with_items(
+        app,
+        "View",
+        true,
+        &[&marks.dark, &marks.bright, &marks.system],
+    )?;
+
+    app.set_menu(Menu::with_items(app, &[&file_menu, &view_menu])?)?;
+    app.on_menu_event(move |app, event| {
+        let id: &str = event.id().as_ref();
+        match menu_action(id) {
+            Some(action) => dispatch_menu_action(app, action, &marks),
+            // Unknown id: ignored (design's split-table row) and logged —
+            // every non-success outcome is logged where it happens.
+            None => eprintln!("shell: menu event with unknown id ignored: {id}"),
         }
     });
     Ok(())
@@ -246,6 +496,32 @@ mod config_pin {
         );
     }
 
+    /// W12 step 8 / W9 step 1 headless half: every launch starts in **system**
+    /// because nothing pins a theme at startup — `tauri.conf.json` carries no
+    /// `theme` key anywhere (top level, `app` or window entries), and
+    /// `set_theme` is runtime window state that is never written (SW-007).
+    /// This is the relaunch leg of AC-019/AC-022 that headless evidence *can*
+    /// show: the first derived skin on the next run comes from the OS
+    /// preference alone.
+    #[test]
+    fn relaunch_starts_in_system_no_theme_key_in_config() {
+        fn carries_key(value: &Value, key: &str) -> bool {
+            match value {
+                Value::Object(map) => {
+                    map.contains_key(key) || map.values().any(|v| carries_key(v, key))
+                }
+                Value::Array(items) => items.iter().any(|v| carries_key(v, key)),
+                _ => false,
+            }
+        }
+        let config = read_json_config("tauri.conf.json");
+        assert!(
+            !carries_key(&config, "theme"),
+            "W12 step 8: tauri.conf.json must carry no `theme` key — launch is always \
+             system (no configured pin survives into a run)",
+        );
+    }
+
     /// T-019's uninstall-cleanup half (architecture's association table,
     /// cleanup-ownership cell — the repo-owned NSIS hook): the bundler
     /// compiles the hook into `installer.nsi` only while
@@ -273,6 +549,169 @@ mod config_pin {
             hooks.contains("!macro NSIS_HOOK_POSTUNINSTALL"),
             "T-019: nsis-hooks.nsh must define NSIS_HOOK_POSTUNINSTALL (installer.nsi \
              calls it after APP_UNASSOCIATE has restored the extension default)",
+        );
+    }
+}
+
+// DS-014/W12's command-4 lane (design's split table: "menu dispatch routing",
+// "menu-selection state → set_theme argument mapping", plus the AC-022 source
+// pins). All of it is pure or file-reading — nothing here builds a Tauri app,
+// opens a window or drives a menu: the live item-dispatch leg and the theme
+// chain's macOS/Linux propagation are owner-run (design's Open questions #2
+// and W12 step 2 → AC-022 at T-020), never executed from this lane.
+#[cfg(test)]
+mod menu_dispatch {
+    use super::{exclusive_marks, marked_at_launch, menu_action, MenuAction, Skin, Theme};
+
+    fn read_repo_file(relative: &str) -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(relative);
+        std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+    }
+
+    /// This file's source **before the first `#[cfg(test)]`** — the code the
+    /// app actually runs. Slicing there is what keeps the source pins below
+    /// non-self-satisfying: no string a test quotes can satisfy them, because
+    /// the test module itself is outside the slice.
+    fn menu_source_without_tests() -> String {
+        let source = read_repo_file("src/main.rs");
+        let tests_at = source
+            .find("#[cfg(test)]")
+            .unwrap_or_else(|| panic!("main.rs: expected a `#[cfg(test)]` module"));
+        source[..tests_at].to_string()
+    }
+
+    /// Design's split-table row (W12/DS-014): "each id routes to exactly one
+    /// action … no path and no payload crosses for any of them". One id, one
+    /// action — the ids are distinct and the `Skin` carry is pinned by id.
+    #[test]
+    fn every_menu_id_routes_to_exactly_one_action() {
+        assert_eq!(menu_action("open"), Some(MenuAction::Open));
+        assert_eq!(menu_action("print"), Some(MenuAction::Print));
+        assert_eq!(menu_action("reload"), Some(MenuAction::Reload));
+        assert_eq!(menu_action("skin-dark"), Some(MenuAction::Skin(Skin::Dark)));
+        assert_eq!(
+            menu_action("skin-bright"),
+            Some(MenuAction::Skin(Skin::Bright))
+        );
+        assert_eq!(
+            menu_action("skin-system"),
+            Some(MenuAction::Skin(Skin::System))
+        );
+
+        let mut ids: Vec<&str> = Skin::ALL.iter().map(|skin| skin.id()).collect();
+        let distinct = ids.len();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(
+            ids.len(),
+            distinct,
+            "every skin dispatches under its own id"
+        );
+    }
+
+    /// The same row's "an unknown id is ignored" cell: ids this app never
+    /// built (including look-alikes) reach no handler.
+    #[test]
+    fn unknown_menu_id_is_ignored() {
+        assert_eq!(menu_action(""), None);
+        assert_eq!(menu_action("view"), None);
+        assert_eq!(menu_action("skin-purple"), None);
+        assert_eq!(menu_action("print…"), None);
+    }
+
+    /// AC3's pinnable mapping — the menu selection to the `set_theme`
+    /// argument (W12 step 3): dark → `Theme::Dark`, bright → `Theme::Light`,
+    /// system → `None` (= follow the OS; the Linux handler's own wording).
+    /// The requirement's three labels ride the same vocabulary.
+    #[test]
+    fn skin_selection_maps_to_the_set_theme_argument() {
+        assert_eq!(Skin::Dark.theme_pin(), Some(Theme::Dark));
+        assert_eq!(Skin::Bright.theme_pin(), Some(Theme::Light));
+        assert_eq!(Skin::System.theme_pin(), None);
+        assert_eq!(
+            Skin::ALL.map(|skin| skin.label()),
+            ["Dark", "Bright", "System"],
+            "FR-014: exactly these three labels, in this order",
+        );
+    }
+
+    /// W12 step 3's mark state machine: exactly the chosen entry reads
+    /// checked (this Tauri ships no radio type — the handler keeps the three
+    /// exclusive itself), for every one of the three possible choices.
+    #[test]
+    fn selection_marks_stay_exclusive() {
+        for chosen in Skin::ALL {
+            let marked: Vec<Skin> = exclusive_marks(chosen)
+                .into_iter()
+                .filter(|(_, checked)| *checked)
+                .map(|(skin, _)| skin)
+                .collect();
+            assert_eq!(
+                marked,
+                vec![chosen],
+                "{chosen:?}: exactly the chosen entry is marked, the other two are not",
+            );
+        }
+    }
+
+    /// W12 step 8's build-time mark: System, and only System, starts marked —
+    /// launch is always system (no conf `theme` key, nothing persists).
+    #[test]
+    fn launch_marks_system_only() {
+        assert!(marked_at_launch(Skin::System));
+        assert!(!marked_at_launch(Skin::Dark));
+        assert!(!marked_at_launch(Skin::Bright));
+    }
+
+    /// AC-022's headless source pin, markup half (design's split table:
+    /// "frontend/index.html carries no `id="mv-skins"` row"): the selector of
+    /// record moved into the native View menu — the button row and its data
+    /// hooks are gone from the markup.
+    #[test]
+    fn index_html_carries_no_skin_button_row() {
+        let markup = read_repo_file("../frontend/index.html");
+        assert!(
+            !markup.contains("id=\"mv-skins\""),
+            "AC-022/FR-017: the #mv-skins row left index.html — the View menu is the selector",
+        );
+        assert!(
+            !markup.contains("data-mv-skin"),
+            "AC-022/FR-017: no skin control hooks remain in the markup",
+        );
+    }
+
+    /// AC-022's headless source pin, menu half: the menu-building source (the
+    /// part of `main.rs` above the test modules) declares the `File` entries
+    /// and the `View` submenu's three skin entries — one `check_item` per
+    /// FR-014 skin, all three built from the pinned `Skin` vocabulary.
+    #[test]
+    fn menu_source_declares_the_file_and_view_entries() {
+        let source = menu_source_without_tests();
+        for literal in [
+            "\"File\"",
+            "\"Open…\"",
+            "\"Print…\"",
+            "\"Reload\"",
+            "\"View\"",
+        ] {
+            assert!(
+                source.contains(literal),
+                "W12 step 1: the menu source must declare the {literal} entry",
+            );
+        }
+        for skin in ["Dark", "Bright", "System"] {
+            let declared = format!("check_item(app, Skin::{skin})");
+            assert!(
+                source.contains(&declared),
+                "W12 step 1: the View submenu must declare its {skin} entry ({declared})",
+            );
+        }
+        assert!(
+            source.contains("window.set_theme("),
+            "DS-013/DS-014: the skin arm pins the theme with a Rust-side `set_theme` \
+             call — a plain method invocation needs no capability, so the floor stays \
+             exactly its two entries",
         );
     }
 }

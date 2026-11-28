@@ -14,8 +14,10 @@
          v1 (system.md's carried trade-off 1). Since O8 the surface carries
          FR-014's skin variable sets as well (W9 / DS-012). */
       :root {
-        /* The bright palette — the default, and what `bright` and a
-           light-preference `system` resolve to (W9 step 1). */
+        /* The bright palette — the default before any `data-skin` is derived,
+            and what every light-preference derivation selects (`bright`: an
+            unpinned window or a system pin with the OS in light mode — W9
+            step 1). */
         color-scheme: light dark;
         --mv-text: #1f2328;
         --mv-bg: #ffffff;
@@ -34,12 +36,14 @@
         --mv-figure-canvas: #f6f8fa;
       }
 
-      /* FR-014's three skins, exactly three: `data-skin` holds the SELECTION
-         (`dark` / `bright` / `system`, launch = `system` — set by
-         render-surface at module load, W9 step 1). `system` resolves through
-         the media query below, so a live OS flip restyles the window with no
-         JavaScript and no reload (W9 step 2). Nothing here reads or writes
-         storage: the skin is session-only by construction (SW-007). */
+      /* FR-014's three skins live in the menu (FR-017 — the View menu is the
+         selector of record); the DOM only ever carries the DERIVED EFFECTIVE
+         skin, `dark` or `bright`, read from `prefers-color-scheme` by
+         render-surface at module load and on every preference change (W9
+         steps 1–2). `system` never reaches the attribute — it *is* those two
+         values, taken from the OS when nothing is pinned (launch is always
+         system: `tauri.conf.json` carries no `theme` key). Nothing here reads
+         or writes storage: the skin is session-only by construction (SW-007). */
       [data-skin="bright"] {
         color-scheme: light;
       }
@@ -54,20 +58,6 @@
         --mv-badge-bg: #3d1418;
         --mv-badge-border: #f85149;
         --mv-badge-text: #ffb3ad;
-      }
-      @media (prefers-color-scheme: dark) {
-        [data-skin="system"] {
-          color-scheme: dark;
-          --mv-text: #e6edf3;
-          --mv-bg: #0d1117;
-          --mv-muted: #8b949e;
-          --mv-border: #30363d;
-          --mv-code-bg: #161b22;
-          --mv-link: #58a6ff;
-          --mv-badge-bg: #3d1418;
-          --mv-badge-border: #f85149;
-          --mv-badge-text: #ffb3ad;
-        }
       }
       * {
         box-sizing: border-box;
@@ -214,10 +204,11 @@
 
       /* ------------------------------------------------------------------
          O8 chrome (C5's mounting rule, W1 step 4): one strip at the top of
-         the viewport carrying the find bar (W7) and the three-way skin
-         segment (W9). It is in flow — `position: sticky` — so the document
-         starts below it with no offset to keep in sync, and it exists
-         before any document does.
+         the viewport carrying the find bar (W7). It is in flow —
+         `position: sticky` — so the document starts below it with no offset
+         to keep in sync, and it exists before any document does. The skin
+         has no control here since FR-017: the View menu selects (W12), and
+         this surface only derives `data-skin` from the media query (W9).
          ------------------------------------------------------------------ */
       #mv-chrome {
         position: sticky;
@@ -274,16 +265,9 @@
       #mv-chrome button:hover {
         border-color: var(--mv-link);
       }
-      #mv-skins {
-        display: flex;
-        gap: 0.25rem;
-        margin-left: auto;
-      }
-      #mv-skins button[aria-pressed="true"] {
-        background: var(--mv-text);
-        border-color: var(--mv-text);
-        color: var(--mv-bg);
-      }
+      /* The `#mv-skins` button row and its rules left this sheet under
+         FR-017 — the View menu is the skin selector now (W12/DS-014); the
+         header keeps only the find bar. */
 
       /* W7's indication layer: rectangles drawn from the match ranges'
          client rects, absolutely positioned in document coordinates so they
@@ -340,11 +324,11 @@
     </style>
   </head>
   <body>
-    <!-- O8 chrome (design C5's mounting rule, W1 step 4): the find bar and
-         the three-way skin segment, static markup wired by render-surface
-         at module load. The find section starts hidden; the skin segment
-         starts on `system`, which render-surface also applies as the
-         launch-default `data-skin` (W9 step 1). -->
+    <!-- O8 chrome (design C5's mounting rule, W1 step 4): the find bar,
+         static markup wired by render-surface at module load. It starts
+         hidden; the skin has no markup here since FR-017 — the native View
+         menu is the selector of record (W12), and render-surface derives the
+         launch-default `data-skin` from `prefers-color-scheme` (W9 step 1). -->
     <header id="mv-chrome">
       <div id="mv-find" hidden>
         <input
@@ -357,11 +341,6 @@
         <button type="button" data-mv-find="prev">Previous</button>
         <button type="button" data-mv-find="next">Next</button>
         <button type="button" data-mv-find="close">Close</button>
-      </div>
-      <div id="mv-skins" role="group" aria-label="Skin">
-        <button type="button" data-mv-skin="dark" aria-pressed="false">Dark</button>
-        <button type="button" data-mv-skin="bright" aria-pressed="false">Bright</button>
-        <button type="button" data-mv-skin="system" aria-pressed="true">System</button>
       </div>
     </header>
 

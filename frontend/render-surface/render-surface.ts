@@ -4,11 +4,12 @@
 // badges (FR-007), and the visible FR-006 error state — presented by
 // replacement, never merged (FR-002).
 //
-// Since O8 it also hosts the three reading affordances **inside this
-// boundary**: the find bar (FR-012 / W7), the skin control (FR-014 / W9)
-// and the per-block copy controls with their canvas rasterization (FR-013 /
-// W8). All three are contract-free except the single copy message, which
-// leaves as a DOM CustomEvent the bridge forwards.
+// Since O8 it also hosts the reading affordances **inside this boundary**:
+// the find bar (FR-012 / W7), the skin derivation (FR-014 / W9 — the control
+// itself moved into the native View menu under FR-017) and the per-block copy
+// controls with their canvas rasterization (FR-013 / W8). All are
+// contract-free except the single copy message, which leaves as a DOM
+// CustomEvent the bridge forwards.
 //
 // Imports: the TypeScript mirror and the DOM only (D4 — no `@tauri-apps/*`,
 // no bridge, no plugin JS package: the `write-clipboard` message *is* the
@@ -259,42 +260,48 @@ function dispatchBlockError(detail: BlockError): void {
 // ===========================================================================
 
 // ---------------------------------------------------------------------------
-// W9 — skins (FR-014): `Skin = Dark | Bright | System`, launch = System,
-// session-only. `SkinState` is one enum in memory; the attribute is applied
-// to the surface root and the palette swap is CSS's (design DS-012).
+// W9 — skins (FR-014, since FR-017 / DS-012 amended by DS-014): the *choice*
+// lives shell-side — the native View menu's mark plus its `set_theme` pin
+// (W12) — so what remains here is the derivation only: `data-skin` carries
+// the EFFECTIVE skin (`dark` | `bright` — the DOM carries the derived
+// effective skin; `system` resolves through `prefers-color-scheme` before it
+// ever reaches the attribute). One listener, one attribute, no control, no
+// session state, no storage: launch is system by construction (SW-007 —
+// `tauri.conf.json` carries no `theme` key, so nothing is pinned at start).
 // ---------------------------------------------------------------------------
 
-type Skin = "dark" | "bright" | "system";
+/** The effective skin the attribute holds — the derived result, never the
+ *  three-value requirement vocabulary (that lives menu-side: DS-014). */
+type EffectiveSkin = "dark" | "bright";
 
-interface SkinState {
-  skin: Skin;
+/** W9's one `prefers-color-scheme` query: the launch derivation and the live
+ *  change listener (O8's shipped listener) both ride this single object —
+ *  the media query is the only thing this module reads for the skin. */
+const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
+
+/** W9 step 1: derive the effective skin from the current OS preference —
+ *  `system` resolves here, which is why nothing frontend-side ever has to
+ *  hold it as a value of its own. */
+function deriveSkin(): EffectiveSkin {
+  return darkScheme.matches ? "dark" : "bright";
 }
 
-/** W9 step 1: the launch value, in memory only — nothing is read at startup
- *  and nothing is ever written anywhere (SW-007: the no-memory rule is a
- *  *requirement*, FR-014; the absence of persistence code is greppable). */
-const skinState: SkinState = { skin: "system" };
-
-/** Apply one skin: the selection, the root attribute, the control's pressed
- *  state. No `present`, no re-read, no reload — a variable swap is a style
- *  recalc, so no parse work enters either PERF window (W9 step 3). */
-function applySkin(skin: Skin): void {
-  skinState.skin = skin;
+/** Apply the derived skin: the root attribute and nothing else — no control
+ *  state (the header row is gone, FR-017), no `present`, no re-read, no
+ *  reload: a variable swap is a style recalc (W9 step 3). */
+function applySkin(skin: EffectiveSkin): void {
   document.documentElement.dataset.skin = skin;
-  for (const control of document.querySelectorAll<HTMLButtonElement>("[data-mv-skin]")) {
-    control.setAttribute("aria-pressed", String(control.dataset.mvSkin === skin));
-  }
 }
 
-/** W9 step 2: the live OS flip, observed in exactly one place and applied
- *  only while the selection is `System` — a `dark`/`bright` choice must
- *  never follow the OS (FR-014). Under the CSS mechanism of step 1 the
- *  palette has already swapped by the time this runs, so the re-application
- *  is deliberately idempotent: this listener is where the preference change
- *  is *seen*, guarded to the one selection that follows it. */
+/** W9 step 2 (DS-012 amended): the one listener, always on and now
+ *  UNCONDITIONAL — the old `skin == System` gate retired with the
+ *  frontend-held choice. An explicit shell selection arrives *as* a pinned
+ *  media query (W12's theme chain), so re-deriving from the query applies it
+ *  too; while the window is unpinned, the same re-derivation follows a live
+ *  OS flip. Explicit-wins and system-follows both hold without this surface
+ *  ever holding a choice of its own. */
 function onSystemColorSchemeChange(): void {
-  if (skinState.skin !== "system") return;
-  applySkin("system");
+  applySkin(deriveSkin());
 }
 
 // ---------------------------------------------------------------------------
@@ -811,8 +818,8 @@ function dispatchWriteClipboard(detail: ClipboardWrite): void {
 // ---------------------------------------------------------------------------
 // Mounting (design C5): the module registers its handlers at load — the
 // entry script's import of `present` is what loads this module, so the
-// chrome and the launch-default skin exist before any document does (W1
-// step 4), and `present` stays this module's only export (D5's edge).
+// chrome and the launch-default skin derivation exist before any document
+// does (W1 step 4), and `present` stays this module's only export (D5's edge).
 // ---------------------------------------------------------------------------
 
 function mountFindChrome(): void {
@@ -837,20 +844,13 @@ function mountFindChrome(): void {
 }
 
 /** One delegated click handler for every control (design C5's mounting rule):
- *  the skin segment, the find bar's buttons and the per-block copy controls
- *  — the last are dynamic, so delegation is the only shape that sees them. */
+ *  the find bar's buttons and the per-block copy controls — the last are
+ *  dynamic, so delegation is the only shape that sees them. The skin has no
+ *  control here since FR-017: selection lives in the native View menu (W12),
+ *  and this surface only derives `data-skin` from the media query (W9). */
 function onDocumentClick(event: MouseEvent): void {
   const target = event.target;
   if (!(target instanceof Element)) return;
-
-  const skinControl = target.closest<HTMLElement>("[data-mv-skin]");
-  if (skinControl !== null) {
-    const selected = skinControl.dataset.mvSkin;
-    if (selected === "dark" || selected === "bright" || selected === "system") {
-      applySkin(selected);
-    }
-    return;
-  }
 
   const findControl = target.closest<HTMLElement>("[data-mv-find]");
   if (findControl !== null) {
@@ -865,13 +865,17 @@ function onDocumentClick(event: MouseEvent): void {
 }
 
 mountFindChrome();
-// W9 step 1: launch in `System`, in memory only — no storage read or written.
-applySkin(skinState.skin);
+// W9 step 1: launch = system — nothing is pinned at start (`tauri.conf.json`
+// carries no `theme` key), so the first derivation simply reads the OS
+// preference; nothing is read from or written to storage (SW-007).
+applySkin(deriveSkin());
 document.addEventListener("keydown", onDocumentKeyDown);
 document.addEventListener("click", onDocumentClick);
 window.addEventListener("scroll", onScrollRedraw, { passive: true });
-// W9 step 2: the live OS follow, while `System` is selected.
-window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", onSystemColorSchemeChange);
+// W9 step 2: O8's shipped listener, re-deriving `data-skin` unconditionally
+// now — the explicit shell pin arrives as this same query (W12 step 4), and
+// an unpinned window follows the OS live (DS-012 amended by DS-014).
+darkScheme.addEventListener("change", onSystemColorSchemeChange);
 
 // The launch default: an explicit, rendering-only mermaid initialization —
 // no auto-run of any document class (our placeholders are data-attribute
