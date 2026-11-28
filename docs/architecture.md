@@ -82,7 +82,7 @@ is not the decomposition.
 | C1 | **mdcore** (Rust library crate) | Parse a document: GFM + footnotes + `$…$`/`$$…$$` math via pulldown-cmark into a self-contained HTML payload with mermaid/math placeholders; contain malformed fragments (FR-007) so the rest still renders. Pure functions over `&str` — no files, no windows, no Tauri. | P2 | pulldown-cmark, std only |
 | C2 | **watcher** (Rust library/module) | Watch the *currently open* path with a 100 ms debounce (SW-004), emit change events; handle replace/rename. Knows one path, never opens files. | P4 | notify-class crate, std |
 | C3 | **shell** (Rust binary crate, Tauri app) | Window + lifecycle, argv/path intake at cold start and on instance-forward, native open-file dialog, the FR-015 drag-drop intake (native drop events, handled Rust-side — drop section), read-only file read, orchestration: path → mdcore → IPC; the clipboard writes of FR-013 through the Tauri clipboard plugin (the only component that touches the system clipboard); process exit. No logic beyond orchestration. The only component allowed to import Tauri APIs. | P1 | C1, C2, C4, Tauri, `tauri-plugin-clipboard-manager` |
-| C4 | **ipc-contract** (Rust module + TypeScript mirror) | The message types crossing the shell ⇄ webview boundary: render payload, refresh trigger, per-block error signals (FR-007), and the write-clipboard payload (FR-013 — O8's **fourth** crossing message, see the copy section). Types only — no behavior. | P1/P3 edge | serde (Rust side) |
+| C4 | **ipc-contract** (Rust module + TypeScript mirror) | The message types crossing the shell ⇄ webview boundary: render payload, refresh trigger, per-block error signals (FR-007), the write-clipboard payload (FR-013 — O8's **fourth** crossing message, see the copy section), and the field-less `open_dialog` request (FR-001's keyboard route — AR-1's grant at T-039, the **fifth** crossing message). Types only — no behavior. | P1/P3 edge | serde (Rust side) |
 | C5 | **render-surface** (webview frontend) | Display the HTML/CSS; run bundled offline mermaid.js on diagram fences and KaTeX on math placeholders (SW-003); per-block error badges (FR-007); hold the single DOM copy of the document; host the in-document find bar (FR-012), the three skins (FR-014) and the per-block copy controls including the canvas rasterization of a diagram to PNG (FR-013). | P3 | C4 mirror, bundled assets |
 | C6 | **bridge** (webview frontend) | The **only** module in the frontend that may import Tauri APIs (`@tauri-apps/api`); delivers payloads from IPC into render-surface and sends error signals — and the FR-013 write-clipboard message — back. | P3 edge | Tauri frontend API, C4, C5 |
 | C7 | **bundle-config** (build plane) | One declarative `tauri.conf.json` — `bundle.fileAssociations` and per-OS bundle settings (SW-006) — plus the repo-owned registration files for the bare-executable paths (see the association section). Emits, per platform, the deliverable of FR-009 *and* its association material. | P5 | nothing at runtime |
@@ -163,18 +163,28 @@ stage's to write; what is fixed here is the shape and the direction.
 - **watcher → shell:** `watch(path) -> WatchHandle`, emitting a debounced
   `Changed` event for that path only; the explicit re-open path stays
   available (SW-004 / Q-002).
-- **ipc-contract messages — FOUR, the count fixed by this round:** shell →
-  webview `render(payload)` (initial paint and every replacement); webview →
+- **ipc-contract messages — FIVE, the count since AR-1's grant (T-039):** shell →
+  webview `render(payload)` (initial paint and every replacement + the
+  view-state carry/apply (FR-024) — AR-2's wording sync); webview →
   shell `refresh` (explicit re-open), `block-error(kind, position)` (FR-007's
-  badge reporting) and — the O8 copy decision's addition —
+  badge reporting), — the O8 copy decision's addition —
   `write-clipboard(payload)` with a tagged payload `text (string) |
   image-png (bytes)` (FR-013(iii) and FR-013(ii); FR-013(i) crosses nothing,
-  its native selection copy stays in the webview). Before this round the set
-  was **three** messages (C4 + design's enums); it is **four** now and no
-  other O8/O9 item adds a fifth — design's amendment round amends its enums
-  to exactly these four (the precise type and serde spelling is design's).
-  The O10 drag-drop round re-measured the same way: its shell-side intake
-  adds no fifth message (drag-drop section).
+  its native selection copy stays in the webview) — and, granted by AR-1 at
+  T-039 for FR-001's keyboard route, the field-less fifth variant
+  `OpenDialog` (wire `open_dialog`): the bridge's Ctrl+O keydown arm emits
+  it and the shell calls the existing `open_file_dialog` (DS-006 unchanged:
+  the dialog, the filter and the path all stay shell-side — no path
+  crosses, no capability entry — the two-entry floor stands — no
+  dependency). Count history: **three** messages before O8's copy round,
+  **four** since it, **five** since this grant — design's amendment round
+  amends its enums to exactly these five (the precise type and serde
+  spelling is design's). No other round adds a message: the O10 drag-drop
+  round's shell-side intake adds none (drag-drop section) and O11's
+  fullscreen took its capability entry, not a message (fullscreen section).
+  The set stays closed at these five — no sixth message (AR-1's
+  granted-amendment form of the contract's closed-set pin; the crate doc
+  line moves with the implementation ticket).
   Both sides serialize through the same type definitions; the Rust side is
   the source of truth, the TypeScript mirror is checked against it by a
   round-trip test (see Conformance).
@@ -256,9 +266,10 @@ the runtime containers plus the build plane, and one **Component** view per
 runtime container (shell first, webview second) - so no component, message or
 edge is drawn twice at the same depth. Element names are this document's own:
 C1...C8 with their component names (mdcore, watcher, shell, ipc-contract,
-render-surface, bridge, bundle-config, gate-tooling) and the four crossing
+render-surface, bridge, bundle-config, gate-tooling) and the five crossing
 message names (`render(payload)`, `refresh`, `block-error(kind, position)`,
-`write-clipboard(payload)`) - the diagrams cannot drift from the tables above.
+`write-clipboard(payload)`, `open_dialog`) - the diagrams cannot drift from
+the tables above.
 Mermaid source lives in this file per C-006: it renders in this product and in
 any mermaid renderer.
 
@@ -324,7 +335,7 @@ C4Container
     Rel(os, shell, "argv / single-instance forward (FR-011); window frame applied (FR-016)")
     Rel(shell, files, "open_path: read-only file read")
     Rel(shell, webview, "ipc-contract: render(payload)")
-    Rel(webview, shell, "ipc-contract: refresh; block-error(kind, position); write-clipboard(payload) - FOUR messages in total (C4)")
+    Rel(webview, shell, "ipc-contract: refresh; block-error(kind, position); write-clipboard(payload); open_dialog - FIVE messages in total (C4)")
     Rel(webview, shell, "core window command set_fullscreen (FR-016) - capability core:window:allow-set-fullscreen, not an ipc-contract message")
     Rel(shell, clipboard, "clipboard plugin write_text / write_image, Rust-side (AD-006)")
     Rel(bundle, shell, "configures on the build plane (D7): window, fileAssociations")
@@ -340,14 +351,14 @@ C4Component
         Component(shell, "shell (C3)", "Tauri app orchestration", "Window and lifecycle, argv/dialog intake, the single open pipeline, clipboard writes through the plugin (AD-006); the only component importing Tauri APIs (D1)")
         Component(mdcore, "mdcore (C1)", "Pure Rust library", "render_document(source: &str) -> RenderPayload: GFM, footnotes, math placeholders, contained diagnostics (FR-007); no files, no windows, no Tauri (D2)")
         Component(watcher, "watcher (C2)", "Rust library", "Watches the open path only, 100 ms debounced Changed event (SW-004); never opens files (D3)")
-        Component(contract, "ipc-contract (C4)", "Rust module + TypeScript mirror", "The FOUR crossing message types - render, refresh, block-error, write-clipboard; serde only, types only (D6); the webview half of the mirror is drawn in the container view above")
+        Component(contract, "ipc-contract (C4)", "Rust module + TypeScript mirror", "The FIVE crossing message types - render, refresh, block-error, write-clipboard, open_dialog; serde only, types only (D6); the webview half of the mirror is drawn in the container view above")
     }
     System_Ext(clipplugin, "tauri-plugin-clipboard-manager", "Rust-side clipboard write, write-only (FR-013, AD-006)")
     Rel(shell, mdcore, "open_path: render_document(source) -> RenderPayload (the single parse, PERF-001)")
     Rel(mdcore, shell, "RenderPayload, or contained error markers on malformed input (FR-006/FR-007)")
     Rel(shell, watcher, "watch(path) -> WatchHandle; re-arm on replace")
     Rel(watcher, shell, "debounced Changed for the open path only (inside PERF-002, SW-004)")
-    Rel(shell, contract, "serializes the four messages onto the event channel and dispatches the inbound three (round-trip test, command 4)")
+    Rel(shell, contract, "serializes the five messages onto the event channel and dispatches the inbound four (round-trip test, command 4)")
     Rel(shell, clipplugin, "write_text / write_image on write-clipboard (FR-013), Rust-side only")
 ```
 
@@ -361,9 +372,9 @@ C4Component
         Component(bridge, "bridge (C6)", "Frontend module", "The sole legal @tauri-apps importer (D5): delivers render(payload) into present() and carries the webview-to-shell messages back; owns the fullscreen chord and its set_fullscreen call (FR-016)")
         Component(assets, "bundled offline assets", "mermaid.min.js + katex, copied from the pinned npm dist", "No network at render time (SW-003, Q-003)")
     }
-    Container(shellX, "shell (C3)", "Rust, Tauri 2 runtime", "Hosts the event channel, the four ipc-contract messages and the core window command (container view above)")
+    Container(shellX, "shell (C3)", "Rust, Tauri 2 runtime", "Hosts the event channel, the five ipc-contract messages and the core window command (container view above)")
     Rel(shellX, bridge, "render(payload) delivered over the event channel")
-    Rel(bridge, shellX, "refresh; block-error(kind, position); write-clipboard(payload) - the webview half of the FOUR; plus set_fullscreen (capability core:window:allow-set-fullscreen, not a contract message)")
+    Rel(bridge, shellX, "refresh; block-error(kind, position); write-clipboard(payload); open_dialog - the webview side, four of the FIVE; plus set_fullscreen (capability core:window:allow-set-fullscreen, not a contract message)")
     Rel(bridge, renderSurface, "present(payload) - the replace, never merge entry (FR-002)")
     Rel(renderSurface, bridge, "block-error and write-clipboard emissions, sent through the bridge only")
     Rel(assets, renderSurface, "mermaid.run / KaTeX rendering of the payload placeholders")
@@ -674,9 +685,11 @@ on paths, never on file contents.
   pass)]**. Without a path the shell's watcher cannot follow the dropped file
   (FR-015's own clause) and `open_path` has nothing to open; reading the file
   in the webview instead would be exactly the **second open pipeline FR-015
-  forbids**, and shipping contents to the shell would be a **fifth crossing
-  message** — rejected by the count discipline the contract pins ("Closed set:
-  no fifth message exists", `ipc-contract/src/lib.rs`).
+  forbids**, and shipping contents to the shell would be a **further crossing
+  message** — a fifth before AR-1's grant, a sixth after it — rejected by the
+  count discipline the contract pins: the set is closed at five since that
+  grant (T-039), which amends the crate doc's closed-set line to the
+  five-message set.
 - **On Windows it does not even reach the webview without a config flip.**
   With the default `dragDropEnabled: true`, Tauri *replaces WebView2's
   drag-drop handler* (doc quote above), so HTML5 drop events never arrive on
@@ -691,11 +704,15 @@ A hybrid that keeps native paths and adds webview-side reading inherits (b)'s
 two failures (no path for the watch; content reading = second pipeline). One
 mechanism, exactly as the copy decision argued.
 
-**Crossing-message impact — measured, none; the set stays FOUR.** The contract
-on disk is exactly `ShellToWebview::Render` plus
+**Crossing-message impact — measured, none; the set stays FOUR at that pass —
+five since AR-1's grant (T-039, Interfaces bullet), which the drop does not
+touch.** The contract
+on disk was exactly `ShellToWebview::Render` plus
 `WebviewToShell::{Refresh, BlockError, WriteClipboard}` with the crate-level
-doc *"The message set is closed at FOUR … no fifth message"*, and grep for
-`drag`/`drop` over `ipc-contract/` returns zero hits (both read this pass).
+doc *"The message set is closed at FOUR … no fifth message"* — that pass's
+pin, superseded by AR-1's grant (T-039): the closed set, and that doc line,
+are five with `OpenDialog` added. Grep for
+`drag`/`drop` over `ipc-contract/` returned zero hits (both read this pass).
 The drop itself never crosses: it is shell-side intake, like argv. FR-006's
 rejection surface already crosses — `RenderPayload::Unreadable(ReadError)`
 rides the existing `render` message (*"FR-006's visible, non-fatal read
@@ -735,8 +752,9 @@ the **paths payload**: `DragDropEvent`'s `enter` and `drop` variants carry
 "tauri://drag-drop"` at :124), read this pass]** - so the webview does receive
 the dropped paths even though the File API gives none. Relaying them
 webview → shell is still rejected **on the count**: a path is app data outside
-the four typed messages, i.e. the fifth crossing the contract closes ("Closed
-set: no fifth message exists", `ipc-contract/src/lib.rs`); and the fs/content
+the typed message set — a fifth crossing before AR-1's grant, a sixth after
+it — which the contract closes (five since that grant, T-039; the crate doc's
+closed-set line moves with it); and the fs/content
 route (the webview reading the file itself) hits DS-002's no-frontend-`fs:*`
 floor ("no frontend `fs:*` (file access is shell-owned, C3/D1)") plus FR-015's
 second-pipeline ban. Completeness of the (b)-rejection above, not a change of
@@ -769,7 +787,8 @@ per this document's interface rule. **System** — its external-interfaces row s
 reads "the *mechanism* — shell-side drag-drop events vs a webview
 `dataTransfer` + path bridge, i.e. whether this adds an IPC message — is
 architecture's decision, as with the clipboard row"; this section is that
-decision (shell-side native events, no fifth message), and the row's deferral
+decision (shell-side native events, no crossing message — five since AR-1's
+grant, T-039), and the row's deferral
 clause retires whenever system's lane next touches the row — the exact
 clipboard pattern, no other system change owed.
 
@@ -1037,7 +1056,7 @@ mechanism — and honestly, which part stays review-enforced:
 | **D4/D5 — frontend: no Tauri import outside bridge; bridge is sole importer** | **ESLint-enforced:** the flat config carries `no-restricted-imports` rules blocking `@tauri-apps/*` for every path except `bridge/` (and the bridge's own surface rules). This is configuration *of gate command 5*, exactly like the existing declared path scopes — not a seventh command. Unchanged by O8: the clipboard plugin's JS package is never imported anywhere (the plugin is reached Rust-side through the `write-clipboard` message), so the rule still covers every frontend Tauri import. | command 5 |
 | **D6 — ipc-contract depends on serde only; no behavior on either side** | **Review-enforced.** Adding a dependency to the contract crate compiles, so **no command checks the serde-only claim** — command 6 may fail *incidentally* on such an added dep (git source, non-allow-listed license, duplicate version), but it never enforces a per-component crate list; "no business logic" is a design property that no lint in the six commands asserts. The nearest command check is the C4 round-trip below — it fails on *type drift*, not on added behavior. The contract crate's manifest and source are read at review. | review (command 4 covers drift only, not this rule; command 6 incidental only) |
 | **D7 — bundle-config and gate-tooling live on the build plane, never imported by runtime code** | **Review-enforced.** These are configuration and scripts, not linkable modules; nothing in the six commands watches who reads or writes them (ESLint restricts only `@tauri-apps/*`, per D4/D5), so no command fails on a violation. The separation is a design property — held by review, and structurally supported by keeping runtime code out of the build plane's directories. | review |
-| **C4 — ipc-contract stays one contract** | Round-trip unit test: the same sample payloads deserialize on the Rust side and parse against the TypeScript mirror; drift fails the test. Since O8 the set it pins is **all four messages** (render, refresh, block-error, write-clipboard). | command 4 |
+| **C4 — ipc-contract stays one contract** | Round-trip unit test: the same sample payloads deserialize on the Rust side and parse against the TypeScript mirror; drift fails the test. The set it pins is **all five messages** (render, refresh, block-error, write-clipboard, open_dialog) since AR-1's grant (T-039); **all four** (render, refresh, block-error, write-clipboard) from O8 until that grant. | command 4 |
 | **C1/C2/C3 behavior (parse containment, debounce, argv intake, open pipeline)** | Component test split: mdcore owns the bulk (fixture-level units for FR-001…FR-007 at the parse level), watcher owns debounce-timing units, shell owns argv/open-path/drop-intake units (the FR-015 filter rule rides the same headless lane) — all headless Rust inside command 4. | command 4 |
 | **C5/C6 webview behavior (badges, replacement, presentation — and since O8: find, skins, copy controls)** | Honest limit: the six-command gate has no JavaScript unit-test runner — the frontend fast lane is lint (command 5) plus this architecture's *thin-webview* rule; behavior over real fixtures (mermaid/math badges, replacement, and the FR-012/FR-013/FR-014 behaviors behind AC-017…AC-019) is exercised by the fixture-driven packaging and performance gates and the test stages. Keeping logic in Rust (QA-003) is what keeps this gap small. | commands 5, packaging gate, test stages |
 
@@ -1046,11 +1065,13 @@ file access, no network capability — all unchanged from system.md. Two O8
 facts this document pins, on top of system.md's own round (which added the
 *System clipboard* row and left its mechanism to this stage): the clipboard
 output is **write-only, plugin-mediated, and never read**, and the
-shell ⇄ webview IPC row's crossing set becomes **four** messages (render,
-refresh, block-error, write-clipboard) — design's amendment round follows.
+shell ⇄ webview IPC row's crossing set becomes **five** messages (render,
+refresh, block-error, write-clipboard, open_dialog — four until AR-1's grant
+at T-039) — design's amendment round follows.
 And system's *Drag-and-drop onto the view* row (added by its
 stale-verification round) has its answer here: **shell-side native drag-drop
-events, no fifth message** (drag-drop section above) — the same
+events, no crossing message** (drag-drop section above — the set is five
+with AR-1's grant, T-039) — the same
 deferred-to-here pattern as the clipboard row, its deferral clause retiring
 on system's next touch of the row. The rest of system.md's table stands as
 written (argv in, dialog in, file read, OS registration out); the
@@ -1204,19 +1225,29 @@ system.md already declared (the HKCU fallback), not runtime features.
 - **AD-008** Fullscreen (FR-016) is one core window command from the bridge -
   `set_fullscreen`, entered and exited by the same chord - with exactly one
   capability entry (`core:window:allow-set-fullscreen`, authorized by FR-016
-  itself): no crossing message (the contract stays FOUR), no new component, no
-  new Rust dependency; cost: the capability floor grows by that one entry and
-  the capability config-pin test's expected set grows with it (design +
-  implementation handoff, fullscreen section above).
+  itself): no crossing message (the contract stayed FOUR at this round — five
+  since AR-1's grant, T-039), no new component, no new Rust dependency; cost:
+  the capability floor grows by that one entry and the capability config-pin
+  test's expected set grows with it (design + implementation handoff,
+  fullscreen section above).
 - **AD-009** Drag-and-drop (FR-015) uses Tauri's native drag-drop events,
   handled shell-side (`dragDropEnabled` at its default `true`, config
   untouched) — the only route that delivers the absolute path the single open
   pipeline and the watcher need, on all three OSes from one build (the
   webview `dataTransfer` route rejected: no path datum on WebView2/WebKitGTK/
   WKWebView, and Windows consumes the gesture while the native handler is on);
-  cost: none measurable — no crossing message (contract stays FOUR), no
-  capability entry, no config change; the optional drag-over highlight is
+  cost: none measurable — no crossing message (contract count unchanged at
+  FOUR then; five since AR-1's grant, T-039), no capability entry, no config
+  change; the optional drag-over highlight is
   design's polish call on Tauri's core drag events (drop section).
+- **AD-010** FR-001's keyboard route is a fifth, field-less `WebviewToShell`
+  variant `OpenDialog` (wire `open_dialog`) — the bridge's Ctrl+O keydown arm
+  emits it, the shell calls the existing `open_file_dialog` — granted by AR-1
+  at T-039: no path datum (C4's no-path rule untouched), no capability entry
+  (the two-entry floor stands), no dependency in either tree, no command
+  (six-command gate untouched); cost: one contract variant plus its doc line,
+  TypeScript mirror and round-trip counts, applied by the implementation
+  ticket.
 
 ## Open questions
 
