@@ -88,6 +88,37 @@
         font-size: 1.1rem;
       }
 
+      /* ------------------------------------------------------------------
+         DS-016 / W15 (FR-019): the A4 presentation is CSS over the SAME
+         nodes — one attribute on the document container, and nothing else.
+         Everything here is scoped to `[data-layout="a4"]`, so the default
+         (attribute absent) keeps the box, styling and continuous scroll it
+         always had: no sheet element exists in the markup, no wrapper is
+         inserted into the DOM, and the base `#mv-document` rule above is
+         untouched (AC-024's static leg — source inspection finds no wrapper
+         and no fixed page width in the default styles).
+
+         The column IS the sheet — 210 mm, the figure of record — and the
+         separators are background bands one sheet height apart: no box
+         fences the content, so nothing can be clipped at a sheet edge by
+         construction, and `content-visibility` below keeps culling
+         off-screen blocks exactly as before (bands are backgrounds, not
+         contain boundaries). Screen-scoped: print re-derives its own column
+         (W16). The bands scale with the CSS `zoom` on this same element, so
+         the sheets keep their A4 proportions at any zoom (DS-017's zoom ×
+         mode compose).
+         ------------------------------------------------------------------ */
+      #mv-document[data-layout="a4"] {
+        width: 210mm;
+        background-image: repeating-linear-gradient(
+          to bottom,
+          transparent 0,
+          transparent calc(297mm - 1px),
+          var(--mv-border) calc(297mm - 1px),
+          var(--mv-border) 297mm
+        );
+      }
+
       /* One layout pass over the single DOM copy; off-screen top-level
          subtrees render on demand (QA-001 / NFR-MEM-001's off-screen
          strategy — a progressive enhancement: engines without the property
@@ -342,6 +373,17 @@
         <button type="button" data-mv-find="next">Next</button>
         <button type="button" data-mv-find="close">Close</button>
       </div>
+      <!-- W15 step 2 / DS-016 (since FR-019): the layout toggle — a
+           frontend-local control in the app header (the same home the find
+           bar has), contract-free like find: clicking flips
+           `data-layout` between the default (absent = infinite) and `a4`,
+           which crosses no message and touches no capability. The label
+           states the ACTIVE mode; render-surface syncs it at mount and on
+           every switch. Browsers have no layout toggle to be typical about
+           (O18's chord rule covers reload/print/zoom), so the mouse control
+           is the honest trigger here — no menu entry (DS-017's declined
+           zoom-entry reason applies to it too). -->
+      <button type="button" id="mv-layout" data-mv-layout>Layout: Infinite</button>
     </header>
 
     <!-- The single DOM copy of the document lives in this element; its

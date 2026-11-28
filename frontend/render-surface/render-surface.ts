@@ -9,7 +9,10 @@
 // itself moved into the native View menu under FR-017) and the per-block copy
 // controls with their canvas rasterization (FR-013 / W8). All are
 // contract-free except the single copy message, which leaves as a DOM
-// CustomEvent the bridge forwards.
+// CustomEvent the bridge forwards. Since O13–O19 it also owns two
+// presentation scalars, equally contract-free: the zoom scale (FR-018 /
+// DS-017, one CSS property) and the layout mode (FR-019 / DS-016, one
+// attribute) — neither ever crosses, neither ever persists (SW-007).
 //
 // Imports: the TypeScript mirror and the DOM only (D4 — no `@tauri-apps/*`,
 // no bridge, no plugin JS package: the `write-clipboard` message *is* the
@@ -644,6 +647,23 @@ function scrollByMargin(rect: DOMRect): void {
  *  the context-menu Copy stay the engine's native selection copy
  *  (FR-013(i) / W8 step 1: never intercepted). */
 function onDocumentKeyDown(event: KeyboardEvent): void {
+  // W14 step 1 — the browser-typical zoom chords (O18), on the SAME handler
+  // find rides (design C5's mounting rule): Ctrl/Cmd + `+` (the shifted key)
+  // or `=` (the unshifted one — browsers accept both), Ctrl/Cmd + `-`,
+  // Ctrl/Cmd + `0`. Matched as "ctrl-or-meta with `key` in the set", so no
+  // keydown can satisfy both this arm and find's below (find demands `f`),
+  // and none collides with the bridge's F11 (both modifiers on macOS) or its
+  // F5/Ctrl+R (no modifier). No menu accelerator is involved anywhere in
+  // this route (T-023: accelerators do not dispatch under page focus —
+  // DS-014 declines a menu entry for zoom anyway).
+  if ((event.ctrlKey || event.metaKey) && ZOOM_KEYS.has(event.key)) {
+    event.preventDefault();
+    if (event.key === "0") resetZoom();
+    else if (event.key === "-") stepZoom(-1);
+    else stepZoom(1);
+    return;
+  }
+
   // W7 step 1's exclusivity, BOTH ways: exactly ONE modifier held —
   // (ctrlKey XOR metaKey) and no shift/alt — so this handler never opens the
   // bar on W10's fullscreen chord (Ctrl+Cmd+F holds both modifiers), just as
@@ -816,6 +836,148 @@ function dispatchWriteClipboard(detail: ClipboardWrite): void {
 }
 
 // ---------------------------------------------------------------------------
+// W14 — zoom (FR-018 / DS-017): the CSS `zoom` property on `#mv-document`
+// only, so the content scales while the chrome (`#mv-chrome`, the find bar)
+// and the native menu keep their own size (FR-018's scope sentence).
+// Chosen over the two rejected candidates for the reasons design records:
+// `transform: scale` — layout does not reflow, so scroll extents and the
+// find overlay's document coordinates desynchronize from the scaled paint
+// and print paginates the unscaled layout; root font-size scaling — mermaid
+// SVGs carry fixed pixel geometry, so diagrams would not scale. `zoom` is
+// layout-affecting (scroll extent, find rects and print stay consistent) and
+// scales replaced SVG content with the box — W8's copy control rides along,
+// no re-run (DS-017's zoom × mermaid compose).
+// ---------------------------------------------------------------------------
+
+/** W14 step 3's figures (FR-018 delegates them to design): 50 %–300 % in
+ *  10 % steps, held at both bounds, reset exactly to 100 %. Integer percents
+ *  keep every step exact — `zoomPercent / 100` yields the clean decimal the
+ *  property takes, and at reset it is literally `zoom: 1`, not a value that
+ *  merely rounds to it. */
+const ZOOM_MIN_PERCENT = 50;
+const ZOOM_MAX_PERCENT = 300;
+const ZOOM_STEP_PERCENT = 10;
+const ZOOM_RESET_PERCENT = 100;
+
+/** W14 step 1's key set (O18's browser-typical class): the shifted `+` and
+ *  the unshifted `=` both zoom in, `-` zooms out, `0` resets. */
+const ZOOM_KEYS = new Set(["+", "=", "-", "0"]);
+
+/** The session zoom — one frontend module number over one style property,
+ *  never written anywhere: every launch starts at 100 % (SW-007; FR-018's
+ *  not-remembered leg). */
+let zoomPercent = ZOOM_RESET_PERCENT;
+
+/** W14 step 3: one step toward the bound. A step PAST the bound holds the
+ *  current scale — no error, no wrap, no growth (FR-018's clamp floor). */
+function stepZoom(direction: number): void {
+  const next = Math.min(
+    ZOOM_MAX_PERCENT,
+    Math.max(ZOOM_MIN_PERCENT, zoomPercent + direction * ZOOM_STEP_PERCENT),
+  );
+  if (next === zoomPercent) return; // already at the bound: the scale holds
+  zoomPercent = next;
+  applyZoom();
+}
+
+/** W14 step 3: Ctrl/Cmd+0 restores `zoom: 1` exactly — the same computed
+ *  scale and layout as before the first step (the property at its default
+ *  is not "close to" default, it *is* default). */
+function resetZoom(): void {
+  zoomPercent = ZOOM_RESET_PERCENT;
+  applyZoom();
+}
+
+/** W14 step 2: the property goes on the content root only — one inline style
+ *  over session state; no message, no capability, no persistence (DS-017). */
+function applyZoom(): void {
+  const root = document.getElementById(ROOT_ID);
+  if (root === null) {
+    console.error(`render-surface: #${ROOT_ID} missing from the document`);
+    return;
+  }
+  root.style.zoom = String(zoomPercent / 100);
+  // DS-017's zoom × find compose: the overlay's rects are drawn from live
+  // nodes this same property just rescaled — redraw so the highlight boxes
+  // keep sharing the scaled visual space. No index rebuild: the index holds
+  // node references, which zoom cannot invalidate (DS-011's invariant).
+  if (findState.open) drawOverlay();
+}
+
+// ---------------------------------------------------------------------------
+// W15 — layout modes (FR-019 / DS-016): `data-layout` on the document
+// container plus the A4 CSS in index.html. The presented DOM is the same in
+// both modes — bands are backgrounds, no wrapper element, no DOM mutation —
+// the switch crosses nothing (frontend-local, like find), and nothing
+// persists: relaunch starts in infinite (SW-007).
+// ---------------------------------------------------------------------------
+
+/** W15 step 2's two states — the default carries NO attribute at all
+ *  (attribute absent = infinite; AC-024's static leg checks exactly that). */
+type LayoutMode = "infinite" | "a4";
+
+/** The session layout mode — frontend module state, relaunch = infinite. */
+let layout: LayoutMode = "infinite";
+
+/** The header toggle (index.html's static markup, mounted below). */
+let layoutControl: HTMLButtonElement | null = null;
+
+/** W15 step 4's anchor: the topmost visible block and its pixel offset at
+ *  the top of the view — transient, live only across the re-scroll. */
+interface LayoutAnchor {
+  block: Element;
+  top: number;
+}
+
+/** W15 step 4, record half: the content region at the top of the view — the
+ *  first presented block still reaching into the viewport, with its offset
+ *  from the viewport top — captured BEFORE the attribute flips. */
+function recordAnchor(root: HTMLElement): LayoutAnchor | null {
+  for (const block of root.children) {
+    const rect = block.getBoundingClientRect();
+    if (rect.bottom > 0) return { block, top: rect.top };
+  }
+  return null; // empty state: there is no content region to keep
+}
+
+/** W15 step 4, restore half: after the attribute flips, reading the same
+ *  block's rect forces the reflow, and scrolling by the delta puts the view
+ *  back on that content region — A4 → infinite → A4 lands where it left,
+ *  nothing lost, nothing duplicated (the same nodes through one layout
+ *  change — FR-019's round-trip sentence). */
+function restoreAnchor(anchor: LayoutAnchor | null): void {
+  if (anchor === null || !anchor.block.isConnected) return;
+  const delta = anchor.block.getBoundingClientRect().top - anchor.top;
+  if (delta !== 0) window.scrollBy(0, delta);
+}
+
+/** W15 step 2/4: flip the attribute (absent ⇄ `a4`) keeping the reader's
+ *  place — one record, one flip, one re-scroll. The zoom property is never
+ *  touched here, and the mode is never read by `applyZoom`: DS-017's zoom ×
+ *  mode compose is orthogonal state (mode frames, zoom scales — neither
+ *  resets the other). */
+function toggleLayout(): void {
+  const root = document.getElementById(ROOT_ID);
+  if (root === null) {
+    console.error(`render-surface: #${ROOT_ID} missing from the document`);
+    return;
+  }
+  const anchor = recordAnchor(root);
+  layout = layout === "infinite" ? "a4" : "infinite";
+  if (layout === "a4") root.dataset.layout = "a4";
+  else delete root.dataset.layout; // the default is the attribute ABSENT
+  syncLayoutControl();
+  restoreAnchor(anchor);
+}
+
+/** The toggle states the mode it is in — static text via `textContent` (the
+ *  same presentation rule the badge and error copy follow). */
+function syncLayoutControl(): void {
+  if (layoutControl === null) return;
+  layoutControl.textContent = layout === "a4" ? "Layout: A4 sheets" : "Layout: Infinite";
+}
+
+// ---------------------------------------------------------------------------
 // Mounting (design C5): the module registers its handlers at load — the
 // entry script's import of `present` is what loads this module, so the
 // chrome and the launch-default skin derivation exist before any document
@@ -843,11 +1005,25 @@ function mountFindChrome(): void {
   query.addEventListener("keydown", onQueryKeyDown);
 }
 
+/** W15 step 2's control: static markup, wired here — a shipped-mismatched
+ *  header logs and leaves the switch unwired while every other affordance
+ *  keeps working (the same failure shape as `mountFindChrome`). */
+function mountLayoutControl(): void {
+  const control = document.getElementById("mv-layout");
+  if (!(control instanceof HTMLButtonElement)) {
+    console.error("render-surface: #mv-layout missing from index.html — layout switch unwired");
+    return;
+  }
+  layoutControl = control;
+  syncLayoutControl();
+}
+
 /** One delegated click handler for every control (design C5's mounting rule):
- *  the find bar's buttons and the per-block copy controls — the last are
- *  dynamic, so delegation is the only shape that sees them. The skin has no
- *  control here since FR-017: selection lives in the native View menu (W12),
- *  and this surface only derives `data-skin` from the media query (W9). */
+ *  the find bar's buttons, the layout toggle and the per-block copy controls
+ *  — the last are dynamic, so delegation is the only shape that sees them.
+ *  The skin has no control here since FR-017: selection lives in the native
+ *  View menu (W12), and this surface only derives `data-skin` from the media
+ *  query (W9). */
 function onDocumentClick(event: MouseEvent): void {
   const target = event.target;
   if (!(target instanceof Element)) return;
@@ -860,11 +1036,17 @@ function onDocumentClick(event: MouseEvent): void {
     return;
   }
 
+  if (target.closest("[data-mv-layout]") !== null) {
+    toggleLayout();
+    return;
+  }
+
   const copyControl = target.closest<HTMLElement>("[data-mv-copy]");
   if (copyControl !== null) void copyFrom(copyControl);
 }
 
 mountFindChrome();
+mountLayoutControl();
 // W9 step 1: launch = system — nothing is pinned at start (`tauri.conf.json`
 // carries no `theme` key), so the first derivation simply reads the OS
 // preference; nothing is read from or written to storage (SW-007).
