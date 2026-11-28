@@ -1,5 +1,5 @@
-//! ipc-contract — the four messages crossing the shell ⇄ webview boundary
-//! (architecture component C4; design DS-003 and DS-009).
+//! ipc-contract — the five messages crossing the shell ⇄ webview boundary
+//! (architecture component C4; design DS-003, DS-009 and AR-1).
 //!
 //! **Types only, serde only, no behavior (D6).** Nothing else lives here: no
 //! mapping function, no reference to mdcore — DS-001's payload-in-contract
@@ -8,19 +8,20 @@
 //! function (its `to_payload`, part 2b). The crate's manifest declares serde
 //! and nothing else, so D6 stays a reviewable manifest claim.
 //!
-//! **The message set is closed at FOUR** (architecture's C4 row — no fifth
-//! message; DS-009 added `WriteClipboard` as the fourth). One event channel
-//! per direction, and each direction enum *is* the complete set of that
-//! direction. DS-020 widened the `render` message's **shape** — its payload
-//! is now `RenderView` (document + view state) — and added no variant, so
-//! the count stays FOUR and each channel still carries exactly the messages
-//! listed here:
+//! **The message set is closed at FIVE** (architecture's C4 row — three
+//! messages before O8's copy round, four since it, **five since AR-1's grant
+//! (T-039)**: `OpenDialog` is the fifth; DS-009 added `WriteClipboard` as the
+//! fourth). One event channel per direction, and each direction enum *is* the
+//! complete set of that direction. DS-020 widened the `render` message's
+//! **shape** — its payload is now `RenderView` (document + view state) — and
+//! added no variant; AR-1 added exactly one field-less variant, so the count
+//! is FIVE and each channel still carries exactly the messages listed here:
 //!
 //! ```text
 //! channel "shell-to-webview":  ShellToWebview::Render(RenderView)
 //!                              RenderView { payload: Option<RenderPayload>, view: ViewSettings }
 //!                              ViewSettings { layout: LayoutMode }  — wire: "infinite" | "a4"
-//! channel "webview-to-shell":  WebviewToShell::{Refresh, BlockError, WriteClipboard}
+//! channel "webview-to-shell":  WebviewToShell::{Refresh, BlockError, WriteClipboard, OpenDialog}
 //! ```
 //!
 //! **Wire spelling — snake_case variant names, serde's default (external)
@@ -28,7 +29,8 @@
 //! architecture's interface level once: architecture names the messages
 //! `write-clipboard` / `image-png` there; the wire form follows the convention
 //! the set already uses (`block_error`-style snake_case), so the strings are
-//! `render`, `refresh`, `block_error`, `write_clipboard`, `text`, `image_png` —
+//! `render`, `refresh`, `block_error`, `write_clipboard`, `open_dialog`,
+//! `text`, `image_png` —
 //! plus the render envelope's field names `payload` / `view` / `layout` and
 //! the layout vocabulary `infinite` / `a4` (DS-020's shape, pinned as
 //! samples). `RenderPayload` is internally tagged on `state` (design:
@@ -42,6 +44,7 @@
 //! {"block_error":{"kind":"mermaid","position":3}}
 //! {"write_clipboard":{"text":"$$\\int_0^1 x\\,dx$$"}}
 //! {"write_clipboard":{"image_png":[137,80,78,71,13,10,26,10]}}
+//! "open_dialog"
 //! ```
 //!
 //! The third line is the **view-only update**: `payload: None` + `view` is
@@ -143,9 +146,12 @@ pub struct ViewSettings {
 /// present a document/error exactly as before; `None` = the **view-only
 /// update** the layout menu click emits (`data-layout` flip with W15 step 4's
 /// anchor rule, no swap, no file read, no parse — W12 step 3b), which works in
-/// `Empty` and `Unreadable` states too. The field is required on the wire —
-/// the view-only form spells it `null` explicitly (no `serde(default)`), so
-/// the mirror's exact-key check and serde agree on every sample.
+/// `Empty` and `Unreadable` states too. On the wire the shell always writes
+/// the field explicitly — the view-only form spells it `null` — so every
+/// sample carries it. What is true is that serde's `Option` would also accept
+/// the field omitted (`None`; no `serde(default)` involved), while the
+/// mirror's exact-key check fails closed on that omitted shape — the two
+/// sides agree on every sample that actually crosses.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RenderView {
     pub payload: Option<RenderPayload>,
@@ -182,19 +188,28 @@ pub enum ShellToWebview {
     Render(RenderView),
 }
 
-/// The `webview-to-shell` channel — the other three messages: the explicit
-/// re-open — the user's F5 **or** the bridge's post-subscription startup
-/// request (design C3's presentation gate fix; same variant, same wire
-/// spelling, the set stays four), FR-007's block-error report, and O8's
-/// fourth crossing message (DS-009). Closed set: no fifth message exists.
+/// The `webview-to-shell` channel — the four messages: the explicit
+/// re-open — the user's F5/Ctrl+R **or** the bridge's post-subscription
+/// startup request (design C3's presentation gate fix; same variant, same
+/// wire spelling), FR-007's block-error report, O8's fourth crossing message
+/// (DS-009), and — since AR-1's grant (T-039) — the field-less fifth
+/// `OpenDialog` FR-001's keyboard route emits. Closed set: five messages,
+/// no sixth message exists.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WebviewToShell {
-    /// The re-open trigger — F5 or the startup request; both answered by
-    /// the shell's one state-derived `Refresh` arm.
+    /// The re-open trigger — F5/Ctrl+R or the startup request; both answered
+    /// by the shell's one state-derived `Refresh` arm.
     Refresh,
     BlockError(BlockError),
     WriteClipboard(ClipboardWrite),
+    /// AR-1's granted fifth variant (T-039), field-less by decision: the
+    /// bridge's Ctrl+O / Cmd+O chord emits `"open_dialog"` (a bare string on
+    /// the wire, like `Refresh`) and the shell runs the SAME dialog flow
+    /// File→Open runs — DS-006 unchanged: the dialog, the filter and the
+    /// path all stay shell-side, so C4's no-path rule holds and the
+    /// two-entry capability floor is untouched.
+    OpenDialog,
 }
 
 #[cfg(test)]
@@ -203,17 +218,20 @@ mod tests {
     use std::path::Path;
 
     // ------------------------------------------------------------------
-    // The canonical sample set — design's Verifiability round-trip row (the
-    // reworked row after DS-020's shape change): "the sample set is all four
-    // messages", webview→shell's four accepts unchanged (`refresh`,
-    // `block_error`, `write_clipboard` with both `text` and `image_png`),
+    // The canonical sample set — design's Verifiability round-trip row, as
+    // re-based by AR-1's grant (T-039): "the sample set is all five
+    // messages", webview→shell's five accepts (the four of DS-020's round
+    // unchanged — `refresh`, `block_error`, `write_clipboard` with both
+    // `text` and `image_png` — plus `"open_dialog"`, the field-less fifth),
     // shell→webview's three on the NEW render wire — `payload: Some` over
     // both `RenderPayload` arms (the crate's own "plus both `RenderPayload`
     // arms" rule, spent by nothing here) plus the `payload: None` view-only
-    // update — **seven accepts**, with **five Node rejects / seven Rust
-    // closed-set asserts** below. These literals are the wire contract:
+    // update — **eight accepts**, with **five Node rejects / seven Rust
+    // closed-set asserts** below (AR-1 touches neither reject). These
+    // literals are the wire contract:
     // every spelling below (`render`, `refresh`, `block_error`,
-    // `write_clipboard`, `text`, `image_png`, `payload`, `view`, `layout`,
+    // `write_clipboard`, `open_dialog`, `text`, `image_png`, `payload`,
+    // `view`, `layout`,
     // `infinite`, `a4`, `state`, `document`, `unreadable`, …) is design C4's
     // pinned snake_case.
     // ------------------------------------------------------------------
@@ -227,6 +245,9 @@ mod tests {
     const BLOCK_ERROR: &str = r#"{"block_error":{"kind":"mermaid","position":3}}"#;
     const WRITE_TEXT: &str = r#"{"write_clipboard":{"text":"$$\\int_0^1 x\\,dx$$"}}"#;
     const WRITE_IMAGE: &str = r#"{"write_clipboard":{"image_png":[137,80,78,71,13,10,26,10]}}"#;
+    /// AR-1's granted fifth message (T-039): a bare string on the wire, like
+    /// `Refresh` — the field-less `OpenDialog` the Ctrl+O chord emits.
+    const OPEN_DIALOG: &str = "\"open_dialog\"";
 
     /// Out-of-contract payloads: unknown message, cross-channel message,
     /// unknown enum arms, wrong payload shape — and, since DS-020, the new
@@ -235,6 +256,9 @@ mod tests {
     /// valid `payload` + `view` envelope and fails on its INTENDED fault
     /// (kind / state tag), never on a field the shape change removed.
     const UNKNOWN_MESSAGE: &str = r#""open""#;
+    /// Named when a fifth message was still new (kept as written — AR-1
+    /// "touches neither reject"): the granted fifth is the bare string
+    /// `"open_dialog"`, so this OBJECT form stays out-of-contract.
     const UNKNOWN_FIFTH_MESSAGE: &str = r#"{"open":null}"#;
     const BAD_DIAGNOSTIC_KIND: &str = r#"{"render":{"payload":{"state":"document","html":"x","diagnostics":[{"block":0,"kind":"mystery"}]},"view":{"layout":"infinite"}}}"#;
     const BAD_CLIPBOARD_SHAPE: &str = r#"{"write_clipboard":{"clip":"x"}}"#;
@@ -242,10 +266,11 @@ mod tests {
     /// cross-mirror, it fails on the layout string itself.
     const BAD_LAYOUT: &str = r#"{"render":{"payload":null,"view":{"layout":"nonsense"}}}"#;
 
-    /// Seven accepts: three shell→webview on the new render wire (both
-    /// `RenderPayload` arms + the view-only form) and the four unchanged
-    /// webview→shell samples.
-    const ACCEPT_SAMPLES: [(&str, &str); 7] = [
+    /// Eight accepts: three shell→webview on the new render wire (both
+    /// `RenderPayload` arms + the view-only form) and the five
+    /// webview→shell samples — the four unchanged ones plus AR-1's granted
+    /// `open_dialog` (T-039).
+    const ACCEPT_SAMPLES: [(&str, &str); 8] = [
         ("shell_to_webview", RENDER_DOCUMENT),
         ("shell_to_webview", RENDER_UNREADABLE),
         ("shell_to_webview", RENDER_VIEW_ONLY),
@@ -253,6 +278,7 @@ mod tests {
         ("webview_to_shell", BLOCK_ERROR),
         ("webview_to_shell", WRITE_TEXT),
         ("webview_to_shell", WRITE_IMAGE),
+        ("webview_to_shell", OPEN_DIALOG),
     ];
 
     /// The Node side of architecture's C4 row: parse each payload with the
@@ -296,21 +322,22 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
     /// direction enum and re-serializes byte-identically — serde's spelling is
     /// the pinned one: both `RenderPayload` arms (inside `payload: Some`) plus
     /// DS-020's `payload: None` view-only form on the render side, both
-    /// `ClipboardWrite` variants on the other — seven accepts.
+    /// `ClipboardWrite` variants and AR-1's `open_dialog` on the other —
+    /// eight accepts, five messages (AR-1's grant, T-039).
     #[test]
-    fn all_four_messages_round_trip_on_the_rust_side() {
+    fn all_five_messages_round_trip_on_the_rust_side() {
         for sample in [RENDER_DOCUMENT, RENDER_UNREADABLE, RENDER_VIEW_ONLY] {
             let message: ShellToWebview =
                 serde_json::from_str(sample).expect("shell-to-webview sample must parse");
             assert_eq!(serde_json::to_string(&message).unwrap(), sample);
         }
-        for sample in [REFRESH, BLOCK_ERROR, WRITE_TEXT, WRITE_IMAGE] {
+        for sample in [REFRESH, BLOCK_ERROR, WRITE_TEXT, WRITE_IMAGE, OPEN_DIALOG] {
             let message: WebviewToShell =
                 serde_json::from_str(sample).expect("webview-to-shell sample must parse");
             assert_eq!(serde_json::to_string(&message).unwrap(), sample);
         }
 
-        // The four-message count in one assertion pair: each direction parses
+        // The five-message count in one assertion pair: each direction parses
         // its own enum and refuses the other direction's payloads — the
         // cross-channel sample rides the NEW render wire (it is the same
         // accept constant, re-cast by the shape change) and still fails on
@@ -322,8 +349,10 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
     /// The set is closed on every level — SEVEN asserts: unknown messages,
     /// unknown variants, unknown payload arms, malformed shapes and (since
     /// DS-020) an off-vocabulary `view.layout` never deserialize (the enum
-    /// *is* the contract — a fifth message would be a new variant, not a new
-    /// wire string). The two render rejects carry a VALID `payload` + `view`
+    /// *is* the contract — a sixth message would be a new variant, not a new
+    /// wire string, and AR-1's granted fifth is the bare string
+    /// `"open_dialog"`, which this object's shape is not). The two render
+    /// rejects carry a VALID `payload` + `view`
     /// envelope, so each fails for its intended fault: `kind: "mystery"`,
     /// then the `state` tag — never because the shape change removed a field.
     #[test]
@@ -342,8 +371,10 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
 
     /// C4 conformance, mirror half (architecture's conformance table row):
     /// the SAME payloads the Rust side parsed are handed to the TypeScript
-    /// mirror under Node — seven accepts must parse and re-serialize
-    /// byte-identically, five out-of-contract payloads must be rejected.
+    /// mirror under Node — eight accepts must parse and re-serialize
+    /// byte-identically, five out-of-contract payloads must be rejected
+    /// (AR-1's grant adds the `open_dialog` accept; it touches neither
+    /// reject).
     #[test]
     fn typescript_mirror_parses_the_same_payloads_round_trip() {
         let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -407,7 +438,7 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
             serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
                 panic!("driver output unusable ({error}): {:?}", output.stdout)
             });
-        assert_eq!(summary["accepted"], 7, "{summary}");
+        assert_eq!(summary["accepted"], 8, "{summary}");
         assert_eq!(summary["rejected"], 5, "{summary}");
     }
 }

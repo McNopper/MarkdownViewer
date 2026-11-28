@@ -73,10 +73,11 @@ network stays none. Storage stops being *none-persist*: FR-025 narrows SW-007
 to exactly three remembered values — one shell settings record (`skin`,
 `layout`) plus the webview's own `zoom` key — nothing else persists, and the
 record never carries a path or any document content (C-003). One ask is
-**written, not taken**: FR-001's Ctrl+O keyboard route needs a fifth
+**written, then granted (T-039)**: FR-001's Ctrl+O keyboard route needs a fifth
 `WebviewToShell` variant per flag 4 — that is **AR-1**, architecture's call
 (*Architecture-amendment requests* spells out what amends and what stays);
-today the set is four, and it stays four until architecture grants it.
+today the set is five — architecture granted AR-1 at T-039, and this
+implementation round ships the variant, the chord and the count texts.
 
 - **Kind:** design definition (V-pipeline stage 4), artifact for
   **T-004** (basis: T-003, architecture DONE); the **O13–O19 round** of this
@@ -227,10 +228,11 @@ settings (SW-007 narrowed by requirement), split into the two stores DS-020
 derives (shell record for the menu-marked pair, webview `localStorage` for
 zoom) because the two sides cannot read each other's storage. FR-001's
 Ctrl+O keyboard route is designed here too — and since flag 4 says it needs
-a fifth message or a capability, that half arrives as an **explicit
-architecture-amendment request (AR-1), not as an implementation**: until
-architecture grants it the set is four, the chord ships nowhere, and
-`File → Open…`'s mouse route carries the requirement alone.
+a fifth message or a capability, that half arrived as an **explicit
+architecture-amendment request (AR-1), not as an implementation**: architecture
+GRANTED AR-1 at T-039, so the set is five and the chord ships with this round;
+before that grant the set was four, the chord shipped nowhere, and
+`File → Open…`'s mouse route carried the requirement alone.
 
 Physical layout — organization only; components are responsibilities, and
 architecture delegates package layout to this stage:
@@ -449,12 +451,15 @@ dialog**, which is flag 4's option (iii) — no capability (it rides the event
 channel the other three webview→shell messages already ride), no path
 crossing (the pick stays shell-side), no dependency — and exactly one axis of
 growth: the variant count 4→5, **written as the architecture-amendment
-request AR-1, not taken here**. Until architecture grants it the set is four
-and the mouse route carries FR-001 alone (W3 states both legs). That is a
+request AR-1 — GRANTED at T-039, and taken up by this round** (before that
+grant the set was four and the mouse route carried FR-001 alone — W3 states
+both legs). That is a
 deliberate choice (DS-006): the dialog trigger stays on the Rust side, so
-opening a file adds **no** crossing message — the set is architecture's four
-(render payload, refresh trigger, block-error, and since O8 the clipboard
-write), and a webview "Open" *button* would have been a fifth message *and* a
+opening a file adds **no** crossing message of its own — the set is
+architecture's five (render payload, refresh trigger, block-error, the O8
+clipboard write, and since AR-1's grant the field-less `open_dialog`), and a
+webview "Open" *button* would have been a fifth crossing message before that
+grant (a sixth since) *and* a
 dialog permission the capability floor already denies (DS-002). The dialog
 filters `*.md` (FR-001); cancelling it changes nothing.
 
@@ -476,11 +481,11 @@ in the local registry, not recalled; the table below is the disposition
 
 | Candidate surface | Registry quote | Disposition |
 |---|---|---|
-| `Webview::eval` | `tauri-2.12.7/src/webview/mod.rs:2173` `pub fn eval(&self, js: …)` | **Rejected** — eval is the banned class (this ticket's constraint; T-003's rejected relay): app data pushed through JS is exactly the hack the four-message set exists to prevent |
+| `Webview::eval` | `tauri-2.12.7/src/webview/mod.rs:2173` `pub fn eval(&self, js: …)` | **Rejected** — eval is the banned class (this ticket's constraint; T-003's rejected relay): app data pushed through JS is exactly the hack the five-message set exists to prevent |
 | A fifth `ShellToWebview` variant (e.g. `Menu(…)`) | contract test pins `ipc-contract/src/lib.rs:174-175` `UNKNOWN_FIFTH_MESSAGE = r#"{"open":null}"#`, `:267` "four out-of-contract payloads must be rejected" | **Rejected without the amendment** — the closed-set test would reject it today; growing the enum is architecture's, not this round's (AC1's rule: no fifth message without the amendment) |
-| Payload extension of `Render` | requirements FR-022 mechanism (c): "extending an existing message's payload … is the same count problem in a different shape — not a way around it"; FR-024 (O20 round) re-lists it as a candidate "for design": "the same message with a changed shape, which is a contract change carrying its mirrors and the round-trip test"; the closed-set pin `ipc-contract/src/lib.rs:174-175, :267` counts **variants**, and this row changes none | **Reopened by FR-024, then chosen for layout's view state (DS-020's (a))** — the O13–O19 rejection held for *crossing content the set excludes* (a path / an intent — FR-022(c)'s exact objection, and it still governs `Refresh`); FR-024's candidate carries **two enum-valued fields at most, stated openly** as a contract change: both mirrors and the round-trip samples move, the variant count stays four (the crate's "no fifth message" claim survives), and architecture gets the note request **AR-2** — "not a way around it" is honored by asking, not by assuming |
+| Payload extension of `Render` | requirements FR-022 mechanism (c): "extending an existing message's payload … is the same count problem in a different shape — not a way around it"; FR-024 (O20 round) re-lists it as a candidate "for design": "the same message with a changed shape, which is a contract change carrying its mirrors and the round-trip test"; the closed-set pin `ipc-contract/src/lib.rs:174-175, :267` counts **variants**, and this row changes none | **Reopened by FR-024, then chosen for layout's view state (DS-020's (a))** — the O13–O19 rejection held for *crossing content the set excludes* (a path / an intent — FR-022(c)'s exact objection, and it still governs `Refresh`); FR-024's candidate carries **two enum-valued fields at most, stated openly** as a contract change: both mirrors and the round-trip samples move, the variant count stayed four at that round (the crate's "no fifth message" claim survived it — AR-1's grant, T-039, later moved both), and architecture gets the note request **AR-2** — "not a way around it" is honored by asking, not by assuming |
 | Frontend-invoked `plugin:window\|set_theme` | `tauri-2.12.7/src/window/plugin.rs:102,296` + permission `core:window:allow-set-theme` (auto-generated reference.md:1795), absent from the floor (main.rs:217 pin) | **Rejected** — wrong direction (the menu event originates *shell*-side; the frontend cannot know the user clicked) and it would grow the capability floor |
-| Frontend-built menus via `@tauri-apps/api/menu` | `node_modules/@tauri-apps/api/menu.js:19` "Menus live on the Rust side, the frontend only holds handles"; `core:menu:default` ∈ `core:default` (acl-manifests measured — capability is **not** the blocker); the pinned API *does* wire the click back to the frontend: `menu/base.js:14-18` `const handler = new Channel(); handler.onmessage = i.action` (same in `newMenu`, `base.js:51-57`), registered shell-side (`tauri-2.12.7/src/menu/plugin.rs:137,161-168`, `handler: Channel<MenuId>` at `:364-365,464`) and fed by the click (`plugin.rs:903-913` `if let RunEvent::MenuEvent(e) = e { … channel.send(e.id.clone()) }`) | **Rejected** — that Channel is a shell→webview delivery of app data **outside the closed event channel**: the four-message set counts only `core:event:default`'s two directions, so the click's answer rides a path the contract does not count — the T-003 rejected-relay / FR-022(c) fifth-crossing class wearing a plugin Channel instead of a fifth variant |
+| Frontend-built menus via `@tauri-apps/api/menu` | `node_modules/@tauri-apps/api/menu.js:19` "Menus live on the Rust side, the frontend only holds handles"; `core:menu:default` ∈ `core:default` (acl-manifests measured — capability is **not** the blocker); the pinned API *does* wire the click back to the frontend: `menu/base.js:14-18` `const handler = new Channel(); handler.onmessage = i.action` (same in `newMenu`, `base.js:51-57`), registered shell-side (`tauri-2.12.7/src/menu/plugin.rs:137,161-168`, `handler: Channel<MenuId>` at `:364-365,464`) and fed by the click (`plugin.rs:903-913` `if let RunEvent::MenuEvent(e) = e { … channel.send(e.id.clone()) }`) | **Rejected** — that Channel is a shell→webview delivery of app data **outside the closed event channel**: the five-message set counts only `core:event:default`'s two directions, so the click's answer rides a path the contract does not count — the T-003 rejected-relay / FR-022(c) fifth-crossing class wearing a plugin Channel instead of a fifth variant |
 | **`Window::set_theme` (Rust-side) → theme → media query → O8's listener** | `tauri-2.12.7/src/window/mod.rs:1996` `pub fn set_theme(&self, theme: Option<Theme>)`; Windows chain: `tao-0.37.3/platform_impl/windows/window.rs:945` `set_theme` → `CHANGE_THEME_MSG` (`event_loop.rs:621,2211`) → `update_theme` → `WindowEvent::ThemeChanged` (`event_loop.rs:2249`) → `tauri-runtime-wry-2.12.5/lib.rs:4243-4254` (cfg windows) `webview.set_theme(theme)` → `wry-0.57.4/webview2/mod.rs:2053-2061` `COREWEBVIEW2_PREFERRED_COLOR_SCHEME_{DARK,LIGHT,AUTO}`; wry's own doc `wry-0.57.4/lib.rs:1816` "This affects things like `prefers-color-scheme`"; macOS: `tao macos/window_delegate.rs:360` `set_ns_theme` → `NSAppearanceNameDarkAqua/Aqua` on `NSApplication` (app-wide: `tauri webview_window.rs:2420` "Linux / macOS: Theme is app-wide"); Linux: `tao linux/event_loop.rs:976-985` `set_gtk_application_prefer_dark_theme`, "None means *follow the system*" | **Chosen** — zero messages, zero capability (a plain Rust call — capabilities gate frontend IPC only), no eval; the receiving end is **already shipped**: `frontend/render-surface/render-surface.ts:874` `matchMedia("(prefers-color-scheme: dark)").addEventListener("change", onSystemColorSchemeChange)` (W9 step 2) |
 
 So the **one decision**: *menu actions execute shell-side; the two
@@ -509,7 +514,8 @@ not change; **print** calls
 (`printOperationWithPrintInfo`) — the *design* calls Tauri's API, not eval);
 **reload** re-runs the pipeline shell-side and re-emits the **existing**
 `Render` (FR-021's own words: "re-read entirely shell-side, with no crossing
-at all"). The contract stays at four (C4's note restates the accounting — the
+at all"). The contract stays closed at five (five since AR-1's grant, T-039 —
+C4's note restates the accounting — the
 `render` *shape* widens, the *variant set* does not), the
 floor stays at two entries, and `tauri.conf.json` carries **no `theme` key**
 (measured), so a launch with an empty or absent record starts at OS-default =
@@ -582,7 +588,8 @@ is platform-uncertain under webview focus (its own double sub-causes) while
 the platform also renders it as an *active* accelerator column — so the item
 keeps the **visibility** (title text `Open…\tCtrl+O`) and loses the false
 promise; the acting chord is the frontend one, whose one axis of growth (the
-fifth variant) is **AR-1 — written for architecture, never taken here**
+fifth variant) is **AR-1 — written for architecture, GRANTED at T-039 and
+taken up by this round**
 (flag 4's option (iii); the two other options are judged in *Architecture-
 amendment requests*). The mouse route stays guaranteed throughout.
 A menu feature whose view effect cannot ride the surfaces above (a
@@ -613,7 +620,7 @@ key exists to touch. `drop_intake` is the **count check**, and it runs
 *here, before any open*: the `paths: Vec<PathBuf>` payload is first held in
 this callback (D1 — the shell is the only component that may touch Tauri,
 and the webview receives no path at all, since relaying one would be the
-fifth crossing message), file access is shell-owned (C3; DS-002's no
+fifth crossing message — a sixth since AR-1's grant, T-039), file access is shell-owned (C3; DS-002's no
 frontend `fs:*` floor), and a render-side check would need a path it can
 never hold. Its rejection kind is the existing `NotTextFile` — "not a single
 accepted document" — so the contract, its mirror and the round-trip sample
@@ -700,8 +707,8 @@ re-requests delivery — is design-owned (the message set, the W-row ordering
 and the risk row live in this document), the implementation tests this
 document's letter
 (`the_first_payload_is_held_until_page_load_then_flushed_once`), and the
-closed four-message set constrains the space: no capability, no fs, **FOUR
-stays FOUR**. Candidates judged: **(b)** a subscription-ready signal is a
+closed message set constrains the space: no capability, no fs, **FOUR
+stays FOUR** (that pass's count — five since AR-1's grant, T-039). Candidates judged: **(b)** a subscription-ready signal is a
 **fifth** message — forbidden (architecture measured the set at four; C4's
 enum is closed); **(c)** "flush only after a frontend-ready indication"
 needs the webview to *send* that indication — a fifth message unless it
@@ -771,8 +778,9 @@ physical form: **a workspace crate (Rust) plus a TypeScript mirror under
 else, so D6 is checkable exactly like D2 (gate commands 3 and 4 build it;
 the manifest is read in review).
 
-**The message set — closed, one channel per direction; FOUR since O8 (four
-still, after O20–O22 — DS-020 widens the `render` *shape*, not the variant
+**The message set — closed, one channel per direction; FIVE since AR-1's
+grant (T-039) — four from O8's copy round until that grant, and O20–O22 added
+none (DS-020 widens the `render` *shape*, not the variant
 set):**
 
 ```text
@@ -786,11 +794,12 @@ RenderView {                                 // O20–O22's contract change (FR-
 ViewSettings { layout: LayoutMode }          // the shell-owned, menu-marked value (W17); two enum strings, never a path or content (C-003)
 LayoutMode  = Infinite | A4                  // wire: "infinite" | "a4" — pinned by the round-trip samples
 
-// event channel "webview-to-shell" — payload: (unchanged this round — O20–O22 adds NO variant)
+// event channel "webview-to-shell" — payload: (O20–O22 added NO variant; AR-1 adds ONE — the field-less fifth below, T-039)
 enum WebviewToShell {
     Refresh,                                // explicit re-open (SW-004, Q-002) — F5 or the startup request (C3's gate fix, W2 step 9)
     BlockError(BlockError),                 // FR-007 reporting
     WriteClipboard(ClipboardWrite),         // O8's fourth message — FR-013(ii)/(iii)
+    OpenDialog,                             // AR-1's fifth (T-039) — field-less: the bridge's Ctrl+O/Cmd+O arm, wire "open_dialog" (FR-001, W3 step 1)
 }
 
 ClipboardWrite =                           // architecture's tagged `text | image-png` payload
@@ -799,8 +808,10 @@ ClipboardWrite =                           // architecture's tagged `text | imag
 ```
 
 Serde externally tagged (serde's default JSON form): `{"render": …}`,
-`"refresh"`, `{"block_error": …}`, and — the fourth —
-`{"write_clipboard": {"text": …}}` / `{"write_clipboard": {"image_png": […b]}}`
+`"refresh"`, `{"block_error": …}`, the fourth being
+`{"write_clipboard": {"text": …}}` / `{"write_clipboard": {"image_png": […b]}}`,
+and — since AR-1's grant (T-039) — the fifth, `"open_dialog"` (a bare string
+like `refresh`)
 — the variant names *are* the contract, and the TypeScript mirror parses the
 same JSON. **Wire spelling — this stage's handoff from architecture, stated
 once:** architecture names the message `write-clipboard` and the payload
@@ -809,10 +820,12 @@ set already uses — snake_case, exactly like `block_error` — so the strings
 are `write_clipboard` and `image_png`, pinned by the round-trip test. One
 channel per direction makes each direction enum the **closed** message set:
 a new crossing message would be a new variant that both sides must then
-handle, and today that set is exactly architecture's **four** messages
-(render payload, refresh trigger, block-error, write-clipboard —
-architecture's C4 row and copy section; three before this round, and no
-other O8/O9 item adds a fifth — the first-render fix adds none either, it
+handle, and today that set is exactly architecture's **five** messages
+(render payload, refresh trigger, block-error, write-clipboard,
+open-dialog —
+architecture's C4 row and copy section; three before O8's copy round, four
+until AR-1's grant (T-039) — no
+other O8/O9 item adds a fifth, and the first-render fix adds none either, it
 *reuses* `Refresh`). The **O13–O19 round adds no variant either** (DS-014's
 candidate table): menu effects ride the window-theme surface, the shell-side
 `Webview::print()` and the existing `Render` re-emit; links ride a
@@ -822,24 +835,27 @@ presentation. **The O20–O22 round adds no variant either (DS-020's choice
 message's widened shape — `RenderView { payload: Option<RenderPayload>, view
 }`, wire `{"render":{"payload":<RenderPayload>|null,"view":{"layout":…}}}`
 (both forms pinned as samples; `payload: None` is the view-only update the
-layout menu click emits) — so the count stays four and the crate's doc claim
-"Closed set: no fifth message exists" (`ipc-contract/src/lib.rs`, on
-`WebviewToShell`) survives verbatim. The closed set is *tested*, not just stated — the
-round-trip test pins every accept sample of all four messages (seven after
-this round's shape change; the sample set is enumerated in the Verifiability
+layout menu click emits) — so that round left the count at four, and AR-1's
+grant (T-039) moved it to **five**: the crate's doc claim now reads "Closed
+set: five messages, no sixth message exists" (`ipc-contract/src/lib.rs`, on
+`WebviewToShell`). The closed set is *tested*, not just stated — the
+round-trip test pins every accept sample of all five messages (eight accepts
+since AR-1's grant — seven after DS-020's shape change; the sample set is
+enumerated in the Verifiability
 round-trip row) and rejects unknown payloads:
 `ipc-contract/src/lib.rs:174-175` pins `"open"` and `{"open":null}` as
 out-of-contract, `:267` "four out-of-contract payloads must be rejected" —
-a count text that moves to **five** with this round's rejects (the two
+a count text that moved to **five** with DS-020's rejects (the two
 re-shaped plus the new `view.layout` one; implementation's same-file motion,
-per the review hand-off) — and either way so a fifth message could not land
+per the review hand-off) and stands at five through AR-1's grant ("AR-1
+touches neither reject") — and either way so a sixth message could not land
 silently even if one were attempted
 without the amendment. `Refresh` is webview→shell because it carries the
 explicit re-open — the user's F5 (and since W4's FR-021 widening, Ctrl+R),
 and since the first-render fix the
 bridge's post-subscription startup request (C3, W2 step 9), all answered
 by the same state-derived arm; the trigger widening adds no variant and no
-spelling, so the set stays four. The file-watch trigger never crosses — it
+spelling, so the set's count is unchanged (five since AR-1's grant). The file-watch trigger never crosses — it
 lives watcher→shell in-process (D3).
 
 ```text
@@ -895,7 +911,7 @@ Notes that matter:
   upscaling) — a flowchart lands in the tens-of-KB PNG class [estimate] —
   and AC-018's real-app copy run is the verification hook. If a platform's
   event channel refuses a payload of that class, that is a finding to carry
-  **up** (the four-message set is architecture's; this file owns only the
+  **up** (the five-message set is architecture's; this file owns only the
   spelling) — never a silent redesign at implementation time.
 - **`WriteClipboard` crosses on user action only** — no shell state change,
   no `ViewerState` transition (W8), and the shell side is write-only: the
@@ -904,8 +920,10 @@ Notes that matter:
 - The **round-trip test** (gate command 4, architecture's conformance table)
   is unchanged by DS-001: its subject is these contract types — sample JSON
   parses on the Rust side and against the TypeScript mirror, and drift on
-  either side fails the test. Since O8 the sample set it pins is **all four
-  messages**, both `ClipboardWrite` variants included (architecture's C4
+  either side fails the test. Since O8 the sample set it pins has covered
+  every message — **all five** since AR-1's grant (T-039), it was all four
+  from O8 until that grant —
+  both `ClipboardWrite` variants included (architecture's C4
   conformance row).
 
 ### C5 — render-surface
@@ -1052,7 +1070,7 @@ exports:  start(): void        // called once by the page's entry script; nothin
 
 DOM:      window keydown → F5 / Ctrl+R (explicit refresh)        // SW-004 / Q-002, FR-021
           window keydown → F11 / Ctrl+Cmd+F (fullscreen chord, since O11)  // FR-016 → W10
-          window keydown → Ctrl+O / Cmd+O → emit OpenDialog      // FR-001's route — LIVES ONLY IF ARCHITECTURE GRANTS AR-1 (W3 step 1; no keydown matches two handlers: `o` is unclaimed elsewhere)
+          window keydown → Ctrl+O / Cmd+O → emit OpenDialog      // FR-001's route — AR-1 GRANTED (T-039): SHIPS NOW (W3 step 1; no keydown matches two handlers: `o` is unclaimed elsewhere)
           document listener for "mv:block-error"        // C5's CustomEvent — not a module edge
           document listener for "mv:write-clipboard"    // C5's copy CustomEvent — not a module edge
 ```
@@ -1072,7 +1090,8 @@ no second export appears on render-surface.)
   cannot be told anything).
 - F5 **or Ctrl+R** emits `WebviewToShell.Refresh` (the user's trigger —
   Ctrl+R joins F5 in the same listener since FR-021, browser-typical per
-  O18, same message and spelling: no variant, the set stays four; the startup
+  O18, same message and spelling: no variant of its own — five messages
+  since AR-1's grant, T-039 — the startup
   request above is the same message from the second, startup trigger); the
   `mv:block-error` listener emits
   `WebviewToShell.BlockError`; the `mv:write-clipboard` listener (O8)
@@ -1088,7 +1107,7 @@ no second export appears on render-surface.)
   `setFullscreen(!current)` — Tauri **core window commands** over IPC, gated
   by DS-002's capability entry, deliberately *not* crossing messages: the
   contract gains no type, and architecture measured the four-message set
-  unchanged (no fullscreen type anywhere in the contract or its mirror).
+  unchanged at that pass (five since AR-1's grant, T-039; no fullscreen type anywhere in the contract or its mirror).
 - It may not: be imported by render-surface (D4's direction), export
   anything to it, contain parse or presentation logic, or open dialogs — the
   window holds no dialog permission at all (DS-002's capability), so the
@@ -1185,8 +1204,9 @@ architecture's "never a panic").
 **`ipc_contract::RenderPayload` and its payload types** — defined in C4.
 Invariants: serde types with no behavior (D6); no path and no
 non-UTF-8-able field on the wire; the TypeScript mirror mirrors them
-variant-for-variant (the round-trip test's subject — **all four messages**
-since O8). `ClipboardWrite` joins the same set: `Text` is a `String`
+variant-for-variant (the round-trip test's subject — **all five messages**
+since AR-1's grant (T-039); it was all four from O8's copy round until that
+grant). `ClipboardWrite` joins the same set: `Text` is a `String`
 (UTF-8-safe by construction), `ImagePng` is `Vec<u8>` (number-array-safe on
 every JSON path) — still no path, no handle and no image *type* crossing.
 
@@ -1339,7 +1359,8 @@ both *shapes* exactly and splits the name along the boundary architecture
 itself draws: `RenderedDocument` where mdcore produces it (D2's side),
 `RenderPayload` where it crosses (C4's side). Architecture delegates
 detailed signatures to this stage; the direction, the error type and the
-message set all still match architecture's own (four messages since O8 —
+message set all still match architecture's own (five messages since AR-1's
+grant, T-039 —
 the same set architecture's Interfaces bullet lists, spelled per C4's
 convention).
 
@@ -1361,7 +1382,7 @@ to review-only on that path.
   (`src-tauri/capabilities/default.json`): since O11 the window's
   `permissions` array is
   **`["core:default", "core:window:allow-set-fullscreen"]`** —
-  `core:default` stays the app capability (the event surface the four
+  `core:default` stays the app capability (the event surface the five
   messages use: since O8, `core:event:default` carries both channels, the
   plugin is called Rust-side and needs no frontend permission) and the
   fullscreen permission joins it per architecture's Sec-Fullscreen
@@ -1425,13 +1446,15 @@ to review-only on that path.
 
 DS-002 also fixes the frontend's shape: with no dialog permission in the
 window and no global API, everything the webview can do reaches the shell
-either as one of the four contract messages or — since O11 — as the single
+either as one of the five contract messages or — since O11 — as the single
 capability-gated core command `set_fullscreen` (W10), which adds no contract
-type at all. The message set therefore stays closed at architecture's four:
+type at all. The message set therefore stays closed at architecture's five
+(five since AR-1's grant, T-039):
 O8's `WriteClipboard` rides the same event surface (`core:default` unchanged
-by that round), and O11's fullscreen rides Tauri's own IPC — not a fifth
+by that round), O11's fullscreen rides Tauri's own IPC — not an extra
 event (architecture measured the contract and its mirror free of any
-fullscreen type).
+fullscreen type), and AR-1's field-less `open_dialog` rides that same
+surface with no capability entry.
 
 ## DS-009 — the fourth crossing message: `WriteClipboard` (O8 copy, decided)
 
@@ -1445,7 +1468,7 @@ bridge.
 **Decision: one new variant, nothing else grows.** `WebviewToShell` gains
 `WriteClipboard(ClipboardWrite)` with `Text(String) | ImagePng(Vec<u8>)`;
 C4 pins the wire spelling (`write_clipboard`, `text`, `image_png`) and the
-round-trip pins all four messages; the bridge forwards it from C5's
+round-trip pins all five messages (five since AR-1's grant, T-039); the bridge forwards it from C5's
 `mv:write-clipboard` CustomEvent (DS-007's pattern, reused); the shell maps
 it through `ClipboardPort` to the plugin (C3). Everything else stays exactly
 where it was:
@@ -1613,8 +1636,8 @@ named.** In the order it resolves:
    main.rs's own manifest comment); and **the load-bearing half**: the
    shell cannot learn the *session* skin without a signal — the OS
    preference alone cannot distinguish "the user chose bright while the OS
-   says dark". That signal would be a fifth crossing message (architecture's
-   four-count forbids exactly that), and capability growth *for the skin*
+   says dark". That signal would be a fifth crossing message at that pass — a sixth since AR-1's grant (T-039) — and architecture's
+   count then was four), and the count discipline still forbids exactly that; capability growth *for the skin*
    is what architecture declined to authorize (FR-014's boundary — the
    asymmetry is stated once, in DS-002). **O13 changed the premise: the
    selector moved into the shell's own menu (FR-017), so the menu event *is*
@@ -1653,7 +1676,7 @@ disclosure instead of drifting.
 
 **The tension.** FR-017 puts the skin selector in a native **View** menu
 (shell-built, muda) while the skins live in the webview's CSS — so a menu
-selection must reach the view, inside architecture's closed set of **four**
+selection must reach the view, inside architecture's closed set of **five**
 crossing messages and the **two-entry** capability floor (main.rs:217 pins
 `["core:default", "core:window:allow-set-fullscreen"]`; the contract test
 pins `{"open":null}` out-of-contract — `ipc-contract/src/lib.rs:174-175`,
@@ -1692,7 +1715,7 @@ dispositions in one line each:
   and fed by the click itself (`menu/plugin.rs:903-913` —
   `if let RunEvent::MenuEvent(e) = e { … channel.send(e.id.clone()) }`).
   That Channel is a **shell→webview delivery of app data outside the closed
-  event channel** — the four-message set counts only `core:event:default`'s
+  event channel** — the five-message set counts only `core:event:default`'s
   two directions — i.e. the T-003 rejected relay / FR-022(c) fifth-crossing
   class riding a plugin Channel instead of a fifth variant (and acting on
   that click frontend-side would then invoke `plugin:window|set_theme`, the
@@ -1736,7 +1759,7 @@ SW-007 is narrowed to exactly FR-025's three values, DS-020).
 layout ids, whose effect is the *second* shell→view push — the `render`
 message's `view.layout` field (payload `None` = view-only) — so "the single
 shell→view state push they need" (this decision's original wording) becomes
-**the two pushes these two surfaces fit**, with the variant count still four
+**the two pushes these two surfaces fit**, with the variant count still four at that round (five since AR-1's grant, T-039)
 and this decision's three rejections (eval, fifth variant, capability) still
 standing for every other menu effect.
 
@@ -1762,8 +1785,8 @@ directly — FR-021's own words: "with no crossing at all".
 
 **Rejected future path, recorded:** a menu feature whose view effect cannot
 ride these surfaces — a **zoom menu entry** is the named example (W14 step
-6) — would require a fifth message or a capability entry; the rule this
-round leaves behind: *never a fifth message without an explicit
+6) — would require a message beyond the closed set (a fifth then, a sixth since AR-1's grant, T-039) or a capability entry; the rule this
+round leaves behind: *never a message beyond the closed set without an explicit
 architecture-amendment request, never capability growth without the
 decision, never eval.* `File → Open…` keeps its declared accelerator
 untouched (T-023's both-sub-causes record stands; no menu feature depends on
@@ -1865,7 +1888,7 @@ DOM — 210 mm column (the figure of record), a visible separator every
   live switch crosses exactly one widened message — `RenderView { payload:
   None, view }` — with **no variant, no capability** (this bullet's original
   "session-only runtime state (SW-007), the switch crosses nothing" is
-  superseded: the count stays four, the crossing is a shape change), and
+  superseded: the count is unchanged by the switch (five since AR-1's grant, T-039), the crossing is a shape change), and
   A-002's determinism is untouched: same input
   ⇒ same payload, in either mode.
 - **Why CSS bands, not JS chunking:** measured against this round's other
@@ -1921,7 +1944,7 @@ chords are frontend keydown; no zoom menu entry.**
   declined with reason: the theme surface carries a color scheme, not a
   scale; a menu-driven zoom needs a shell→view signal these surfaces lack,
   i.e. exactly the fifth message DS-014 refuses absent an architecture
-  amendment. The required chords stand without it.
+  amendment (a fifth at that pass, a sixth since AR-1's grant, T-039). The required chords stand without it.
 - **Compose:** zoom × mode (independent state; sheets scale with it —
   FR-019's own sentence — and mode switches never re-scale), zoom × find
   (overlay rects and highlight boxes share the scaled visual space; the
@@ -1964,7 +1987,7 @@ a post-pass over the `language-*` classes pulldown-cmark already emits.**
   `BlockKind` growth** — `BlockKind = Mermaid | MathInline | MathDisplay`
   is untouched, the contract is untouched, the round-trip sample set is
   untouched, mdcore's D2 manifest is untouched, and the crossing audit
-  lands at zero: no message, no capability, no eval (the four-message set
+  lands at zero: no message, no capability, no eval (the five-message set
   restated, C4). **syntect is rejected on the record**: it is a Rust
   dependency *inside mdcore* — amending C1's pure-parse-core boundary and
   D2's manifest (architecture territory, flagged not taken — requirements
@@ -2118,7 +2141,7 @@ with it, so **any paint produced by a render already has the stored layout**.
   `RenderPayload` arms plus the view-only form) — and `:267`'s count text
   follows the rejects (four → five: two re-shaped, one new `view.layout`;
   implementation's same-file motion). The crate's own doc claim "Closed set: no fifth
-  message exists" survives verbatim. Architecture fixes the *count* and
+  message exists" survives verbatim — until AR-1's grant (T-039), when that doc line moved with the implementation ticket. Architecture fixes the *count* and
   delegates the shape: "design's amendment round amends its enums to exactly
   these four **(the precise type and serde spelling is design's)**"
   (architecture.md:175) — so the field is design's to add. Requirements
@@ -2159,7 +2182,7 @@ second crossing, so each value goes to the one side that both *sees* it and
 |---|---|---|---|
 | `skin` | **shell settings record** (`StoredSettings.skin`) | shell: `set_theme(pin)` at setup → the media query's first evaluation (W9/W17) | the explicit-vs-system distinction exists **only** shell-side (the pin; DS-014: "the frontend keeps no session state of its own"), and the mark is shell-side |
 | `layout` | **shell settings record** (`StoredSettings.layout`) | shell marks the menu at setup; the page applies `view.layout` with the first render (and on every menu click) | O20 coupling: the mark is shell-side. The frontend keeps **no** layout store — its module value is *derived* from `view`, single writer (the shell) ⇒ split-brain is structurally impossible |
-| `zoom` | **webview `localStorage`** (`zoom`) | page, at module load, before any content exists | only the page ever sees the chords; no menu mark exists to need it shell-side (DS-017 keeps the zoom entry declined), and a shell-side copy would cost a *webview→shell* fifth variant for no reader |
+| `zoom` | **webview `localStorage`** (`zoom`) | page, at module load, before any content exists | only the page ever sees the chords; no menu mark exists to need it shell-side (DS-017 keeps the zoom entry declined), and a shell-side copy would cost a *webview→shell* variant beyond the closed set (a fifth then, a sixth since AR-1's grant, T-039) for no reader |
 
 Neither store is a mirror of the other: **no value is written twice**, every
 mark is rebuilt from the record the page is also served from, and the record
@@ -2227,17 +2250,17 @@ persisted at the moment it happened (no quit hook to miss).
 the session keeps working with correct marks, the next launch falls back to
 whatever was last written; `localStorage` unavailable ⇒ default scale + log.
 
-**Crossing accounting, restated where it touches:** **four messages** (one
-variant per direction unchanged), **two-entry floor** (no capability — the
+**Crossing accounting, restated where it touches:** **five messages** (four
+webview→shell, one shell→webview — five since AR-1's grant, T-039), **two-entry floor** (no capability — the
 view-only render rides the event channel the other messages already ride),
 **six commands**, **no eval**, **no dependency**, **mdcore untouched** (D2 —
 `to_payload` still produces `RenderPayload`; the shell wraps it), **bridge's
 one entry literal** (D5 — the whole `RenderView` goes to `present`; no second
-export), **round-trip samples: all four messages** — webview→shell's four
-accepts are untouched; shell→webview's become **three on the new wire**
+export), **round-trip samples: all five messages** — webview→shell's four
+accepts are untouched and `open_dialog` joins them (AR-1's grant, T-039); shell→webview's become **three on the new wire**
 (`Some(document-form)`, `Some(unreadable-form)` — both `RenderPayload` arms,
 the crate's lib.rs:156-159/:226-228 rule intact — and the `payload: None`
-view-only form: **seven accepts** in total), and the reject side is
+view-only form: **eight accepts** in total), and the reject side is
 **re-shaped, not left alone**: the cross-channel sample re-cast to the new
 wire (fails on direction), `BAD_DIAGNOSTIC_KIND` and the unknown-state sample
 re-cut so each still fails for its *intended* fault, plus one new
@@ -2357,7 +2380,8 @@ which architecture explicitly excludes from those measurements.
 
 ### W3 — in-app open dialog
 
-1. Two routes reach this one dialog — one shipping, one designed:
+1. Two routes reach this one dialog — **both shipping since AR-1's grant
+   (T-039)**, one shipping and one designed before that grant:
    **(mouse, shipping)** the user picks **File → Open…** (menu item,
    shell-side; its label carries `Ctrl+O` as text per FR-017's label rule with
    **no declared activator** since this round — W12 step 1; T-023's
@@ -2368,14 +2392,15 @@ which architecture explicitly excludes from those measurements.
    twice — and emits the **field-less** `WebviewToShell::OpenDialog` request,
    whose arm calls this same `open_file_dialog` shell-side. That route's
    growth is exactly one axis: the variant count 4→5, **written up as
-   architecture-amendment request AR-1** (flag 4's option (iii)); it needs
+   architecture-amendment request AR-1 — GRANTED at T-039** (flag 4's option (iii)); it needs
    **no capability** (the request rides the event channel the other three
    webview→shell messages already ride), **no path crossing** (the pick stays
    shell-side — C4's no-path rule untouched), no dependency. **Until
-   architecture grants AR-1 the variant does not exist and the chord ships
-   nowhere** — the mouse route carries FR-001 alone in the meantime, by
+   architecture granted AR-1 the variant did not exist and the chord shipped
+   nowhere** — the mouse route carried FR-001 alone in the meantime, by
    design's explicit sequencing (design proposes, architecture decides),
-   never as an omission.
+   never as an omission; the grant (T-039) ended that wait, and this round
+   ships the variant and the chord.
 2. shell: the native dialog opens (Tauri's dialog API, Rust side, filter
    `*.md`); `Option<PathBuf>` returns — `None` (cancel) changes nothing.
 3. shell: `open_path` → `render_document` → `to_payload` — the *same*
@@ -2714,7 +2739,7 @@ at any step. Ordered steps with the types they touch:
    present in the manifest — architecture's Sec-Fullscreen). The shell runs
    no listener on this path and the contract gains no type: architecture
    measured the contract and its mirror free of any fullscreen type — **the
-   crossing set stays FOUR**, and the C4 round-trip row ("all four
+   crossing set stays FOUR** at that pass (five since AR-1's grant, T-039), and the C4 round-trip row ("all four
    messages") is untouched.
 4. **Window state only; geometry on exit is the platform's.** The window
    enters or leaves fullscreen; on exit the platform's own un-fullscreen
@@ -2803,7 +2828,7 @@ the row). Ordered steps with the types they touch:
    `open_path` because the paths are *first held* in this shell callback (D1:
    only the shell may touch Tauri), file access is shell-owned (C3, DS-002's
    no frontend `fs:*` floor), and the render side holds no path to count
-   against — a check there would require the fifth message the contract
+   against — a check there would require a fifth message at that pass — a sixth since AR-1's grant (T-039) — the contract
    closes. Checking shape and extension *before* the read is also what keeps
    the rejection deterministic: `fs::read` on a folder maps to different
    `std::io::ErrorKind`s per platform (IsADirectory on Unix,
@@ -2848,8 +2873,8 @@ the row). Ordered steps with the types they touch:
    route with nothing to replace (FR-015's empty-view clause).
 7. **Nothing else grows.** No file is written, moved, copied, imported or
    renamed — the gate and `open_path` are read-only, so every involved file
-   keeps its checksum (C-003; AC-020's last leg). **No fifth message**: the
-   drop never crosses — architecture measured the set at FOUR and grep-clean
+   keeps its checksum (C-003; AC-020's last leg). **No fifth message for the drop** (a sixth since AR-1's grant, T-039): the
+   drop never crosses — architecture measured the set at FOUR at that pass (five since AR-1's grant, T-039) and grep-clean
    of drop types, so C4's enums and the round-trip row's "all four messages"
    are untouched. **No capability**: architecture measured no drag-drop
    permission to add (the only `drag` tokens in the catalog are the window
@@ -2916,7 +2941,7 @@ The menu lives in the shell; the effects split by owner. Ordered steps:
    persists `layout`, then the shell emits `RenderView { payload: None,
    view: { layout: <chosen> } }` on the existing `shell-to-webview` channel —
    the message the page already listens to, in its widened shape: **the
-   variant count stays four, the floor stays two, no eval**. The bridge routes
+   variant count stays five, the floor stays two, no eval**. The bridge routes
    it to `present`, which applies `view.layout` with W15 step 4's anchor rule
    and swaps nothing (no file read, no parse, no `present` of unchanged
    content). In `Empty` the flip is invisible (no content) and still applied,
@@ -2966,12 +2991,12 @@ The menu lives in the shell; the effects split by owner. Ordered steps:
    both marks rebuilt (step 1); **only** a launch with an empty or absent
    record starts system + infinite (FR-025's defaults).
 
-No new contract variant (the set stays four — C4's note; the `render` *shape*
+No new contract variant (the set stays five — five since AR-1's grant, T-039; C4's note; the `render` *shape*
 widens under FR-024/DS-020, restated there), no capability
 entry, no eval, no dependency. A menu feature whose value is **not
 shell-owned** — a zoom menu entry remains the declined example (W14) — still
 cannot ride these surfaces and remains the trigger for an explicit
-**architecture-amendment request**, never a fifth message on this side of it.
+**architecture-amendment request**, never a message on this side of it beyond the closed set (a fifth at that pass, a sixth since AR-1's grant, T-039).
 
 Traces: the menu source declaring all five View entries + the File titles
 carrying their chord text + the header losing
@@ -3396,7 +3421,7 @@ into cases; nothing below is written now.
 | **`to_payload` (DS-001)** | shell units | field-by-field projection; both `RenderPayload` arms; span dropped, block id preserved; enum variants equal across crates | 4 |
 | `ViewerState` transitions | shell units | watcher armed only in `Document`; disarm on every exit from `Document`; `block_errors` reset per presentation | 4 |
 | **presentation gate + `Refresh` arm (C3, since the first-render fix; retry rule since FR-021)** | shell units | `stage` holds before page load and flushes once, emits straight out after; the `Refresh` arm re-derives per state — `Document` ⇒ re-run the open path, `Unreadable` ⇒ re-run the recorded retry entry (`Open`/`Gated` re-yield the same kind; `retry: None` re-presents), `Empty` ⇒ no-op — so a post-subscription startup request yields an emission whenever the state holds a presentation (`Empty` stays a no-op) and startup/manual need no intent field (the live ordering itself is W2's AC-010 run; the two retry cells are AC-026's new units) | 4 |
-| contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror, byte-identically; drift fails. Sample set = **all four messages**: webview→shell unchanged (`refresh`, `block_error`, `write_clipboard` with both `text` and `image_png` = **four accepts**) and shell→webview = **three accepts on the new render wire** — `payload: Some(<document-form>)`, `payload: Some(<unreadable-form>)` (**both `RenderPayload` arms kept** — the crate's own "plus both `RenderPayload` arms" rule, lib.rs:156-159/:226-228, is spent by nothing here), and `payload: None` + `view` (the view-only update) — so the driver runs **seven accepts**; rejects: the three constants the shape change cannot misread (`"open"`, the cross-channel sample **re-cast to the new render wire** so it fails on direction, `{"write_clipboard":{"clip":"x"}}`), **two re-shaped so each fails for its intended fault** — `BAD_DIAGNOSTIC_KIND` now carries a valid `payload` + `view` and fails on `kind: "mystery"`, and the unknown-state sample is now `{"render":{"payload":{"state":"nonsense"},"view":{"layout":"infinite"}}}` failing on the `state` tag (not on missing fields) — **plus one new reject** `{"render":{"payload":null,"view":{"layout":"nonsense"}}}` pinning the new `layout` vocabulary cross-mirror: **five Node rejects / seven Rust closed-set asserts** (a non-object `payload` is rejected by serde's type check itself, so it earns no pin of its own). The crate's count and shape texts ("six accepts … four out-of-contract payloads must be rejected", "both `RenderPayload` arms", its diagram and canonical-payload lines) move **in the same implementation motion** — same-file shape texts per the review hand-off, explicitly NOT an architecture hand-off — while the claim under test is unchanged: the closed set is still tested at **four variants** | 4 |
+| contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror, byte-identically; drift fails. Sample set = **all five messages**: webview→shell = the four unchanged (`refresh`, `block_error`, `write_clipboard` with both `text` and `image_png`) plus AR-1's field-less `open_dialog` (T-039) = **five accepts**, and shell→webview = **three accepts on the new render wire** — `payload: Some(<document-form>)`, `payload: Some(<unreadable-form>)` (**both `RenderPayload` arms kept** — the crate's own "plus both `RenderPayload` arms" rule, lib.rs:156-159/:226-228, is spent by nothing here), and `payload: None` + `view` (the view-only update) — so the driver runs **eight accepts**; rejects: the three constants the shape change cannot misread (`"open"`, the cross-channel sample **re-cast to the new render wire** so it fails on direction, `{"write_clipboard":{"clip":"x"}}`), **two re-shaped so each fails for its intended fault** — `BAD_DIAGNOSTIC_KIND` now carries a valid `payload` + `view` and fails on `kind: "mystery"`, and the unknown-state sample is now `{"render":{"payload":{"state":"nonsense"},"view":{"layout":"infinite"}}}` failing on the `state` tag (not on missing fields) — **plus one new reject** `{"render":{"payload":null,"view":{"layout":"nonsense"}}}` pinning the new `layout` vocabulary cross-mirror: **five Node rejects / seven Rust closed-set asserts** (AR-1's grant adds an accept, not a reject — it "touches neither reject"; a non-object `payload` is rejected by serde's type check itself, so it earns no pin of its own). The crate's count and shape texts ("six accepts … four out-of-contract payloads must be rejected" as this round first found them, plus "both `RenderPayload` arms", its diagram and canonical-payload lines) moved **in the same implementation motion** — same-file shape texts per the review hand-off, explicitly NOT an architecture hand-off — and AR-1's grant (T-039) moved the count texts once more (**eight accepts / five rejects / five variants**) — while the claim under test is unchanged in kind: the closed set is tested at its current size, **five variants** | 4 |
 | **`withGlobalTauri` pin (DS-002)** | shell unit reading `tauri.conf.json` | `app.withGlobalTauri == false` | 4 |
 | **capability-floor pin, expected set (DS-002, since O11)** | shell unit reading `capabilities/default.json` | the permissions array is exactly `["core:default", "core:window:allow-set-fullscreen"]` — no `dialog:*` / `http:*` / `fs:*` creeps in; the set change and the config land in one round, so this unit is what fails if either half moves alone | 4 |
 | **`ClipboardPort` write mapping (DS-009/DS-010)** | shell units with a recording fake port | `Text` ⇒ exactly one `write_text`; `ImagePng` ⇒ exactly one `write_image`; **no read call ever**; a tiny fixture PNG decodes through `Image::from_bytes` to its pinned width × height | 4 |
@@ -3465,7 +3490,7 @@ limit stands):**
 |---|---|
 | W1 cold start, no argument | **AC-012** (NFR-PERF-003: window shown and interactive ≤ 1.5 s) |
 | W2 shell path-launch | **AC-016** (FR-011: rendered, no dialog); the cold leg also **AC-012** and **AC-010** (NFR-PERF-001) |
-| W3 in-app open dialog | **AC-001** (FR-001 render + **this round's keyboard-route leg**: Ctrl+O opens the same native dialog — design's proposal is W3 step 1's field-less `OpenDialog` request, live only if architecture grants **AR-1**; headless: the label text `Ctrl+O` on the File title; the dialog legs are owner-run) + **AC-002** (FR-002 replace); its failure leg **AC-006** |
+| W3 in-app open dialog | **AC-001** (FR-001 render + **this round's keyboard-route leg**: Ctrl+O opens the same native dialog — design's proposal is W3 step 1's field-less `OpenDialog` request, live since architecture granted **AR-1** (T-039); headless: the label text `Ctrl+O` on the File title; the dialog legs are owner-run) + **AC-002** (FR-002 replace); its failure leg **AC-006** |
 | W4 re-render on disk change | **AC-011** (NFR-PERF-002 ≤ 300 ms with the 100 ms debounce inside it) |
 | W5 association-open | **AC-016** (FR-011 runtime leg); the registration half **AC-015** (FR-010, packaging gate) and **AC-009** (FR-009 artifact) |
 | W6(a) unreadable file | **AC-006** (FR-006: visible error, responsive window, recovery) |
@@ -3489,13 +3514,17 @@ here.
 
 ## Architecture-amendment requests (design proposes, architecture decides)
 
-Written for architecture's next touch; nothing here is implemented or
-assumed. Design took the axes it owns (the `render` shape — AR-2 is a
+Written for architecture's next touch; nothing here was implemented or
+assumed **before a grant** — **AR-1 is GRANTED (T-039) and the
+implementation round (T-041) ships it** (the variant, the chord, the shell
+handler and the counts below), while AR-2 remains a wording note. Design
+took the axes it owns (the `render` shape — AR-2 is a
 *note*, the type is design's per architecture's own Interfaces bullet); the
 axes architecture owns arrive as explicit requests.
 
 **AR-1 — FR-001's keyboard route: add the fifth `WebviewToShell` variant
-`OpenDialog` (field-less).** Flag 4 said what the chord needs ("a dialog
+`OpenDialog` (field-less) — GRANTED (T-039), shipped by the implementation
+round.** Flag 4 said what the chord needs ("a dialog
 capability and/or a fifth message — an architecture-amendment-shaped ask for
 a requirements round first"); FR-001 is that round ("This is that round:
 design proposes and architecture decides"). Design's recommendation among
@@ -3543,7 +3572,7 @@ and count restatements (every site this round already restated as "four
 and its pin test, the six commands, DS-006's shell-side dialog, C4's no-path
 rule, D1–D7, `mdcore`, storage/network scope, no eval, no dependency in
 either tree, no new number (a keydown re-arms no envelope), and AD-009's drop
-intake. Grant or refusal, the mouse route ships either way (W3).
+intake. Grant or refusal, the mouse route ships either way (W3) — and architecture granted AR-1 at T-039.
 
 **AR-2 — documentation note on the `render` message's shape (no decision
 sought).** Architecture.md:167 reads "shell → webview `render(payload)`
@@ -3597,15 +3626,15 @@ in this headless round — the owner's no-popups rule):**
    WebKit's shipping boundary — the owner-run AC-023 step measures the live
    scale, and a floor platform where zoom does not apply is a finding that
    carries up to requirements, never a silent mechanism swap.
-4. **Ctrl+O's route — resolved by this round into AR-1, awaiting
-   architecture.** This flag used to say "no requirement currently demands the
+4. **Ctrl+O's route — resolved by this round into AR-1, GRANTED at T-039.**
+   This flag used to say "no requirement currently demands the
    chord" and pointed at "a dialog capability and/or a fifth message — an
    architecture-amendment-shaped ask for a requirements round first". FR-001
    *is* that round now: the chord is required, design's recommendation is
    flag 4's option (iii) — the field-less `OpenDialog` variant — and the
    request is written out in *Architecture-amendment requests* (AR-1: what
    amends, what stays, options (i)/(ii) rejected with registry quotes). What
-   stays open here is only **architecture's grant**, plus T-023's unchanged
+   remained open here was **architecture's grant** — GRANTED at T-039 — plus T-023's unchanged
    accelerator record (both sub-causes live; the title-bar-focus discriminator
    still rides T-020's owner-run steps) — which matters less every step,
    because this round retires `File → Open…`'s declared activator to a
@@ -3648,9 +3677,9 @@ Deferred, not designed.
   capability entry.
 - **DS-003** ipc-contract is a workspace crate plus TypeScript mirror, with
   one event channel per direction and a closed, externally tagged direction
-  enum — D6 manifest-checkable, message set fixed at architecture's **four**
-  (`render`, `refresh`, `block_error`, `write_clipboard` — the wire spellings
-  C4 pins; three before O8's copy round).
+  enum — D6 manifest-checkable, message set fixed at architecture's **five**
+  (`render`, `refresh`, `block_error`, `write_clipboard`, `open_dialog` — the wire spellings
+  C4 pins; three before O8's copy round, five since AR-1's grant, T-039).
 - **DS-004** FR-006's visible error rides `RenderPayload::Unreadable`
   rather than a message of its own — O8 added `write-clipboard` as the
   fourth crossing message and the error is deliberately not part of it: one
@@ -3661,8 +3690,8 @@ Deferred, not designed.
   (DS-019), so the refresh arm stays state-derived for every trigger.
 - **DS-006** the open dialog is triggered by the native File→Open menu, not
   a webview control: the dialog stays in C3 (architecture), opening a file
-  adds no crossing message (the boundary holds at architecture's four — a
-  webview Open button would have been a fifth), and the capability floor
+  adds no crossing message (the boundary holds at architecture's five — a
+  webview Open button would still have been a message outside the closed set), and the capability floor
   makes a webview-side dialog impossible anyway.
 - **DS-007** the block-error reverse path runs over a DOM CustomEvent:
   render-surface imports nothing new (D4), bridge's module edges stay
@@ -3798,8 +3827,8 @@ Deferred, not designed.
 - **DS-020** **view settings: the layout–menu crossing and the two stores
   (O20–O22 / FR-024 / FR-025)** — layout rides candidate **(a)**, the `render`
   payload extension: `RenderView { payload: Option<RenderPayload>, view:
-  ViewSettings }`, one variant, four-message count and the crate's
-  "no fifth message" claim intact, mirrors + round-trip samples moving, the
+  ViewSettings }`, one variant, four-message count then (five since AR-1's grant, T-039) and the crate's
+  "no fifth message" claim intact until that grant, mirrors + round-trip samples moving, the
   architecture wording note requested as **AR-2**; candidate (b) (fifth
   message) is not needed for this crossing, candidate (c) (the plugin
   Channel) is re-rejected with DS-014's quotes. Ownership: **one source of
@@ -3814,6 +3843,6 @@ Deferred, not designed.
   closing the residual window. **AR-1** carries FR-001's Ctrl+O (field-less
   fifth variant on the webview→shell channel — capability, commands,
   path-crossing and dependency all untouched), written for architecture and
-  shipped nowhere until granted. Cost: one shape change (both mirrors +
+  GRANTED at T-039, shipped by this round. Cost: one shape change (both mirrors +
   samples), one settings file, one `localStorage` key, no variant, no
   capability, no dependency, no new number.

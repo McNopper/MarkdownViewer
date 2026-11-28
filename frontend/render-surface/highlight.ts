@@ -10,7 +10,8 @@
 //
 // Crossing audit (design's stated consequence): this is presentation only —
 // no `BlockKind` growth (`Mermaid | MathInline | MathDisplay` untouched), no
-// message, no capability, no eval; the four-message set and the two-entry
+// message, no capability, no eval; the five-message set (five since AR-1's
+// grant, T-039) and the two-entry
 // capability floor stand, because the pass speaks only to the DOM the swap
 // just produced (D4: the module imports nothing — not even the contract).
 //

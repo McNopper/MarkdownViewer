@@ -86,7 +86,7 @@ fn main() {
         // and posts ONE `DragDropEvent` with paths into the Rust side, where
         // `open_path` and the dialog already live (C3 is the one intake
         // owner); the webview never sees a path — relaying one would be the
-        // fifth crossing message. Nothing is shown mid-drag:
+        // sixth crossing message (five since AR-1's grant, T-039). Nothing is shown mid-drag:
         // `Enter`/`Over`/`Leave` are the OS cursor's job (FR-015/AC-020
         // observe only the drop's outcome; design deliberately spends no
         // drag-over highlight). An HTML5 drop cannot arrive either: on
@@ -148,11 +148,11 @@ fn main() {
 // — while the View's TWO layout entries (FR-024) route to the exclusive check
 // mark plus a **view-only `Render`** (`payload: None` + `view.layout`, W12
 // step 3b / DS-020) on the channel the page already listens to: the render
-// message's SHAPE widened, its variant count did not, so the message set
-// stays architecture's four — and `capabilities/default.json` stays exactly
-// its two entries (the view-only render rides `core:default` like every other
-// message). File→Print runs `Webview::print()` and File→Reload re-runs the
-// existing state-derived refresh arm.
+// message's SHAPE widened, its variant count did not; the set's count is
+// five since AR-1's grant (T-039), and `capabilities/default.json` stays
+// exactly its two entries (the view-only render rides `core:default` like
+// every other message). File→Print runs `Webview::print()` and File→Reload
+// re-runs the existing state-derived refresh arm.
 // ---------------------------------------------------------------------------
 
 /// FR-014's exactly three skins — the requirement's vocabulary, which since
@@ -506,8 +506,13 @@ fn dispatch_menu_action(app: &tauri::AppHandle, action: MenuAction, marks: &View
 }
 
 /// File → Open… (design C3 dialog paragraph, DS-006): the dialog trigger
-/// stays Rust-side, so opening a file adds **no** crossing message — the set
-/// stays architecture's four. Its chord now lives in the LABEL as text
+/// stays Rust-side, so the PICK adds **no** crossing message — the path never
+/// leaves the shell (C4's no-path rule). Both routes reach this one function:
+/// the menu's Open entry, and — since AR-1's grant (T-039) — the
+/// `WebviewToShell::OpenDialog` arm the bridge's Ctrl+O/Cmd+O chord emits
+/// (FR-001's keyboard route: the request is field-less, so no path crosses
+/// and the two-entry capability floor stands). The chord lives in the LABEL
+/// as text
 /// (`Open…\tCtrl+O`, W12 step 1 / FR-017's menu-label rule); the accelerator
 /// argument is `None::<&str>` — T-023's both-sub-causes record is why the old
 /// `Some("CmdOrCtrl+O")` retired: it did not dispatch while the page held
@@ -663,7 +668,7 @@ mod config_pin {
     #[test]
     fn capability_is_core_default_only() {
         // DS-002's capability floor (amended by O11): the window gets
-        // core:default (the event channel the four messages use) plus exactly
+        // core:default (the event channel the five messages use) plus exactly
         // one fullscreen permission, core:window:allow-set-fullscreen — and
         // nothing else: no dialog:* (DS-006 keeps the dialog Rust-side), no
         // http:* (Q-003), no fs:*, and the manifest's
@@ -1054,6 +1059,29 @@ mod menu_dispatch {
              view: {{ layout }} }}` — the view-only update (got: {wiring})",
         );
     }
+
+    /// AR-1's granted fifth message (T-039), W3 step 1: the `OpenDialog` arm
+    /// runs the SAME dialog flow File→Open runs — one pick path, two triggers
+    /// — so the keyboard route adds no duplicate dialog code, no path and no
+    /// capability. Both halves are pinned where they are written: the arm in
+    /// `pipeline.rs`, the menu's Open entry in this file's menu source.
+    #[test]
+    fn open_dialog_arm_reuses_the_menu_open_pick_path() {
+        let pipeline = read_repo_file("src/pipeline.rs");
+        assert!(
+            pipeline.contains("WebviewToShell::OpenDialog =>"),
+            "AR-1/T-039: `handle_webview_message` must carry the granted fifth variant's arm",
+        );
+        assert!(
+            pipeline.contains("crate::open_file_dialog(app)"),
+            "AR-1/W3 step 1: the arm must call main.rs's one pick path — no second dialog",
+        );
+        let source = menu_source_without_tests();
+        assert!(
+            source.contains("MenuAction::Open => open_file_dialog(app)"),
+            "W3/DS-006: the menu's Open entry still routes into that same pick path",
+        );
+    }
 }
 
 // T-035's gate-command-4 lane: the DROP LISTENER STRUCTURE — the same
@@ -1158,9 +1186,9 @@ mod drop_listener {
     }
 
     /// AC1's contract guard: the move is wiring inside `main.rs`'s builder
-    /// calls — no contract, capability or floor line moved with it. The four
+    /// calls — no contract, capability or floor line moved with it. The five
     /// crossing messages are pinned where they are declared (command 4's
-    /// ipc-contract lane); what is pinned here is that no fifth `emit`/`invoke`
+    /// ipc-contract lane); what is pinned here is that no further `emit`/`invoke`
     /// route appeared in the drop path: both arms reach `run_drop`, and
     /// `run_drop` is the module that already owned the chain.
     #[test]
@@ -1174,7 +1202,7 @@ mod drop_listener {
             assert!(
                 !arm.contains("emit_to(") && !arm.contains(".emit("),
                 "T-035/AD-009: a drop arm must not reach the frontend — the drop \
-                 re-enters `run_drop` only (contract stays FOUR)",
+                 re-enters `run_drop` only (contract stays FIVE)",
             );
         }
     }

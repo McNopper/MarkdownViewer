@@ -176,7 +176,8 @@ fn watcher_sink(app: AppHandle, path: PathBuf) -> impl Fn(watcher::WatchEvent) +
 }
 
 /// Deliver one `webview-to-shell` message (the bridge's fire-and-forget
-/// signals; four messages since O8 — DS-009). Matching on the borrowed
+/// signals; five messages since AR-1's grant — DS-009's fourth, T-039's
+/// fifth). Matching on the borrowed
 /// message keeps `message` itself available to the clipboard arm, which
 /// hands the whole message to [`clipboard::deliver`] — the same function
 /// gate command 4 drives with a recording fake.
@@ -260,6 +261,16 @@ pub fn handle_webview_message(app: &AppHandle, message: WebviewToShell) {
             // plugin (AD-006). Nothing else in this function touches state,
             // so AC-018's "no file changes" leg holds by construction.
             clipboard::deliver(&message, &PluginClipboard::new(app));
+        }
+        WebviewToShell::OpenDialog => {
+            // AR-1's granted fifth message (T-039) — W3 step 1: FR-001's
+            // Ctrl+O chord's field-less request runs the SAME dialog flow
+            // File→Open runs — `main.rs`'s one pick path (DS-006: the
+            // dialog, the filter and the path all stay shell-side), whose
+            // callback then enters the one open pipeline. No path crosses
+            // (C4), no capability entry, no duplicated dialog code, and a
+            // cancelled dialog changes nothing (W3 step 2).
+            crate::open_file_dialog(app);
         }
     }
 }
@@ -415,8 +426,8 @@ fn document_view(payload: RenderPayload) -> RenderView {
 /// `view.layout` set. No file read, no parse, no `ViewerState` transition: the
 /// bridge routes it to `present`, which flips `data-layout` with W15 step 4's
 /// anchor rule and swaps nothing — and in `Empty`/`Unreadable` the flip still
-/// lands, so the surface can never drift from what the menu marks. The variant
-/// count stays four (still one shell→webview message), the capability floor
+/// lands, so the surface can never drift from what the menu marks. The set's
+/// count stays five (still one shell→webview message), the capability floor
 /// stays two, no eval.
 ///
 /// It deliberately bypasses the presentation gate (`ShellState::stage`): that

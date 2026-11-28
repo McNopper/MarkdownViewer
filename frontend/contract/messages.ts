@@ -1,5 +1,5 @@
-// ipc-contract — the TypeScript mirror of the four crossing messages
-// (architecture component C4; design DS-003 / DS-009 / DS-020; D5's
+// ipc-contract — the TypeScript mirror of the five crossing messages
+// (architecture component C4; design DS-003 / DS-009 / DS-020 / AR-1; D5's
 // bridge-side import).
 //
 // This mirrors the Rust crate `ipc-contract` **variant-for-variant over the
@@ -75,11 +75,14 @@ export type ClipboardWrite = { text: string } | { image_png: number[] };
  *  DS-020 (`RenderView`); the variant count did not move. */
 export type ShellToWebview = { render: RenderView };
 
-/** The `webview-to-shell` channel — the other three; closed at four (DS-009). */
+/** The `webview-to-shell` channel — four of the five messages, closed at
+ *  five since AR-1's grant (DS-009 added the fourth, `open_dialog` is the
+ *  field-less fifth: a bare string on the wire, like `refresh`). */
 export type WebviewToShell =
   | "refresh"
   | { block_error: BlockError }
-  | { write_clipboard: ClipboardWrite };
+  | { write_clipboard: ClipboardWrite }
+  | "open_dialog";
 
 function fail(message: string): never {
   throw new Error(`ipc-contract: ${message}`);
@@ -231,10 +234,12 @@ export function parseShellToWebview(value: unknown): ShellToWebview {
   return value as unknown as ShellToWebview;
 }
 
-/** Parse one `webview-to-shell` payload; throws on anything off-contract. */
+/** Parse one `webview-to-shell` payload; throws on anything off-contract.
+ *  The two bare strings are `refresh` (F5/Ctrl+R/startup) and — since AR-1's
+ *  grant — `open_dialog` (the field-less Ctrl+O request). */
 export function parseWebviewToShell(value: unknown): WebviewToShell {
   if (typeof value === "string") {
-    if (value === "refresh") {
+    if (value === "refresh" || value === "open_dialog") {
       return value;
     }
     return fail(`webview-to-shell: unknown message ${describe(value)}`);

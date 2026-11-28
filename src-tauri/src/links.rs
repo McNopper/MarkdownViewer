@@ -25,7 +25,7 @@
 //!
 //! C4's no-path rule holds throughout: the payload carries only the author's
 //! own link text (the marker), the filesystem path never leaves shell state,
-//! and nothing crosses the contract — `ipc-contract` stays its four messages
+//! and nothing crosses the contract — `ipc-contract` stays its five messages
 //! and `capabilities/default.json` stays exactly its two entries. No message,
 //! no capability, no frontend relay: T-003's rejected class stays unbuilt.
 //!

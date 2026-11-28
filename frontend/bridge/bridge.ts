@@ -12,6 +12,9 @@
 //   DOM:      window keydown → F5 / Ctrl+R (explicit refresh, SW-004 / Q-002,
 //             FR-021 — Ctrl+R joins F5 in the same listener, W4 step 5)
 //             window keydown → F11 / Ctrl+Cmd+F (fullscreen chord, since O11)
+//             window keydown → Ctrl+O / Cmd+O → emit OpenDialog (FR-001's
+//             keyboard route — AR-1 granted at T-039, W3 step 1; no keydown
+//             matches two handlers: `o` is unclaimed elsewhere)
 //             document listener for "mv:block-error" (C5's CustomEvent — not
 //             a module edge; DS-007)
 //             document listener for "mv:write-clipboard" (C5's copy
@@ -49,8 +52,8 @@ const SHELL_TO_WEBVIEW = "shell-to-webview";
 const WEBVIEW_TO_SHELL = "webview-to-shell";
 
 /** Wire the page once: the subscription plus its startup request, the
- *  F5/Ctrl+R reload chord, the fullscreen chord, and the two CustomEvent
- *  forwards. */
+ *  F5/Ctrl+R reload chord, the fullscreen chord, the Ctrl+O open-dialog
+ *  chord (AR-1, T-039), and the two CustomEvent forwards. */
 export function start(): void {
   // shell → webview: the closed one-message channel (design C4, its shape
   // widened by DS-020 — the message now carries `RenderView`). The parse
@@ -68,7 +71,7 @@ export function start(): void {
     // the presentation from state, which repairs any earlier emission that
     // raced ahead of this subscription (the measured page-load flush case).
     // Same message, second trigger (F5/Ctrl+R is the user side) — the set
-    // stays FOUR.
+    // is five since AR-1's grant (T-039), and this arm adds none of them.
     .then(() => {
       const message: WebviewToShell = "refresh";
       void emit(WEBVIEW_TO_SHELL, message);
@@ -82,7 +85,8 @@ export function start(): void {
 
   // F5 **or Ctrl+R** = the user's explicit re-open (SW-004 / Q-002; FR-021
   // joined the browser-typical reload chord into this SAME listener — same
-  // message, same spelling, no variant, the set stays FOUR; W4 step 5).
+  // message, same spelling, no variant of its own; five messages since
+  // AR-1's grant, T-039; W4 step 5).
   // Both keys are consumed so the webview never reloads the page underneath
   // the shell (FR-021: reloading re-reads the DOCUMENT — the application
   // view itself never reloads or restarts, no blank flash, no state reset).
@@ -142,7 +146,8 @@ export function start(): void {
     // same capability-gated core command in both directions. The calls run
     // over Tauri's own IPC from the bridge, gated by DS-002's
     // core:window:allow-set-fullscreen; no contract message crosses (the
-    // crossing set stays FOUR). Logging is console-local (design follow-up 4);
+    // crossing set stays five since AR-1's grant, T-039). Logging is
+    // console-local (design follow-up 4);
     // every non-success outcome is logged where it happens.
     void (async () => {
       try {
@@ -154,6 +159,40 @@ export function start(): void {
         console.error("bridge: fullscreen toggle failed:", error);
       }
     })();
+  });
+
+  // FR-001's keyboard route (W3 step 1, AR-1 granted at T-039): Ctrl+O on
+  // Windows/Linux, Cmd+O on macOS — the frontend-chord class F5/Ctrl+R, F11
+  // and render-surface's Ctrl+P/Ctrl+F already ride: exactly one of Ctrl/Cmd
+  // held, no shift/alt, matched with `preventDefault()` and with NO menu
+  // accelerator anywhere (W12 step 1 retired the accelerator object — the
+  // File label SHOWS `Ctrl+O` as text; this arm is what acts on it). The
+  // listener is unconditional (an empty view opens the dialog too) and `o`
+  // is unclaimed by the other keydown arms, so no keydown is claimed twice.
+  // The emission is field-less: `WebviewToShell.OpenDialog` carries no path —
+  // the pick stays shell-side (DS-006, C4's no-path rule) — and the request
+  // rides the event channel the other webview→shell messages already ride,
+  // so the two-entry capability floor is untouched.
+  window.addEventListener("keydown", (keyboardEvent) => {
+    const openDialogChord =
+      (keyboardEvent.ctrlKey !== keyboardEvent.metaKey) &&
+      !keyboardEvent.shiftKey &&
+      !keyboardEvent.altKey &&
+      keyboardEvent.key.toLowerCase() === "o";
+    if (!openDialogChord) return;
+    keyboardEvent.preventDefault();
+    // Outcome logging, the SAME convention the two chords above follow
+    // (success `console.log`, failure `console.error`): the log records the
+    // CHORD FIRING and the emit's outcome; what the shell answers with (the
+    // dialog, or its cancellation) is shell-side and stays unlogged here.
+    const message: WebviewToShell = "open_dialog";
+    void emit(WEBVIEW_TO_SHELL, message)
+      .then(() => {
+        console.log("bridge: Ctrl+O chord -> open_dialog emitted");
+      })
+      .catch((error) => {
+        console.error("bridge: Ctrl+O chord emit failed:", error);
+      });
   });
 
   // C5's block-error CustomEvent → `WebviewToShell.BlockError`, forwarded
