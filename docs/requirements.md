@@ -12,7 +12,7 @@ asked for, and the **contributors** who will take the project through the
 subsequent design, implementation and testing steps. Every requirement below
 traces back to a sentence of the owner's rough requirements (quoted verbatim in
 the *Owner's rough requirements* section and cited per requirement as
-"Source: O1…O22"). Anything the owner's text does not support is either absent or
+"Source: O1…O25"). Anything the owner's text does not support is either absent or
 listed under *Open questions* — never smuggled in as a requirement.
 
 This document says **what** the software must do and **why**. How it is built —
@@ -111,6 +111,12 @@ new O-numbers, and each lands where this document already holds its subject:
 there) and "drag and drop does also not work" (FR-015's live route, cited
 there).
 
+- **O23** (owner amendment 17, 2026-11-28) — "in the view menu, we need another
+  subelement. dark bright and system in one. the rest in another submenu."
+- **O24** (owner amendment 18, 2026-11-28) — "fullscreen / window toggle is
+  missing."
+- **O25** (owner amendment 19, 2026-11-28) — "also, where is the zoom?"
+
 **Scope.** MarkdownViewer is a *viewer*: open a file, render it. It is not an
 editor and not a synchronization/collaboration service — see constraint C-003.
 The amendment-round features are reading affordances and change nothing here:
@@ -136,7 +142,14 @@ keeps it for everything else, the window state included; and the menu
 entries display their keyboard shortcuts as label text while the open dialog
 gains the keyboard route the owner re-raised (folded into FR-001, FR-017,
 FR-020 and FR-021 — the live firing of the existing chords is bug T-033's
-subject, not a requirement change). The owner's accompanying scope decision keeps the rest of the shortlist
+subject, not a requirement change). O23–O25 rearrange and complete that same
+menu family in place: the View menu groups its items into submenus — the three
+skins together with their marks, the rest together (FR-017) — a fullscreen
+toggle joins FR-016's chord as a second route (FR-016), and Zoom In / Zoom Out
+/ Reset join FR-018's chords as a second route (FR-018). These are structure
+and route changes to requirements that already exist, not new features: no
+new display mode, no new state, nothing displayed changes and nothing on disk
+is touched — C-003 stands. The owner's accompanying scope decision keeps the rest of the shortlist
 deferred — raw-HTML sanitization, document-relative images, the extra bundled
 mermaid families, diff fences, admonitions, a table of contents with heading
 anchors, KaTeX mhchem, and the rejected set (remote embeds among them —
@@ -536,11 +549,13 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     imported).
 
 - **FR-016 (full screen).** WHILE a document is open, WHEN the user invokes
-  the fullscreen trigger — the platform-conventional fullscreen chord, **F11**
-  on Windows and Linux and **Ctrl+Cmd+F** on macOS, the chord browsers and
-  media viewers already use — the MarkdownViewer window SHALL enter fullscreen:
+  the fullscreen trigger — either the platform-conventional fullscreen chord,
+  **F11** on Windows and Linux and **Ctrl+Cmd+F** on macOS, the chord browsers
+  and media viewers already use, or the View menu's fullscreen toggle (O24's
+  route, in the grouped menu FR-017 states) — the MarkdownViewer window SHALL
+  enter fullscreen:
   the view fills the screen and the document currently displayed stays
-  displayed. WHEN the user invokes the same chord again, the window SHALL
+  displayed. WHEN the user invokes either route a second time, the window SHALL
   return to its previous windowed state (its pre-fullscreen size and position
   restored).
 
@@ -554,6 +569,32 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   return path SHALL be reachable with no title bar or window-chrome button
   visible, so chrome buttons are never the only exit route — they may exist as
   platform chrome, they are simply never required to leave fullscreen.
+
+  **The menu route — O24's new facet of this same O11 ask.** Fullscreen itself
+  is O11's requirement exactly as it was: the chord above implements it and
+  nothing about it changes. What O24 — "fullscreen / window toggle is
+  missing." — adds is the *route* that never existed: a fullscreen/window
+  toggle entry in the View menu, which SHALL toggle the same window state as
+  the chord, in both directions, with the same document still displayed
+  (FR-017 states the menu's structure; the entry lives in the menu's second
+  group). The entry is a **shell-side window toggle**: the shell owns the
+  window and calls its own fullscreen API directly, so **no message crosses
+  for it** — this route adds no crossing and no capability (the two-entry
+  capability floor this document records stands unchanged) — and the frontend
+  chord's own route stays exactly as it is, untouched. The condition, the
+  stability rules, the scope exclusions and the no-new-numbers bullet below
+  bind both routes alike: a menu toggle reloads nothing and changes nothing
+  displayed, just as the chord does.
+
+  One question this route opens is **flagged for design, not decided here**:
+  should the menu entry carry a **check mark** for "fullscreen is on", or act
+  as a plain toggle without one? The shell can read the window's fullscreen
+  state when it builds the menu, but the *chord* route changes that state
+  without the menu being told, so a mark could go stale and make the menu lie
+  about the window — a mark would have to be updated on every route's change,
+  a plain action never can be wrong. Design decides mark-with-update versus
+  plain action, states how any mark would stay true under both routes, and
+  that decision is cited, not solved, here.
 
   - **The condition is the named case, not a restriction.** O11 names no
     precondition at all; "while a document is open" is the case that must work
@@ -589,7 +630,9 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     launches), a toggle opens and refreshes no document (NFR-PERF-001 and
     NFR-PERF-002's triggers are not re-armed), and with the feature present
     the stated envelopes SHALL still hold as stated.
-  - Source: O11 — "also, feature: full screen".
+  - Source: O11 — "also, feature: full screen"; the menu route — O24 —
+    "fullscreen / window toggle is missing." (a second route into this same
+    requirement, not a duplicate of it).
   - Oracle: with a document displayed in the windowed viewer, invoke the
     chord — the view fills the screen with that document still displayed (no
     reload, no re-open) and the skin selected beforehand still applied;
@@ -599,15 +642,31 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     again — the previous windowed size and position are restored with the
     document still displayed; repeat the enter→exit cycle at least twice, the
     document staying displayed throughout, and perform the exit with the
-    chord alone (no title-bar or window-chrome button used or needed).
+    chord alone (no title-bar or window-chrome button used or needed); then
+    the same cycle on the menu route — open the View menu, choose the
+    fullscreen toggle, the view fills the screen with the document still
+    displayed and nothing reloaded, and choosing the toggle again (or
+    pressing the chord) returns to windowed — with alternating chord and menu
+    across the cycle driving one and the same toggle.
     NFR-PERF-001 and NFR-PERF-002 run unchanged with the feature present (no
     new numbers introduced).
 
-- **FR-017 (View-menu skin selection).** The application's menu bar SHALL
-  carry a **View** submenu alongside File, listing exactly the three skins of
-  FR-014 — dark, bright, system (the submenu's *skin* entries, and exactly
-  those three; FR-024's two layout entries join the same submenu). WHEN the user chooses one of them (with the
-  mouse, the way menu items are used), the MarkdownViewer SHALL apply that
+- **FR-017 (View-menu structure and skin selection).** The application's menu
+  bar SHALL carry a **View** submenu alongside File, grouped per O23 — "in
+  the view menu, we need another subelement. dark bright and system in one.
+  the rest in another submenu." — into **two submenus**: a *skin* submenu
+  listing exactly the three skins of FR-014 — dark, bright, system (and
+  exactly those three) — and a second submenu carrying **the rest**: FR-024's
+  two layout entries (Infinite, DIN A4), FR-016's fullscreen toggle, and
+  FR-018's three zoom entries (Zoom In, Zoom Out, Reset). That is the full
+  enumeration of what the View menu SHALL reach — skins ×3, Infinite, DIN A4,
+  the fullscreen toggle, zoom in / zoom out / reset — the complete set of
+  menu-driven items this document requires, and the grouping replaces both
+  the flat menu as built (the five check items T-037 put in one row) and this
+  document's own earlier text — "FR-024's two layout entries join the same
+  submenu" — which the owner's word supersedes: the skins now live alone in
+  their subelement, the rest in another. WHEN the user chooses one of the three skins (with the
+  mouse, from its submenu, the way menu items are used), the MarkdownViewer SHALL apply that
   skin exactly as FR-014 defines it — the appearance switches immediately,
   the current document stays displayed, system keeps following the operating
   system's preference — and SHALL mark the chosen item in the menu as the
@@ -624,6 +683,27 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   rules hold … a relaunch still starts in system (the choice is not
   remembered)" — no longer holds; the mark is rebuilt from the remembered
   value at launch (FR-025).
+
+  **Where fullscreen and zoom sit — this document's judgment, stated.** O23
+  names the two groups and lists only the skins inside the first; the owner
+  raised fullscreen and zoom separately, as features, not as menu
+  placements. "The rest" reads as everything outside the skins, so this
+  requirement puts FR-016's fullscreen toggle and FR-018's three zoom
+  entries **in the second submenu, beside the layout entries** — one
+  non-skin group, exactly what "the rest in another submenu" asks for. What
+  requirements fixes here is only which items the View menu reaches and
+  which group each belongs to; the finer arrangement inside that submenu —
+  order, separators, or a nested zoom group — is design's detail to draw.
+
+  **The grouping is structure, not mechanism (O23).** Re-bucketing the menu
+  claims **no new way of reaching the view**: both paths that carry the
+  existing items already exist and carry them unchanged into the grouped
+  menu — the skins travel the platform channel FR-017 records, layout travels
+  the path FR-024 records (the view field the render message already carries,
+  DS-020's choice, shipped with T-037's layout entries), and the fullscreen
+  toggle is shell-side window state that needs no message at all (FR-016).
+  The one reach question the grouping's new item opens is zoom's — cited in
+  FR-018, not solved here.
 
   Mechanism — cited, not solved: the menu lives in the shell while the skins
   live in the webview's CSS, so how a menu selection reaches the view is one
@@ -654,8 +734,8 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   menu gives an entry to a feature that has a keyboard route, that entry's
   label SHALL display the route as **text** — File → Open… — Ctrl+O,
   File → Print — Ctrl+P, File → Reload — Ctrl+R — and the same rule covers
-  any later entry whose feature has a chord (a zoom entry under FR-018, if
-  design adds one). The text is a label, never an accelerator: T-023's
+  any later entry whose feature has a chord (the three zoom entries under
+  FR-018, required since O25). The text is a label, never an accelerator: T-023's
   measured finding stands (native menu accelerators do not dispatch while
   the page holds focus), so the label *informs* and the frontend chord
   *acts* — visibility means the reader can see the shortcut, not that the
@@ -663,16 +743,22 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   judgment: O22's demand can only be met where an entry exists to carry the
   text, so FR-020's File → Print and FR-021's File → Reload entries are
   required from here on (FR-020 and FR-021 previously left them
-  optional), while a zoom menu entry stays design's option. The chords'
+  optional), and the three zoom entries are required from here on as well —
+  O25 exercises the option this text once left open, and FR-018 states it.
+  The chords'
   live firing is not this document's subject: bug T-033 owns the existing
   print/reload chords' aliveness (implementation); requirements fixes only
   the need those chords and labels serve.
 
   - Source: O13 — "this dark, bright systme, shoudl go into a menu: View -
-    Dark and so on".
-  - Oracle: open the View menu — it lists exactly dark, bright and system
-    with the active skin marked (those three skin entries; FR-024's layout
-    entries join the same submenu and are checked there); choose **bright** — the surface switches to
+    Dark and so on"; the grouping — O23 — "in the view menu, we need another
+    subelement. dark bright and system in one. the rest in another submenu."
+  - Oracle: open the View menu — it opens onto the two submenus this
+    requirement groups: the skin submenu lists exactly dark, bright and
+    system with the active skin marked (and exactly those three), and the
+    second submenu carries the rest — Infinite and DIN A4 with the current
+    mode marked (FR-024), the fullscreen toggle (FR-016), and Zoom In, Zoom
+    Out and Reset (FR-018); choose **bright** — the surface switches to
     the bright skin's colors while the document stays displayed (the
     observed-color method AC-019 uses) and the menu's mark now reads bright;
     flip the OS preference and choose **system** — the surface follows the
@@ -685,8 +771,10 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
 - **FR-018 (zoom the rendered content).** WHEN the user invokes the zoom
   controls — the browser-typical chords **Ctrl++** (zoom in), **Ctrl+-**
   (zoom out) and **Ctrl+0** (reset), frontend keydown chords of the same
-  proven class as find and fullscreen, per O18's shortcut directive — the
-  MarkdownViewer SHALL scale the rendered document content within a bounded
+  proven class as find and fullscreen, per O18's shortcut directive, or the
+  View menu's **Zoom In / Zoom Out / Reset** entries (O25's route, in
+  FR-017's grouped menu) — the MarkdownViewer SHALL scale the rendered
+  document content within a bounded
   range, and SHALL restore the exact default rendering on reset. The floor,
   and each decision in it:
   - **Scope: the content, not the chrome.** Zoom scales the rendered
@@ -709,27 +797,77 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     view settings to be remembered; SW-007's no-persisted-state decision is
     narrowed exactly as FR-014 states (these values persist, nothing else).
     The judgment that zoom counts as a "view setting" is stated once, in
-    FR-025.
-  - **Trigger placement.** The three chords are required. Design may also
+    FR-025. The menu route changes nothing here: there is one zoom value
+    whatever sets it, so a zoom set from View → Zoom In persists across
+    relaunch exactly as a chord-set one (FR-025) — the menu writes that
+    same single value, and nothing separate is stored for the route.
+  - **Trigger placement — both routes required.** The three chords are
+    required, and since O25 so are the three View-menu entries — Zoom In,
+    Zoom Out, Reset (FR-017's grouped menu). O25 — "also, where is the
+    zoom?" — exercises an option this text once held open ("Design may also
     offer zoom in the View menu, riding FR-017's single menu mechanism
-    decision — and because native menu accelerators do not dispatch under
-    page focus (T-023), no zoom shortcut may depend on one; the frontend
-    chord is the keyboard route. These chords are in-page key handling: no
-    message crosses and no capability is touched — the five-message set
-    (four until AR-1's grant, T-039) and
-    the two-entry capability floor stay as they are.
+    decision") and supersedes design's recorded decline of exactly that
+    entry: W14's "No zoom menu entry" with its DS-017-grounded reason,
+    re-recorded after the O20–O22 round as "declined — reason updated,
+    verdict unchanged" — the same override pattern O20's owner word applied
+    to W15's declined View entry: the owner's requirement decides what
+    design is free to decline. The supersession carries a flag for design,
+    cited not solved: the decline's reason was that a menu-driven zoom needs
+    a shell→view signal the surfaces lack ("the theme surface carries a
+    color scheme, not a scale"; "DS-020's view field carries only what the
+    shell owns (`layout`), while zoom's steps happen page-side") — and
+    DS-020's view-carrying render has since **shipped** (T-037 built the
+    layout entries on it), so that "shell-owned, no channel" basis must be
+    **re-examined rather than inherited**: extending the view field to carry
+    zoom is the established
+    candidate below, and whether the decline's reason still holds against it is
+    design's judgment to make, not this document's.
+
+    Mechanism — cited, not solved (how a menu click reaches the page):
+    **(a) the established candidate — extending DS-020's view settings**: the
+    view field the render message already carries (`ViewSettings`, today
+    holding the layout mode) is extended to carry the zoom level as well, so
+    a menu selection rides the same message shape T-037 already proved, with
+    the contract's mirrors and round-trip samples moving again; **(b)** an
+    architecture amendment — a further message (a sixth since AR-1's grant
+    at T-039, which added the fifth), architecture's call and not design's;
+    **(c)** the plugin Channel class — shell→webview delivery of app data
+    outside the closed event channel, the class DS-014 already rejected (the
+    same as T-003's rejected relay). Never a hack: no eval, no script
+    tricks, no silent reuse of another message. Design picks and states its
+    choice. Also design's to judge: whether the zoom entries carry marks at
+    all — zoom has many steps, so a check item per step does not fit and
+    plain actions (or one Zoom submenu of actions) is the likely shape — and
+    any mark would have to follow chord-driven changes too, the same
+    desync question FR-016 flags for the fullscreen entry.
+
+    The chords stay the keyboard route: because native menu accelerators do
+    not dispatch while the page holds focus (T-023's measured finding),
+    no zoom shortcut may depend on one, and the frontend chord remains the
+    keyboard route. These chords are in-page key handling: no message
+    crosses and no capability is touched — the five-message set (four until
+    AR-1's grant, T-039) and the two-entry capability floor stay as they
+    are, and whether the menu route's reach rides a shape change inside that
+    set is exactly the question (a)–(c) put to design.
   - Source: O14 — "feature: zoom in and out for the markdown"; the chords
     come from O18's directive — "use typical shortcuts like in a web
-    browser."
+    browser."; the menu entries — O25 — "also, where is the zoom?".
   - Oracle: with a document at default scale, press Ctrl++ — the content
     measurably scales up, and a second press yields a second, larger
     measured scale; press Ctrl+- — the scale steps back down; press Ctrl+0 —
     the rendering returns exactly to the pre-zoom default (the same computed
     scale and layout as before the first zoom-in); press zoom-in repeatedly
     at the maximum — the scale stays at the maximum, clamped, with no error
-    and no visual jump; quit and relaunch — the last zoom level is back
-    (remembered per FR-025), while a launch with no stored zoom starts at
-    the default scale. Owner-run step, last stage: perform the three chords in the
+    and no visual jump; then the menu route — choose View → Zoom In and the
+    content scales up by the same measured step the chord produces (the two
+    routes drive one behavior), choose Zoom Out and the scale steps back
+    down, choose Reset and the rendering returns exactly to the pre-zoom
+    default as Ctrl+0 does, and the clamp holds on the menu route too —
+    Zoom In at the maximum changes nothing, no error, no wrap; quit and
+    relaunch — the last zoom level is back whether it was set by chord or by
+    menu (remembered per FR-025), while a launch with no stored zoom starts
+    at the default scale. Owner-run step, last stage: perform the three
+    chords and the three menu entries in the
     live application and read the scale before, between and after.
 
 - **FR-019 (layout modes: infinite or DIN A4 sheets).** The MarkdownViewer
@@ -1078,12 +1216,19 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     text lands on the clipboard.
 
 - **FR-024 (layout selection in the View menu).** The application's menu bar
-  SHALL carry, in the **View** submenu (FR-017's menu), two layout entries —
+  SHALL carry, in the **View** submenu's second group — the "rest" submenu
+  FR-017's O23 grouping states, where the layout entries now live beside the
+  fullscreen toggle and the zoom entries, the skins being in their own — two
+  layout entries —
   **Infinite** and **DIN A4** — and WHEN the user chooses one of them (with
   the mouse, the way menu items are used), the MarkdownViewer SHALL switch
   FR-019's layout mode to that entry and SHALL mark the chosen entry in the
   menu as the current mode, so the View menu always reads true about which
-  layout is active (the marking pattern FR-017's skin entries use). Per O20
+  layout is active (the marking pattern FR-017's skin entries use). This
+  supersedes the flat-menu wording the O20–O22 round wrote — "in the **View**
+  submenu (FR-017's menu), two layout entries", which assumed a single menu
+  level: O23's grouping keeps the same two entries in the View menu but
+  places them in its second group, and this sentence now says so. Per O20
   — "layout also goes to the menu. layout - Infinite or Dina4." — the
   header's layout toggle button (`#mv-layout`, as it sits in
   `frontend/index.html`) **retires**: the control leaves the header and the
@@ -1128,7 +1273,8 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     declares the View submenu's two layout entries (Infinite, DIN A4) and
     the header markup carries no layout toggle control (`#mv-layout` gone)
     — there is no JS unit runner, so the runtime legs are the owner-run
-    step, last stage: open the View menu — it lists Infinite and DIN A4
+    step, last stage: open the View menu — its second submenu lists Infinite
+    and DIN A4
     with the current mode marked (Infinite on a fresh launch); choose DIN
     A4 — the sheets appear as FR-019 defines and the mark moves to DIN A4;
     choose Infinite — the continuous default returns and the mark follows;
@@ -1233,7 +1379,13 @@ NFR-MEM-001's bound applying as stated. The O20–O22 round
 and FR-021) is in that position once more: it introduces no new numbers —
 the menu entries and their labels read no file and launch nothing, and
 persistence (FR-025) reads one small stored record at launch, which re-arms
-no trigger. With these features present, the stated envelopes SHALL hold as stated. Thresholds marked
+no trigger. The O23–O25 round (the FR-016, FR-017 and FR-018 amendments —
+the View menu's grouping, the fullscreen toggle's menu route, the zoom
+entries) is in that position once more: it introduces no new numbers — menu
+construction and menu routes read no file and launch nothing, the zoom
+entries drive the scaling feature already covered here, and the one reach
+question the round opens (zoom's, cited in FR-018) is a mechanism question,
+not a budget one. With these features present, the stated envelopes SHALL hold as stated. Thresholds marked
 *to be confirmed at system stage* depend on the technology stack, which is
 deliberately not chosen yet (C-002); the numbers below are the requirements-stage
 proposals, each defensible from the constraints stated alongside it.
@@ -1479,7 +1631,11 @@ Assumptions (reasonable defaults taken from the owner's text; challenged in
 ## Acceptance Criteria
 
 Given/When/Then scenarios, one per functional and non-functional requirement
-(AC-001…AC-030 below, mapping 1:1 onto FR-001…FR-025 and the five NFRs).
+(AC-001…AC-032 below, mapping onto FR-001…FR-025 and the five NFRs — one
+scenario per requirement, with two of this round's menu routes carried as a
+*second* scenario on their owning requirement: AC-031 for FR-016's
+fullscreen toggle, AC-032 for FR-018's zoom entries — 32 scenarios over 30
+requirements, counted honestly rather than stretched to a 1:1 claim).
 Constraints and assumptions are checked via the Oracles stated alongside
 them rather than by separate scenarios; together, those scenarios and
 Oracles are what the verification stage at the end of the pipeline
@@ -1606,9 +1762,12 @@ execute earlier.
   window state, not one of FR-025's three values, so fresh-launch-windowed
   stands and the remembered skin applies).
 - **AC-022 (FR-017):** Given the application running with a document open,
-  When the user opens the View menu with the mouse, Then it lists exactly
-  dark, bright and system with the active skin marked (the three skin
-  entries — FR-024's two layout entries join the same submenu); When the user chooses
+  When the user opens the View menu with the mouse, Then it opens onto the
+  two grouped submenus FR-017 states — the skin submenu listing exactly
+  dark, bright and system with the active skin marked, and the second
+  submenu carrying the rest (Infinite and DIN A4, the fullscreen toggle,
+  Zoom In / Zoom Out / Reset); When the user opens that skin submenu and
+  chooses
   bright, Then the surface switches to bright's colors while the document
   stays displayed (AC-019's observed-color method) and the View menu's mark
   moves to bright; When system is chosen with the OS preference flipped,
@@ -1620,11 +1779,15 @@ execute earlier.
   Headless legs, named: source-level checks behind the gate (lint and
   TypeScript checks counted zero) assert the header markup no longer
   carries the `#mv-skins` row and the menu-building source declares the
-  View submenu's three skin entries — there is no JS unit runner, so every
+  View menu's skin submenu with its three skin entries (the O23 grouping) —
+  there is no JS unit runner, so every
   runtime observation above is the owner-run step, last stage: perform the
   menu selection in the live application and read the surface colors and
   the menu's mark (which also closes T-023's unobserved item-dispatch
-  leg).
+  leg). The grouped shape supersedes the flat one this scenario used to
+  assert — "it lists exactly dark, bright and system with the active skin
+  marked (the three skin entries — FR-024's two layout entries join the same
+  submenu)".
 - **AC-023 (FR-018):** Given a document at default zoom, When the user
   presses Ctrl++ twice, Then two distinct measured scales are observed,
   both above the default; When the user presses Ctrl+-, Then the scale
@@ -1725,8 +1888,10 @@ execute earlier.
   legible (DS-012's contrast method); select a highlighted block's text
   and copy — the exact code text is on the clipboard.
 - **AC-029 (FR-024):** Given the application running with a document open,
-  When the user opens the View menu, Then it lists exactly Infinite and DIN
-  A4 alongside the three skins, with the current mode marked (Infinite on a
+  When the user opens the View menu, Then its second submenu lists exactly
+  Infinite and DIN A4 — beside the fullscreen toggle and the zoom entries,
+  the skins living in their own submenu (FR-017's O23 grouping) — with the
+  current mode marked (Infinite on a
   fresh launch); When the user chooses DIN A4, Then the sheets appear as
   FR-019 defines and the View mark moves to DIN A4; When the user chooses
   Infinite, Then the continuous default returns and the mark follows; And
@@ -1737,7 +1902,9 @@ execute earlier.
   runner, so every runtime observation above is the owner-run step, last
   stage: perform the selections with the mouse and read the sheets and the
   marks (which crossing carries the click is FR-024's cited question —
-  design's and architecture's pick, never a hack).
+  design's and architecture's pick, never a hack). The second-submenu shape
+  supersedes the flat one this scenario used to assert — "it lists exactly
+  Infinite and DIN A4 alongside the three skins".
 - **AC-030 (FR-025):** Given a running session with skin **dark**, a
   non-default zoom and layout **DIN A4** set, When the application is quit
   and relaunched, Then the surface is dark, the zoom level is the one set,
@@ -1753,6 +1920,47 @@ execute earlier.
   runner, so the restore legs are the owner-run step, last stage: set the
   three values, quit, relaunch, read them back with the marks, then clear
   the store (or use a fresh profile) and launch again for the defaults.
+- **AC-031 (FR-016):** Given a document displayed in the windowed viewer,
+  When the user opens the View menu and chooses the fullscreen toggle, Then
+  the view fills the screen with that document still displayed — no reload,
+  no re-open, the previously selected skin still applied — and When that
+  toggle is chosen again, Then the previous windowed size and position are
+  restored with the document still displayed; And when enter→exit cycles
+  alternate the two routes (menu in, chord out, chord in, menu out), Then
+  every step reaches the same window state with the document displayed
+  throughout — both routes drive one and the same toggle — while relaunching
+  starts windowed as AC-021 states (fullscreen is still not remembered).
+  Headless legs, named: source-level checks behind the gate (lint and
+  TypeScript checks counted zero) assert the menu-building source declares
+  the fullscreen entry in the View menu's second group and that its handler
+  is a shell-side window call (no message crossing added for the route) —
+  there is no JS unit runner, so every runtime observation above is the
+  owner-run step, last stage: perform the menu route in the live
+  application, read the window state and the document's presence, and note
+  whether design gave the entry a mark or made it a plain action (FR-016's
+  flagged question) and whether the mark — if any — stayed true after a
+  chord-driven change. This is FR-016's second scenario: AC-021 covers the
+  chord route and stays as written.
+- **AC-032 (FR-018):** Given a document at default zoom, When the user opens
+  the View menu and chooses Zoom In, Then the content scales up by the same
+  measured step the Ctrl++ chord produces (the two routes drive one
+  behavior); When Zoom Out is chosen, Then the scale steps back down; When
+  Reset is chosen, Then the rendering returns exactly to the pre-zoom
+  default — the same computed scale and layout as before the first zoom
+  step, exactly as Ctrl+0 does; When Zoom In is chosen repeatedly at the
+  maximum, Then the scale stays at the maximum — clamped, no error, no wrap;
+  And Given a non-default zoom set from the menu, When the application is
+  quit and relaunched, Then it starts at that non-default zoom — the menu
+  route writes the same single value FR-025 remembers (with no stored zoom,
+  a launch starts at the default scale). Headless legs, named: source-level
+  checks behind the gate (lint and TypeScript checks counted zero) assert
+  the View menu's three zoom entries are declared, and — whichever reach
+  mechanism design picks from FR-018's cited candidates — that it stays
+  inside the closed message set; there is no JS unit runner, so the scale,
+  clamp, reset and relaunch observations are the owner-run step, last stage:
+  perform the three entries in the live application, reading the scale
+  before, between and after. This is FR-018's second scenario: AC-023
+  covers the chord route and stays as written.
 
 ## Open Questions
 
