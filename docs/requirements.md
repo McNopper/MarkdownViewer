@@ -12,7 +12,7 @@ asked for, and the **contributors** who will take the project through the
 subsequent design, implementation and testing steps. Every requirement below
 traces back to a sentence of the owner's rough requirements (quoted verbatim in
 the *Owner's rough requirements* section and cited per requirement as
-"Source: O1…O19"). Anything the owner's text does not support is either absent or
+"Source: O1…O22"). Anything the owner's text does not support is either absent or
 listed under *Open questions* — never smuggled in as a requirement.
 
 This document says **what** the software must do and **why**. How it is built —
@@ -43,6 +43,10 @@ turn the acceptance criteria here into executable tests.
 10. The reader drives the view with familiar controls — appearance picked from
     the View menu, zoom, an optional A4 page layout, print, an explicit
     reload, working document links, and highlighted code. (Source: O13…O19)
+11. The reader's setup survives: layout is chosen from the View menu, the
+    menu shows which keyboard shortcuts exist, and the view settings and the
+    layout come back the way they were left after a relaunch.
+    (Source: O20…O22)
 
 ## Users
 
@@ -94,6 +98,18 @@ The complete input for this specification, quoted exactly:
   browser-typical shortcuts).
 - **O19** (owner amendment 13, 2026-11-28) — "highlighted code should work as
   well"
+- **O20** (owner amendment 14, 2026-11-28) — "layout also goes to the menu.
+  layout - Infinite or Dina4."
+- **O21** (owner amendment 15, 2026-11-28) — "the editor should remember the
+  settings for view and layout."
+- **O22** (owner amendment 16, 2026-11-28) — "print and load should also have
+  shortuts, i mentioned this before."
+
+Two re-raised failures accompany this round as carried demands — they earn no
+new O-numbers, and each lands where this document already holds its subject:
+"ctrl - o does not work" (the keyboard route into FR-001's dialog, stated
+there) and "drag and drop does also not work" (FR-015's live route, cited
+there).
 
 **Scope.** MarkdownViewer is a *viewer*: open a file, render it. It is not an
 editor and not a synchronization/collaboration service — see constraint C-003.
@@ -111,9 +127,16 @@ affordances of the same kind: the skin chooser moves into a native View menu
 (FR-017); zoom (FR-018) and an optional layout mode (FR-019) frame what is
 displayed; print (FR-020) puts it on paper; reload (FR-021) re-reads the open
 document; links (FR-022) move between documents; and syntax highlighting
-(FR-023) styles code. None writes, moves or edits a file — C-003 stands —
-and none remembers itself across launches (FR-014's session-only rule carries
-over). The owner's accompanying scope decision keeps the rest of the shortlist
+(FR-023) styles code. None writes, moves or edits a file — C-003 stands.
+O20–O22 adjust this family in place: the layout chooser joins the skins in
+the native View menu and the header's layout toggle retires (FR-024); the
+view settings and the layout mode are remembered across relaunch (FR-025) —
+this reverses the earlier session-only reading for exactly those values and
+keeps it for everything else, the window state included; and the menu
+entries display their keyboard shortcuts as label text while the open dialog
+gains the keyboard route the owner re-raised (folded into FR-001, FR-017,
+FR-020 and FR-021 — the live firing of the existing chords is bug T-033's
+subject, not a requirement change). The owner's accompanying scope decision keeps the rest of the shortlist
 deferred — raw-HTML sanitization, document-relative images, the extra bundled
 mermaid families, diff fences, admonitions, a table of contents with heading
 anchors, KaTeX mhchem, and the rejected set (remote embeds among them —
@@ -161,6 +184,11 @@ stays deferred with (vi).
   standard shortcuts, switching to A4-style pages, printing, reloading,
   following links in my documents, and reading highlighted code — so that
   nothing in the viewer surprises me. (Source: O13…O19)
+- **US-011:** As a reader who has tuned the viewer to my liking, I want the
+  layout choices and the keyboard shortcuts to appear in the menu, and my
+  skin, zoom and layout to be waiting for me the way I left them when I
+  reopen the application, so that I do not set the same things up every
+  time. (Source: O20…O22)
 
 ## Functional Requirements
 
@@ -180,11 +208,35 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   words). The other two routes into this same rendered state are unaffected:
   the association launch (FR-011) opens with **no** dialog at all, and
   drag-and-drop (FR-015) is the gesture route.
+
+  **Keyboard route to the dialog — demanded by this round.** The owner
+  re-raised "ctrl - o does not work", twice, so a working keyboard route is
+  now a requirement: the MarkdownViewer SHALL open this same native
+  single-file dialog from the keyboard with the platform-conventional chord
+  **Ctrl+O** (Cmd+O on macOS). It cannot be the menu's native accelerator —
+  T-023's measured finding is recorded (native menu accelerators do not
+  dispatch while the page holds focus, source-proven) — so the chord is a
+  keyboard route of its own, and its mechanism is architecture-shaped:
+  design's flag 4 states what such a route needs — "a dialog capability
+  and/or a fifth message — an architecture-amendment-shaped ask for a
+  requirements round first (no requirement currently demands the chord)".
+  This is that round: design proposes and architecture decides (dialog
+  capability and/or a fifth message, or another architecture-approved
+  route), and a dialog capability would move the two-entry capability floor
+  — architecture's call, not a quiet one — under the standing never-a-hack
+  rule: no eval, no script tricks, no accelerator the platform will not
+  dispatch. The chord is shown on File → Open…'s label as text, per the
+  menu-label rule in FR-017.
   - Source: O1 — "It should be a markdown viewer…" (open a file, render it);
-    O10 — "or just has a simple file open dialog" (the in-app mechanism).
+    O10 — "or just has a simple file open dialog" (the in-app mechanism);
+    the re-raised "ctrl - o does not work" (the keyboard route).
   - Oracle: invoke File → Open… — the native single-file open dialog appears;
     pick a fixture file whose first line is `# Title`; the view shows a
-    styled heading "Title" and no literal `#` marker.
+    styled heading "Title" and no literal `#` marker. Press **Ctrl+O** (Cmd+O
+    on macOS) — the same native single-file dialog appears and the same pick
+    renders the same way (the keyboard route, mechanism per design flag 4 —
+    architecture decides), and File → Open…'s label carries the chord as
+    text.
 
 - **FR-002 (switch documents).** WHEN the user opens a different file while a
   document is displayed, the MarkdownViewer SHALL replace the current view with
@@ -384,12 +436,18 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   running. WHEN the user selects a different skin, the MarkdownViewer SHALL
   switch the appearance immediately while the current document stays
   displayed — no reload and no file re-open. WHEN the application starts it
-  SHALL default to **system**, and the previous session's selection SHALL NOT
-  be remembered: every launch begins in system mode. This no-memory behavior
-  is a deliberate requirement, not an omission — O8 asks for the three skins
-  but says nothing about remembering a choice, and keeping the choice
-  session-only preserves the system-stage decision SW-007 (no persisted
-  application state); making it stick would be a new requirement. The skin
+  SHALL restore the previous session's skin selection where one is
+  remembered, and SHALL default to **system** where none is (a first run, or
+  an empty store). The remembering — what is stored, where, and how it is
+  re-applied at launch — is FR-025's requirement (O21), cited here rather
+  than restated. One reversal, stated openly: this clause used to read "the
+  previous session's selection SHALL NOT be remembered: every launch begins
+  in system mode" — the O8-era reading, held because O8 asked for the three
+  skins and said nothing about remembering, which kept the system stage's
+  no-persisted-state decision (SW-007) true. O21 — "the editor should
+  remember the settings for view and layout" — is the owner word that
+  reverses it: these view settings persist (FR-025), and SW-007 is narrowed
+  accordingly — everything else stays session-only. The skin
   covers the viewer's own surface only: pixels inside rendered diagrams and
   formulas are document content and are not re-themed — no diagram- or
   formula-skin requirement is introduced here.
@@ -402,7 +460,8 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     appearance again matches the OS preference, and flipping the emulated OS
     preference while running updates the window without a restart; then
     select **dark**, quit, and relaunch — the application starts in
-    **system** (matching the OS), proving the choice was not remembered.
+    **dark** (the selection remembered, per FR-025), while a launch with no
+    stored selection starts in **system** (matching the OS).
     Each skin state is observable from the computed background/text colors
     of the document surface.
 
@@ -450,6 +509,17 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     restriction.** With a document displayed is the case that must work; the
     same drop into the empty view is the same open route with nothing to
     replace, so no separate requirement for it is invented either way.
+  - **Live route status — cited, not solved.** The owner re-raised this
+    route ("drag and drop does also not work") during the acceptance run and
+    observed the drop being **accepted while the content did not swap** —
+    the state T-024's discriminator labels (c), which challenges T-024's
+    recorded premise (an upstream one-shot drop-target race — no event
+    arriving at all) on this machine. The re-diagnosis is bug T-032's
+    subject: if the drop events do arrive here, this oracle's live legs
+    below are their proof path; if the upstream race is reaffirmed with that
+    datum, the fallback decision (an app-side OLE dropzone) rides a design
+    round per T-024's close-out. Neither mechanism is decided here — the
+    requirement and this oracle stand unchanged either way.
   - Source: O10 — "if the markdown is open, that one can drag and drop a
     document into the view…" (a second, gesture-based open route for the
     already-running viewer).
@@ -500,11 +570,16 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     file re-open") and its oracle exercises it across a skin switch (AC-019);
     the same rule binds here, and FR-016's own oracle re-checks it on the
     toggle.
-  - **Skins — FR-014 untouched.** The selected skin applies in fullscreen and
-    a skin switch works there exactly as in the windowed view; the
-    session-only rule is unchanged — neither the skin choice nor the window
-    state is remembered across launches (SW-007's no-persisted-state rule
-    stands), so a fresh launch starts windowed.
+  - **Skins — FR-014 untouched; the window state still not remembered.** The
+    selected skin applies in fullscreen and a skin switch works there
+    exactly as in the windowed view. What is remembered is FR-025's set —
+    skin, zoom, layout — and what is not is the window state: a fresh launch
+    starts **windowed**, with the remembered skin applied (fullscreen is a
+    transient window state, not a view setting — FR-025's fence, below).
+    This replaces the sentence this bullet used to carry ("neither the skin
+    choice nor the window state is remembered across launches (SW-007's
+    no-persisted-state rule stands)"): O21 narrowed that rule for the skin
+    choice and left it true for the window state.
   - **Search — FR-012 unaffected.** The find bar works the same in fullscreen;
     the toggle changes no document text, so search results are unaffected.
   - **No new numbers.** Fullscreen introduces no new time or size budget: it
@@ -528,7 +603,8 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
 
 - **FR-017 (View-menu skin selection).** The application's menu bar SHALL
   carry a **View** submenu alongside File, listing exactly the three skins of
-  FR-014 — dark, bright, system. WHEN the user chooses one of them (with the
+  FR-014 — dark, bright, system (the submenu's *skin* entries, and exactly
+  those three; FR-024's two layout entries join the same submenu). WHEN the user chooses one of them (with the
   mouse, the way menu items are used), the MarkdownViewer SHALL apply that
   skin exactly as FR-014 defines it — the appearance switches immediately,
   the current document stays displayed, system keeps following the operating
@@ -539,16 +615,24 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   is **moved** into that menu: the row leaves the header, and the menu becomes
   the selector of record. FR-014 itself is otherwise unchanged — its text and
   its oracle speak of "selecting" a skin without naming any control, so
-  nothing there needed re-pointing — and both of its session rules hold for
-  the menu route unchanged: the launch default is still **system**, and a
-  relaunch still starts in system (the choice is not remembered).
+  nothing there needed re-pointing — and its launch rule holds for the menu
+  route unchanged: a launch with no stored selection starts in **system**.
+  Its relaunch rule changed with O21: a relaunch restores the remembered
+  selection (FR-025), so this text's earlier wording — "both of its session
+  rules hold … a relaunch still starts in system (the choice is not
+  remembered)" — no longer holds; the mark is rebuilt from the remembered
+  value at launch (FR-025).
 
   Mechanism — cited, not solved: the menu lives in the shell while the skins
   live in the webview's CSS, so how a menu selection reaches the view is one
   design decision inside architecture's closed set of **four crossing
   messages** — no fifth crossing — and ONE mechanism decision can serve every
-  menu-driven feature this round asks for: these View selections, and the
-  print and reload menu entries if design adds them (FR-020, FR-021). A menu
+  menu-driven feature of this family: these View selections, and the print
+  and reload entries (FR-020, FR-021 — required since O22's visibility
+  demand, where this text once read "if design adds them"). The layout
+  entries of FR-024 join this same menu, but their selection must REACH the
+  page, and the skins' platform channel cannot carry it — FR-024 states
+  that crossing question separately, cited there. A menu
   item grows no capability: the two-entry capability floor stands, and no new
   capability enters without a design round. Keyboard note, from the
   measured platform finding (T-023): native menu accelerators do not
@@ -562,16 +646,36 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   observed there — AC-022's owner-run step verifies that leg end-to-end,
   and no requirement here rests on the unobserved dispatch.
 
+  **Menu labels show their shortcuts (O22's visibility demand).** WHERE the
+  menu gives an entry to a feature that has a keyboard route, that entry's
+  label SHALL display the route as **text** — File → Open… — Ctrl+O,
+  File → Print — Ctrl+P, File → Reload — Ctrl+R — and the same rule covers
+  any later entry whose feature has a chord (a zoom entry under FR-018, if
+  design adds one). The text is a label, never an accelerator: T-023's
+  measured finding stands (native menu accelerators do not dispatch while
+  the page holds focus), so the label *informs* and the frontend chord
+  *acts* — visibility means the reader can see the shortcut, not that the
+  menu entry handles the key. Judged for this round, and stated as a
+  judgment: O22's demand can only be met where an entry exists to carry the
+  text, so FR-020's File → Print and FR-021's File → Reload entries are
+  required from here on (FR-020 and FR-021 previously left them
+  optional), while a zoom menu entry stays design's option. The chords'
+  live firing is not this document's subject: bug T-033 owns the existing
+  print/reload chords' aliveness (implementation); requirements fixes only
+  the need those chords and labels serve.
+
   - Source: O13 — "this dark, bright systme, shoudl go into a menu: View -
     Dark and so on".
   - Oracle: open the View menu — it lists exactly dark, bright and system
-    with the active skin marked; choose **bright** — the surface switches to
+    with the active skin marked (those three skin entries; FR-024's layout
+    entries join the same submenu and are checked there); choose **bright** — the surface switches to
     the bright skin's colors while the document stays displayed (the
     observed-color method AC-019 uses) and the menu's mark now reads bright;
     flip the OS preference and choose **system** — the surface follows the
     OS again; choose **dark**, quit, relaunch — the application starts in
-    **system** (FR-014's rule, unchanged); the window header shows no skin
-    button row; the selection is made by clicking the menu item (owner-run
+    **dark** with the View mark on dark (remembered, per FR-025; a launch
+    with no stored selection starts in **system**); the window header shows
+    no skin button row; the selection is made by clicking the menu item (owner-run
     step, last stage).
 
 - **FR-018 (zoom the rendered content).** WHEN the user invokes the zoom
@@ -592,10 +696,16 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   - **Exact reset.** Ctrl+0 restores precisely the default rendering — the
     same scale and layout as before the first zoom step, not merely
     something close to it.
-  - **Session-only, per the no-persist precedent.** The zoom level is not
-    remembered: every launch starts at the default scale — the same reading
-    O8's words earned for FR-014's skin choice, which keeps the system
-    stage's no-persisted-state decision (SW-007) true.
+  - **Remembered — the no-persist reading is reversed by O21.** The zoom
+    level is a view setting, so it is remembered across relaunch (FR-025):
+    a relaunch restores the last zoom level, and a launch with nothing
+    stored (a first run, or an empty store) starts at the default scale.
+    This bullet used to read "session-only, per the no-persist precedent" —
+    the O8-era reading FR-014's skin choice shared — until O21 asked the
+    view settings to be remembered; SW-007's no-persisted-state decision is
+    narrowed exactly as FR-014 states (these values persist, nothing else).
+    The judgment that zoom counts as a "view setting" is stated once, in
+    FR-025.
   - **Trigger placement.** The three chords are required. Design may also
     offer zoom in the View menu, riding FR-017's single menu mechanism
     decision — and because native menu accelerators do not dispatch under
@@ -612,8 +722,9 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     the rendering returns exactly to the pre-zoom default (the same computed
     scale and layout as before the first zoom-in); press zoom-in repeatedly
     at the maximum — the scale stays at the maximum, clamped, with no error
-    and no visual jump; quit and relaunch — the default scale is back (not
-    remembered). Owner-run step, last stage: perform the three chords in the
+    and no visual jump; quit and relaunch — the last zoom level is back
+    (remembered per FR-025), while a launch with no stored zoom starts at
+    the default scale. Owner-run step, last stage: perform the three chords in the
     live application and read the scale before, between and after.
 
 - **FR-019 (layout modes: infinite or DIN A4 sheets).** The MarkdownViewer
@@ -649,9 +760,14 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     default zoom; at any other zoom the sheets keep their A4 proportions and
     scale with it. Switching mode leaves the zoom level alone; switching
     zoom leaves the mode alone.
-  - **Session-only.** The mode is not remembered: every launch starts in
-    infinite, the default — the same no-persist reading FR-017 and FR-018
-    follow (SW-007 stands).
+  - **Remembered — reversed by O21 (the mode is a layout setting).** The
+    mode is remembered across relaunch (FR-025): a relaunch restores the
+    mode last selected, and a launch with nothing stored starts in
+    **infinite**, the default. This replaces the clause this bullet used to
+    carry ("session-only … every launch starts in infinite"), the no-persist
+    reading FR-017 and FR-018 once shared; O21's words — "the settings for
+    view and layout" — name layout explicitly, so nothing here is left to
+    judge.
   - Source: O15 — "feature: infinite document (default) or DINA4
     separating".
   - Oracle: (zero-regression) open the existing fixture in default mode and
@@ -664,24 +780,33 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     view back on the same content region, nothing lost or duplicated; (zoom
     rule) zoom inside A4 mode — the sheets scale, keeping their A4
     proportions — and switch mode at a non-default zoom — the zoom level is
-    unchanged; relaunch — infinite (the default) is active again. The
+    unchanged; relaunch — the mode last selected is active again (remembered
+    per FR-025), and with no stored mode, infinite (the default) is active. The
     geometry steps are owner-run in the live application, last stage.
 
 - **FR-020 (print the rendered document).** WHEN the user invokes print —
-  the browser-typical chord **Ctrl+P**, a frontend keydown chord calling the
-  page's own print entry point, which needs **no crossing at all**: the
+  by the browser-typical chord **Ctrl+P**, a frontend keydown chord calling
+  the page's own print entry point, which needs **no crossing at all**: the
   zero-crossing option, and the one O18's chord directive makes required —
-  the MarkdownViewer SHALL present the platform's print dialog for the
-  rendered document. One confirmation rides that zero-crossing route
+  or by the **File → Print** menu entry (required since O22's visibility
+  demand; below), the MarkdownViewer SHALL present the platform's print
+  dialog for the rendered document. One confirmation rides that zero-crossing route
   before it may stand as the only route: design SHALL confirm the in-page
   print entry point is actually available on every target webview —
   WebKitGTK on Linux under Q-001's floors is the named unknown — and
   where it is not, design says so with the evidence and this requirement
   falls to the menu route above (still no fifth crossing if it rides
   FR-017's mechanism), never to a hack.
-  Design may additionally offer a File → Print menu item
-  (shell-side): that entry rides FR-017's single menu mechanism decision —
-  the same shell-to-view question flagged once, not twice. The printed
+  The File → Print menu entry is **required**, not optional — this round's
+  judgment on O22: the shortcut is demanded to be discoverable, and an entry
+  that does not exist can show nothing. Its label carries the chord as text
+  — "Print — Ctrl+P" — per FR-017's menu-label rule (label text, not an
+  accelerator; T-023), and clicking it presents the same print dialog
+  through FR-017's single menu mechanism decision — the same shell-to-view
+  question flagged once, not twice. The live firing of the Ctrl+P chord is
+  bug T-033's subject (implementation): this document fixes the need — the
+  chord and the entry each present the print dialog — and T-033 fixes the
+  firing. The printed
   output SHALL contain the document's content on naturally paginated pages,
   with the application's chrome hidden. Enumerated from the window's chrome
   (`frontend/index.html`), every one of these is print-hidden: the header
@@ -715,19 +840,23 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     hides `#mv-find-overlay`, rules hide `.mv-copy-corner` and
     `.mv-copy-chip`, and a rule pins the printed document to the light
     surface — and an inspection asserts each listed element appears in a
-    print-hidden rule while `#mv-document` stays shown. **Owner-run, last
+    print-hidden rule while `#mv-document` stays shown, and the menu source
+    declares File → Print with **Ctrl+P** in its label text (FR-017's
+    menu-label rule). **Owner-run, last
     stage:** with a multi-page document open, press Ctrl+P — the platform
     print dialog opens showing the document's content on the light surface
     with none of the chrome in the preview (no find bar, no skin row, no
     find overlay, no copy controls), paginating across pages with all
-    content present.
+    content present; then open the File menu — its Print entry reads
+    "Print — Ctrl+P" — and click it: the same print dialog opens.
 
 - **FR-021 (explicit reload).** WHEN the user invokes an explicit reload —
-  the browser-typical chords **Ctrl+R** and **F5** (frontend keydown chords
-  of the proven class; F5 is the manual refresh the application already
-  carries, and design's watch workflow for it is unchanged), and/or a File →
-  Reload menu entry if design adds one (which can re-read entirely
-  shell-side, with no crossing at all) — the MarkdownViewer SHALL re-read
+  by the browser-typical chords **Ctrl+R** and **F5** (frontend keydown
+  chords of the proven class; F5 is the manual refresh the application
+  already carries, and design's watch workflow for it is unchanged), or by
+  the **File → Reload** menu entry (required since O22's visibility demand;
+  it can re-read entirely shell-side, with no crossing at all), the
+  MarkdownViewer SHALL re-read
   the displayed document from disk and show what the file says now. This is
   the manual sibling of the automatic file-watch refresh: the watch itself
   is untouched (FR-015's watch-following and NFR-PERF-002's automatic
@@ -736,6 +865,10 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   chords can emit the existing refresh message the application already
   answers with a re-read — zero new messages, the four-message set stays at
   four — or the menu item can re-read shell-side with zero crossing. The
+  menu entry's label carries the chord as text — "Reload — Ctrl+R" — per
+  FR-017's menu-label rule (label text, not an accelerator; T-023), and the
+  live firing of Ctrl+R and F5 is bug T-033's subject (implementation):
+  this document fixes only the need — invoking a reload re-reads. The
   chords belong to the page: invoking reload re-reads the **document**, and
   the application view itself never reloads or restarts (no blank flash, no
   state reset). The behavior matrix, as the user sees it:
@@ -769,11 +902,15 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     the current file — and it is the anchor this feature inherits; the
     other two cells get the units design's split implies (empty view: no
     emission, no state change; error state: a genuine re-read attempt, not
-    a re-presentation of the stored error). **Owner-run, last stage:** open
+    a re-presentation of the stored error) — plus the source-level check
+    that the menu declares File → Reload with **Ctrl+R** in its label text
+    (FR-017's menu-label rule). **Owner-run, last stage:** open
     a document, edit it on disk, press Ctrl+R (then F5) — the modified
     content is displayed; with the empty view, press Ctrl+R — nothing
     changes and no error appears; from an error view over a file that has
-    become readable again, reload — the document's content renders.
+    become readable again, reload — the document's content renders; open the
+    File menu — its Reload entry reads "Reload — Ctrl+R" — and click it: the
+    document re-reads.
 
 - **FR-022 (document links).** WHEN the user activates a link in the
   rendered document, the MarkdownViewer SHALL behave according to the
@@ -931,6 +1068,123 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     method; select a highlighted block's text and copy — the exact code
     text lands on the clipboard.
 
+- **FR-024 (layout selection in the View menu).** The application's menu bar
+  SHALL carry, in the **View** submenu (FR-017's menu), two layout entries —
+  **Infinite** and **DIN A4** — and WHEN the user chooses one of them (with
+  the mouse, the way menu items are used), the MarkdownViewer SHALL switch
+  FR-019's layout mode to that entry and SHALL mark the chosen entry in the
+  menu as the current mode, so the View menu always reads true about which
+  layout is active (the marking pattern FR-017's skin entries use). Per O20
+  — "layout also goes to the menu. layout - Infinite or Dina4." — the
+  header's layout toggle button (`#mv-layout`, as it sits in
+  `frontend/index.html`) **retires**: the control leaves the header and the
+  menu becomes the layout selector of record — the same move O13 ordered
+  for the skins (FR-017).
+
+  A recorded design choice is overridden here, and both sides are cited
+  honestly: design W15 step 2 declined exactly this entry — "a View-menu A4
+  entry is declined for the reason DS-017 records for the zoom menu entry:
+  the theme surface carries a color scheme, not a layout flag, and menu
+  entries live shell-side" — and placed "a small layout toggle in the app
+  header" instead. O20's owner word overrides that decline (the owner's
+  requirement decides what the design stage is free to pick from), so W15's
+  header toggle is out and the two View entries are in; the rest of W15 —
+  the CSS sheets, the anchor rule, the default mode — is untouched.
+
+  Mechanism — cited, not solved: unlike the skins, layout has **no platform
+  channel**. Skins earned their zero-crossing menu route because the
+  shell's `Window::set_theme` reaches the page's `prefers-color-scheme`
+  media query — a platform surface carrying no message and no capability
+  (design DS-014's chosen route, registry-verified). Layout mode is pure
+  frontend state (`data-layout`) and no equivalent channel exists, so a
+  shell menu click must reach the frontend another way. The candidates, for
+  design (with architecture where needed): **(a)** extending an existing
+  message's payload — the same message with a changed shape, which is a
+  contract change carrying its mirrors and the round-trip test; **(b)** an
+  architecture amendment — a fifth message, architecture's call and not
+  design's; **(c)** the plugin Channel class — the shell→webview delivery
+  of app data outside the closed event channel that DS-014 already
+  rejected (the same class as T-003's rejected relay). Never a hack: no
+  eval, no script tricks, no silent reuse of another message. Design picks
+  and states its choice; architecture decides what an amendment needs.
+
+  - Source: O20 — "layout also goes to the menu. layout - Infinite or
+    Dina4."
+  - Oracle, split. **Headless:** source-level checks behind the gate (lint
+    and TypeScript checks counted zero) assert the menu-building source
+    declares the View submenu's two layout entries (Infinite, DIN A4) and
+    the header markup carries no layout toggle control (`#mv-layout` gone)
+    — there is no JS unit runner, so the runtime legs are the owner-run
+    step, last stage: open the View menu — it lists Infinite and DIN A4
+    with the current mode marked (Infinite on a fresh launch); choose DIN
+    A4 — the sheets appear as FR-019 defines and the mark moves to DIN A4;
+    choose Infinite — the continuous default returns and the mark follows;
+    the window header shows no layout control.
+
+- **FR-025 (remember view settings and layout across relaunch).** WHEN the
+  user has changed a **view setting** — the selected skin (FR-014) or the
+  zoom level (FR-018) — or the **layout mode** (FR-019), and then quits and
+  relaunches the MarkdownViewer, the application SHALL restore those values:
+  the relaunch opens with the last skin, the last zoom level and the last
+  layout mode, and the View menu's marks are rebuilt to agree with them.
+  WHERE no remembered value exists (a first run, or an empty store), the
+  launch defaults apply: skin **system**, zoom **default scale**, layout
+  **infinite**.
+
+  What this reverses, each old clause restated where it lives (the earlier
+  wording is quoted there, then replaced): FR-014's "the previous session's
+  selection SHALL NOT be remembered" — restored when remembered, system
+  when not; FR-018's and FR-019's session-only bullets — remembered, with
+  the default as the no-store companion; and the relaunch legs of AC-019,
+  AC-022, AC-023 and AC-024 — each now observes the remembered value with
+  its no-stored-value default. Two design invariants this document's
+  downstream stages recorded are narrowed by the same owner word: design's
+  skin invariant "the launch value is always System — nothing is read at
+  startup (SW-007; FR-014's not-remembered rule)" and its view-scalars
+  note "both session-only (SW-007 …)" — both now read "read at launch for
+  these three values". The system stage's SW-007 (no persisted application
+  state) is narrowed, not deleted: these three values persist and nothing
+  else does — the window state (FR-016 still starts windowed), the find
+  bar, and every other piece of session state stay unremembered.
+
+  Scope of "settings for view", judged and stated: the skin and the zoom
+  level are view settings the reader sets deliberately at runtime, so zoom
+  counts — browsers remember zoom too, and O18's directive makes this a
+  browser-typical viewer (FR-018's reversal is this judgment's
+  consequence). Fullscreen is a transient window state, not a setting, so
+  FR-016's fresh-launch-windowed rule stands untouched. Layout is named by
+  O21 in as many words ("settings for view and layout"), so FR-019 needs no
+  judgment. Beyond these three values, nothing persists.
+
+  Mechanism — cited, not solved: WHERE the values live is design's decision
+  — a frontend-side store (browser `localStorage`, which lives with the
+  webview state and suits values the page applies) versus a shell-side
+  store (the shell owns the menu marks; today the mark is the only record
+  and nothing is written — design's DS-014/W9 note). Whichever side stores
+  a value must be the side that applies it at launch, and the menu's marks
+  must be rebuilt from that store on startup — a mark that disagreed with
+  the restored state would make the menu lie. Storing three values grows no
+  capability (the two-entry floor stands); if the chosen store crosses a
+  boundary, that crossing is architecture's question, asked openly — never
+  a hack. Reading one small stored record at launch re-arms no envelope:
+  NFR-PERF-003 and NFR-PERF-001 hold as stated, no new numbers.
+
+  - Source: O21 — "the editor should remember the settings for view and
+    layout." (The owner says "editor"; this is the viewer — the words ask
+    for the viewer's own settings to be remembered, and C-003 stands: no
+    document content is ever stored, only these three values.)
+  - Oracle, split. **Headless:** source-level checks behind the gate assert
+    a stored record is read at launch and the launch-default paths exist
+    (store keys for skin, zoom and layout; defaults applied when the store
+    is empty) — there is no JS unit runner, so the restore legs are the
+    owner-run step, last stage: set skin **dark**, a non-default zoom and
+    layout **DIN A4** in a running session; quit; relaunch — the surface is
+    dark, the zoom level is the one set, the sheets are DIN A4, and the
+    View menu's marks read dark and DIN A4, agreeing with all three; then
+    clear the store (or launch from a fresh profile) — system skin,
+    default zoom, infinite layout. NFR-PERF-003 and NFR-PERF-001 re-run
+    unchanged with persistence present (no new numbers).
+
 ## Non-Functional Requirements
 
 Only the qualities the owner named matter here: speed (dominant), cross-platform
@@ -961,8 +1215,12 @@ syntax highlighting (FR-023) is the only one of the seven that touches
 rendering cost directly — its binding non-regression is NFR-PERF-001 and
 NFR-PERF-002
 re-measured with the feature ON and coming back unchanged, with
-NFR-MEM-001's bound applying as stated. With these features present, the
-stated envelopes SHALL hold as stated. Thresholds marked
+NFR-MEM-001's bound applying as stated. The O20–O22 round
+(FR-024, FR-025 and the shortcut items folded into FR-001, FR-017, FR-020
+and FR-021) is in that position once more: it introduces no new numbers —
+the menu entries and their labels read no file and launch nothing, and
+persistence (FR-025) reads one small stored record at launch, which re-arms
+no trigger. With these features present, the stated envelopes SHALL hold as stated. Thresholds marked
 *to be confirmed at system stage* depend on the technology stack, which is
 deliberately not chosen yet (C-002); the numbers below are the requirements-stage
 proposals, each defensible from the constraints stated alongside it.
@@ -1208,7 +1466,7 @@ Assumptions (reasonable defaults taken from the owner's text; challenged in
 ## Acceptance Criteria
 
 Given/When/Then scenarios, one per functional and non-functional requirement
-(AC-001…AC-028 below, mapping 1:1 onto FR-001…FR-023 and the five NFRs).
+(AC-001…AC-030 below, mapping 1:1 onto FR-001…FR-025 and the five NFRs).
 Constraints and assumptions are checked via the Oracles stated alongside
 them rather than by separate scenarios; together, those scenarios and
 Oracles are what the verification stage at the end of the pipeline
@@ -1220,7 +1478,15 @@ execute earlier.
 - **AC-001 (FR-001):** Given the fixture `basic.md` starting with `# Title`,
   When the user invokes the open command (File → Open…) and picks it in the
   simple file open dialog, Then the dialog appears and, after the pick, a
-  formatted heading "Title" is displayed with no literal `#` marker visible.
+  formatted heading "Title" is displayed with no literal `#` marker visible;
+  When the user presses **Ctrl+O** (Cmd+O on macOS), Then the same native
+  single-file dialog appears and the same pick renders the same way — the
+  keyboard route this round demands (mechanism per design flag 4:
+  architecture decides, never a hack) — and File → Open…'s label carries
+  Ctrl+O as text. Headless legs, named: source-level checks behind the gate
+  (lint and TypeScript checks counted zero) assert the label text; the
+  dialog-opening legs are the owner-run step, last stage (nothing is
+  launched before it).
 - **AC-002 (FR-002):** Given file A is displayed, When the user opens file B,
   Then the view shows B's content and none of A's.
 - **AC-003 (FR-003):** Given a document containing a ` ```mermaid ` flowchart
@@ -1299,7 +1565,9 @@ execute earlier.
   text while the document stays displayed; When the user selects dark, Then
   dark again; When the user selects system, Then the appearance matches the OS
   preference again; And Given dark was selected, When the app is quit and
-  relaunched, Then it starts in system mode — the choice was not remembered.
+  relaunched, Then it starts in dark mode — the choice was remembered
+  (FR-025); And Given no stored selection (a first run or an empty store),
+  When the app launches, Then it starts in system mode.
 - **AC-020 (FR-015):** Given file A displayed in the open viewer, When the user
   drags the fixture `.md` file B onto the view and drops it, Then B is
   rendered and none of A's content or badges remains (FR-002 switch), and a
@@ -1309,7 +1577,10 @@ execute earlier.
   responsive, nothing crashes, the drop is not silently swallowed, and dropping
   a valid document afterwards opens it; And checksums of all involved files are
   unchanged before and after every drop — a drop opens, it never writes, moves
-  or imports.
+  or imports. The live drag legs ride bug T-032's re-diagnosis (FR-015's route
+  note cites it): once its outcome lands — drop events arriving on this
+  machine, or the upstream race reaffirmed with that datum — this scenario is
+  the live proof path, run by the owner at the last stage.
 - **AC-021 (FR-016):** Given a document displayed in the windowed viewer, When
   the user presses F11 (Windows/Linux; Ctrl+Cmd+F on macOS), Then the view
   fills the screen with that document still displayed — no reload, no re-open,
@@ -1318,17 +1589,20 @@ execute earlier.
   with the document still displayed; And repeating the enter→exit cycle at
   least twice keeps the document displayed throughout, the exit is performed
   with the chord alone (no title-bar or window-chrome button used or needed),
-  and relaunching starts windowed (fullscreen is not remembered — FR-014's
-  session rule and SW-007 unchanged).
+  and relaunching starts windowed (fullscreen is not remembered — a transient
+  window state, not one of FR-025's three values, so fresh-launch-windowed
+  stands and the remembered skin applies).
 - **AC-022 (FR-017):** Given the application running with a document open,
   When the user opens the View menu with the mouse, Then it lists exactly
-  dark, bright and system with the active skin marked; When the user chooses
+  dark, bright and system with the active skin marked (the three skin
+  entries — FR-024's two layout entries join the same submenu); When the user chooses
   bright, Then the surface switches to bright's colors while the document
   stays displayed (AC-019's observed-color method) and the View menu's mark
   moves to bright; When system is chosen with the OS preference flipped,
   Then the surface follows the OS preference again; And Given dark was
   chosen, When the application is quit and relaunched, Then it starts in
-  system — the choice was not remembered (FR-014's rules unchanged); And the
+  dark with the View mark on dark — the choice was remembered (FR-014 and
+  FR-025; a launch with no stored selection still starts in system); And the
   window header shows no skin button row — the row moved into the menu.
   Headless legs, named: source-level checks behind the gate (lint and
   TypeScript checks counted zero) assert the header markup no longer
@@ -1346,8 +1620,8 @@ execute earlier.
   before the first zoom-in; When zoom-in is pressed repeatedly at the
   maximum, Then the scale stays at the maximum — clamped, no error, no
   wrap; And Given a non-default zoom, When the application is quit and
-  relaunched, Then it starts at the default zoom — not remembered, the
-  FR-014 precedent. Headless legs, named: the gate itself — lint and
+  relaunched, Then it starts at that non-default zoom — remembered (FR-025;
+  with no stored zoom, a launch starts at the default scale). Headless legs, named: the gate itself — lint and
   TypeScript checks counted zero with the zoom handler present; the scale,
   clamp and reset observations have no headless home in this project (no
   JS unit runner exists), so they are the owner-run step, last stage:
@@ -1367,8 +1641,9 @@ execute earlier.
   region after the round trip, and nothing is lost or duplicated; And
   Given a non-default zoom, When the mode is switched, Then the zoom level
   is unchanged — and zooming inside A4 mode scales the sheets while they
-  keep their A4 proportions; When the application is relaunched, Then
-  infinite (the default) is active. Headless legs, named: static checks —
+  keep their A4 proportions; When the application is relaunched, Then the
+  mode last selected is active — remembered (FR-025) — and with no stored
+  mode, infinite (the default) is active. Headless legs, named: static checks —
   the default mode's markup and styles carry no sheet wrapper and no
   fixed page width (source inspection) and the gate runs counted zero;
   the measured geometry, the round-trip and the zoom legs are the
@@ -1380,12 +1655,17 @@ execute earlier.
   Previous, Next and Close, and the skin row `#mv-skins`), a rule hiding
   `#mv-find-overlay`, rules hiding `.mv-copy-corner` and `.mv-copy-chip`,
   and a rule pinning the printed document to the light surface — and
-  `#mv-document` stays shown for printing; When those rules apply, Then
-  none of the listed elements is printed and the document content is.
+  `#mv-document` stays shown for printing, and the menu source declares
+  File → Print with **Ctrl+P** in its label text (FR-017's menu-label
+  rule); When those rules apply, Then none of the listed elements is
+  printed and the document content is.
   Owner-run step, last stage: press Ctrl+P with a multi-page document
   open — the platform print dialog opens with the document previewed on
   the light surface, none of the chrome in the preview, paginating across
-  pages with all content present.
+  pages with all content present; then open the File menu — its Print
+  entry reads "Print — Ctrl+P" — and click it: the same print dialog
+  opens (the live chord leg rides bug T-033, which owns the chords'
+  firing).
 - **AC-026 (FR-021):** Given a document displayed and the same file edited
   on disk, When the user presses Ctrl+R — and, separately, F5 — Then the
   modified content is displayed (the re-read is pinned headless by the
@@ -1397,9 +1677,13 @@ execute earlier.
   When the user presses Ctrl+R, Then the document's content replaces the
   error; Given an error for a document still unreadable, When the user
   presses Ctrl+R, Then the visible error remains — never cleared
-  silently, never a crash. Owner-run step, last stage: the disk-edit →
-  reload → changed-content leg in the live application, plus the
-  empty-view and error-view legs.
+  silently, never a crash; And the menu source declares File → Reload with
+  **Ctrl+R** in its label text (FR-017's menu-label rule). Owner-run step,
+  last stage: the disk-edit → reload → changed-content leg in the live
+  application, plus the empty-view and error-view legs, plus the File menu's
+  Reload entry reading "Reload — Ctrl+R" and its click re-reading (the live
+  chord legs — Ctrl+R and F5 — ride bug T-033, which owns the chords'
+  firing).
 - **AC-027 (FR-022):** Given a document in a subdirectory containing a
   relative link to a sibling document, When checked headless, Then the
   relative href resolves against the SOURCE document's directory (a unit
@@ -1427,6 +1711,35 @@ execute earlier.
   switch through dark, bright and system — every highlighted block stays
   legible (DS-012's contrast method); select a highlighted block's text
   and copy — the exact code text is on the clipboard.
+- **AC-029 (FR-024):** Given the application running with a document open,
+  When the user opens the View menu, Then it lists exactly Infinite and DIN
+  A4 alongside the three skins, with the current mode marked (Infinite on a
+  fresh launch); When the user chooses DIN A4, Then the sheets appear as
+  FR-019 defines and the View mark moves to DIN A4; When the user chooses
+  Infinite, Then the continuous default returns and the mark follows; And
+  the window header carries no layout toggle control. Headless legs, named:
+  source-level checks behind the gate (lint and TypeScript checks counted
+  zero) assert the menu-building source declares the two layout entries and
+  the header markup carries no `#mv-layout` control — there is no JS unit
+  runner, so every runtime observation above is the owner-run step, last
+  stage: perform the selections with the mouse and read the sheets and the
+  marks (which crossing carries the click is FR-024's cited question —
+  design's and architecture's pick, never a hack).
+- **AC-030 (FR-025):** Given a running session with skin **dark**, a
+  non-default zoom and layout **DIN A4** set, When the application is quit
+  and relaunched, Then the surface is dark, the zoom level is the one set,
+  the sheets are DIN A4, and the View menu's marks read dark and DIN A4 —
+  all three values restored and the menu agreeing; Given no stored values
+  (a first run or an empty store), When the application launches, Then the
+  launch defaults apply — system skin, default zoom, infinite layout — and
+  the marks say so; And the NFR-PERF-003 and NFR-PERF-001 tests still pass
+  with persistence present (AC-012, AC-010 — no new numbers). Headless
+  legs, named: source-level checks behind the gate assert a stored record
+  is read at launch and the launch-default paths exist (skin, zoom and
+  layout keys; defaults applied on an empty store) — there is no JS unit
+  runner, so the restore legs are the owner-run step, last stage: set the
+  three values, quit, relaunch, read them back with the marks, then clear
+  the store (or use a fresh profile) and launch again for the defaults.
 
 ## Open Questions
 
