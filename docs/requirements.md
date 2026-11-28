@@ -12,7 +12,7 @@ asked for, and the **contributors** who will take the project through the
 subsequent design, implementation and testing steps. Every requirement below
 traces back to a sentence of the owner's rough requirements (quoted verbatim in
 the *Owner's rough requirements* section and cited per requirement as
-"Source: O1…O12"). Anything the owner's text does not support is either absent or
+"Source: O1…O19"). Anything the owner's text does not support is either absent or
 listed under *Open questions* — never smuggled in as a requirement.
 
 This document says **what** the software must do and **why**. How it is built —
@@ -40,6 +40,9 @@ turn the acceptance criteria here into executable tests.
    dragged onto the view, or picked in a simple file open dialog. (Source: O10)
 9. A reader can give the open document the whole screen and take the windowed
    view back at will. (Source: O11)
+10. The reader drives the view with familiar controls — appearance picked from
+    the View menu, zoom, an optional A4 page layout, print, an explicit
+    reload, working document links, and highlighted code. (Source: O13…O19)
 
 ## Users
 
@@ -76,6 +79,21 @@ The complete input for this specification, quoted exactly:
 - **O11** (owner amendment 5, 2026-11-27) — "also, feature: full screen"
 - **O12** (owner amendment 6, 2026-11-27) — "one more thing, when you make
   architecture diagrams, use mermaid for documenttation and C4 notation."
+- **O13** (owner amendment 7, 2026-11-27) — "this dark, bright systme, shoudl
+  go into a menu: View - Dark and so on"
+- **O14** (owner amendment 8, 2026-11-27) — "feature: zoom in and out for the
+  markdown"
+- **O15** (owner amendment 9, 2026-11-27) — "feature: infinite document
+  (default) or DINA4 separating"
+- **O16** (owner amendment 10, 2026-11-27) — "feature: print"
+- **O17** (owner amendment 11, 2026-11-27) — "feature: reload document"
+- **O18** (owner amendment 12, 2026-11-28) — "feature: local links opens the
+  related document. http links opens the default browser" — accompanied by
+  the same message's shortcut directive: "use typical shortcuts like in a web
+  browser." (every new trigger introduced by this round's requirements uses
+  browser-typical shortcuts).
+- **O19** (owner amendment 13, 2026-11-28) — "highlighted code should work as
+  well"
 
 **Scope.** MarkdownViewer is a *viewer*: open a file, render it. It is not an
 editor and not a synchronization/collaboration service — see constraint C-003.
@@ -88,7 +106,22 @@ drop reads the dropped file and renders it, nothing more (no write, no move, no
 import — C-003 stands). O11's fullscreen changes only the window's *state* —
 what is displayed is unchanged, and no new display mode is introduced
 (FR-016). O12's mermaid+C4 rule governs this repository's *documentation*
-only; it adds no product feature (C-006).
+only; it adds no product feature (C-006). O13–O19 add seven reading
+affordances of the same kind: the skin chooser moves into a native View menu
+(FR-017); zoom (FR-018) and an optional layout mode (FR-019) frame what is
+displayed; print (FR-020) puts it on paper; reload (FR-021) re-reads the open
+document; links (FR-022) move between documents; and syntax highlighting
+(FR-023) styles code. None writes, moves or edits a file — C-003 stands —
+and none remembers itself across launches (FR-014's session-only rule carries
+over). The owner's accompanying scope decision keeps the rest of the shortlist
+deferred — raw-HTML sanitization, document-relative images, the extra bundled
+mermaid families, diff fences, admonitions, a table of contents with heading
+anchors, KaTeX mhchem, and the rejected set (remote embeds among them —
+offline stays decided) — none of it is a requirement here. One line keeps
+that boundary honest: what O18 puts in scope from that list is only anchor
+**routing** (FR-022's rule for a `#` href — neither an open nor a browser
+navigation); the anchor feature itself — heading-id emission, the slugger —
+stays deferred with (vi).
 
 ## User Stories
 
@@ -123,6 +156,11 @@ only; it adds no product feature (C-006).
 - **US-009:** As a reader who wants the text without the chrome around it, I
   want to switch the viewer full screen and back while my document stays open,
   so that the document gets the whole screen on demand. (Source: O11)
+- **US-010:** As a reader who already knows how browsers behave, I want the
+  usual controls — picking my appearance from the View menu, zooming with the
+  standard shortcuts, switching to A4-style pages, printing, reloading,
+  following links in my documents, and reading highlighted code — so that
+  nothing in the viewer surprises me. (Source: O13…O19)
 
 ## Functional Requirements
 
@@ -488,6 +526,411 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     NFR-PERF-001 and NFR-PERF-002 run unchanged with the feature present (no
     new numbers introduced).
 
+- **FR-017 (View-menu skin selection).** The application's menu bar SHALL
+  carry a **View** submenu alongside File, listing exactly the three skins of
+  FR-014 — dark, bright, system. WHEN the user chooses one of them (with the
+  mouse, the way menu items are used), the MarkdownViewer SHALL apply that
+  skin exactly as FR-014 defines it — the appearance switches immediately,
+  the current document stays displayed, system keeps following the operating
+  system's preference — and SHALL mark the chosen item in the menu as the
+  current selection, so the View menu always reads true about which skin is
+  active. Per O13's "go into a menu", the header's three-button skin row
+  (`#mv-skins`: Dark / Bright / System, as it sits in `frontend/index.html`)
+  is **moved** into that menu: the row leaves the header, and the menu becomes
+  the selector of record. FR-014 itself is otherwise unchanged — its text and
+  its oracle speak of "selecting" a skin without naming any control, so
+  nothing there needed re-pointing — and both of its session rules hold for
+  the menu route unchanged: the launch default is still **system**, and a
+  relaunch still starts in system (the choice is not remembered).
+
+  Mechanism — cited, not solved: the menu lives in the shell while the skins
+  live in the webview's CSS, so how a menu selection reaches the view is one
+  design decision inside architecture's closed set of **four crossing
+  messages** — no fifth crossing — and ONE mechanism decision can serve every
+  menu-driven feature this round asks for: these View selections, and the
+  print and reload menu entries if design adds them (FR-020, FR-021). A menu
+  item grows no capability: the two-entry capability floor stands, and no new
+  capability enters without a design round. Keyboard note, from the
+  measured platform finding (T-023): native menu accelerators do not
+  dispatch while the page holds focus, so keyboard shortcuts for a menu
+  feature must ride the frontend-chord class instead — the same class as
+  find (Ctrl+F) and fullscreen (F11) — never a menu accelerator. Mouse is
+  the menu's route, with T-023's disclosure kept honest: that round
+  evidenced the menu bar rendering and the popup opening on click, but
+  its single item-click attempt was confounded by an external actor
+  interfering, so an item's activation dispatching was never cleanly
+  observed there — AC-022's owner-run step verifies that leg end-to-end,
+  and no requirement here rests on the unobserved dispatch.
+
+  - Source: O13 — "this dark, bright systme, shoudl go into a menu: View -
+    Dark and so on".
+  - Oracle: open the View menu — it lists exactly dark, bright and system
+    with the active skin marked; choose **bright** — the surface switches to
+    the bright skin's colors while the document stays displayed (the
+    observed-color method AC-019 uses) and the menu's mark now reads bright;
+    flip the OS preference and choose **system** — the surface follows the
+    OS again; choose **dark**, quit, relaunch — the application starts in
+    **system** (FR-014's rule, unchanged); the window header shows no skin
+    button row; the selection is made by clicking the menu item (owner-run
+    step, last stage).
+
+- **FR-018 (zoom the rendered content).** WHEN the user invokes the zoom
+  controls — the browser-typical chords **Ctrl++** (zoom in), **Ctrl+-**
+  (zoom out) and **Ctrl+0** (reset), frontend keydown chords of the same
+  proven class as find and fullscreen, per O18's shortcut directive — the
+  MarkdownViewer SHALL scale the rendered document content within a bounded
+  range, and SHALL restore the exact default rendering on reset. The floor,
+  and each decision in it:
+  - **Scope: the content, not the chrome.** Zoom scales the rendered
+    document — headings, text, tables, diagrams and formulas as displayed —
+    while the window chrome and the application menu stay at their own size.
+  - **Bounded, and the bound clamps.** Design picks the range's numbers
+    (this requirement fixes no new scale figures). Attempts beyond the range
+    **clamp**: pressing zoom-in at the maximum, or zoom-out at the minimum,
+    simply keeps the current scale — no error, no wrap-around, no growth
+    past the bound.
+  - **Exact reset.** Ctrl+0 restores precisely the default rendering — the
+    same scale and layout as before the first zoom step, not merely
+    something close to it.
+  - **Session-only, per the no-persist precedent.** The zoom level is not
+    remembered: every launch starts at the default scale — the same reading
+    O8's words earned for FR-014's skin choice, which keeps the system
+    stage's no-persisted-state decision (SW-007) true.
+  - **Trigger placement.** The three chords are required. Design may also
+    offer zoom in the View menu, riding FR-017's single menu mechanism
+    decision — and because native menu accelerators do not dispatch under
+    page focus (T-023), no zoom shortcut may depend on one; the frontend
+    chord is the keyboard route. These chords are in-page key handling: no
+    message crosses and no capability is touched — the four-message set and
+    the two-entry capability floor stay as they are.
+  - Source: O14 — "feature: zoom in and out for the markdown"; the chords
+    come from O18's directive — "use typical shortcuts like in a web
+    browser."
+  - Oracle: with a document at default scale, press Ctrl++ — the content
+    measurably scales up, and a second press yields a second, larger
+    measured scale; press Ctrl+- — the scale steps back down; press Ctrl+0 —
+    the rendering returns exactly to the pre-zoom default (the same computed
+    scale and layout as before the first zoom-in); press zoom-in repeatedly
+    at the maximum — the scale stays at the maximum, clamped, with no error
+    and no visual jump; quit and relaunch — the default scale is back (not
+    remembered). Owner-run step, last stage: perform the three chords in the
+    live application and read the scale before, between and after.
+
+- **FR-019 (layout modes: infinite or DIN A4 sheets).** The MarkdownViewer
+  SHALL offer two layout modes for the rendered document, switchable at
+  runtime:
+  - **Infinite — the default.** In the default mode the document flows
+    continuously exactly as the application renders it without this feature:
+    the same content blocks in the same order with the same styling, no
+    sheet boundary, no fixed page width, no segmentation wrapper around the
+    content. That sentence is the zero-regression statement, and what
+    "identical" compares is stated plainly: the default-mode rendering of
+    the existing fixture against the rendering that same fixture produced
+    **before this feature existed** (content, order, styling and continuous
+    scroll alike), plus the absence of any A4-only element or width in the
+    default view.
+  - **DIN A4 separated sheets.** WHEN the user switches to A4 mode, the
+    document SHALL be laid out as visibly separated sheets of the DIN A4
+    format (210 × 297 mm) — the sheet **width** (210 mm at default zoom,
+    O15's "DINA4" made measurable) is the figure of record — and every part
+    of the content SHALL remain reachable: the document flows across the
+    sheets, scrolling reaches the end, and nothing is clipped or hidden at a
+    sheet edge.
+  - **Runtime switch: no loss, position kept.** Switching modes at any time
+    SHALL keep the same document fully rendered in both modes and SHALL keep
+    the reader's place: the content region at the top of the view is the
+    anchor across each switch (a switch never jumps to an unrelated part of
+    the document), no content is lost or duplicated, and a round trip —
+    infinite → A4 → infinite — leaves the view on the same content region
+    it left, modulo the geometry change: nothing corrupted, nothing dropped.
+  - **Zoom × mode.** The two controls compose and never reset each other:
+    mode decides how content is framed (flow or sheets), zoom decides the
+    scale of whatever is framed. The 210 mm sheet width is defined at
+    default zoom; at any other zoom the sheets keep their A4 proportions and
+    scale with it. Switching mode leaves the zoom level alone; switching
+    zoom leaves the mode alone.
+  - **Session-only.** The mode is not remembered: every launch starts in
+    infinite, the default — the same no-persist reading FR-017 and FR-018
+    follow (SW-007 stands).
+  - Source: O15 — "feature: infinite document (default) or DINA4
+    separating".
+  - Oracle: (zero-regression) open the existing fixture in default mode and
+    compare it with the pre-feature rendering of that fixture — same content
+    blocks, order, styling and continuous scroll, and the default view
+    contains no sheet wrapper and imposes no fixed page width; (A4) switch —
+    sheets measure 210 mm wide at default zoom with visible separation, and
+    scrolling reaches the document's end with all content present; (round
+    trip) switch A4 → infinite → A4 — the same document throughout, the
+    view back on the same content region, nothing lost or duplicated; (zoom
+    rule) zoom inside A4 mode — the sheets scale, keeping their A4
+    proportions — and switch mode at a non-default zoom — the zoom level is
+    unchanged; relaunch — infinite (the default) is active again. The
+    geometry steps are owner-run in the live application, last stage.
+
+- **FR-020 (print the rendered document).** WHEN the user invokes print —
+  the browser-typical chord **Ctrl+P**, a frontend keydown chord calling the
+  page's own print entry point, which needs **no crossing at all**: the
+  zero-crossing option, and the one O18's chord directive makes required —
+  the MarkdownViewer SHALL present the platform's print dialog for the
+  rendered document. One confirmation rides that zero-crossing route
+  before it may stand as the only route: design SHALL confirm the in-page
+  print entry point is actually available on every target webview —
+  WebKitGTK on Linux under Q-001's floors is the named unknown — and
+  where it is not, design says so with the evidence and this requirement
+  falls to the menu route above (still no fifth crossing if it rides
+  FR-017's mechanism), never to a hack.
+  Design may additionally offer a File → Print menu item
+  (shell-side): that entry rides FR-017's single menu mechanism decision —
+  the same shell-to-view question flagged once, not twice. The printed
+  output SHALL contain the document's content on naturally paginated pages,
+  with the application's chrome hidden. Enumerated from the window's chrome
+  (`frontend/index.html`), every one of these is print-hidden: the header
+  `#mv-chrome` as a whole — which contains the find bar `#mv-find` (the
+  query field `#mv-find-query`, the match count `#mv-find-count`, and the
+  Previous, Next and Close buttons) and the skin row `#mv-skins` — the
+  find-indication overlay `#mv-find-overlay`, and the per-block copy
+  controls (`.mv-copy-corner` on diagrams and display formulas,
+  `.mv-copy-chip` on inline formulas). The document itself (`#mv-document`)
+  is fully present in the output, multipage documents paginating naturally
+  across sheets with nothing dropped at a page break.
+
+  **Color rule — judged and stated:** the printed output always uses the
+  light (bright) surface — white background, dark text, content colors as
+  defined for that surface — whatever skin is on screen, and the print
+  styles set print backgrounds explicitly rather than relying on the
+  browser's background-printing option. Reasoning: paper is a light medium
+  and most printers drop background fills by default, so the dark skin's
+  light-on-dark text would otherwise print illegibly; pinning the light
+  surface makes the output legible and identical on every platform. The
+  on-screen skin is unaffected by printing. Printing writes no file of its
+  own — the destination (a printer or a PDF) belongs to the platform print
+  dialog, so the application still performs no save: this is print, not the
+  export-to-PDF feature Q-006 keeps out (C-003 stands).
+
+  - Source: O16 — "feature: print"; the chord comes from O18's directive —
+    "use typical shortcuts like in a web browser."
+  - Oracle, split by where it can run. **Headless:** the stylesheet's
+    `@media print` rules exist and cover every element on the chrome list —
+    a rule hides `#mv-chrome` (hence the find bar and the skin row), a rule
+    hides `#mv-find-overlay`, rules hide `.mv-copy-corner` and
+    `.mv-copy-chip`, and a rule pins the printed document to the light
+    surface — and an inspection asserts each listed element appears in a
+    print-hidden rule while `#mv-document` stays shown. **Owner-run, last
+    stage:** with a multi-page document open, press Ctrl+P — the platform
+    print dialog opens showing the document's content on the light surface
+    with none of the chrome in the preview (no find bar, no skin row, no
+    find overlay, no copy controls), paginating across pages with all
+    content present.
+
+- **FR-021 (explicit reload).** WHEN the user invokes an explicit reload —
+  the browser-typical chords **Ctrl+R** and **F5** (frontend keydown chords
+  of the proven class; F5 is the manual refresh the application already
+  carries, and design's watch workflow for it is unchanged), and/or a File →
+  Reload menu entry if design adds one (which can re-read entirely
+  shell-side, with no crossing at all) — the MarkdownViewer SHALL re-read
+  the displayed document from disk and show what the file says now. This is
+  the manual sibling of the automatic file-watch refresh: the watch itself
+  is untouched (FR-015's watch-following and NFR-PERF-002's automatic
+  trigger stay exactly as they are); reload is the user pulling the same
+  re-read on demand. The mechanism is design's pick, cited not solved: the
+  chords can emit the existing refresh message the application already
+  answers with a re-read — zero new messages, the four-message set stays at
+  four — or the menu item can re-read shell-side with zero crossing. The
+  chords belong to the page: invoking reload re-reads the **document**, and
+  the application view itself never reloads or restarts (no blank flash, no
+  state reset). The behavior matrix, as the user sees it:
+  - **No document open:** reload is a silent no-op — no state change, no
+    error, nothing flickers.
+  - **A document is displayed:** reload re-reads that same file from disk
+    and shows its current content — edit the file in another program,
+    reload, the edit appears — with no dialog and no relaunch.
+  - **An error is displayed (the document could not be read): reload tries
+    that document again.** This is the chosen reading of O17 from that
+    state: the evident purpose of an explicit re-read while an error is
+    showing is "try the file again", and a control that changed nothing
+    there would be dead. IF the re-read now succeeds, the content replaces
+    the error (recovery without a dialog); IF it still fails, the visible
+    error remains — never cleared silently, never a crash, never a view
+    that pretends success. Stated as the consequence design inherits: the
+    error state must be able to recover which document failed (today it
+    keeps only the recorded error, which is why the current refresh arm
+    re-presents it), so how the state retains what this rule needs is
+    design's to derive and state — cited, not solved.
+  Reloading writes nothing: the file is read, never modified (C-003
+  stands), and neither chord may ride a native menu accelerator — Ctrl+R
+  and F5 are frontend keydown handling, T-023's finding applying to menu
+  shortcuts only.
+
+  - Source: O17 — "feature: reload document"; the chords come from O18's
+    directive — "use typical shortcuts like in a web browser."
+  - Oracle, split. **Headless:** the existing unit
+    `refresh_with_a_presented_document_re_runs_the_open_path` already pins
+    the document-cell re-read — the refresh arm re-runs the open path on
+    the current file — and it is the anchor this feature inherits; the
+    other two cells get the units design's split implies (empty view: no
+    emission, no state change; error state: a genuine re-read attempt, not
+    a re-presentation of the stored error). **Owner-run, last stage:** open
+    a document, edit it on disk, press Ctrl+R (then F5) — the modified
+    content is displayed; with the empty view, press Ctrl+R — nothing
+    changes and no error appears; from an error view over a file that has
+    become readable again, reload — the document's content renders.
+
+- **FR-022 (document links).** WHEN the user activates a link in the
+  rendered document, the MarkdownViewer SHALL behave according to the
+  link's kind:
+  - **A local document link** — a relative path to another Markdown
+    document (`./other.md`, `docs/foo.md`): the related document opens
+    **in the viewer**, through the same one-document pipeline as FR-001 —
+    it replaces the current document (FR-002) and becomes the watched path
+    (the watch switch design applies to every open route, restated here:
+    the old path's watch is released and the new one is watched). One
+    requirement this mechanism carries, stated for design: the page's
+    origin is the APPLICATION's, so a raw relative href would resolve
+    against the application rather than the document — local hrefs SHALL
+    be resolved against the **source document's directory**, whether that
+    resolution happens in the parse core or in the shell being design's
+    call. A local link whose target is not a document the open path
+    accepts (a `.png`, a folder) is not opened as a document — it follows
+    the external default below.
+  - **An http/https link:** the system's default browser opens with that
+    URL, outside the viewer; the document stays displayed, unchanged.
+  - **An in-page anchor** (`#heading`): a routing rule, and nothing more.
+    An anchor href is neither a local-document open nor a browser open:
+    activating it SHALL cause **no navigation, no re-read and no
+    re-render** — the current document stays displayed and the view stays
+    unchanged. The view SHALL scroll to the target **only where the
+    document itself provides that target** (a heading carrying the
+    matching id); today no document provides one — the renderer emits no
+    heading ids, and producing them is the anchor *feature* that Scope's
+    fence keeps deferred — so with the product as it stands an anchor
+    click ends in exactly the no-navigation rule above. Stated plainly as
+    a prospective rule, not a regression guard: there is no anchor
+    scrolling today, so nothing here could regress; if heading ids ever
+    arrive, the scroll falls out of this same rule.
+  - **Any other scheme** (`mailto:` and the like): handled as external,
+    exactly like http/https — the default reading recorded here. Design
+    judges and states its handling (a shell-side open through the system
+    handler); changing this default would be a design round's call, not a
+    silent swap.
+
+  Mechanisms — cited, not solved:
+  (a) **The zero-crossing favorite: shell-side navigation interception.**
+  IF the webview stack exposes a navigation handler (wry's
+  `set_navigation_handler` — design VERIFIES the Tauri 2 surface in the
+  local registry and quotes it rather than trusting this note), the shell
+  sees the requested URL, routes local documents through the existing open
+  path, spawns the system default browser for http (a shell-side process
+  spawn is shell-owned under the architecture's dependency rules; a small
+  helper crate or OS API may be needed, and any new dependency lands in
+  `deny.toml`, `system.md` and `tools/verify.mjs` in ONE motion — the gate
+  counts every dependency's license, the sixteen-id list O9's rule
+  produced), then cancels the in-app navigation: no message, no capability,
+  no fifth crossing.
+  (b) The **frontend click handler plus a path-carrying crossing** is the
+  class already rejected in T-003 — application data carried across the
+  closed set is a fifth crossing, architecture's territory — rejected here
+  by reference. If (a)'s surface does not exist, design says so with the
+  registry quote and falls back to (b) only WITH an architecture question
+  attached: no hack, no reusing the clipboard message, no script evaluation
+  tricks.
+  (c) **Extending an existing message's payload** with the link target is
+  the same count problem in a different shape — not a way around it.
+
+  - Source: O18 — "feature: local links opens the related document. http
+    links opens the default browser", with its directive "use typical
+    shortcuts like in a web browser."
+  - Oracle, split. **Headless:** units pin the resolution rule — a relative
+    local href resolves against the SOURCE document's directory (a document
+    in a subdirectory links to its siblings correctly), an absolute
+    http/https href is untouched by resolution, an in-page anchor href is
+    untouched — plus a shell unit for whichever mechanism design picks (its
+    navigation handler deciding local-open, browser-open, or the anchor
+    cancellation the routing rule asks for — scroll only where a document
+    provides a target, which today it never does — if (a) exists); if a new
+    dependency enters for the mechanism, its license
+    row lands in `deny.toml`, `system.md` and `tools/verify.mjs` in one
+    motion and the gate still runs counted zero. **Owner-run, last stage:**
+    click a local link — the related document renders in the viewer, and an
+    edit to that file afterwards refreshes into the view (the watch
+    followed); click an http link — the system default browser opens
+    carrying that URL; click an in-page anchor — no navigation, no
+    re-read, no re-render: the view stays unchanged (routing-only per the
+    rule above; heading-id emission is deferred with Scope's fence, so the
+    document provides no scroll target and none is claimed here).
+
+- **FR-023 (syntax-highlighted code).** WHEN a fenced code block in the
+  opened document carries a language tag the highlighting engine knows
+  (a fence tagged `rust`, `ts`, and so on), the MarkdownViewer SHALL render
+  that block with syntax highlighting — language-idiomatic colored tokens —
+  instead of a uniformly styled block. This requirement is the trigger two
+  recorded deferrals were written to await: system.md's trade-off 1 ("do
+  not add a JS syntax-highlighting engine in v1 … highlighting is an
+  owner-triggered future requirement") and SW-010's "JS syntax highlighting
+  in v1" out-of-scope entry. O19 — "highlighted code should work as well" —
+  is that owner trigger, so both deferrals are hereby discharged:
+  highlighting is in scope from here on.
+
+  **Engine: design picks, from this recorded evidence.** *highlight.js* —
+  BSD-3-Clause (an approved free/open license id under the gate), a UMD
+  asset bundled offline exactly like the mermaid and KaTeX bundles (the
+  existing global-script precedent), zero crossing and zero capability. Or
+  *syntect* — a Rust dependency, MIT (approved): headless Rust units come
+  with it, but it grows the binary and adds render CPU inside
+  NFR-PERF-001's envelope, and it amends design's pure-parse-core boundary
+  (C1) — flagged here as a consequence, not decided. *shiki* (wasm plus
+  oniguruma, an async pipeline) and *prism* (ecosystem churn, no advantage
+  over the two above) are rejected, with those reasons standing as the
+  record. Whichever engine is chosen it ships bundled and works offline —
+  nothing is ever fetched, remote embeds rejected. That is Q-003's
+  question, re-disposed here for this feature: the engine's assets are
+  bundled and the network is never an option, the same answer the
+  project's other bundled render assets already live by. Its dependency
+  and license land in the gate's mirrors in one motion (`deny.toml`,
+  `system.md`, `tools/verify.mjs`: the sixteen-id list, O9's free/open
+  rule), the gate still running counted zero.
+
+  Rules fixed here:
+  - **Unknown language = a plain code block, no badge.** IF a fence's tag
+    names a language the engine does not know, or carries no tag at all,
+    THEN the block renders as ordinary code text with no highlighting and
+    **no diagnostic badge**: an unrecognized language is not a rendering
+    failure — the block's own text displays correctly — so FR-007's visible
+    indication, reserved for content that fails to render, would be a false
+    alarm here. A plain code block, nothing more.
+  - **Copy keeps working.** Highlighting is presentation: selecting a
+    highlighted block's text and copying it still puts exactly that code
+    text on the clipboard (FR-013(i) — token colors are styling, not
+    payload), and the diagram and formula copy controls are untouched by
+    it.
+  - **Skin-aware theme.** The token colors SHALL adapt to the active skin —
+    highlighted blocks stay legible under dark, bright and system alike —
+    judged by design's DS-012 contrast method (contrast is the observable;
+    no new number is introduced here). One FR-014 interaction, stated
+    once: highlighted tokens are the viewer's own CSS and follow the
+    active skin like the rest of the app surface, while rendered diagrams
+    and formulas stay document content and are not re-themed — FR-014's
+    fence unchanged.
+  - **No new numbers; the envelopes re-measure unchanged.** With
+    highlighting on, NFR-PERF-001 (≤ 2.0 s first render) and NFR-PERF-002
+    (≤ 300 ms re-render) SHALL be re-measured and SHALL hold as stated —
+    the feature must not move the confirmed envelopes (O4's rule) — and
+    NFR-MEM-001's bound applies with the feature present.
+
+  - Source: O19 — "highlighted code should work as well" (the owner trigger
+    for the two deferrals quoted above).
+  - Oracle, split. **Headless:** the gate runs counted zero with the
+    engine's dependency and license recorded in all mirrors (one motion);
+    NFR-PERF-001 and NFR-PERF-002 re-measured with highlighting enabled and
+    unchanged; language-tagged fences yield token-colored output while an
+    unknown tag yields a plain block with no badge (engine-appropriate
+    units — the parse core stays untouched unless syntect is chosen, in
+    which case design's C1 amendment is the flagged consequence).
+    **Owner-run, last stage:** open a fixture with `rust` and `ts` fenced
+    blocks — the tokens are colored; switch through dark, bright and
+    system — every highlighted block stays legible under the contrast
+    method; select a highlighted block's text and copy — the exact code
+    text lands on the clipboard.
+
 ## Non-Functional Requirements
 
 Only the qualities the owner named matter here: speed (dominant), cross-platform
@@ -507,7 +950,19 @@ Fullscreen (FR-016) is in that position once more: it introduces no new
 numbers, it happens in an already-running window (NFR-PERF-003 does not bind —
 nothing launches), a toggle opens and refreshes no document (NFR-PERF-001 and
 NFR-PERF-002's triggers are not re-armed), and with the feature present the
-stated envelopes SHALL still hold as stated. Thresholds marked
+stated envelopes SHALL still hold as stated. The O13–O19 round
+(FR-017…FR-023) is in that position once more: it introduces no new
+numbers. Menu-selected skins (FR-017), zoom (FR-018), the layout modes
+(FR-019) and print (FR-020) read no file and launch nothing, so no envelope
+is re-armed; reload (FR-021) re-arms NFR-PERF-002's own trigger and rides
+its stated budget; opening a linked document (FR-022) rides the shared open
+pipeline with no separate budget, like every other open route before it; and
+syntax highlighting (FR-023) is the only one of the seven that touches
+rendering cost directly — its binding non-regression is NFR-PERF-001 and
+NFR-PERF-002
+re-measured with the feature ON and coming back unchanged, with
+NFR-MEM-001's bound applying as stated. With these features present, the
+stated envelopes SHALL hold as stated. Thresholds marked
 *to be confirmed at system stage* depend on the technology stack, which is
 deliberately not chosen yet (C-002); the numbers below are the requirements-stage
 proposals, each defensible from the constraints stated alongside it.
@@ -753,11 +1208,14 @@ Assumptions (reasonable defaults taken from the owner's text; challenged in
 ## Acceptance Criteria
 
 Given/When/Then scenarios, one per functional and non-functional requirement
-(AC-001…AC-021 below, mapping 1:1 onto FR-001…FR-016 and the five NFRs).
+(AC-001…AC-028 below, mapping 1:1 onto FR-001…FR-023 and the five NFRs).
 Constraints and assumptions are checked via the Oracles stated alongside
 them rather than by separate scenarios; together, those scenarios and
 Oracles are what the verification stage at the end of the pipeline
-executes.
+executes. Where a scenario has a live leg, it is written as an owner-run
+step: the owner performs the live checks at the last stage (the owner's
+directive), while the headless legs — static checks, units and gate runs —
+execute earlier.
 
 - **AC-001 (FR-001):** Given the fixture `basic.md` starting with `# Title`,
   When the user invokes the open command (File → Open…) and picks it in the
@@ -862,6 +1320,113 @@ executes.
   with the chord alone (no title-bar or window-chrome button used or needed),
   and relaunching starts windowed (fullscreen is not remembered — FR-014's
   session rule and SW-007 unchanged).
+- **AC-022 (FR-017):** Given the application running with a document open,
+  When the user opens the View menu with the mouse, Then it lists exactly
+  dark, bright and system with the active skin marked; When the user chooses
+  bright, Then the surface switches to bright's colors while the document
+  stays displayed (AC-019's observed-color method) and the View menu's mark
+  moves to bright; When system is chosen with the OS preference flipped,
+  Then the surface follows the OS preference again; And Given dark was
+  chosen, When the application is quit and relaunched, Then it starts in
+  system — the choice was not remembered (FR-014's rules unchanged); And the
+  window header shows no skin button row — the row moved into the menu.
+  Headless legs, named: source-level checks behind the gate (lint and
+  TypeScript checks counted zero) assert the header markup no longer
+  carries the `#mv-skins` row and the menu-building source declares the
+  View submenu's three skin entries — there is no JS unit runner, so every
+  runtime observation above is the owner-run step, last stage: perform the
+  menu selection in the live application and read the surface colors and
+  the menu's mark (which also closes T-023's unobserved item-dispatch
+  leg).
+- **AC-023 (FR-018):** Given a document at default zoom, When the user
+  presses Ctrl++ twice, Then two distinct measured scales are observed,
+  both above the default; When the user presses Ctrl+-, Then the scale
+  steps back down; When the user presses Ctrl+0, Then the rendering returns
+  exactly to the pre-zoom default — the same computed scale and layout as
+  before the first zoom-in; When zoom-in is pressed repeatedly at the
+  maximum, Then the scale stays at the maximum — clamped, no error, no
+  wrap; And Given a non-default zoom, When the application is quit and
+  relaunched, Then it starts at the default zoom — not remembered, the
+  FR-014 precedent. Headless legs, named: the gate itself — lint and
+  TypeScript checks counted zero with the zoom handler present; the scale,
+  clamp and reset observations have no headless home in this project (no
+  JS unit runner exists), so they are the owner-run step, last stage:
+  press each chord in the live application, reading the scale before,
+  between and after, and confirming the reset restores the original
+  rendering.
+- **AC-024 (FR-019):** Given the existing fixture opened in the default
+  mode, When it is compared with the pre-feature rendering of the same
+  fixture, Then the content blocks, their order, their styling and the
+  continuous scroll are identical, and the default view contains no sheet
+  wrapper and imposes no fixed page width (the zero-regression leg —
+  FR-019 states what "identical" compares); When the user switches to A4
+  mode, Then the sheets measure 210 mm wide at default zoom with visible
+  separation, and scrolling reaches the document's end with every part of
+  the content present; When the user switches A4 → infinite → A4, Then the
+  same document is displayed throughout, the view sits on the same content
+  region after the round trip, and nothing is lost or duplicated; And
+  Given a non-default zoom, When the mode is switched, Then the zoom level
+  is unchanged — and zooming inside A4 mode scales the sheets while they
+  keep their A4 proportions; When the application is relaunched, Then
+  infinite (the default) is active. Headless legs, named: static checks —
+  the default mode's markup and styles carry no sheet wrapper and no
+  fixed page width (source inspection) and the gate runs counted zero;
+  the measured geometry, the round-trip and the zoom legs are the
+  owner-run steps, last stage.
+- **AC-025 (FR-020):** Given a document open, When the stylesheet is
+  inspected, Then `@media print` rules exist that hide every chrome element
+  on FR-020's list — the check quotes them: a rule hiding `#mv-chrome`
+  (which covers the find bar `#mv-find` with its query field, match count,
+  Previous, Next and Close, and the skin row `#mv-skins`), a rule hiding
+  `#mv-find-overlay`, rules hiding `.mv-copy-corner` and `.mv-copy-chip`,
+  and a rule pinning the printed document to the light surface — and
+  `#mv-document` stays shown for printing; When those rules apply, Then
+  none of the listed elements is printed and the document content is.
+  Owner-run step, last stage: press Ctrl+P with a multi-page document
+  open — the platform print dialog opens with the document previewed on
+  the light surface, none of the chrome in the preview, paginating across
+  pages with all content present.
+- **AC-026 (FR-021):** Given a document displayed and the same file edited
+  on disk, When the user presses Ctrl+R — and, separately, F5 — Then the
+  modified content is displayed (the re-read is pinned headless by the
+  existing unit `refresh_with_a_presented_document_re_runs_the_open_path`
+  — the refresh arm re-runs the open path — together with the units for
+  the two cells below); Given no document open, When the user presses
+  Ctrl+R, Then nothing changes — no error, no flicker, a silent no-op;
+  Given an error displayed for a document that has since become readable,
+  When the user presses Ctrl+R, Then the document's content replaces the
+  error; Given an error for a document still unreadable, When the user
+  presses Ctrl+R, Then the visible error remains — never cleared
+  silently, never a crash. Owner-run step, last stage: the disk-edit →
+  reload → changed-content leg in the live application, plus the
+  empty-view and error-view legs.
+- **AC-027 (FR-022):** Given a document in a subdirectory containing a
+  relative link to a sibling document, When checked headless, Then the
+  relative href resolves against the SOURCE document's directory (a unit
+  for design's chosen resolution side), absolute http/https hrefs are
+  untouched by resolution, and in-page anchor hrefs are untouched; Given a
+  new dependency entering for the mechanism, Then its license row lands in
+  `deny.toml`, `system.md` and `tools/verify.mjs` in one motion and the
+  gate still runs counted zero. Owner-run step, last stage: click the
+  local link — the related document renders in the viewer, and a
+  subsequent edit of that file refreshes into the view (the watch
+  followed); click an http link — the system default browser opens
+  carrying that URL; click an in-page anchor (`#…`) — no navigation, no
+  re-read, no re-render: the view stays unchanged — routing-only per
+  FR-022, and heading-id emission is explicitly deferred under Scope's
+  fence (vi), so no target exists to scroll to and no scroll is claimed.
+- **AC-028 (FR-023):** Given a fixture with `rust`- and `ts`-tagged fenced
+  code blocks, When checked headless, Then the tagged fences render
+  token-colored output (engine-appropriate unit), a fence tagged with an
+  unknown language renders as a plain block with no diagnostic badge, the
+  gate runs counted zero with the engine's dependency and license recorded
+  in `deny.toml`, `system.md` and `tools/verify.mjs` in one motion, and
+  NFR-PERF-001 (≤ 2.0 s) and NFR-PERF-002 (≤ 300 ms) re-measure unchanged
+  with highlighting ON; Owner-run step, last stage: open the fixture in
+  the live application — the rust and ts blocks show colored tokens;
+  switch through dark, bright and system — every highlighted block stays
+  legible (DS-012's contrast method); select a highlighted block's text
+  and copy — the exact code text is on the clipboard.
 
 ## Open Questions
 
@@ -870,9 +1435,13 @@ Not requirements — undecidable at this stage or deliberately left for the owne
 - **Q-001:** Which minimum OS versions must be supported (e.g. Windows 10+, a
   macOS floor, a glibc baseline for Linux)? Affects the stack choice; answer at
   system stage.
-- **Q-002:** Should the viewer reload automatically when the file changes on
-  disk, or is an explicit re-open enough? The owner's text does not say; if
-  auto-reload is wanted, NFR-PERF-002's budget applies to that trigger.
+- **Q-002 (re-disposed by O17):** the explicit side is now **required** —
+  O17 asks for a reload, derived as FR-021 — and the automatic side is
+  already the viewer's file watch (NFR-PERF-002's trigger, unchanged by
+  FR-021: the watch refreshes when the file changes on disk, reload is the
+  manual sibling). What the question asked is therefore settled as
+  requirements: both refresh routes exist, each under NFR-PERF-002's stated
+  budget.
 - **Q-003:** Must rendering work fully offline (all mermaid/math assets
   bundled), or may the first render fetch assets over the network? This affects
   both the speed budgets and the stack.
