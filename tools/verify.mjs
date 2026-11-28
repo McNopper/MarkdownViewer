@@ -12,17 +12,23 @@
 // exclusions are path scopes declared up front in the tool configs
 // (eslint.config.js ignores), exactly as system.md's no-suppression rule says.
 //
-// Step 6 also carries the driver's BUILT-IN npm license inventory (system.md's
-// decision: inside step 6, no seventh command): the resolved
+// Step 6 also carries the driver's TWO BUILT-IN checks (system.md's decision:
+// inside step 6, no seventh command): the npm license inventory — the resolved
 // package-lock.json tree is walked, each installed package's license field is
 // read and matched against system.md's approved list — counted by license id,
-// never suppressed by package name or message text.
+// never suppressed by package name or message text — and, since the O26/O27
+// round (DS-024), the About CREDITS freshness check: `tools/gen-credits.mjs`
+// regenerates the file in memory and compares it with the committed
+// `src-tauri/credits.txt` (plus the input-mtime staleness tell), stale or
+// mismatched ⇒ a counted error here, remedy named in the step's report.
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import os from "node:os";
+
+import { creditsFreshness } from "./gen-credits.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const logDir = join(repoRoot, "gate-logs");
@@ -201,10 +207,14 @@ const steps = [
     id: "6-deny",
     command: "cargo deny check licenses bans sources",
     count: counters.deny,
-    // system.md: the npm license inventory is counted INSIDE step 6 — no 7th
-    // command. Same iff-exit rule: any off-list/missing license ⇒ counted
-    // error ⇒ this step's counted errors > 0 ⇒ gate exit ≠ 0.
+    // system.md: both built-ins are counted INSIDE step 6 — no 7th command.
+    // Same iff-exit rule: any off-list/missing license ⇒ counted error ⇒
+    // this step's counted errors > 0 ⇒ gate exit ≠ 0.
     inventory: true,
+    // DS-024 (T-046): the About credits' freshness rides the same step —
+    // regenerate-in-memory vs the committed src-tauri/credits.txt, plus the
+    // input-mtime staleness tell; stale or mismatched ⇒ counted error.
+    credits: true,
   },
 ];
 
@@ -248,6 +258,25 @@ for (const [index, step] of steps.entries()) {
     );
   }
 
+  // Step 6's built-in CREDITS freshness check (DS-024, the in-step precedent
+  // above): the generator regenerates the About credits in memory from the
+  // manifests + both locks and compares them with the committed file; a
+  // stale or mismatched credits.txt is a COUNTED ERROR in this very step —
+  // never a seventh command — and the step's report names the remedy.
+  let credits;
+  if (step.credits) {
+    credits = creditsFreshness();
+    counted = {
+      errors: counted.errors + credits.errors,
+      warnings: counted.warnings,
+    };
+    writeFileSync(join(logDir, `${step.id}-credits.log`), credits.report, "utf8");
+    process.stdout.write(
+      `[step 6/6] credits freshness — ${credits.errors} error(s) ` +
+        `(gate-logs/${step.id}-credits.log)\n`,
+    );
+  }
+
   results.push({
     id: step.id,
     command: step.command,
@@ -259,6 +288,7 @@ for (const [index, step] of steps.entries()) {
     ...(inventory
       ? { npm: { packages: inventory.packages, counts: inventory.counts, offenders: inventory.offenders } }
       : {}),
+    ...(credits ? { credits: { errors: credits.errors } } : {}),
   });
 }
 

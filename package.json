@@ -8,7 +8,7 @@
     "gate": "node tools/verify.mjs",
     "fixtures": "node tools/gen-fixtures.mjs",
     "lint": "eslint . --max-warnings=0",
-    "build": "node tools/build-frontend.mjs"
+    "build": "node tools/build-frontend.mjs && node tools/gen-credits.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",

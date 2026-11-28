@@ -16,6 +16,7 @@ use std::time::Instant;
 
 use ipc_contract::{
     LayoutMode, ReadError, RenderPayload, RenderView, ShellToWebview, ViewSettings, WebviewToShell,
+    ZoomCommand,
 };
 use tauri::{AppHandle, DragDropEvent, Emitter, Manager};
 
@@ -470,6 +471,31 @@ pub fn select_layout(app: &AppHandle, layout: LayoutMode) {
     );
 }
 
+/// W12 step 3d (O25 → DS-022): the menu ZOOM click's shell-side motion — the
+/// SAME view-only `Render` [`select_layout`] emits, carrying DS-022's
+/// **one-shot step** beside the record's unchanged layout:
+/// `RenderView { payload: None, view: { layout: <record>, zoom: In|Out|Reset } }`
+/// on the existing `shell-to-webview` channel. Nothing is written — no mark
+/// (the scale is never reported shell-side), no `store_view_settings` (the
+/// shell owns no zoom), no `set_theme` — and the set's count stays five
+/// (one field on one variant), the capability floor stays two, no eval.
+/// `layout` goes along unchanged (the session copy — single writer, so
+/// nothing can drift); `zoom` is present ONLY on this click's emission
+/// (`Some` here, `None` on every other emission — DS-022 invariant (i)), so
+/// the bridge relays it into the very step functions the chords run.
+pub fn menu_zoom(app: &AppHandle, zoom: ZoomCommand) {
+    emit_render(
+        app,
+        RenderView {
+            payload: None,
+            view: ViewSettings {
+                layout: current_layout(),
+                zoom: Some(zoom),
+            },
+        },
+    );
+}
+
 /// Emit one `RenderView` on the `shell-to-webview` channel — the widened shape
 /// DS-020 picked: `payload: Some` presents a document/error exactly as before,
 /// `payload: None` is the view-only update, and **both ride this one emit
@@ -479,7 +505,7 @@ pub fn select_layout(app: &AppHandle, layout: LayoutMode) {
 fn emit_render(app: &AppHandle, view: RenderView) {
     let label = match &view.payload {
         Some(payload) => payload_label(payload),
-        None => "view-only layout update".to_string(),
+        None => "view-only update".to_string(),
     };
     match app.emit(SHELL_TO_WEBVIEW, ShellToWebview::Render(view)) {
         Ok(()) => trace(&format!("emit render: delivered ({label})")),

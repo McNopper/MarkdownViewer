@@ -17,8 +17,8 @@ mod state;
 
 use std::sync::Mutex;
 
-use ipc_contract::{LayoutMode, WebviewToShell};
-use tauri::menu::{CheckMenuItem, Menu, MenuItem, Submenu};
+use ipc_contract::{LayoutMode, WebviewToShell, ZoomCommand};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{Listener, Manager, Theme};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
@@ -173,6 +173,16 @@ fn main() {
 // exactly its two entries (the view-only render rides `core:default` like
 // every other message). File→Print runs `Webview::print()` and File→Reload
 // re-runs the existing state-derived refresh arm.
+//
+// Since O23–O27 (FR-017's grouping + DS-021/DS-022/DS-024) the bar carries
+// THREE menus: `File`, `View` (two submenus — `Skins`, `Display`) and `Help`.
+// The fullscreen entry is a plain `MenuItem` reading and toggling the window
+// shell-side (`is_fullscreen` → `set_fullscreen`, NO mark — DS-021's ruling),
+// the three zoom entries are plain `MenuItem`s emitting DS-022's one-shot
+// `view.zoom` step through the one render emit path, and `Help → About` shows
+// the committed credits in the dialog plugin's native message dialog
+// (W18 step 4 / DS-024) — an arm that crosses nothing at all, so the message
+// set, the capability floor and the command set are untouched by it.
 // ---------------------------------------------------------------------------
 
 /// FR-014's exactly three skins — the requirement's vocabulary, which since
@@ -270,8 +280,10 @@ fn layout_marked_at_launch(layout: LayoutMode, record: &StoredSettings) -> bool 
 /// "**menu dispatch routing (W12, DS-014)** … each id routes to exactly one
 /// action … an unknown id is ignored". The id vocabulary is fixed: the three
 /// File ids carry their shell-side effect, the skin ids carry a `Skin`, the
-/// layout ids a `LayoutMode`, and anything this app never built comes back
-/// `None` and reaches no handler.
+/// layout ids a `LayoutMode`, `fullscreen` the plain window toggle (W12 step
+/// 3c / DS-021), the `zoom-*` ids DS-022's one-shot step (W12 step 3d), and
+/// `about` the dialog arm (W12 step 3e / DS-024) — and anything this app never
+/// built comes back `None` and reaches no handler.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MenuAction {
     Open,
@@ -279,6 +291,9 @@ enum MenuAction {
     Reload,
     Skin(Skin),
     Layout(LayoutMode),
+    Fullscreen,
+    Zoom(ZoomCommand),
+    About,
 }
 
 fn menu_action(id: &str) -> Option<MenuAction> {
@@ -286,6 +301,11 @@ fn menu_action(id: &str) -> Option<MenuAction> {
         "open" => Some(MenuAction::Open),
         "print" => Some(MenuAction::Print),
         "reload" => Some(MenuAction::Reload),
+        "fullscreen" => Some(MenuAction::Fullscreen),
+        "zoom-in" => Some(MenuAction::Zoom(ZoomCommand::In)),
+        "zoom-out" => Some(MenuAction::Zoom(ZoomCommand::Out)),
+        "zoom-reset" => Some(MenuAction::Zoom(ZoomCommand::Reset)),
+        "about" => Some(MenuAction::About),
         id => Skin::ALL
             .into_iter()
             .find(|skin| skin.id() == id)
@@ -375,7 +395,8 @@ fn layout_check_item(
     )
 }
 
-/// W12 steps 1/3/8: the View submenu's three skin check items. The **mark** is
+/// W12 steps 1/3/8: the `Skins` submenu's three skin check items. The **mark**
+/// is
 /// the choice's record — shell-side state; the frontend keeps no session
 /// skin of its own (DS-012 amended by DS-014).
 struct SkinMarks {
@@ -416,7 +437,7 @@ impl SkinMarks {
     }
 }
 
-/// W12 step 1 (FR-019 → DS-023): the View submenu's THREE layout check
+/// W12 step 1 (FR-019 → DS-023): the `Display` submenu's THREE layout check
 /// items — **Infinite / DIN A4 Portrait / DIN A4 Landscape**, requirements'
 /// O26 mode set — with the launch mark from
 /// [`layout_marked_at_launch`] (the record's stored layout since T-038;
@@ -462,11 +483,13 @@ impl LayoutMarks {
     }
 }
 
-/// W12 step 1's View submenu as the dispatch handler holds it: SIX entries
-/// in two exclusive sets — three skins (FR-014/FR-017) and three layouts
-/// (FR-019) — each set exclusive within itself (no radio type in this Tauri:
-/// the handler keeps the checks exclusive), both held shell-side because both
-/// marks are shell-side.
+/// W12 step 1's View submenu as the dispatch handler holds it: SIX check
+/// entries in two exclusive sets — three skins (FR-014/FR-017) and three
+/// layouts (FR-019) — each set exclusive within itself (no radio type in this
+/// Tauri: the handler keeps the checks exclusive), both held shell-side because both
+/// marks are shell-side. The grouping into the `Skins` / `Display` submenus
+/// (FR-017's O23 pairing) is structure only: this state still holds every
+/// mark the View menu reads.
 struct ViewMarks {
     skins: SkinMarks,
     layouts: LayoutMarks,
@@ -520,7 +543,11 @@ fn pin_theme(app: &tauri::AppHandle, skin: Skin) {
 /// [`pipeline::select_layout`], and the record always carries BOTH keys —
 /// the arm composes them from [`pipeline::current_layout`] /
 /// [`settings::current_skin`], one session copy per value), print ⇒
-/// `Webview::print()`, reload ⇒ the refresh arm, an unknown id never reaches
+/// `Webview::print()`, reload ⇒ the refresh arm, **fullscreen ⇒ the
+/// read-then-toggle with NO mark and NO record write (W12 step 3c / DS-021),
+/// zoom ⇒ a view-only `Render` carrying DS-022's one-shot step with NO mark
+/// and NO record write (W12 step 3d), about ⇒ the native message dialog
+/// (W12 step 3e / DS-024 — it crosses nothing)**, an unknown id never reaches
 /// here. **No path crosses for any of them and no variant is added** — the
 /// render message's shape widened, its count did not.
 fn dispatch_menu_action(app: &tauri::AppHandle, action: MenuAction, marks: &ViewMarks) {
@@ -572,6 +599,24 @@ fn dispatch_menu_action(app: &tauri::AppHandle, action: MenuAction, marks: &View
             persist_view_settings(app, record);
             pipeline::select_layout(app, layout);
         }
+        // W12 step 3c (O24 → DS-021): read-then-toggle, shell-side, PLAIN
+        // ACTION — no `set_checked` can exist for this item (it is a
+        // `MenuItem`, not a `CheckMenuItem`) and `store_view_settings` is not
+        // touched (fullscreen is transient window state — FR-025's fence):
+        // "no mark to go stale, no record growth, no message". The chord route
+        // and this one drive one and the same toggle, each consulting the
+        // authoritative getter immediately before writing.
+        MenuAction::Fullscreen => toggle_fullscreen(app),
+        // W12 step 3d (O25 → DS-022): the one-shot step the menu asked for —
+        // no mark (the scale is never reported shell-side), no record write
+        // (the shell owns no zoom), no theme: just the view-only `Render`
+        // carrying `view.zoom` beside the record's unchanged layout, through
+        // the shell's ONE render emit path.
+        MenuAction::Zoom(zoom) => pipeline::menu_zoom(app, zoom),
+        // W12 step 3e (O27 → DS-024): the native message dialog — no mark (no
+        // state a check could track), no record value, no view-facing message
+        // of any kind. The arm crosses nothing at all.
+        MenuAction::About => show_about(app),
     }
 }
 
@@ -587,6 +632,57 @@ fn persist_view_settings(app: &tauri::AppHandle, record: StoredSettings) {
     if let Err(error) = settings::store_view_settings(app, record) {
         eprintln!("shell: cannot store the view settings: {error}");
     }
+}
+
+/// W12 step 3c (O24 → DS-021): the fullscreen entry's arm — the SAME
+/// read-then-toggle the chord performs (W10 step 2), executed as plain Rust:
+/// read `Window::is_fullscreen()` (the authoritative getter), then
+/// `Window::set_fullscreen(!current)`. **No `set_checked` call exists for this
+/// item** and **no record is written** — the ruling is PLAIN ACTION, because
+/// nothing observes a chord-driven fullscreen change (DS-021: "no mark to go
+/// stale, no record growth, no message"), so the label cannot lie about state
+/// it does not carry. Both routes consult the getter before writing, so
+/// neither carries a mirrored boolean. Errors are logged where they happen
+/// (design's error row: "logged, workflow ends; window state unchanged").
+fn toggle_fullscreen(app: &tauri::AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        eprintln!("shell: View→Full Screen skipped: no main window");
+        return;
+    };
+    match window.is_fullscreen() {
+        Ok(current) => {
+            if let Err(error) = window.set_fullscreen(!current) {
+                eprintln!("shell: View→Full Screen failed: {error}");
+            }
+        }
+        Err(error) => eprintln!("shell: View→Full Screen could not read the window state: {error}"),
+    }
+}
+
+/// The credits `Help → About` shows — W18 step 2's embed: compile-time data,
+/// never runtime state (no file read at launch, no path, no packaging
+/// resource, no fourth store; C-003's fence untouched — these are dependency
+/// names and licenses, never a path and never document content). A missing
+/// file fails at compile time — "the honest failure point, before any dialog
+/// can lie" (DS-024).
+const CREDITS: &str = include_str!("../credits.txt");
+
+/// W12 step 3e / W18 step 4 (O27 → DS-024): `Help → About` routes to the
+/// dialog plugin's **message** dialog — the very plugin File→Open already
+/// drives (`DialogExt`), `kind: Info` + `buttons: Ok` by the plugin's own
+/// defaults. The async `show` is the sanctioned main-thread form (the
+/// plugin's own doc: `blocking_show` "cannot be executed on the main thread
+/// as it will freeze your application"), so this arm calls `show`, never
+/// `blocking_show`. About is pure display: **no `emit`, no channel write, no
+/// record, no mark** — the page is untouched (a presented document stays
+/// displayed, `Empty` stays empty), and the five-message set, the two-entry
+/// capability floor and the six commands stand unchanged (DS-024's
+/// accounting).
+fn show_about(app: &tauri::AppHandle) {
+    app.dialog()
+        .message(CREDITS)
+        .title("About MarkdownViewer")
+        .show(|_| {});
 }
 
 /// File → Open… (design C3 dialog paragraph, DS-006): the dialog trigger
@@ -621,15 +717,20 @@ fn open_file_dialog(app: &tauri::AppHandle) {
 
 /// The menu bar (W1 step 3 / W12 step 1 — grown from T-005's open-only
 /// build, which design cites as the id-routing pattern): `File` = Open… +
-/// Print… + Reload, `View` = **six** check entries — FR-014's exactly three
-/// skins and FR-019's three layout modes (two until O26 widened the set),
-/// **both mark sets built from the settings
+/// Print… + Reload (unchanged), `View` = **two submenus** per FR-017's O23
+/// grouping — `Skins` (FR-014's exactly three skin checks) and `Display`
+/// (FR-024's three layout checks, then the plain fullscreen item, then the
+/// three plain zoom items, split by two separators) — and the bar's third
+/// menu, `Help` = About (FR-026's placement, DS-024's route). That is W12
+/// step 1's drawing: **ten leaf entries across the two View submenus**
+/// (3 skins + 3 layout + 1 fullscreen + 3 zoom) + the `Help`/`About` leaf,
+/// both mark sets built **from the settings
 /// record** (W12 step 1 / W17 step 2: the record read at setup decides which
 /// entries start checked — stored-or-system; an absent record marks System +
 /// Infinite, FR-025's launch defaults), each set exclusive within itself.
 /// **No accelerators on any
 /// entry** (W12 step 1): T-023's record stands and no menu feature depends on
-/// one — chords belong to the frontend lanes (W14/W16), not to this menu.
+/// one — chords belong to the frontend lanes (W10/W14/W16), not to this menu.
 ///
 /// All three File entries **show** their chords as LABEL TEXT: FR-017's
 /// menu-label rule (O22's visibility demand, T-036) puts the route in the
@@ -641,6 +742,13 @@ fn open_file_dialog(app: &tauri::AppHandle) {
 /// measured finding stands". Open…'s previously declared `Some("CmdOrCtrl+O")`
 /// retired here (W12 step 1 / T-034's design: it did not dispatch while the
 /// page held focus, and it double-drew the chord beside a label).
+/// **Superseded by O24/O25, same rule applied literally:** the rule binds
+/// *any* entry whose feature has a keyboard route, so `Full Screen` carries
+/// `F11` and the three zoom entries carry `Ctrl++` / `Ctrl+-` / `Ctrl+0` as
+/// label TEXT with no declared accelerator either (the acting route stays the
+/// frontend chord), while the skin, layout and About entries carry no chord
+/// text at all — none of them has a keyboard route (FR-017's rule is
+/// conditional on one existing).
 fn build_open_menu(app: &tauri::App, record: &StoredSettings) -> tauri::Result<()> {
     let open_item = MenuItem::with_id(app, "open", "Open…\tCtrl+O", true, None::<&str>)?;
     let print_item = MenuItem::with_id(app, "print", "Print…\tCtrl+P", true, None::<&str>)?;
@@ -649,21 +757,56 @@ fn build_open_menu(app: &tauri::App, record: &StoredSettings) -> tauri::Result<(
         Submenu::with_items(app, "File", true, &[&open_item, &print_item, &reload_item])?;
 
     let marks = ViewMarks::build(app, record)?;
-    let view_menu = Submenu::with_items(
+    let skins_menu = Submenu::with_items(
         app,
-        "View",
+        "Skins",
+        true,
+        &[&marks.skins.dark, &marks.skins.bright, &marks.skins.system],
+    )?;
+
+    // W12 step 1's `Display` drawing: three layout checks, the layout | window
+    // separator, the plain fullscreen item (DS-021 — a `MenuItem`, so no mark
+    // exists to go stale), the window | zoom separator, then the three plain
+    // zoom items (DS-022 — no mark either: the scale is never reported
+    // shell-side). The separators are muda's predefined items — this Tauri
+    // ships no dedicated separator type.
+    let layout_window_separator = PredefinedMenuItem::separator(app)?;
+    let fullscreen_item =
+        MenuItem::with_id(app, "fullscreen", "Full Screen\tF11", true, None::<&str>)?;
+    let window_zoom_separator = PredefinedMenuItem::separator(app)?;
+    let zoom_in_item = MenuItem::with_id(app, "zoom-in", "Zoom In\tCtrl++", true, None::<&str>)?;
+    let zoom_out_item = MenuItem::with_id(app, "zoom-out", "Zoom Out\tCtrl+-", true, None::<&str>)?;
+    let zoom_reset_item =
+        MenuItem::with_id(app, "zoom-reset", "Reset\tCtrl+0", true, None::<&str>)?;
+    let display_menu = Submenu::with_items(
+        app,
+        "Display",
         true,
         &[
-            &marks.skins.dark,
-            &marks.skins.bright,
-            &marks.skins.system,
             &marks.layouts.infinite,
             &marks.layouts.a4_portrait,
             &marks.layouts.a4_landscape,
+            &layout_window_separator,
+            &fullscreen_item,
+            &window_zoom_separator,
+            &zoom_in_item,
+            &zoom_out_item,
+            &zoom_reset_item,
         ],
     )?;
+    let view_menu = Submenu::with_items(app, "View", true, &[&skins_menu, &display_menu])?;
 
-    app.set_menu(Menu::with_items(app, &[&file_menu, &view_menu])?)?;
+    // W12 step 1's third menu (FR-026's placement, O27 → DS-024): one leaf,
+    // bare label — About has no keyboard route, so FR-017's rule yields no
+    // chord text; it carries no mark and no record value (About displays,
+    // never selects).
+    let about_item = MenuItem::with_id(app, "about", "About", true, None::<&str>)?;
+    let help_menu = Submenu::with_items(app, "Help", true, &[&about_item])?;
+
+    app.set_menu(Menu::with_items(
+        app,
+        &[&file_menu, &view_menu, &help_menu],
+    )?)?;
     app.on_menu_event(move |app, event| {
         let id: &str = event.id().as_ref();
         match menu_action(id) {
@@ -891,7 +1034,7 @@ mod menu_dispatch {
         exclusive_layout_marks, exclusive_marks, layout_id, layout_label, layout_marked_at_launch,
         marked_at_launch, menu_action, settings, MenuAction, Skin, Theme, LAYOUTS,
     };
-    use ipc_contract::LayoutMode;
+    use ipc_contract::{LayoutMode, ZoomCommand};
 
     fn read_repo_file(relative: &str) -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(relative);
@@ -911,16 +1054,47 @@ mod menu_dispatch {
         source[..tests_at].to_string()
     }
 
-    /// Design's split-table row (W12/DS-014/DS-020): "each id routes to
-    /// exactly one action … no path and no payload crosses for any of them"
-    /// (the layout arm's view-only `Render` is that row's own wording — W12
-    /// step 3b). One id, one action — the ids are distinct and the `Skin` /
-    /// `LayoutMode` carries are pinned by id.
+    /// One source region: from `start` (inclusive) to the next occurrence of
+    /// `end` (exclusive) — so a structure assertion can only be satisfied by
+    /// the declarations BETWEEN the two markers, never by a neighbouring
+    /// block that happens to mention the same item.
+    fn region<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
+        let start_at = source
+            .find(start)
+            .unwrap_or_else(|| panic!("main.rs: expected `{start}`"));
+        let end_at = source[start_at + start.len()..]
+            .find(end)
+            .map(|offset| start_at + start.len() + offset)
+            .unwrap_or_else(|| panic!("main.rs: expected `{end}` after `{start}`"));
+        &source[start_at..end_at]
+    }
+
+    /// Design's split-table row (W12/DS-014/DS-020/DS-021/DS-022/DS-024):
+    /// "each id routes to exactly one action … no path and no payload crosses
+    /// for any of them" (the layout arm's view-only `Render` is that row's own
+    /// wording — W12 step 3b; fullscreen's plain toggle and zoom's one-shot
+    /// step are the O23–O27 rows — W12 steps 3c/3d; `about` reaches the
+    /// dialog, W12 step 3e). One id, one action — the ids are distinct and the
+    /// `Skin` / `LayoutMode` / `ZoomCommand` carries are pinned by id.
     #[test]
     fn every_menu_id_routes_to_exactly_one_action() {
         assert_eq!(menu_action("open"), Some(MenuAction::Open));
         assert_eq!(menu_action("print"), Some(MenuAction::Print));
         assert_eq!(menu_action("reload"), Some(MenuAction::Reload));
+        assert_eq!(menu_action("fullscreen"), Some(MenuAction::Fullscreen));
+        assert_eq!(
+            menu_action("zoom-in"),
+            Some(MenuAction::Zoom(ZoomCommand::In))
+        );
+        assert_eq!(
+            menu_action("zoom-out"),
+            Some(MenuAction::Zoom(ZoomCommand::Out))
+        );
+        assert_eq!(
+            menu_action("zoom-reset"),
+            Some(MenuAction::Zoom(ZoomCommand::Reset))
+        );
+        assert_eq!(menu_action("about"), Some(MenuAction::About));
         assert_eq!(menu_action("skin-dark"), Some(MenuAction::Skin(Skin::Dark)));
         assert_eq!(
             menu_action("skin-bright"),
@@ -947,6 +1121,7 @@ mod menu_dispatch {
             .iter()
             .map(|skin| skin.id())
             .chain(LAYOUTS.iter().map(|layout| layout_id(*layout)))
+            .chain(["fullscreen", "zoom-in", "zoom-out", "zoom-reset", "about"])
             .collect();
         let distinct = ids.len();
         ids.sort_unstable();
@@ -954,7 +1129,7 @@ mod menu_dispatch {
         assert_eq!(
             ids.len(),
             distinct,
-            "every skin and every layout dispatches under its own id"
+            "every skin, layout, fullscreen, zoom and about entry dispatches under its own id"
         );
     }
 
@@ -971,6 +1146,12 @@ mod menu_dispatch {
         // two-entry era's id, superseded by the two orientation ids — pinned
         // beside the pre-existing look-alike above.
         assert_eq!(menu_action("layout-a4"), None);
+        // Look-alikes of this round's ids: the submenu names are structure,
+        // never dispatchable, and a bare `zoom` never names a step.
+        assert_eq!(menu_action("skins"), None);
+        assert_eq!(menu_action("display"), None);
+        assert_eq!(menu_action("help"), None);
+        assert_eq!(menu_action("zoom"), None);
     }
 
     /// AC3's pinnable mapping — the menu selection to the `set_theme`
@@ -1149,19 +1330,25 @@ mod menu_dispatch {
         );
     }
 
-    /// AC-022's + AC-029's headless source pin, menu half: the menu-building
-    /// source (the part of `main.rs` above the test modules) declares the
-    /// `File` entries and the `View` submenu's SIX entries — one `check_item`
-    /// per FR-014 skin, one `layout_check_item` per FR-019 layout (Infinite /
-    /// DIN A4 Portrait / DIN A4 Landscape — DS-023's three-value set). The
-    /// three File label literals carry their chords since T-036 +
-    /// T-037 (FR-017's menu-label rule, W12 step 1: `"Open…\tCtrl+O"` /
-    /// `"Print…\tCtrl+P"` / `"Reload\tCtrl+R"`); everything else in this pin is
-    /// T-026's unchanged. (The View menu's RESTRUCTURE into submenus — with
-    /// the fullscreen and zoom entries — is the menu round's own cut; this
-    /// pin names the entries as built here.)
+    /// AC-022's + AC-029's + AC-033's headless source pin, menu half — T-046's
+    /// re-cut of T-026's flat-menu pin, old/new in one place. OLD (pre-T-046)
+    /// this test was `menu_source_declares_the_file_and_view_entries`,
+    /// asserting the FLAT View row: the `File` literals plus `check_item(app,
+    /// Skin::…, record)` / `layout_check_item(app, LayoutMode::…, record)`
+    /// inside ONE `View` submenu — six entries, no submenus, no fullscreen,
+    /// zoom or Help (the note it carried said so: "The View menu's
+    /// RESTRUCTURE into submenus … is the menu round's own cut"). NEW (W12
+    /// step 1's drawing — FR-017's O23 grouping, O26's three-mode set,
+    /// O24/O25's plain entries, O27's third menu): the same construction
+    /// sites PLUS the structure around them — `View` = the `Skins` and
+    /// `Display` submenus, `Display` = three layout checks, TWO separators,
+    /// the plain fullscreen item and the three plain zoom items, `Help` = the
+    /// `About` leaf — plus the drawing's **ten leaf entries across the two
+    /// View submenus**, counted from their construction sites. The File
+    /// literals and `set_theme` half are T-026's unchanged (T-036's chord-text
+    /// pin holds the labels below).
     #[test]
-    fn menu_source_declares_the_file_and_view_entries() {
+    fn menu_source_declares_the_drawing_leaf_for_leaf() {
         let source = menu_source_without_tests();
         for literal in [
             "\"File\"",
@@ -1169,6 +1356,10 @@ mod menu_dispatch {
             "\"Print…\\tCtrl+P\"",
             "\"Reload\\tCtrl+R\"",
             "\"View\"",
+            "\"Skins\"",
+            "\"Display\"",
+            "\"Help\"",
+            "\"About\"",
         ] {
             assert!(
                 source.contains(literal),
@@ -1179,14 +1370,14 @@ mod menu_dispatch {
             let declared = format!("check_item(app, Skin::{skin}, record)");
             assert!(
                 source.contains(&declared),
-                "W12 step 1: the View submenu must declare its {skin} entry ({declared})",
+                "W12 step 1: the Skins submenu must declare its {skin} entry ({declared})",
             );
         }
         for layout in ["Infinite", "A4Portrait", "A4Landscape"] {
             let declared = format!("layout_check_item(app, LayoutMode::{layout}, record)");
             assert!(
                 source.contains(&declared),
-                "W12 step 1 / FR-019: the View submenu must declare its {layout} layout entry \
+                "W12 step 1 / FR-019: the Display submenu must declare its {layout} layout entry \
                  ({declared})",
             );
         }
@@ -1200,6 +1391,75 @@ mod menu_dispatch {
                 "FR-019: the menu source must carry the {label} label text",
             );
         }
+
+        // The drawing's STRUCTURE: the Skins and Display submenus inside View,
+        // each slice taken between two markers so an assertion cannot be
+        // satisfied by a neighbouring declaration.
+        let skins = region(&source, "let skins_menu", "let layout_window_separator");
+        for declared in [
+            "&marks.skins.dark",
+            "&marks.skins.bright",
+            "&marks.skins.system",
+        ] {
+            assert!(
+                skins.contains(declared),
+                "W12 step 1's Skins drawing: the Skins submenu must list {declared} \
+                 (got: {skins})",
+            );
+        }
+        let display = region(&source, "let display_menu", "let view_menu");
+        for declared in [
+            "&marks.layouts.infinite",
+            "&marks.layouts.a4_portrait",
+            "&marks.layouts.a4_landscape",
+            "&layout_window_separator",
+            "&fullscreen_item",
+            "&window_zoom_separator",
+            "&zoom_in_item",
+            "&zoom_out_item",
+            "&zoom_reset_item",
+        ] {
+            assert!(
+                display.contains(declared),
+                "W12 step 1's Display drawing: the Display submenu must list {declared} \
+                 (got: {display})",
+            );
+        }
+        let view = region(&source, "let view_menu", "let about_item");
+        assert!(
+            view.contains("&skins_menu") && view.contains("&display_menu"),
+            "W12 step 1: the View submenu must nest exactly the two submenus ({view})",
+        );
+        assert_eq!(
+            source.matches("PredefinedMenuItem::separator(app)").count(),
+            2,
+            "W12 step 1's drawing: exactly two separators (layout | window, window | zoom)",
+        );
+        assert!(
+            source.contains("&[&file_menu, &view_menu, &help_menu]"),
+            "W12 step 1: the bar carries File, View AND the third menu Help",
+        );
+
+        // The drawing's TEN leaf entries across the two View submenus —
+        // three skin checks + three layout checks + the plain fullscreen item
+        // + the three plain zoom items — counted from their construction
+        // sites; Help → About is the bar's own (eleventh) leaf, pinned by its
+        // literals above and by its dispatch below.
+        let plain_view_leaves = ["fullscreen", "zoom-in", "zoom-out", "zoom-reset"]
+            .iter()
+            .filter(|id| source.contains(&format!("MenuItem::with_id(app, \"{id}\"")))
+            .count();
+        assert_eq!(
+            source.matches("check_item(app, Skin::").count()
+                + source
+                    .matches("layout_check_item(app, LayoutMode::")
+                    .count()
+                + plain_view_leaves,
+            10,
+            "W12 step 1: ten leaf entries across Skins (3) + Display (3 layout + 1 fullscreen \
+             + 3 zoom)",
+        );
+
         assert!(
             source.contains("window.set_theme("),
             "DS-013/DS-014: the skin arm pins the theme with a Rust-side `set_theme` \
@@ -1237,6 +1497,193 @@ mod menu_dispatch {
              step (DS-022 invariant (i): the field is one-shot and menu-emitted only) (got: \
              {wiring})",
         );
+    }
+
+    /// W12 step 3c / DS-021 — the fullscreen entry's PLAIN-ACTION answer,
+    /// pinned where it is written. The ruling quoted: "the menu entry is a
+    /// plain `MenuItem` — an action, NO check mark", because the observation
+    /// surface for a chord-driven change does not exist (no window-state
+    /// event, no about-to-show hook) — so a mark could only go stale. Both
+    /// halves are pinned: the ENTRY is built as a `MenuItem` carrying its
+    /// chord as label text (no accelerator object), and the ARM routes to the
+    /// shell-side read-then-toggle (`is_fullscreen` → `set_fullscreen`) with
+    /// **no mark, no record write and no message** anywhere on it.
+    #[test]
+    fn fullscreen_entry_is_plain_and_its_arm_toggles_without_mark_or_write() {
+        let source = menu_source_without_tests();
+        assert_eq!(
+            menu_action("fullscreen"),
+            Some(MenuAction::Fullscreen),
+            "DS-021: the Full Screen entry dispatches under its own id",
+        );
+        let entry = region(&source, "MenuItem::with_id(app, \"fullscreen\"", "\n");
+        assert!(
+            entry.contains("\"Full Screen\\tF11\"") && entry.contains("None::<&str>"),
+            "FR-016/FR-017: the fullscreen label carries `F11` as TEXT and no declared \
+             accelerator (got: {entry})",
+        );
+
+        let arm = region(&source, "MenuAction::Fullscreen =>", "MenuAction::Zoom");
+        assert!(
+            arm.contains("toggle_fullscreen(app)"),
+            "W12 step 3c: the fullscreen arm routes to the shell-side toggle ({arm})",
+        );
+        let toggle = region(&source, "fn toggle_fullscreen", "const CREDITS");
+        assert!(
+            toggle.contains("window.is_fullscreen()")
+                && toggle.contains("set_fullscreen(!current)"),
+            "DS-021: the handler performs the same read-then-toggle the chord performs — \
+             the getter is consulted immediately before the write (got: {toggle})",
+        );
+        for forbidden in [
+            "set_checked",
+            "store_view_settings",
+            "persist_view_settings",
+            ".emit(",
+            "SHELL_TO_WEBVIEW",
+        ] {
+            assert!(
+                !toggle.contains(forbidden),
+                "DS-021: the fullscreen route adds no mark, no record write and NO message — \
+                 `{forbidden}` must not appear in it (got: {toggle})",
+            );
+        }
+    }
+
+    /// W12 step 3d / DS-022 — the three zoom entries: plain `MenuItem`s (no
+    /// mark: "the scale is never reported shell-side") whose arm emits the
+    /// one-shot step through the shell's ONE render emit path. The ids carry
+    /// their chord text as label (`Ctrl++` / `Ctrl+-` / `Ctrl+0`), the arm
+    /// writes nothing, and the emission carries `layout` unchanged beside
+    /// `zoom: Some(step)` — `Some` ONLY here (DS-022 invariant (i)).
+    #[test]
+    fn zoom_entries_emit_the_one_shot_step_through_the_single_emit_path() {
+        let source = menu_source_without_tests();
+        assert_eq!(
+            menu_action("zoom-in"),
+            Some(MenuAction::Zoom(ZoomCommand::In)),
+        );
+        assert_eq!(
+            menu_action("zoom-out"),
+            Some(MenuAction::Zoom(ZoomCommand::Out)),
+        );
+        assert_eq!(
+            menu_action("zoom-reset"),
+            Some(MenuAction::Zoom(ZoomCommand::Reset)),
+        );
+        for id in ["zoom-in", "zoom-out", "zoom-reset"] {
+            let entry = region(&source, &format!("MenuItem::with_id(app, \"{id}\""), "\n");
+            assert!(
+                entry.contains("None::<&str>"),
+                "FR-017: a zoom entry declares no accelerator — the chord text is a label \
+                 (got: {entry})",
+            );
+        }
+
+        let arm = region(&source, "MenuAction::Zoom(zoom) =>", "MenuAction::About");
+        assert!(
+            arm.contains("pipeline::menu_zoom(app, zoom)"),
+            "W12 step 3d: the zoom arm routes into the shell's one render emit path ({arm})",
+        );
+        for forbidden in ["set_checked", "store_view_settings", "pin_theme"] {
+            assert!(
+                !arm.contains(forbidden),
+                "DS-022: a zoom click writes nothing — no mark, no record, no theme \
+                 (`{forbidden}` must not appear in the arm; got: {arm})",
+            );
+        }
+
+        let pipeline = read_repo_file("src/pipeline.rs");
+        let emission = region(&pipeline, "pub fn menu_zoom", "/// Emit one");
+        assert!(
+            emission.contains("payload: None")
+                && emission.contains("layout: current_layout()")
+                && emission.contains("zoom: Some(zoom)"),
+            "DS-022: the zoom emission is `RenderView {{ payload: None, view: {{ layout: \
+             <record>, zoom: Some(step) }} }}` — the record's layout rides along unchanged \
+             (got: {emission})",
+        );
+        assert!(
+            emission.contains("emit_render("),
+            "DS-022: the zoom emission rides the SAME emit path every other render takes \
+             (no second crossing route is added)",
+        );
+    }
+
+    /// W12 step 1 + 3e / DS-024 / AC-033's command-4 source pins — the three
+    /// declarations that must exist, plus the arm's NO-CROSSING half: the bar
+    /// carries `Help` with its `About` leaf (id `about`, bare label — About
+    /// has no keyboard route), `menu_action("about")` ⇒ `Some(MenuAction::About)`,
+    /// and the arm shows the committed credits in the dialog plugin's native
+    /// message dialog with **no `emit`, no channel write and no record** —
+    /// the dialog is a native shell window, so the five messages, the
+    /// two-entry capability floor and the six commands stand untouched.
+    #[test]
+    fn help_menu_declares_about_and_the_arm_shows_the_dialog_without_crossing() {
+        let source = menu_source_without_tests();
+        assert!(
+            source.contains("MenuItem::with_id(app, \"about\", \"About\""),
+            "W12 step 1: the Help submenu's single leaf is the bare label `About`",
+        );
+        assert!(
+            source.contains("Submenu::with_items(app, \"Help\""),
+            "W12 step 1: the bar's third menu `Help` is declared",
+        );
+        assert_eq!(
+            menu_action("about"),
+            Some(MenuAction::About),
+            "DS-024: `about` routes to exactly one action",
+        );
+
+        // The arm itself: it routes to the dialog helper and crosses nothing.
+        let arm = region(
+            &source,
+            "MenuAction::About =>",
+            "/// W17 step 4's write-on-select",
+        );
+        assert!(
+            arm.contains("MenuAction::About => show_about(app)"),
+            "W12 step 3e: the About arm routes to the shell's dialog helper ({arm})",
+        );
+        for forbidden in [
+            ".emit(",
+            "emit_to(",
+            "SHELL_TO_WEBVIEW",
+            "store_view_settings",
+        ] {
+            assert!(
+                !arm.contains(forbidden),
+                "DS-024: the About arm crosses nothing — `{forbidden}` must not appear in it \
+                 (got: {arm})",
+            );
+        }
+
+        // The embed: the credits are compiled in, never read at runtime.
+        let embed = region(&source, "const CREDITS", "/// W12 step 3e");
+        assert!(
+            embed.contains("include_str!(\"../credits.txt\")"),
+            "W18 step 2: the credits are compiled in with `include_str!` — compile-time data, \
+             no runtime read (got: {embed})",
+        );
+        // The helper body: the dialog plugin's message dialog, SANCTIONED form.
+        let dialog = region(&source, "fn show_about", "fn open_file_dialog");
+        assert!(
+            dialog.contains("app.dialog()") && dialog.contains(".message(CREDITS)"),
+            "DS-024: the arm drives the ALREADY-installed dialog plugin's message dialog \
+             (got: {dialog})",
+        );
+        assert!(
+            dialog.contains(".show(|_| {})") && !dialog.contains("blocking_show"),
+            "DS-024: the async `show` is the sanctioned main-thread form — `blocking_show` \
+             never appears (got: {dialog})",
+        );
+        for forbidden in [".emit(", "emit_to(", "SHELL_TO_WEBVIEW", "eval("] {
+            assert!(
+                !dialog.contains(forbidden),
+                "DS-024: no crossing of any kind in the About path — `{forbidden}` absent \
+                 (got: {dialog})",
+            );
+        }
     }
 
     /// AR-1's granted fifth message (T-039), W3 step 1: the `OpenDialog` arm
@@ -1637,5 +2084,43 @@ mod menu_labels {
                  rides the label as text now (got: {entry})",
             );
         }
+    }
+
+    /// O24/O25's half of the same rule, extended by T-046 — W12 step 1's
+    /// supersession: the label rule binds *any* entry whose feature has a
+    /// keyboard route, so the plain fullscreen and zoom entries carry their
+    /// chord as LABEL TEXT (`F11`, `Ctrl++`, `Ctrl+-`, `Ctrl+0`) with no
+    /// declared accelerator — while `About` (no keyboard route at all) and
+    /// the skin/layout entries (no route either) carry no chord text. The two
+    /// halves fail together: a chord that moves into an accelerator object,
+    /// or a chord that leaves a label, breaks here.
+    #[test]
+    fn fullscreen_and_zoom_labels_carry_their_chord_text_and_about_carries_none() {
+        let source = builder_source();
+        for (id, label) in [
+            ("fullscreen", "\"Full Screen\\tF11\""),
+            ("zoom-in", "\"Zoom In\\tCtrl++\""),
+            ("zoom-out", "\"Zoom Out\\tCtrl+-\""),
+            ("zoom-reset", "\"Reset\\tCtrl+0\""),
+        ] {
+            let entry = entry_line(&source, id);
+            assert!(
+                entry.contains(label),
+                "FR-017/FR-016: the {id} entry's label must carry its chord as TEXT \
+                 (expected {label} in: {entry})",
+            );
+            assert!(
+                entry.contains("None::<&str>"),
+                "FR-017: the {id} entry keeps no accelerator object — the text is a label, \
+                 never an accelerator (got: {entry})",
+            );
+        }
+
+        let about = entry_line(&source, "about");
+        assert!(
+            about.contains("\"About\"") && !about.contains('\t'),
+            "FR-017: About has no keyboard route, so its label is bare — no chord text \
+             (got: {about})",
+        );
     }
 }
