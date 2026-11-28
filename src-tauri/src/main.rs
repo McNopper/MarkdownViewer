@@ -389,10 +389,19 @@ fn open_file_dialog(app: &tauri::AppHandle) {
 /// accelerators on the new items** (W12 step 1): T-023's record stands and no
 /// menu feature depends on one — chords belong to the frontend lanes
 /// (W14/W16), not to this menu.
+///
+/// Print and Reload still **show** their chords: FR-017's menu-label rule
+/// (O22's visibility demand, T-036) puts the route in the entry's label as
+/// TEXT — `Print…` TAB `Ctrl+P` and `Reload` TAB `Ctrl+R`, the very tab
+/// column muda itself writes for a native accelerator (`{text}\t{accelerator}`,
+/// so the chord lands right-aligned in Open…'s own accelerator column) — while
+/// the accelerator argument stays `None::<&str>`: "The text is a label, never
+/// an accelerator: T-023's measured finding stands". Open…'s accelerator
+/// object is untouched — its fate rides T-034's design proposal.
 fn build_open_menu(app: &tauri::App) -> tauri::Result<()> {
     let open_item = MenuItem::with_id(app, "open", "Open…", true, Some("CmdOrCtrl+O"))?;
-    let print_item = MenuItem::with_id(app, "print", "Print…", true, None::<&str>)?;
-    let reload_item = MenuItem::with_id(app, "reload", "Reload", true, None::<&str>)?;
+    let print_item = MenuItem::with_id(app, "print", "Print…\tCtrl+P", true, None::<&str>)?;
+    let reload_item = MenuItem::with_id(app, "reload", "Reload\tCtrl+R", true, None::<&str>)?;
     let file_menu =
         Submenu::with_items(app, "File", true, &[&open_item, &print_item, &reload_item])?;
 
@@ -740,15 +749,18 @@ mod menu_dispatch {
     /// AC-022's headless source pin, menu half: the menu-building source (the
     /// part of `main.rs` above the test modules) declares the `File` entries
     /// and the `View` submenu's three skin entries — one `check_item` per
-    /// FR-014 skin, all three built from the pinned `Skin` vocabulary.
+    /// FR-014 skin, all three built from the pinned `Skin` vocabulary. The
+    /// two File label literals carry their chords since T-036 (FR-017's
+    /// menu-label rule — `"Print…\tCtrl+P"` / `"Reload\tCtrl+R"`); everything
+    /// else in this pin is T-026's unchanged.
     #[test]
     fn menu_source_declares_the_file_and_view_entries() {
         let source = menu_source_without_tests();
         for literal in [
             "\"File\"",
             "\"Open…\"",
-            "\"Print…\"",
-            "\"Reload\"",
+            "\"Print…\\tCtrl+P\"",
+            "\"Reload\\tCtrl+R\"",
             "\"View\"",
         ] {
             assert!(
@@ -893,5 +905,83 @@ mod drop_listener {
                  re-enters `run_drop` only (contract stays FOUR)",
             );
         }
+    }
+}
+
+// T-036's pin lane — FR-017's menu-label rule (O22's visibility demand):
+// a File entry whose feature has a keyboard route DISPLAYS that route in its
+// label, as TEXT. Both halves are pinned together: the chord text sits in the
+// Print/Reload labels AND their accelerator argument stays `None::<&str>` —
+// "The text is a label, never an accelerator: T-023's measured finding
+// stands" — so this pin fails both when a chord text leaves a label and when
+// someone converts a label into an accelerator object. Same non-self-
+// satisfying slice T-026 (`menu_dispatch`) and T-035 (`drop_listener`) use:
+// the assertions read only the builder code above the first `#[cfg(test)]`.
+#[cfg(test)]
+mod menu_labels {
+    fn read_main_source() -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/main.rs");
+        std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+    }
+
+    /// `main.rs`'s source **before the first `#[cfg(test)]`** — the menu
+    /// construction the app actually runs (the slice the sibling pins use, so
+    /// no string quoted below can come from a test module).
+    fn builder_source() -> String {
+        let source = read_main_source();
+        let tests_at = source
+            .find("#[cfg(test)]")
+            .unwrap_or_else(|| panic!("main.rs: expected a `#[cfg(test)]` module"));
+        source[..tests_at].to_string()
+    }
+
+    /// One entry's single `MenuItem::with_id(app, "<id>", …)` construction
+    /// line — so an assertion cannot be satisfied by another entry's label or
+    /// by the routing comments above.
+    fn entry_line<'a>(source: &'a str, id: &str) -> &'a str {
+        let marker = format!("MenuItem::with_id(app, \"{id}\"");
+        let start = source
+            .find(&marker)
+            .unwrap_or_else(|| panic!("main.rs: expected the menu entry construction `{marker}`"));
+        let end = source[start..]
+            .find('\n')
+            .map_or(source.len(), |offset| start + offset);
+        &source[start..end]
+    }
+
+    /// FR-017's menu-label rule, both halves in one pin (T-036): the Print
+    /// and Reload entries carry their chord IN THE LABEL — `"Print…\tCtrl+P"`
+    /// / `"Reload\tCtrl+R"`, the tab column muda itself writes for a native
+    /// accelerator, so the chord lands in the same right-aligned column
+    /// Open…'s accelerator renders in — and neither entry gains an
+    /// accelerator object (`None::<&str>` stays): the label informs, the
+    /// frontend chord acts (T-023's measured finding stands). Open… is
+    /// asserted unchanged — its accelerator object's fate rides T-034.
+    #[test]
+    fn file_entry_labels_carry_the_chord_and_no_accelerator_object_is_added() {
+        let source = builder_source();
+        for (id, label) in [
+            ("print", "\"Print…\\tCtrl+P\""),
+            ("reload", "\"Reload\\tCtrl+R\""),
+        ] {
+            let entry = entry_line(&source, id);
+            assert!(
+                entry.contains(label),
+                "T-036/FR-017: the {id} entry's label must carry its chord as TEXT \
+                 (expected {label} in: {entry})",
+            );
+            assert!(
+                entry.contains("None::<&str>"),
+                "T-036/FR-017: the {id} entry keeps no accelerator object — the text \
+                 is a label, never an accelerator (T-023's finding stands; got: {entry})",
+            );
+        }
+        let open = entry_line(&source, "open");
+        assert!(
+            open.contains("Some(\"CmdOrCtrl+O\")"),
+            "T-036: Open…'s pre-existing accelerator object stays untouched — its fate \
+             rides T-034 (got: {open})",
+        );
     }
 }
