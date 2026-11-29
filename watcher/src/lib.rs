@@ -361,6 +361,112 @@ mod tests {
     }
 
     // ---------------------------------------------------------------------
+    // same_path's Windows arm — the T-066 disclosure, pinned by T-073.
+    //
+    // The cases come from what the fn and its ONLY caller rely on: the fn
+    // doc promises "verbatim prefixes stripped, and on Windows compared
+    // case-insensitively (the case of an argv/dialog path is not the case
+    // notify reports back)", and `event_touches` → `run_loop`'s filter is
+    // the consumer — "keeps exactly the events whose paths name the watched
+    // file" (must hold for the watched path in whatever form notify reports
+    // it, or the debounce is never poked) and "every other entry in the
+    // directory is filtered out before the debounce" (must hold for
+    // siblings, or another file's write refreshes the wrong doc).
+    //
+    // The `cfg(windows)` arm does not exist on Linux (bare `a == b` there,
+    // where a case-only difference is false), and same_path's platform split
+    // is compile-time — no seam exposes the Windows arm elsewhere — so the
+    // whole pin is `#[cfg(windows)]`: census Windows +3, Linux +0 (stays
+    // 8). Pure after `strip_verbatim` (string manipulation, no filesystem):
+    // std::path construction only.
+    // ---------------------------------------------------------------------
+
+    #[cfg(windows)]
+    #[test]
+    fn same_path_on_windows_matches_the_watched_path_recased_or_verbatim() {
+        // The argv/dialog form — the value `watch` registered the parent of.
+        let watched = PathBuf::from(r"C:\Temp\Notes.md");
+
+        // Identical form: the exact comparison answers first (`a == b ||`).
+        let identical = PathBuf::from(r"C:\Temp\Notes.md");
+        // notify reporting the same path re-cased — THE arm's promise (fn
+        // doc: "the case of an argv/dialog path is not the case notify
+        // reports back"): without the fallback this event would be filtered
+        // out and the watched file's change never reported.
+        let recased = PathBuf::from(r"c:\temp\notes.md");
+        // Verbatim form stripped before the comparison (strip_verbatim:
+        // `\\?\C:\x` and `C:\x` compare equal), alone and combined with
+        // recasing.
+        let verbatim = PathBuf::from(r"\\?\C:\Temp\Notes.md");
+
+        assert!(same_path(&watched, &identical), "identical paths match");
+        assert!(
+            same_path(&watched, &recased),
+            "a case-only difference matches on Windows"
+        );
+        assert!(
+            same_path(&watched, &verbatim),
+            "the verbatim prefix is stripped"
+        );
+        assert!(
+            same_path(&verbatim, &recased),
+            "verbatim prefix and recasing compose"
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn same_path_on_windows_rejects_entries_differing_by_more_than_case() {
+        let watched = PathBuf::from(r"C:\Temp\Notes.md");
+
+        // A sibling in the watched directory — the module docs' "every
+        // other entry in the directory is filtered out before the debounce"
+        // (pinned end-to-end by events_never_arrive_for_other_paths_in_the_directory).
+        let sibling = PathBuf::from(r"C:\Temp\Other.md");
+        // The same sibling reported re-cased: case-insensitivity must not
+        // leak into accepting a *different* name — rejection survives
+        // recasing too (the short-circuit only widens the true side).
+        let sibling_recased = PathBuf::from(r"c:\temp\other.md");
+        // Different shape, not a case question at all.
+        let other_shape = PathBuf::from(r"C:\Temp\Notes.md.bak");
+
+        assert!(
+            !same_path(&watched, &sibling),
+            "a sibling stays filtered out"
+        );
+        assert!(
+            !same_path(&watched, &sibling_recased),
+            "a re-cased sibling stays filtered out"
+        );
+        assert!(
+            !same_path(&watched, &other_shape),
+            "a differently named file stays filtered out"
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn same_path_on_windows_answers_true_for_any_case_only_difference() {
+        // Pinned AS THE DOCUMENTED SEMANTICS, not as an ideal: the arm
+        // falls back to `eq_ignore_ascii_case`, so it cannot distinguish a
+        // case-only difference of ONE path from a case-only difference of
+        // TWO — a pair differing only in case compares true even if a
+        // case-sensitive volume held both as distinct entries. That IS the
+        // semantics: the filter only ever separates "the watched path" from
+        // "everything else", everything else differs by more than case on
+        // default Windows (case folds there, so case-only variants are not
+        // distinct entries), and the exact-case alternative silently drops
+        // notify's re-cased events — the bug this arm exists to fix.
+        let a = PathBuf::from(r"C:\Temp\Report.md");
+        let b = PathBuf::from(r"c:\temp\report.md");
+
+        assert!(
+            same_path(&a, &b),
+            "a case-only difference is the same path on Windows, by design"
+        );
+    }
+
+    // ---------------------------------------------------------------------
     // Real-filesystem behaviour (wiring over notify). Generous windows; the
     // tight contracts (burst coalescing, window length) are the units above.
     // ---------------------------------------------------------------------
