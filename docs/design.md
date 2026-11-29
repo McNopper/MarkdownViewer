@@ -1485,15 +1485,17 @@ no second export appears on render-surface.)
 
 ### C7 — bundle-config (build plane)
 
-Responsibility (architecture C7): one declarative `tauri.conf.json` —
-`bundle.fileAssociations` feeding all three OS emitters (SW-006), the
-NSIS-only Windows target (AD-002), the FR-009 artifact names — plus the
-repo-owned registration files for the bare-executable path. Nothing at
+Responsibility (architecture C7): the `tauri.conf.json` app/window config
+and the bundle section reduced to what feeds the exe's icon (O32 — no
+installer is built; `bundle.fileAssociations` and the NSIS-only Windows
+target left the config with T-067's cut, AD-002 superseded), the FR-009
+artifact names — plus the repo-owned registration files, the only
+association material (FR-010). Nothing at
 runtime (D7): the running app never reads or edits any of it.
 
-Design adds no second source of anything: `bundle.fileAssociations` stays
-the single association declaration, and the registration scripts are the
-only repo-owned registration material (architecture's association table).
+Design adds no second source of anything: the registration scripts are the
+only registration material — no declarative bundler declaration exists any
+more (architecture's association table).
 
 ### C8 — gate-tooling (build plane)
 
@@ -4075,9 +4077,9 @@ call site - files that already exist), so every row below reads as before.
 
 | File | Component | Content shape (what it does) |
 |---|---|---|
-| `src-tauri/tauri.conf.json` | C7 | **exists** (T-005; read this pass): app identity (`productName` MarkdownViewer - the FR-009 name), window, `app.withGlobalTauri: false` (DS-002), `bundle.fileAssociations` - the **single** `.md` association declaration (ext, name, description, mimeType, role) feeding all three OS emitters (SW-006) - Windows `bundle.targets: ["nsis"]` (AD-002), `bundle.windows.nsis.installMode: currentUser`. **Part 2 (2f7aaa5) landed what this pass marked pending:** the build rewiring - `beforeBuildCommand`/`beforeDevCommand` (`npm run build`) and the built static tree as `frontendDist: "../dist"` (superseding the part-1 `../frontend` value this pass read; bundler row below) - and architecture's O9 compliance pin `bundle.windows.nsis.compression: "zlib"` - **absent when this document read the file** (the shipped compressor was then the LZMA default), the key now EXISTS, so the shipped compressor is zlib (pinned by command 4's `nsis_compression_is_pinned_to_zlib_and_associations_stay_intact`); this row routed it to part 2 per architecture's handoff, and part 2 landed it. |
+| `src-tauri/tauri.conf.json` | C7 | **exists** (T-005; read this pass): app identity (`productName` MarkdownViewer - the FR-009 name), window, `app.withGlobalTauri: false` (DS-002), `bundle.fileAssociations` - the **single** `.md` association declaration - LEFT the config with the installer cut: **T-067's landed shape** (no installer is built; the bundle section is now `{ active: false, targets: [], icon: [5 icons] }` - `active:false` closes `tauri build`, `targets:[]` closes `tauri bundle`, `bundle.icon` kept as what feeds the exe's icon resource; `bundle.targets` (the NSIS-only target, AD-002) and `bundle.windows.nsis.*` (installMode, compression pin) gone; the association is the scripts (FR-010)) **Part 2 (2f7aaa5) landed what this pass marked pending:** the build rewiring - `beforeBuildCommand`/`beforeDevCommand` (`npm run build`) and the built static tree as `frontendDist: "../dist"` (superseding the part-1 `../frontend` value this pass read; bundler row below) - and architecture's O9 compliance pin `bundle.windows.nsis.compression: "zlib"` (history: **absent when this document read the file** - the shipped compressor was then the LZMA default - applied by part 2 at 2f7aaa5, then **removed with the installer cut**: O32 — the pin's subject keys die with the bundler, T-067, command 4's `nsis_compression_is_pinned_to_zlib_and_associations_stay_intact` going with them; this row routed it to part 2 per architecture's handoff, part 2 landed it, the O32 cut retires it; O9's gate itself unchanged). |
 | `src-tauri/capabilities/default.json` | C3/C7 | **exists** (T-005; read this pass) and **O11 pair APPLIED (implementation's O11 round):** `permissions` reads exactly `["core:default", "core:window:allow-set-fullscreen"]` - `core:default` is the event channel both directions use, the second entry is O11's single fullscreen permission; explicitly no dialog, no HTTP, no frontend filesystem permission (DS-002, Q-003, D4), and the file's floor-describing `description` line was rewritten with the array. Unchanged by O8: the fourth message rides the same channel (DS-009). Applied in ONE motion with the pin test's expected set (DS-002's pair, architecture's handoff) - either half alone fails gate command 4. |
-| `registration/register.ps1` | C7 | **exists** (T-005; read this pass): the bare-executable HKCU fallback, user-run, no admin rights [known: HKCU]: writes the `.md` extension key and its `OpenWithProgids` entry under `HKCU\Software\Classes`, the ProgId key (friendly name, icon) and `shell\open\command` = `"<path>\MarkdownViewer.exe" "%1"` — the same command line the installer's verb emits. Build-plane tooling; the runtime app never writes the registry (architecture's runtime boundary). |
+| `registration/register.ps1` | C7 | **exists** (T-005; read this pass): the bare-executable HKCU fallback, user-run, no admin rights [known: HKCU]: writes the `.md` extension key and its `OpenWithProgids` entry under `HKCU\Software\Classes`, the ProgId key (friendly name, icon) and `shell\open\command` = `"<path>\MarkdownViewer.exe" "%1"` — the same command line FR-010's association needs (the pre-O32 NSIS verb's twin). Build-plane tooling; the runtime app never writes the registry (architecture's runtime boundary). |
 | `registration/unregister.ps1` | C7 | **exists** (T-005): the mirror — deletes exactly the keys `register.ps1` created and nothing else — the bare path's uninstall-cleanup counterpart (architecture's association table). |
 | frontend build config (bundler config) | C8/build | **exists since part 2 (2f7aaa5; read this pass)** - `tools/build-frontend.mjs`, the design this row then marked PENDING: typechecks the TypeScript tree (`tsc --noEmit`), transpiles it (mirror, render-surface, bridge) with the pinned **esbuild-wasm** into the static directory `tauri.conf.json` names (`dist/`), and copies the pinned `mermaid`/`katex` npm dist into the bundle (SW-003/Q-003: offline assets, pinned once in `package-lock.json`). **FR-023 handoff (DS-018):** the copy list gains `highlight.min.js` beside them when the `highlight.js` package enters `package.json` — same pinned-asset pattern, implementation's motion. No network imports; runs via `beforeBuildCommand`, i.e. under `tauri build`/`tauri dev` - not as a seventh gate command. |
 | `eslint.config.js` (ESLint 9 flat) | C8 | **exists** (T-005's gate-gap round; read this pass): gate command 5 over `*.js` **and** `*.ts` with typescript-eslint bound — `no-restricted-imports` on `@tauri-apps/*` outside `bridge/` (D4/D5), the global-API ban in all four identifier forms (DS-002), declared path scopes for vendored assets and `node_modules/` (system.md's no-suppression rule), zero-warning semantics matching `--max-warnings=0`. The O8 frontend code (W7–W9) rides this command with no new command. |
@@ -4138,7 +4140,7 @@ nothing in steps 2–5 touches a file or a parser.
 ### W2 — shell path-launch (FR-011) — cold and warm
 
 1. The association verb starts `"…\MarkdownViewer.exe" "C:\docs\a.md"`
-   [known: the NSIS verb architecture quotes] — or a user types the path on
+   [known: `register.ps1`'s command line, architecture's association table] — or a user types the path on
    the command line; the intake is the same.
 2. shell: `LaunchArgs::parse` ⇒ `path = Some(…)`. **Cold:** this process's
    own argv. **Warm:** the process start is intercepted by the
@@ -4270,12 +4272,14 @@ document presented without auto-refresh (C2's accepted edge).
 
 ### W5 — association-open from the OS (FR-010 → FR-011)
 
-1. **Build plane — not this workflow's runtime:** the deliverable carries
-   its association material — installer verbs from `bundle.fileAssociations`
-   (Windows/NSIS, AD-002), the `.desktop` entry (Linux), the bundle document
-   type (macOS) — or, for the bare executable, the user has run
-   `registration/register.ps1`. The packaging gate asserts the OS handler
-   listing (AC-015). The runtime app performs no registration
+1. **Build plane — not this workflow's runtime:** the association material
+   is the shipped script pair — the owner has run
+   `registration/register.ps1` (FR-010, owner-run; no installer exists since
+   O32: `bundle.fileAssociations` left the config with the cut, AD-002
+   superseded; the Linux/macOS mechanism classes are FR-010's, their
+   mechanics undecided). The packaging gate asserts the OS handler
+   listing as AC-015's **owner-run** leg (agents never execute
+   registration). The runtime app performs no registration
    (architecture's runtime boundary).
 2. The user double-clicks a `.md` file (or right-click → Open); the OS
    resolves the handler and starts `MarkdownViewer.exe "%1"` — or, if an
@@ -5981,10 +5985,12 @@ lane follow).
 
 ## Open questions
 
-None blocking this stage. Deliberately untouched, as upstream left them:
-installer formats beyond NSIS, distribution channels, package-manager
-packaging and auto-update (SW-010 / Q-005), and the **remaining** Q-006
-extras (table of contents, export, recent files — the dark theme is no
+None blocking this stage. **Closed by O32** (previously "deliberately
+untouched, as upstream left them": installer formats beyond NSIS,
+distribution channels, package-manager packaging and auto-update — SW-010 /
+Q-005): with no installer there is no packaging story; requirements' Q-005
+closes them, deferred nowhere. **Still untouched, as upstream left them:**
+the **remaining** Q-006 extras (table of contents, export, recent files — the dark theme is no
 longer among them: it is in scope as FR-014 and designed in W9/DS-012).
 Two micro-decisions are explicitly *implementation's* within these contracts
 rather than open questions: the badge and error strings (owned by
@@ -6059,9 +6065,10 @@ when this stage wrote — **two** since delivered: the **native title bar** is
 *decided* deferred (DS-013 — with its escalation
 path to requirements if the owner wants it), and architecture's O9 compliance
 pin `bundle.windows.nsis.compression: "zlib"` — **genuinely pending part-2
-implementation** when this document read the file (then absent) — has since
-been applied in `tauri.conf.json` (part 2, 2f7aaa5): this document tracked it,
-the implementation stage applied it. The third is **fullscreen
+implementation** when this document read the file (then absent), applied in
+`tauri.conf.json` (part 2, 2f7aaa5), and **gone with the installer since
+O32: T-067's cut removes the key with the bundler** — this document tracked
+the pin's whole life: absent → applied → removed with the cut. The third is **fullscreen
 discoverability (O11)** — and it is **retired by O24 in this round**. The
 text it used to carry, quoted then replaced: "FR-016 as written requires only
 the platform chord, so requirements leaves how a reader *finds* the feature

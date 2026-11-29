@@ -5,7 +5,9 @@
 This is the **architecture-stage definition** for MarkdownViewer: it decomposes
 the chosen Tauri 2 application (SW-001) into named components with explicit
 responsibilities, interfaces and dependency rules, decides the questions
-deferred to this stage (the installer format behind Q-005, the single-instance
+deferred to this stage (Q-005 — closed by O32: no installer is built, so no
+installer-format decision stands (the pre-O32 NSIS examination is kept below
+as its record); the single-instance
 launch policy behind FR-011, the FR-015 drag-and-drop mechanism behind O10,
 and — in the O8/O9 post-verdict round — the
 FR-013 copy mechanism, the FR-012/FR-014 component boundaries and the C-005
@@ -18,8 +20,7 @@ boundary rules themselves are verified.
 - **Read by:** the **design** and **implementation** stages (they place code
   inside these boundaries, they do not redraw them), the **test** stages (they
   verify the dependency rules and the envelope against this document), and the
-  **owner** (the owner-visible decisions live here: which installer format
-  Windows ships, what a second Open does, and — since O8 — the copy
+  **owner** (the owner-visible decisions live here: what a second Open does, and — since O8 — the copy
   mechanism behind FR-013 and, since O11, the fullscreen mechanism behind
   FR-016 and, since O10's stale round, the drag-drop mechanism behind
   FR-015).
@@ -85,7 +86,7 @@ is not the decomposition.
 | C4 | **ipc-contract** (Rust module + TypeScript mirror) | The message types crossing the shell ⇄ webview boundary: render payload, refresh trigger, per-block error signals (FR-007), the write-clipboard payload (FR-013 — O8's **fourth** crossing message, see the copy section), and the field-less `open_dialog` request (FR-001's keyboard route — AR-1's grant at T-039, the **fifth** crossing message). Types only — no behavior. | P1/P3 edge | serde (Rust side) |
 | C5 | **render-surface** (webview frontend) | Display the HTML/CSS; run bundled offline mermaid.js on diagram fences and KaTeX on math placeholders (SW-003); per-block error badges (FR-007); hold the single DOM copy of the document; host the in-document find bar (FR-012), the three skins (FR-014) and the per-block copy controls including the canvas rasterization of a diagram to PNG (FR-013). | P3 | C4 mirror, bundled assets |
 | C6 | **bridge** (webview frontend) | The **only** module in the frontend that may import Tauri APIs (`@tauri-apps/api`); delivers payloads from IPC into render-surface and sends error signals — and the FR-013 write-clipboard message — back. | P3 edge | Tauri frontend API, C4, C5 |
-| C7 | **bundle-config** (build plane) | One declarative `tauri.conf.json` — `bundle.fileAssociations` and per-OS bundle settings (SW-006) — plus the repo-owned registration files for the bare-executable paths (see the association section). Emits, per platform, the deliverable of FR-009 *and* its association material. | P5 | nothing at runtime |
+| C7 | **bundle-config** (build plane) | The `tauri.conf.json` app/window config plus the bundle section reduced to what feeds the exe's icon (O32: no installer is built — T-067's landed shape `active: false`, `targets: []`, `icon` kept; `bundle.fileAssociations` and the NSIS target left the config with the cut) — plus the repo-owned registration files, the *only* association material (see the association section). Produces, per platform, the deliverable of FR-009 (portable artifact — no association emission). | P5 | nothing at runtime |
 | C8 | **gate-tooling** (build plane) | The gate driver `tools/verify.mjs` (six steps, counted zero/zero, SW-008), deterministic fixtures via `tools/gen-fixtures.mjs`, and the lint configurations the six commands read. **Exists in the tree since implementation part 1** (T-005's scaffold: both files present, lint configs present, the driver run green) — the "TO BE CREATED / documentation-only" marker this row carried is retired; what part 1 did not deliver is runtime code, see the repository-state note below. | P6 | nothing at runtime |
 
 **Repository state (snapshot at this DOC-STATUS pass, 2026-11-27): implementation
@@ -201,12 +202,12 @@ stage's to write; what is fixed here is the shape and the direction.
   round (*System clipboard*, out — mechanism deliberately deferred here);
   this document fixes that mechanism: the plugin, invoked from the shell,
   on user action only.
-- **bundle-config:** the single `bundle.fileAssociations` declaration
-  (`.md`, name, description, role) consumed by all three per-OS emitters
-  (SW-006). No second *declarative* source of that association exists anywhere
-  in the repository — the landed `registration/` pair carries only the
-  bare-executable keys this document assigns it (association section below),
-  not a competing declaration.
+- **bundle-config:** post-O32 there is no declarative association
+  declaration in `tauri.conf.json` at all — `bundle.fileAssociations` was a
+  bundler input and left the config with the installer cut (O32/T-067); the
+  single association material is the landed `registration/` pair
+  (SW-006/FR-010, association section below). No second source of that
+  association exists anywhere in the repository.
 - **gate-tooling:** `node tools/verify.mjs` runs the six steps of system.md's
   gate table in order and exits 0 iff every step exited 0 and the counted
   errors and warnings are both zero; `node tools/gen-fixtures.mjs` produces
@@ -328,7 +329,7 @@ C4Container
     System_Boundary(mv, "MarkdownViewer") {
         Container(shell, "shell (C3)", "Rust binary crate, Tauri 2 runtime", "Window and lifecycle, argv/dialog intake, read-only file read, orchestration path to mdcore to IPC; the only component importing Tauri APIs on the Rust side (D1)")
         Container(webview, "webview (C5 render-surface + C6 bridge)", "System webview with bundled offline assets (SW-003)", "Presents the payload: C5 owns the DOM, find and skins; C6 is the sole frontend Tauri importer (D5)")
-        Container(bundle, "bundle-config (C7)", "tauri.conf.json + registration/", "Build plane: window and fileAssociations settings (SW-006); never imported at runtime (D7)")
+        Container(bundle, "bundle-config (C7)", "tauri.conf.json + registration/", "Build plane: window and exe-icon config + registration/ (SW-006, O32: no fileAssociations); never imported at runtime (D7)")
         Container(gate, "gate-tooling (C8)", "tools/verify.mjs + tools/gen-fixtures.mjs + lint configs", "Build plane: the six-command gate (SW-008); never imported at runtime (D7)")
     }
     Rel(reader, webview, "The rendered view; the fullscreen chord (FR-016)")
@@ -338,7 +339,7 @@ C4Container
     Rel(webview, shell, "ipc-contract: refresh; block-error(kind, position); write-clipboard(payload); open_dialog - FIVE messages in total (C4)")
     Rel(webview, shell, "core window command set_fullscreen (FR-016) - capability core:window:allow-set-fullscreen, not an ipc-contract message")
     Rel(shell, clipboard, "clipboard plugin write_text / write_image, Rust-side (AD-006)")
-    Rel(bundle, shell, "configures on the build plane (D7): window, fileAssociations")
+    Rel(bundle, shell, "configures on the build plane (D7): window, exe icon (O32: no association emission)")
     Rel(gate, shell, "verifies the runtime lanes (six-command gate, SW-008; build plane, D7)")
 ```
 
@@ -419,15 +420,35 @@ the stack comparison.
 | 6 | `cargo deny check licenses bans sources` | the supply chain of every Rust lane (pulldown-cmark, notify, Tauri crates, the clipboard plugin and its transitives) - component deps as a set, not per component; this is also the command that enforces O9's Cargo-side license list, and whose driver step carries the npm license inventory over `package-lock.json` - same step, no seventh command, landed in T-005's gate-gap round (Licensing below) |
 
 The separate **packaging gate** (per platform, not part of the fast loop):
-`npx tauri build` produces the FR-009 artifact **and** its association
-material from bundle-config; verification asserts the artifact name, launches
+`npx tauri build` produces the FR-009 portable artifact (no installer — O32);
+the association material is the repo-owned script pair, not a bundle-config
+emission (FR-010). Verification asserts the artifact name, launches
 it, and checks the OS handler listing — the handler-listing assert is stated
-in the installer section below. `tools/verify.mjs` and
+in the association section below as AC-015's owner-run leg. `tools/verify.mjs` and
 `tools/gen-fixtures.mjs`, wherever named, **both exist since implementation
 part 1 (T-005)**; this document describes them and still writes no code of its
 own.
 
-## Installer format decision (Q-005's deferral landed here)
+## No installer (O32) — Q-005 closed; the pre-O32 format decision kept as its record
+
+**Decision (O32): no installer is built.** The portable executables of FR-009
+are the deliverable and are sufficient as they are (owner verbatim: "the
+executables are sufficient, so remove the installer part"); the `.md`
+association is carried by the standalone owner-run scripts
+`registration/register.ps1` / `unregister.ps1` (FR-010) — no install-time
+registration exists, and Q-005 is closed NOT NEEDED (requirements: nothing of
+that kind is deferred). Tauri's bundler *can* still emit NSIS/WiX installers
+and their association verbs — a framework capability this project does not
+use; the bundle section keeps only what feeds the exe's icon (O32/T-067's
+landed shape: `bundle: { active: false, targets: [], icon: [...] }` —
+`active:false` closes `tauri build`, `targets:[]` closes the `tauri bundle`
+subcommand, `bundle.icon` stays because tauri-build reads it for the exe's
+icon resource; `fileAssociations` and `windows.nsis` are gone).
+
+*(Superseded record — the pre-O32 decision and its examination, kept verbatim
+as the decision history; this record runs through the "Trade-off accepted"
+bullet and ends at the "End of the pre-O32 record" marker — nothing in it is
+current; the handler-listing assert after the marker is current text.)*
 
 **Decision: Windows ships exactly one installer format — the NSIS
 `MarkdownViewer-setup.exe` from `npx tauri build`. MSI is not built.**
@@ -484,49 +505,65 @@ default `.md` handler. Examined against that requirement:
 **Trade-off accepted:** MSI suits enterprise/Group-Policy deployment, which
 the owner never asked for — Q-005's deferral list (distribution channels,
 package-manager packaging, auto-update) stands untouched (SW-010).
+*End of the pre-O32 record — the assert below is current text, rewritten to O32.*
 
-**Packaging gate — the handler-listing assert (system.md's backstop).**
-After installing the built installer on the target platform, the packaging
-verification must query *the OS's own handler registration state* for `.md`
-and assert MarkdownViewer is listed as a handler:
+**Packaging gate — the handler-listing assert (system.md's backstop),
+rewritten to AC-015's owner-run legs (O32).** No installer is installed and
+no install-time verb emission exists to query: after the **owner** runs
+`registration/register.ps1` on the target platform (agents never execute
+registration — the standing rule), the packaging verification queries *the
+OS's own handler registration state* for `.md` and asserts MarkdownViewer is
+listed as a handler:
 
 - **Windows:** the registry state contains the MarkdownViewer ProgId for
   `.md` (extension `OpenWithProgids` / default value), and its
-  `shell\open\command` resolves to the installed `MarkdownViewer.exe "%1"`.
-  This is the FR-010 / AC-015 backstop: if the installer stops emitting
-  verbs, the assert fails even if the artifact still builds.
-- **Windows, cleanup half:** after running `uninstall.exe`, the same query
-  must find **no** MarkdownViewer ProgId or verb keys left behind (the
-  uninstall-cleanup assert below).
-- **Linux:** the installed (or shipped-beside-the-binary) `.desktop` entry is listed for
-  `text/markdown` in the desktop database (handler listing; setting the
-  *default* remains the user's `xdg-mime` action and is checked separately,
-  after the user performs it — AC-015's own sequence).
-- **macOS:** Launch Services lists `MarkdownViewer.app` as a handler for
-  `.md` (the platform's own handler query), which is AC-009/AC-015's
-  observable state.
+  `shell\open\command` resolves to `MarkdownViewer.exe "%1"`. This is the
+  FR-010 / AC-015 backstop: if `register.ps1` stops writing the material,
+  the assert fails even if the artifact still builds.
+- **Windows, cleanup half:** after the **owner** runs
+  `registration/unregister.ps1`, the same query must find **no**
+  MarkdownViewer ProgId or verb keys left behind, any pre-existing handlers
+  untouched (AC-015's owner-run cleanup leg).
+- **Linux and macOS:** registration mechanics beyond the shipped Windows pair
+  are **UNDECIDED** at system/architecture (FR-010 keeps the three-platform
+  guarantee and names the mechanism classes — `.desktop`/`xdg-mime`,
+  `Info.plist`/Launch Services; only the Windows script pair ships today), so
+  the handler-listing assert on those platforms is written when those
+  mechanics are decided; the *default*-designation leg stays the user's
+  (`xdg-mime` action / Finder → Change All) and is checked after the user
+  performs it — AC-015's own sequence.
 
 Size figures for the artifacts, if quoted anywhere downstream: the Tauri
-deliverable sits in the ~5–20 MB app / ~3–10 MB installer class
-**[estimate]** (the same projection class as system.md's comparison cell) —
+portable deliverable sits in the ~5–20 MB class **[estimate]** (the same
+projection class as system.md's comparison cell; the pre-O32 figure carried a
+~3–10 MB installer class — gone with the installer, O32) —
 always labeled `[estimate]`, never promoted to a citation.
 
-## Per-OS association architecture (FR-010) — who emits what
+## Per-OS association architecture (FR-010) — who provides what (O32)
 
-One declarative source (SW-006: `bundle.fileAssociations` in
-`tauri.conf.json`), three emitters, and exactly two repo-owned files for the
-paths no bundler covers:
+Post-O32 the association has exactly one shipped source — the two
+repo-owned registration files (FR-010, owner-run) — and the bundler's former
+`bundle.fileAssociations` emitter is out of the config with the installer cut
+(O32/T-067; SW-006 rewritten on system's side). The Linux/macOS mechanism
+classes are named by FR-010, their mechanics undecided (honest residual —
+only the Windows pair ships today):
 
 | Platform / path | Registration material | Emitted by (owner) | How the user makes it *default* (FR-010) | Cleanup ownership |
 |---|---|---|---|---|
-| **Windows, installed** | Registry shell verbs + ProgId for `.md`, user scope (HKCU) | **Bundler config**: Tauri's NSIS installer generated from `fileAssociations` **[known]** | OS-owned UI: "Open with → Always" / Default apps (never self-appointed by the app) | **The installer's uninstall step** (bundler-generated `APP_UNASSOCIATE` plus the repo-owned `NSIS_HOOK_POSTUNINSTALL` hook — wired via `bundle.windows.nsis.installerHooks` to `src-tauri/nsis-hooks.nsh`, landed at T-019 — deleting the association's side keys in its own uninstall macro: the `<ProgId>_backup` value, the empty `.md` default the restore writes when nothing was backed up, and the shell's `Explorer\FileExts\.md\OpenWithProgids` entry; command-4 pinned) |
-| **Windows, bare executable** (FR-009's `MarkdownViewer.exe`, no install) | HKCU-user-scope registration under `HKCU\Software\Classes` — no admin rights needed (system.md's stated fallback) | **Repo-owned registration files** (the install/uninstall script pair under `registration/`: `register.ps1` + `unregister.ps1`, landed with implementation part 1 — exists on disk, read this pass) | same OS-owned UI | **Its own unregister counterpart**, run explicitly by the user who ran the registration; the runtime app never writes the registry (runtime write-scope stays as system.md states it) |
-| **Linux** | `.desktop` entry carrying `MimeType=text/markdown;text/x-markdown;`, shipped beside the binary for the bare executable and bundled for package targets | **Bundler config** (the desktop entry derives from the same `fileAssociations` declaration **[known]**); the repo owns no second copy | **User action:** `xdg-mime default MarkdownViewer.desktop text/markdown` — Linux grants no application the right to self-appoint, which is exactly FR-010's "the user SHALL be able to make it the default" | Removing the `.desktop` file (and the binary) removes the registration; the OS resyncs its desktop database |
-| **macOS** | `CFBundleDocumentTypes` inside `MarkdownViewer.app`'s `Info.plist` | **Bundler config**, from the same declaration **[known]**; no hand-edited plist (FR-008: platform differences stay in packaging config) | Finder → Get Info → Open with → Change All (Launch Services registers the bundle on first launch) | Removing the `.app` unregisters it with Launch Services (OS-owned rescan) |
+| **Windows, installed** — *superseded pre-O32 record: no such path exists (O32: no installer); the cells below are kept verbatim as the record of what T-019 wired* | Registry shell verbs + ProgId for `.md`, user scope (HKCU) | **Bundler config**: Tauri's NSIS installer generated from `fileAssociations` **[known]** | OS-owned UI: "Open with → Always" / Default apps (never self-appointed by the app) | **The installer's uninstall step** (bundler-generated `APP_UNASSOCIATE` plus the repo-owned `NSIS_HOOK_POSTUNINSTALL` hook — wired via `bundle.windows.nsis.installerHooks` to `src-tauri/nsis-hooks.nsh`, landed at T-019 — deleting the association's side keys in its own uninstall macro: the `<ProgId>_backup` value, the empty `.md` default the restore writes when nothing was backed up, and the shell's `Explorer\FileExts\.md\OpenWithProgids` entry; command-4 pinned) |
+| **Windows** (FR-009's portable `MarkdownViewer.exe` — the shipped path since O32; no install) | HKCU-user-scope registration under `HKCU\Software\Classes` — no admin rights needed (system.md's stated fallback) | **Repo-owned registration files** (the install/uninstall script pair under `registration/`: `register.ps1` + `unregister.ps1`, landed with implementation part 1 — exists on disk, read this pass) | same OS-owned UI | **Its own unregister counterpart**, run explicitly by the user who ran the registration; the runtime app never writes the registry (runtime write-scope stays as system.md states it) |
+| **Linux** | `.desktop` entry carrying `MimeType=text/markdown;text/x-markdown;` (FR-010's named mechanism class) | **UNDECIDED** at system/architecture — only the shipped Windows pair exists; the bundler's `fileAssociations` emitter left the config with the installer cut (O32/T-067), so how the entry is produced is open (FR-010 keeps the guarantee) | **User action:** `xdg-mime default MarkdownViewer.desktop text/markdown` — Linux grants no application the right to self-appoint, which is exactly FR-010's "the user SHALL be able to make it the default" | Decided with the mechanics above (a file-shaped registration needs no uninstaller); the OS resyncs its desktop database |
+| **macOS** | `CFBundleDocumentTypes` inside `MarkdownViewer.app`'s `Info.plist` (FR-010's named mechanism class) | **UNDECIDED** at system/architecture — same residual as Linux (only the shipped Windows pair ships); FR-008's citation kept as committed: platform differences stay in packaging config, not forked sources | Finder → Get Info → Open with → Change All (Launch Services registers the bundle on first launch) | Removing the `.app` unregisters it with Launch Services (OS-owned rescan) |
 
-**Uninstall cleanup ownership — the implication the amendment review named,
-stated flat: on the installed Windows path it lands in the installer's
-uninstall step**, because that is the same generator that wrote the verbs —
+**Cleanup ownership (O32-rewritten) — the implication the amendment review
+named, stated flat: on the shipped Windows path cleanup lands in
+`registration/unregister.ps1`**, the repo-owned mirror of the script that
+wrote the material — run by the owner (FR-010); the packaging gate's
+owner-run cleanup assert (above) proves it. *(Pre-O32 record follows: the
+installed path — then the only registered one — and the T-016/T-019 history,
+kept as the record; that path and its hook no longer exist, cut with the
+installer by T-067.)* On that installed Windows path it landed in the installer's
+uninstall step, because that was the same generator that wrote the verbs —
 the entity that registers, unregisters. The packaging gate's cleanup assert
 (above) proves it. T-016's packaging e2e (finding F4) showed the bundler's
 half stops at its own ProgId and leaves the association's side keys behind —
@@ -539,12 +576,14 @@ reports `fully-clean = True`, and a second PostUninstall snapshot 46 s
 later also shows no `OpenWithProgids` entry — consistent with a
 non-resurrecting uninstall (the direct re-resolve probe was run in-session
 but not logged: session-attested) — only the user's own Open-with MRU
-history, which pre-dates the install, remains. The bare-executable path has no uninstaller, so its
-registration carries its own repo-owned unregister counterpart; Linux and
-macOS need none because their registration *is* a file.
+history, which pre-dates the install, remains. *End of the pre-O32 record.*
+The shipped path (post-O32: the only Windows path) carries its own
+repo-owned unregister counterpart — `unregister.ps1`, run by the owner;
+Linux and macOS registration mechanics are undecided, and a registration
+that *is* a file needs no uninstaller either.
 
-**Runtime boundary:** registration is a packaging/tooling action on the build
-plane; the running application performs no registration, no self-association
+**Runtime boundary:** registration is a build-plane tooling action (the
+owner-run scripts); the running application performs no registration, no self-association
 and no registry writes — consistent with system.md's external interfaces:
 read-only file access, no network, and no writes to documents — the shell's
 only file write is the config-dir view-settings record (FR-025, inventoried
@@ -594,7 +633,7 @@ hidden behavior.
 
 1. **Cold launch:** the OS runs `MarkdownViewer.exe "C:\path\doc.md"` — the
    association verb's command line is `"…\MarkdownViewer.exe" "%1"`
-   **[known: NSIS template's emitted verb]**.
+   **[known: `register.ps1`'s `shell\open\command` writes exactly this line; the pre-O32 NSIS template's verb was its twin]**.
 2. **shell** reads `std::env::args`; the first positional argument is the
    path (zero arguments ⇒ empty viewer, PERF-003's oracle). No dialog on this
    path (FR-011); the dialog belongs only to the in-app open.
@@ -1135,7 +1174,7 @@ system.md already declared (the HKCU fallback), not runtime features.
    markers was part-2 scope) — are **plain scripts authored in this
    repository: no vendored third-party code, no bundled binaries, no
    downloads**. They are shell scripts; nothing O9 governs enters through
-   them, so they add zero license rows. The NSIS toolchain `tauri build`
+   them, so they add zero license rows. *(Superseded record — the pre-O32 O9/NSIS history below, kept verbatim: post-O32 the NSIS toolchain is never invoked and the pin it discusses is removed with the installer (T-067) — the current status follows at this record's end.)* The NSIS toolchain `tauri build`
    invokes on Windows (AD-002) is build-time infrastructure like cargo/npm,
    outside both inventoried trees; for the record it is open source, and its
    compression modules are licensed per module **[known: nsis-dev/NSIS
@@ -1186,6 +1225,16 @@ system.md already declared (the HKCU fallback), not runtime features.
    regardless. Never a silent config flip: this pin is the recorded O9
    decision, and a config diff either way is a review-visible policy
    change.
+   **O32 status (current):** no installer is built, so the NSIS toolchain is
+   never invoked and every live claim the record above carried is gone —
+   T-067 removes the `bundle.windows.nsis.compression` pin together with
+   `nsis-hooks.nsh` and command-4's
+   `nsis_compression_is_pinned_to_zlib_and_associations_stay_intact` (the
+   pin's subject keys die with the bundler — T-064's trail note), O9's
+   concern (the CPL-1.0 LZMA module in the shipped set) evaporates with the
+   installer, and O9's gate itself is unchanged — it still guards both
+   trees.
+
 4. **Consistency with the table and the six-command map:** the map still has
    exactly six commands (system.md says the same from its side — *no seventh
    command*), the conformance table's rows were updated rather than
@@ -1197,12 +1246,19 @@ system.md already declared (the HKCU fallback), not runtime features.
 - **AD-001** Layered structure with mdcore as a headless core — keeps the
   load-bearing logic testable inside the gate and Tauri at the edges — cost:
   a little ceremony (contract mirror) at the IPC boundary.
-- **AD-002** Windows ships the **NSIS** installer only — emits the FR-010
-  registry verbs with user-scope registration and built-in uninstall cleanup
-  (the bundler's `APP_UNASSOCIATE` plus T-019's repo-owned uninstall hook for
-  the association's side keys), no admin/VBScript prerequisites; MSI not
-  built — cost: no enterprise/GP
-  deployment story (never requested; Q-005's deferral list stands).
+- **AD-002 — superseded by O32 (no installer):** Windows ships the portable
+  `MarkdownViewer.exe` only; the FR-010 association is the standalone
+  owner-run script pair (`registration/register.ps1` / `unregister.ps1`);
+  cost: none of the installer machinery exists — and none was asked for
+  (O32: the executables are sufficient; Q-005 closed NOT NEEDED).
+  *(Pre-O32 decision, kept as the record: "Windows ships the **NSIS**
+  installer only — emits the FR-010 registry verbs with user-scope
+  registration and built-in uninstall cleanup (the bundler's
+  `APP_UNASSOCIATE` plus T-019's repo-owned uninstall hook for the
+  association's side keys), no admin/VBScript prerequisites; MSI not built —
+  cost: no enterprise/GP deployment story (never requested; Q-005's deferral
+  list stands)." — the hook and config keys behind it leave with T-067's
+  cut.)*
 - **AD-003** Single-instance launch; a second Open replaces the current view —
   one documented open pipeline, bounded process-tree memory; cost: no
   side-by-side documents (new requirement if ever wanted).
@@ -1257,7 +1313,9 @@ system.md already declared (the HKCU fallback), not runtime features.
 
 ## Open questions
 
-None blocking this stage. Deliberately still deferred (system.md, SW-010 /
-Q-005): distribution channels, package-manager packaging, auto-update — none
-of them is needed to build, verify or ship the association-carrying artifacts
-of FR-009/FR-010, and none of them is an owner ask yet.
+None blocking this stage. **Closed by O32 (previously: deliberately still
+deferred per system.md, SW-010 / Q-005):** distribution channels,
+package-manager packaging, auto-update — with no installer and no packaging
+story (requirements' Q-005: NOT NEEDED) there is nothing of that kind to
+build, verify or ship FR-009's portable artifacts or FR-010's scripts, and
+none of them is an owner ask — closed, not parked.

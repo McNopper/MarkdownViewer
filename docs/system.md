@@ -69,7 +69,7 @@ integration (O7), with C-005 as a hard floor on all of them.
 | P2 | **Markdown core (Rust library)** | Parse a document: GFM + footnotes + `$…$`/`$$…$$` math via pulldown-cmark → self-contained HTML payload with mermaid/math placeholders; containment for unreadable files and malformed fragments. Unit-testable headlessly. | FR-001, FR-004, FR-005, FR-006, FR-007 |
 | P3 | **Render surface (system webview)** | Display the HTML/CSS; run bundled mermaid.js on diagram fences and KaTeX on math placeholders; per-block error badges when a diagram/expression fails; host the O8 affordances — find (FR-012), skins (FR-014), the copy surface (FR-013) — per the feasibility note below. | FR-001, FR-003, FR-004, FR-005, FR-007, FR-012, FR-013, FR-014 |
 | P4 | **Refresh pipeline** | File watcher (debounced) → re-read → P2 re-parse → IPC → repaint; also the explicit re-open path. | FR-002, NFR-PERF-002, Q-002 |
-| P5 | **Association & packaging layer** | Per-OS `.md` handler registration material generated from **one** declarative build config (bundle declarations); per-OS named deliverable. | FR-008, FR-009, FR-010, Q-005 |
+| P5 | **Association & packaging layer** | Per-OS `.md` handler registration material — the shipped owner-run script pair (`registration/register.ps1` / `unregister.ps1`, FR-010) for Windows, Linux/macOS mechanics undecided (O32: no bundler declaration) — plus the per-OS named deliverable (portable executables, FR-009); packaging = build/bundle configuration, no installer (O32). | FR-008, FR-009, FR-010, Q-005 |
 | P6 | **Verification gate tooling** | One driver script that runs build + lint + tests, counts diagnostics, enforces zero/zero, and enforces the C-005 license policy over both dependency trees (Cargo + npm). | NFR-QA-001, AC-014, C-005 |
 
 Parts are responsibilities, not folders — the physical layout (a Cargo project
@@ -119,7 +119,9 @@ stack that promises FR-003/FR-004/FR-005 must host **a JavaScript engine inside
 a browser-grade DOM** on all three OSes (FR-008: one source tree). The
 selection question is therefore not *whether* a web engine appears, but *how*
 it appears: bundled (heaviest) or system-provided (lightest), and how well each
-candidate's packaging story delivers FR-010's default-handler integration.
+candidate supports FR-010's default-handler integration — O32 fixed that
+association as the standalone owner-run scripts, with no packaging story
+(Q-005 closed).
 
 ### Criteria (from the requirements + AC6)
 
@@ -129,7 +131,7 @@ as tiebreaker · C3 single build definition, one source set (FR-008) · C4
 per-OS deliverable names (FR-009) · C5 zero-errors/zero-warnings lint
 ecosystem, enforceable as a *counted* gate (NFR-QA-001) · C6 **OS integration
 (AC6)**: (i) file-association mechanisms on all three OSes, (ii) launch with
-file path, (iii) what packaging must deliver for "set as default markdown
+file path, (iii) what delivers "set as default markdown
 viewer" — all **from one build** · C7 **licensing (C-005/O9)**: every
 component the stack selects, builds with, bundles or ships is free and open
 source, enforced as a gate (checked in the licensing section below; the
@@ -137,7 +139,7 @@ platform webview sits outside the boundary per requirements' reading).
 
 ### Candidate comparison
 
-| Candidate | C1 mermaid+math | Cold start (window+first paint) | Idle RSS (proc. tree) | Deliverable size | C3/C4 one build, named artifacts | C5 lint gate | C6 OS integration (association / path / packaging) | Verdict |
+| Candidate | C1 mermaid+math | Cold start (window+first paint) | Idle RSS (proc. tree) | Deliverable size | C3/C4 one build, named artifacts | C5 lint gate | C6 OS integration (association / path / deliverable) | Verdict |
 |---|---|---|---|---|---|---|---|---|
 | **Tauri 2** (Rust + system WebView2/WKWebView/WebKitGTK) | ✅ real browser engine (the OS webview) | **0.15–0.5 s [estimate]**; system webview is already on disk, no engine load of our own | ~150–300 MB [estimate] (browser+GPU+renderer children) | ~5–20 MB app + ~3–10 MB installer [known: Tauri's published positioning vs Electron's ~50–100 MB; own figure is estimate] | ✅ one Cargo project + one `tauri.conf.json`; `tauri build` names the `.exe` / binary / `.app` | ✅ clippy `-D warnings`, rustfmt, eslint, cargo-deny — all strict-mode, all offline-capable | ✅ **best of all candidates**: `bundle.fileAssociations` in the *same* config declares `.md` for Windows (registry verbs via installer), macOS (`CFBundleDocumentTypes`) and Linux (`.desktop` `MimeType`) [known: Tauri bundler feature, not re-verified]; argv path at cold start ✅; single-instance forward via `tauri-plugin-single-instance` [known] | **WINNER** |
 | **Electron** (Node + Chromium) | ✅ (bundles Chromium) | **0.4–1.0 s [estimate]**, warm-cache literature ~0.3–0.8 s [known: public hello-world benchmarks] | ~150–350 MB idle [estimate]; Chromium baseline + ours | ~85–110 MB Windows zip [known: Electron release archives]; hundreds of MB installed | ✅ one build, `electron-builder` names artifacts per OS | ✅ eslint `--max-warnings=0` excellent; Node side needs its own gate | ✅ associations possible (`electron-builder` fileAssociations for win/nsis, mac CFBundleDocumentTypes, linux desktop entry) [known]; argv ✅ | **loses C2** heaviest startup, heaviest RSS on MEM-001, ~10× deliverable — fails the owner's speed priority on every axis it can lose |
@@ -164,12 +166,14 @@ Why it wins, in requirement order:
    Electron's 0.4–1.0 s [estimate]; smallest memory baseline of the webview
    candidates [estimates]; deliverable in the 5–20 MB class [estimate] vs
    Electron's ~100 MB [known] — faster to obtain, faster to launch.
-3. **AC6 / O7 — default viewer from one build:** Tauri's bundler takes
-   `bundle.fileAssociations` **once** in `tauri.conf.json` and emits the
+3. **AC6 / O7 — default viewer from one build:** Tauri's bundler *can* take
+   `bundle.fileAssociations` **once** in `tauri.conf.json` and emit the
    Windows shell registration (installer), the macOS `CFBundleDocumentTypes`
    (in the `.app`'s `Info.plist`) and the Linux `.desktop` `MimeType` line
    [known]. No other candidate has a single-declaration, three-OS association
-   story. Path-at-launch (FR-011) is plain `argv` in Rust [measured-available:
+   story — and O32 keeps the capability while shipping none of it: no
+   installer is built, and the `.md` association is the standalone
+   owner-run script pair (FR-010). Path-at-launch (FR-011) is plain `argv` in Rust [measured-available:
    std process args] — no dialog is shown because the shell path is intake, not
    the dialog path.
 4. **NFR-QA-001 counted zero-diagnostics:** `cargo clippy -- -D warnings` and
@@ -248,13 +252,14 @@ webview we bundle and ship ourselves; it is a real alternative the owner may
 prefer, and taking it would simply be requirements' interpretation overturned.
 This stage takes the boundary reading (Q-001's floors ride on it) and records
 the stricter variant as live and O1-compatible — nothing here forecloses it.
-Its one stated consequence binds us: if packaging ever **redistributes** a
-platform runtime (a WebView2 Evergreen bootstrapper embedded in the
-installer), that piece becomes a shipped component under C-005 — which is not
-free/open — so the installer's webview install mode (architecture's packaging
-call, Q-005-deferred) must stay on the non-redistributing paths (runtime
-already present [measured] on the reference machine; download-at-install) or
-escalate to requirements.
+Its one stated consequence binds us: if MarkdownViewer's **distribution**
+ever requires *us* to **redistribute** a platform runtime (a WebView2
+Evergreen bootstrapper), that piece becomes a shipped component under C-005 —
+which is not free/open — and there is no installation media today: O32
+removed the installer, the deliverable is the portable executables of
+FR-009, so nothing redistributes a runtime *were that ever to change* — the
+non-redistributing paths (runtime already present [measured] on the
+reference machine) or escalation to requirements would then apply.
 
 **Ranking check — does O9 move any loser or the winner? Checked, not
 assumed:**
@@ -281,20 +286,27 @@ changes is enforcement (both trees gate-checked below), not selection.
 Decided mechanism classes (exact registration wiring is architecture's to
 detail; the *class* is fixed here):
 
-- **Windows:** `.md` association written as a shell verb in the registry,
-  shipped through the Tauri installer generated from `bundle.fileAssociations`
-  [known]. Bare-exe path (FR-009's `MarkdownViewer.exe` without install): a
-  HKCU-user-scope registration step is the fallback (no admin rights needed).
+- **Windows:** `.md` association written as a shell verb in the registry via
+  the shipped owner-run script pair `registration/register.ps1` /
+  `unregister.ps1` (FR-010 — build-plane, HKCU user scope, no admin rights
+  needed; agents never execute registration; the pre-O32 bundler emitter
+  `bundle.fileAssociations` left the config with the installer cut,
+  O32/T-067).
   User makes it *default* via "Open with → Always" (or the registry `ProgId`
   default) — OS-owned UI, per FR-010's oracle.
-- **Linux:** the `.desktop` entry produced from the same config carries
-  `MimeType=text/markdown;text/x-markdown;`; the file ships beside the
-  binary. The *default* is a user action — `xdg-mime default
+- **Linux:** FR-010's named mechanism class is a `.desktop` entry carrying
+  `MimeType=text/markdown;text/x-markdown;` — **mechanics UNDECIDED** at
+  system/architecture today: only the Windows script pair ships, and the
+  bundler's `fileAssociations` emitter left the config with the installer cut
+  (O32/T-067), so how that entry is produced is not yet chosen. The *default*
+  is a user action — `xdg-mime default
   MarkdownViewer.desktop text/markdown` — because Linux gives no app the right
   to self-appoint default. FR-010's wording ("user SHALL be able to make it
   the default") is exactly this.
-- **macOS:** `bundle.fileAssociations` → `CFBundleDocumentTypes` inside
-  `MarkdownViewer.app`'s `Info.plist`; Launch Services registers the bundle on
+- **macOS:** FR-010's named mechanism class is `CFBundleDocumentTypes` inside
+  `MarkdownViewer.app`'s `Info.plist` — **mechanics UNDECIDED** at
+  system/architecture (same cut: no bundler association emission ships);
+  Launch Services registers the bundle on
   first launch; user sets default via Finder → Get Info → Open with → Change
   All.
 - **Launch with path (FR-011):** cold-start `argv` carries the file path on
@@ -304,12 +316,14 @@ detail; the *class* is fixed here):
   `tauri-plugin-single-instance` [known] — **single-instance vs new-window
   policy is explicitly architecture's call**; this stage only confirms the
   stack can receive the path either way.
-- **Packaging scope (Q-005 reconciliation):** each platform's deliverable
-  **must carry its association material** — that is now required (O7/FR-010),
-  not optional. Still deferred, with reason: installer *format* (NSIS vs MSI),
-  distribution channels, package-manager packages and auto-update — the owner
-  asked for none of these, and no downstream stage needs them to build, test
-  or ship the association-carrying artifacts of FR-009/FR-010.
+- **Packaging scope (Q-005, re-disposed per O32):** **no packaging story** —
+  the executables are sufficient (owner verbatim), so no packaging or
+  installation step participates in the association (FR-010). What must exist
+  for "set as default markdown viewer" is the standalone owner-run
+  registration script pair (FR-010); installer *format*, distribution
+  channels, package-manager packages and auto-update are **closed, not
+  deferred** (requirements' Q-005: NOT NEEDED), and no downstream stage needs
+  them to build, test or ship FR-009's portable artifacts.
 
 ## Confirmed performance envelope (AC2)
 
@@ -388,11 +402,11 @@ section above).
 
 | Question | Decision | Rationale |
 |---|---|---|
-| **Q-001** OS floors | **Windows 10 1809+ (x64, WebView2 Evergreen required** — present by default on Win 11 and most Win 10; installer/first-run handles the rest, **in a non-redistributing mode per C-005's boundary clause (see the licensing section)** — plus macOS 12+, Linux x86_64 with glibc and WebKitGTK 4.1 available (Ubuntu 20.04+, Debian 11+, Fedora 34+ class) | Floors = where the required system webviews exist and the OSes are still supported; all three are decisions this stage owns because they fix FR-008/FR-009's build matrix. |
+| **Q-001** OS floors | **Windows 10 1809+ (x64, WebView2 Evergreen required** — present by default on Win 11 and most Win 10; where it is absent nothing in the deliverable installs it (O32: portable executables — no installer/first-run step exists), and C-005's boundary clause governs any hypothetical future redistribution (see the licensing section) — plus macOS 12+, Linux x86_64 with glibc and WebKitGTK 4.1 available (Ubuntu 20.04+, Debian 11+, Fedora 34+ class) | Floors = where the required system webviews exist and the OSes are still supported; all three are decisions this stage owns because they fix FR-008/FR-009's build matrix. |
 | **Q-002** auto-reload | **DECIDED: automatic file watching.** The watcher (Rust `notify`-class, **100 ms debounce**, replaces/renames handled) re-renders the current document on disk change within NFR-PERF-002's 300 ms; explicit re-open remains available and FR-002 (switching documents) is untouched — the watch only ever refreshes the *currently displayed* path. | PERF-002 exists precisely for a change trigger; a viewer that must be manually re-opened after every editor save fails the owner's speed intent. FR-002's honesty: opening a *different* file still replaces the view through the normal open path. |
 | **Q-003** offline assets | **DECIDED: fully offline.** mermaid.js, KaTeX + its fonts are pinned as npm dependencies at build time and copied into the bundled assets; the runtime **denies network capability** (no HTTP scope in the Tauri capability config) — the app never fetches at render time. | Deterministic ≤2.0 s first render with no network in the loop; hermetic test oracles; air-gap correctness; supply chain pinned once, in `package-lock.json`. |
 | **Q-004** Markdown dialect | **DECIDED: GitHub-flavoured Markdown** — GFM tables, strikethrough, task lists + footnotes + `$…$`/`$$…$$` math — as implemented by pulldown-cmark's extension set (which also emits native math events, feeding KaTeX without string hackery). Plain-CommonMark documents must render identically (GFM ⊇ CommonMark) — fixtures cover both. | GFM is what real READMEs and docs use; one dependency gives the whole answer; fixtures and test expectations derive from this decision. |
-| **Q-005** packaging scope | **RE-DISPOSED per O7:** association registration material is **required** and ships with every platform's deliverable (mechanism classes fixed in the OS-integration section above). **DEFERRED to architecture, with reason:** installer format (NSIS vs MSI), distribution channels, package-manager packaging, auto-update — the owner asked for none of these, and no downstream stage needs those answers to build or verify FR-009/FR-010. | Reconciles AC3 with AC6: "bare deliverables only" is no longer true — deliverable = artifact + its association material. |
+| **Q-005** packaging scope | **RE-DISPOSED per O32:** the packaging story is **NOT NEEDED** — the executables are sufficient (owner verbatim), so the `.md` association rides the standalone owner-run scripts (FR-010), not packaging; no installer format, distribution channel, package-manager packaging or auto-update is required *or* deferred — closed, not parked at architecture (requirements' Q-005 is the authority; its superseded pre-O32 framing is kept there in full, quoted in short here: "association registration material is **required** and ships with every platform's deliverable … **DEFERRED to architecture, with reason:** installer format (NSIS vs MSI), distribution channels, package-manager packaging, auto-update"). | Reconciles AC3 with AC6: deliverable = FR-009's portable artifacts; association = FR-010's build-plane scripts, with no packaging step. |
 | **Q-006** nice-to-haves | **RE-DISPOSED per O8:** the theme item is now **REQUIRED** — dark, bright and system skins, derived as **FR-014** (owner O8), so it is no longer a nice-to-have and no longer out of scope. **Still out:** TOC sidebar, PDF export and recent-files list — any of them needs a new requirement (C-003) before implementation touches it. | Reconciles AC3 with the O8 amendment, mirroring requirements' Q-006 re-disposal. The remaining extras would also drag in state persistence (recent files) that this stage deliberately does not create; the theme's skin is remembered per FR-025 — one of SW-007's three narrowed values — so SW-007 is narrowed accordingly and everything beyond those three values still does not persist. |
 
 ## Verification gate (AC4 — NFR-QA-001's concrete tool set)
@@ -633,9 +647,13 @@ an explicit, reviewed gate change — a named command, a tool vetted onto the
 approved list — never a quiet widening of the six.
 
 **Packaging gate (FR-009/FR-010, per platform — separate from the fast loop):**
-`npx tauri build` produces the platform's named artifact **and** its
-association material from `tauri.conf.json`; verification asserts the artifact
-name, launches it, and checks the OS handler listing (AC-009/AC-015).
+`npx tauri build` produces the platform's named portable artifact (no
+installer — O32: the executables are sufficient); the association material is
+the standalone owner-run script pair `registration/register.ps1` /
+`unregister.ps1`, never a bundler emission (FR-010). Verification asserts the
+artifact name, launches it, and checks the OS handler listing as AC-015's
+**owner-run** leg — the owner runs register/unregister; agents never execute
+registration — beside AC-015's headless mirror-pair legs (AC-009/AC-015).
 Fixtures (basic, mermaid, math, malformed, 100 KB, 1 MB, 10 MB) are generated
 deterministically by `node tools/gen-fixtures.mjs` (seeded; size-asserted).
 
@@ -676,7 +694,7 @@ Repository-side writes: generated fixtures and `gate-logs/` are gitignored.
 | **File system** | read | file contents of the opened document; watcher events on that path. **No writes, no delete, no create to documents** (C-003 — the shell's only file write is the config-dir view-settings record, FR-025, inventoried under *Data storage*) |
 | **Network** | — | **NONE.** No network capability is declared; rendering is fully offline (Q-003) |
 | **System clipboard** | out | FR-013 payloads, written on user action only: selected text as plain text, a rendered diagram as image data, math as its original markup. No file is ever modified (C-003); the *mechanism* (webview clipboard API vs Tauri plugin) is architecture's decision — O8 feasibility note above |
-| **OS registration surfaces** | out | Windows registry shell verbs (via installer/registration step), Linux `.desktop`/`xdg-mime`, macOS `Info.plist`/Launch Services — the material FR-010 needs to be set default |
+| **OS registration surfaces** | out | Windows registry shell verbs via the owner-run scripts (`registration/register.ps1` / `unregister.ps1`, FR-010 — never the running app), Linux `.desktop`/`xdg-mime` and macOS `Info.plist`/Launch Services (FR-010's named classes — mechanics UNDECIDED beyond the shipped Windows pair) - the material FR-010 needs to be set default |
 | **Shell ⇄ webview IPC** (internal, named because it crosses a process/language boundary) | both | render payload (HTML + placeholders), refresh triggers, per-block error signals from mermaid/KaTeX back to the shell for FR-007 badges |
 
 No sockets, no services, no stdin protocols, no remote APIs.
@@ -723,9 +741,14 @@ No sockets, no services, no stdin protocols, no remote APIs.
   (Q-002, PERF-002).
 - **SW-005** OS floors: Win10 1809+ / macOS 12+ / Linux+WebKitGTK 4.1
   (Q-001).
-- **SW-006** Association: one declarative `tauri.conf.json`
-  `fileAssociations` source for all three OS mechanisms; deliverable =
-  artifact + association material (FR-010, Q-005).
+- **SW-006** Association: the shipped standalone script pair
+  `registration/register.ps1` / `unregister.ps1` is the Windows mechanism
+  (FR-010, owner-run); Linux/macOS mechanism classes named per FR-010, their
+  mechanics undecided beyond the pair; deliverable = the portable executables
+  of FR-009 — association never rides packaging (Q-005 closed by O32; the
+  former `tauri.conf.json` `fileAssociations` source left the config with the
+  installer cut, T-067 — the bundler section is reduced to the icon path
+  (`active: false`, `targets: []`, `icon` kept), no installer is built).
 - **SW-007** Narrowed by FR-025, not deleted: exactly three view values
   persist — the shell's `view-settings.json` record (skin, layout) under the
   app config dir plus the webview's `localStorage` `zoom` key; no other
@@ -739,10 +762,11 @@ No sockets, no services, no stdin protocols, no remote APIs.
 - **SW-009** Envelope: four thresholds CONFIRMED as stated, measured on the
   pinned reference machine; measurement scope for MEM-001 = process tree; the
   O8 set moves none of them (non-regression contract, envelope section).
-- **SW-010** Out of scope: installers-formats/channels/auto-update
-  (Q-005-deferred); TOC sidebar, PDF export and recent-files list (Q-006 as
-  re-disposed by O8 — the theme is **in** scope as FR-014); JS syntax
-  highlighting in v1.
+- **SW-010** Out of scope: installer formats, distribution channels,
+  auto-update — **closed by O32, no longer deferred** (no installer exists;
+  Q-005 re-disposed NOT NEEDED); TOC sidebar, PDF export and recent-files
+  list (Q-006 as re-disposed by O8 — the theme is **in** scope as FR-014); JS
+  syntax highlighting in v1.
 - **SW-011** O8 features run webview-local on already-loaded content — search =
   find over the rendered DOM, skins = CSS custom properties +
   `prefers-color-scheme`; FR-013's clipboard *mechanism* (webview API vs Tauri

@@ -25,11 +25,11 @@ What it renders:
 What it does:
 
 - **Open files** three ways: File → Open… (or Ctrl+O) with the native file
-  dialog, drag-and-drop onto the window, or — once MarkdownViewer is
-  installed — double-clicking a `.md` file: installing the built deliverable
-  registers MarkdownViewer as an operating-system handler for Markdown files
-  (a build/install-time step — the running app never does this itself), and
-  the installer format and distribution channel are still to be decided
+  dialog, drag-and-drop onto the window, or — once the association is
+  registered — double-clicking a `.md` file: run `registration/register.ps1`
+  to make `.md` right-click open in MarkdownViewer (a build-plane script the
+  owner runs — the running app never does this itself; no installer is
+  involved)
 - **Find in page** — a find bar searches the open document
 - **Skins** — dark, bright, or follow the system setting; the choice is
   remembered across launches
@@ -110,8 +110,8 @@ source of truth the implementation is checked against.
   no requests, no telemetry, no updates. All rendering assets (diagram,
   math and highlighting libraries) are bundled at build time.
 - **No registry writes.** The app never writes to the operating system's
-  registry — the `.md` file association comes from the build and install
-  step, never from the running app.
+  registry — the `.md` file association comes from the owner-run registration
+  scripts in `registration/`, never from the running app.
 - **Read-only file access.** Documents are opened for reading only —
   MarkdownViewer never modifies, moves or saves the files you view.
 - **The one thing it remembers: your view preferences.** When you pick a

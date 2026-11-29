@@ -142,12 +142,17 @@ bin dir); Node + npm. Then once with network: `cargo fetch --locked` and
 `npm ci` — after that the six-command gate runs offline.
 
 **Packaging gate (separate from the fast loop, per platform):** `npx tauri build`
-produces the FR-009 artifact (`MarkdownViewer.exe` / `MarkdownViewer` /
-`MarkdownViewer.app`, NSIS installer `MarkdownViewer-setup.exe` — AD-002, MSI
-never built) **and** its association material from `bundle.fileAssociations`;
+produces the FR-009 portable artifact (`MarkdownViewer.exe` / `MarkdownViewer` /
+`MarkdownViewer.app` — **no installer is built**: O32 ruled the executables
+sufficient, AD-002 superseded) **and** the `.md` association material lives in
+the standalone owner-run scripts `registration/register.ps1` /
+`unregister.ps1` — never a bundler emission (`bundle.fileAssociations` left
+the config with the installer cut, FR-010);
 verification asserts the artifact name, launches it, and checks the **OS
-handler listing** for `.md` plus its uninstall-cleanup half (FR-009/FR-010,
-AC-009/AC-015, architecture's packaging-gate section). It needs an installer
+handler listing** for `.md` plus its unregister-cleanup half as **AC-015's
+owner-run legs** — the *owner* runs register/unregister, agents never execute
+registration — beside AC-015's headless mirror-pair legs (FR-009/FR-010,
+AC-009/AC-015, architecture's packaging-gate section). It is a full release
 build, so it lives outside the six-command loop and is exercised by the test
 legs — never silently folded into `tools/verify.mjs`.
 
