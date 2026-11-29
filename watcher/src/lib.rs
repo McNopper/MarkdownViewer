@@ -248,17 +248,22 @@ fn absolute(path: &Path) -> Result<PathBuf, WatchError> {
 fn same_path(a: &Path, b: &Path) -> bool {
     let a = strip_verbatim(a);
     let b = strip_verbatim(b);
-    if a == b {
-        return true;
-    }
+    // Each platform carries its own whole answer: on Windows the exact
+    // comparison falls back to the case-insensitive one (`a == b || …` is the
+    // same short-circuit the old early `return true` expressed), everywhere
+    // else the exact comparison *is* the answer. Splitting the answer itself,
+    // instead of an early return followed by a cfg'd tail, keeps both arms
+    // lint-clean — the old shape only linted where the Windows tail vanished
+    // (clippy::needless_bool, T-065 F-1).
     #[cfg(windows)]
     {
-        a.to_string_lossy()
-            .eq_ignore_ascii_case(&b.to_string_lossy())
+        a == b
+            || a.to_string_lossy()
+                .eq_ignore_ascii_case(&b.to_string_lossy())
     }
     #[cfg(not(windows))]
     {
-        false
+        a == b
     }
 }
 
