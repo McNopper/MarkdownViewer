@@ -197,6 +197,106 @@ dependency, no eval, no network, no new file** (nothing becomes PENDING: the
 mechanism lives entirely in `src-tauri/src/main.rs` - a function, two call
 sites and the listener closure W10 already owns).
 
+The **O36 design round** (this file's mechanism pass over the rubberduck
+HAVE-TOs 1–9 and COULDs 10–26 that requirements committed at `a27a2f3` —
+FR-027…FR-036 plus the nine amended sites; ticket **T-078**, basis T-075)
+adds four decisions — **DS-027** (the envelope widening: three one-shot
+`view` fields plus the `empty` payload arm), **DS-028** (the shell's identity
+and memory: title at the presentation seam, the Back history, the recent
+list, the inert-entry rule and the two About-pattern dialogs), **DS-029**
+(the page's chrome and position layer: TOC + go-to filter, the A4 n/m control,
+the zoom readout, the content-hash position store) and **DS-030** (the input
+layer: Esc priority, F3/Ctrl+G, per-mode nav keys, Ctrl+wheel, selection
+prefill) — and one new section, ***O36 mechanism rows (items 1–26)***, which
+carries the round's per-item deliverable: 26 rows, each with mechanism, seam,
+five-message accounting, pins needed and (where requirements named one) the
+owner-run probe; items 6 and 24 spec'd in **both branches**, item 13 as
+**conditional text only** (its build spec for the granted round — **AR-3,
+T-079, granted it at `26bbdc2`, five → seven**, status recorded in row 13),
+item 21's chord
+half conditional in the same class (both asks were requirements' PENDING
+pair; the same round granted both). It also carries this round's **staleness
+sync** on record: T-077 flagged design.md's three launch pins (the `LaunchArgs`
+contract lines at :653/:684-685 and the 5796 census row) as diverged from the
+landed `LaunchDecision` parser — each is rewritten old → new in C3, *Data
+structures*, W1/W2/W5/W11 and *Verifiability*, and a repo grep for any other
+`LaunchArgs` / "no flag grammar" pin runs after the last edit (the result and
+the count live in the round's evidence, not here). Accounting for the round,
+stated once: **no contract variant is added** — the message set stays at
+**five** (five since AR-1's grant, T-039) and the crate's "no sixth message
+exists" claim survives untouched; what widens is the `render` message's
+**shape**, third time after DS-020's envelope and DS-022's `zoom` field:
+`ViewSettings { layout, zoom?, action?, fit_width?, drag? }` plus
+`RenderPayload::Empty`, an **envelope widening carrying the contract's
+mirrors and round-trip with it — explicitly not a sixth message and not a
+capability** (requirements' own words, quoted in DS-027), so the round-trip
+endpoint moves **10 accepts / 7 Node rejects / 9 Rust closed-set asserts →
+18 / 10 / 12** in one implementation motion (DS-027's table). The floor stays
+at **two entries** (every new effect is a Rust-side call or a page-side
+listener — `set_title`, the dialogs, `set_enabled`, the cursor class in
+branch B; the Esc exit rides the granted fullscreen entry), six commands stay
+six, no eval, no config change, no new number (the wheel notch threshold, the
+recent cap and the position bound are disclosed mechanism/storage figures,
+not budgets), network stays none, mdcore grows only the heading slugger (A-002
+determinism unchanged, D2 untouched), and **storage grows for the second
+time**: FR-025's remembered set becomes **five kinds** — the shell record
+gains `recent` (paths and nothing else — FR-030's own rule), the page's
+`localStorage` gains `positions` (content-hash keyed — FR-025's corrected
+cost), so this round re-derives, at their sites, every "three values" /
+"record carries no path" claim this file made (old → new in the Scope guard,
+*C3*, *Data structures*, DS-020's ownership row, W17 and the *Verifiability*
+settings row). One dependency enters the tree — **`chrono`** (direct in
+`src-tauri`, already in `Cargo.lock`, MIT/Apache-2.0 already on the sixteen →
+O9's one motion through DS-024's credits freshness check) for item 16's
+timestamp; everything else the round touches is a file that already exists
+(**no new file, no PENDING row**).
+
+**Concurrency, stated — HEAD moved under this round (`a27a2f3` → `26bbdc2`
+while it ran), each parallel lane absorbed here, on the record:**
+
+- **T-077's CLI intake** committed at **`a07da62`** (O38/O39 — the
+  `LaunchDecision` parser this round's staleness sync re-points at), so the
+  three flagged pins now match **shipped code**, not a pending lane; its
+  requirements side landed as **FR-037 / AC-045** in T-080's addendum
+  (`bdea930`), which supersedes the early note (carried in C3's intake
+  bullet) that no FR/AC covered the exit codes yet.
+- **T-080's requirements addendum** (**`bdea930`**) is the CLI oracles'
+  round — **disjoint from O36's 26 items**; this round's subject stays
+  requirements' O36 text at **`a27a2f3`** (44 ACs / 36 FRs), exactly as the
+  dispatch scoped it, and no row here reads T-080's text as its ruling.
+- **T-079's AR-3** (**`26bbdc2`**) **granted BOTH pending chords**: the sixth
+  `Back` (wire `back`, item 13) and the seventh `CloseDocument` (wire
+  `close_document`, item 21) — "The contract moves FIVE → SEVEN in this one
+  round" (architecture.md's *Chord routes* section). Consequences for this
+  document, stated once: every count text here that reads **five messages**
+  describes (a) the contract this round's input knew it and (b) **the code as
+  it still stands** — the crate and the mirror carry four/five variants until
+  AR-3's own **design-amendment round and implementation** take the grant up
+  (architecture.md's own words: "design's amendment round follows");
+  **this round adds no message under either count**; rows 13 and 21 record
+  the grant as **LANDED** and keep their mechanisms as that round's build
+  spec (this round still ships no arm, no label text, no dialog line —
+  which is what keeps their negative pins green today).
+  **Architecture's own hand-off to this lane, quoted** (architecture.md,
+  *Design-row activation (T-078) and handoff*): "**Row 13 is ACTIVATED.** …
+  design may now write the mechanism (the bridge Alt+← arm emitting
+  `"back"`, the shell dispatch arm re-running FR-031's history step, the
+  `Back` label text), with the **modifier spelling and the inert-state
+  handling as its calls**" — both calls are written in row 13 (the modifier =
+  exactly Alt held, no Ctrl/Cmd/Shift; the inert state = DS-028 (4)'s
+  disabled entry) — and "**Row (21+23) gains its chord half — flagged to the
+  design lane** … with item 21 GRANTED, the Ctrl+W arm emitting
+  `"close_document"` joins that row" — written in row 21. The same section
+  defers the rest: *"design's own count texts (the ~35 sites …), its
+  Verifiability round-trip row and its W-rows follow at design's next touch,
+  in AR-1's precedent"* — **taken here as scoped-but-recorded**: T-079's own
+  grep counted **44** `five`-count matches in this file (44 broad / 25 narrow
+  in its review's reconciliation), each one a statement about code that still
+  has five, and AR-1's precedent is that the count moved *with the
+  implementation ticket* — so the flip belongs to AR-3's design-amendment and
+  implementation round, whose input this document hands over exactly (the
+  **18 / 10 / 12** endpoint plus the two field-less accepts that round adds).
+
 - **Kind:** design definition (V-pipeline stage 4), artifact for
   **T-004** (basis: T-003, architecture DONE); the **O13–O19 round** of this
   document lands under **T-025** (T-001's design division, basis T-001); the
@@ -211,7 +311,10 @@ sites and the listener closure W10 already owns).
   design division, basis T-001); the **fullscreen menu-hide round** (this
   file's W10 menu-bar pass — the mechanism, the two-link edge ruling and the
   disclosure) lands under **T-053** (T-001's design division, basis T-001,
-  from T-051's analysis round).
+  from T-051's analysis round); the **O36 mechanism-rows round** (this file's
+  items 1–26 pass — DS-027…DS-030 plus the *O36 mechanism rows* section)
+  lands under **T-078** (T-075's design division, basis T-075, requirements
+  committed at `a27a2f3`).
 - **Read by:** the **implementation** stage (it writes code to these
   contracts, creates any file this document marks **PENDING** — since the
   O26/O27 delta round that is its four artifacts: the two new tools, the
@@ -246,8 +349,17 @@ sites and the listener closure W10 already owns).
   printed pages — and, since the T-053 round, **DS-026** is in that set too:
   the menu bar hides when the window goes fullscreen and comes back on exit,
   what the shell observes to know that, and the one corner where it may not
-  know (disclosed, probed by the owner-run step).
-- **Input:** `docs/architecture.md` — the boundaries this document must
+  know (disclosed, probed by the owner-run step) — and, since the O36 round
+  (T-078), **DS-027…DS-030** are in that set too: which shell→page commands
+  ride the envelope instead of a new message (and which rejected candidates
+  refused to), where the window title / Back history / recent list / inert
+  menu entries live shell-side, which page-side chrome surfaces exist (TOC,
+  n/m control, zoom readout) and how the reading position is keyed, and which
+  seam decides Esc / F3 / the nav keys / Ctrl+wheel — the rows in *O36
+  mechanism rows (items 1–26)* carry the per-item detail, with item 13's
+  chord written as conditional text only (the grant itself landed at
+  AR-3 / T-079 — row 13 records it, and this round ships no arm).
+- **Input:** `docs/architecture.md` - the boundaries this document must
   **satisfy and never redraw** (components C1–C8, dependency rules D1–D7 with
   their default-deny direction, the conformance table, AD-001…AD-009);
   `docs/system.md` (stack verdict SW-001…SW-012, the confirmed envelope, the
@@ -280,7 +392,18 @@ sites and the listener closure W10 already owns).
   guarantee judgments, its mechanism space with the three gates and the W15
   constraint override; FR-020's "in an A4 mode, the printed pages SHALL
   MATCH the on-screen sheets" clause; AC-034's scenario) → **DS-025** plus
-  the W15/W16 supersessions. Requirement ids (`FR-…`, `NFR-…`,
+  the W15/W16 supersessions. **The O36 round (T-078) then takes the
+  rubberduck pick as its subject** — requirements committed at `a27a2f3`
+  (**44 ACs / 36 FRs** in that text — requirements' own line: "AC-001…AC-044
+  below, mapping onto FR-001…FR-036 and the five NFRs"): the ten new
+  FR-027…FR-036 **plus the nine amended sites** (FR-012's repeat/prefill,
+  FR-013(i)'s context-menu guarantee and FR-013(ii)'s source-copy flip,
+  FR-015's drag-over bullet, FR-016's Esc block, FR-017's widened bar set /
+  Edit home / mnemonics, FR-018's wheel bullet and readout bullet, FR-019's
+  page-position bullet, FR-025's five-kind widening) → **DS-027…DS-030**
+  plus the 26 rows of *O36 mechanism rows*; requirements' **rulings are
+  fixed** and this round derives mechanisms **within** them — every row
+  quotes the ruling it obeys). Requirement ids (`FR-…`, `NFR-…`,
   `AC-…`), system ids (`SW-…`, `P…`, `Q-…`) and architecture ids (`C…`,
   `D…`, `AD-…`) are citations back to those files, which remain
   authoritative for *what* and *why*.
@@ -296,9 +419,16 @@ citation. Most statements below are citations to the three upstream
 documents and carry no label.
 
 **Scope guard.** This document introduces **no** new scope: no persisted
-application state beyond the three values FR-025 itself authorizes (SW-007 is
-narrowed by the owner's requirement, not deleted — requirements' own words;
-everything else stays session state), no network capability (Q-003), read-only file
+application state beyond **exactly the five records FR-025 authorizes since
+O36** — the claim this file carried until that round read "**the three values
+FR-025 itself authorizes**", quoted old → new because the O36 widening made
+it stale: *old* "three values … everything else stays session state" → *new*
+five kinds (skin, layout, recent-paths in the shell record; zoom,
+content-hash positions in the page's `localStorage`), with **everything else**
+still session state — the window state (FR-016 starts windowed), the find
+bar, FR-035's fit-width flag, the Back history, the inert-entry enable flags
+and every other piece of session state (SW-007 is
+narrowed by the owner's requirement, not deleted - requirements' own words), no network capability (Q-003), read-only file
 access and no runtime registry writes (system.md's external-interface table;
 architecture's runtime boundary), and no external interface beyond the table
 system.md already fixes. The O8/O9 round adds none either: W7–W9 build
@@ -505,6 +635,32 @@ visibility now follows the window state** - a stateless re-derive on
 monitor-sized edge narrowed and **disclosed** rather than assumed either way
 (DS-026 (a) and (d)).
 
+The **O36 mechanism-rows round (T-078)** breaks no line either — and says so
+row by row, because requirements' O36 text fixes rulings this round must be
+measured against: **no contract variant** (the set stays **five** — what
+widens is the `render` **shape**, third time: three one-shot `view` fields
+plus the `empty` payload arm — **envelope widening, never a sixth message**,
+DS-027, with the round-trip endpoint moved to **18 accepts / 10 Node rejects
+/ 12 Rust closed-set asserts** in one motion), **no capability entry** (the
+new effects are Rust-side calls — `set_title`, the two dialogs, `set_enabled`
+— plus page-side listeners; the Esc exit rides the granted fullscreen entry),
+no eval, no config change, same six commands, network stays none, mdcore
+gains only the heading slugger (A-002/D2 untouched), and **storage grows for
+the second time** (FR-025's set: three → **five** — `recent` shell-side,
+`positions` page-side). One dependency enters the shell (`chrono`, already in
+the lock, license ids on the sixteen — O9's one motion through DS-024's
+credits check), and **no file becomes PENDING**: every mechanism this round
+designs lives in a file that already exists (`main.rs`, `pipeline.rs`,
+`state.rs`, `settings.rs`, `render-surface.ts`, `bridge.ts`, `index.html`,
+`messages.ts`, `ipc-contract/src/lib.rs`, `mdcore/src/lib.rs`). Four
+decisions are added — **DS-027…DS-030** — plus the section *O36 mechanism
+rows (items 1–26)*, whose 26 rows are this round's per-item contract
+(mechanism, seam, accounting, pins, probe); items 6 and 24 carry **both**
+branches, item 13 carries **conditional text only** — its grant was
+architecture's to make and record, and **AR-3 (T-079, `26bbdc2`) made it while
+this round ran** (five → seven; row 13 records the landed grant, and this
+round still ships no arm).
+
 Physical layout - organization only; components are responsibilities, and
 architecture delegates package layout to this stage:
 
@@ -649,8 +805,18 @@ component allowed to import Tauri APIs (D1), and nothing may depend on it.
 **Contracts (type-level):**
 
 ```text
-shell::LaunchArgs::parse<I: IntoIterator<Item: Into<OsString>>>(args: I) -> LaunchArgs
-LaunchArgs { path: Option<PathBuf> }        // first argument only; no flag grammar in v1
+// O36/T-077 sync — OLD (this line until T-077's round): `shell::LaunchArgs::parse<I>(args) -> LaunchArgs` /
+// `LaunchArgs { path: Option<PathBuf> }   // first argument only; no flag grammar in v1`
+shell::decide<I: IntoIterator<Item: Into<OsString>>>(args: I) -> LaunchDecision   // pure: argv in, decision out (T-077)
+enum LaunchDecision {                                        // O39's four arms — the parser that landed
+    Help,                                                    // --help / -h / -? / /? / /help / ?  -> text_command, exit 0
+    Version,                                                 // --version / -v                     -> text_command, exit 0
+    Open(Vec<PathBuf>),                                      // no switch anywhere; file args in command order
+    UsageError { argument: String },         // an unrecognized switch -> TWO stderr lines (error + `Try … --help` hint), exit 2, NO window
+}
+shell::text_command(d: &LaunchDecision, out, err) -> Option<i32>   // None = the GUI path continues
+shell::resolve(path: PathBuf, cwd: &Path) -> PathBuf               // O38: relative -> the LAUNCHING process's cwd
+shell::select_document(paths: Vec<PathBuf>, err) -> Option<PathBuf> // FR-002 first-wins; extras NAMED on stderr
 
 shell::open_path(path: &Path) -> Result<RenderedDocument, ReadError>
 shell::to_payload(result: Result<RenderedDocument, ReadError>) -> RenderPayload   // DS-001
@@ -658,14 +824,18 @@ shell::to_payload(result: Result<RenderedDocument, ReadError>) -> RenderPayload 
 shell::drop_intake(paths: Vec<PathBuf>) -> Result<PathBuf, ReadError>   // FR-015 gate: one .md file (W11)
 
 shell::view_settings(app: &AppHandle) -> StoredSettings     // W17 step 1: read the record at setup (absent/unreadable/corrupt → launch defaults)
-shell::store_view_settings(app: &AppHandle, s: StoredSettings) -> Result<(), SettingsError>   // write-on-select, skin/layout only — never a path, never content (C-003)
+shell::store_view_settings(app: &AppHandle, s: StoredSettings) -> Result<(), SettingsError>   // write-on-change — skin/layout/recent only — never document content (C-003)
+shell::title(state: &ViewerState) -> String                 // O36 item 1: "{file_name} - MarkdownViewer" | APP_TITLE (DS-028 — shell-side, nothing crosses)
 
-struct StoredSettings { skin: Skin, layout: LayoutMode }     // DS-020: the shell-owned record — the ONE source of truth for the two menu-marked values
+struct StoredSettings { skin: Skin, layout: LayoutMode, recent: Vec<String> }   // DS-020 + O36's widening: THREE keys since item 11 — paths only, never content (FR-030)
 enum ViewerState {                          // the shell's state machine
     Empty,
     Document { path: PathBuf, watch: Option<WatchHandle>, block_errors: Vec<BlockError> },
     Unreadable { error: ReadError, retry: Option<UnreadableRetry> },   // DS-019: path retention for FR-021
 }
+// O36 (DS-028) — session memory that never crosses and never persists:
+//   history: Vec<PathBuf>            // Back's stack (FR-031) — pushed by note_departure, popped by open_back
+//   recent  = settings' session copy // FR-030's list (the record's `recent` key is its persistence half)
 
 enum UnreadableRetry {                      // WHAT a reload retries (DS-019):
     Open(PathBuf),                          // an open-path failure → re-run the open path
@@ -676,15 +846,58 @@ enum UnreadableRetry {                      // WHAT a reload retries (DS-019):
 // to try again (FR-021's matrix is about a document that could not be read).
 ```
 
-- `LaunchArgs::parse` is generic over `Into<OsString>` because both intake
-  routes feed it: `std::env::args_os()` at cold start (OsString — never the
-  UTF-8-panicking `args()`), and the single-instance plugin's forwarded
-  `Vec<String>` (architecture's argv flow). Zero arguments ⇒ `path: None` —
-  the empty viewer, PERF-003's oracle. More than one argument: the first
-  wins, the rest are ignored; there is no flag grammar in v1 (architecture:
-  "No flags are consumed"). No extension filter either — the association
-  decides which files arrive, and a filter would invent a rejection path
-  (Q-006).
+- **The argv intake, OLD → NEW (T-077's staleness, synced here).** *Old
+  (this bullet until T-077's round):* "`LaunchArgs::parse` is generic over
+  `Into<OsString>` because both intake routes feed it: `std::env::args_os()`
+  at cold start (OsString — never the UTF-8-panicking `args()`), and the
+  single-instance plugin's forwarded `Vec<String>` (architecture's argv flow).
+  Zero arguments ⇒ `path: None` — the empty viewer, PERF-003's oracle. More
+  than one argument: the first wins, the rest are ignored; there is no flag
+  grammar in v1 (architecture: "No flags are consumed"). No extension filter
+  either — the association decides which files arrive, and a filter would
+  invent a rejection path (Q-006)." *New (from here on):* `launch::decide`
+  keeps **both intake routes, the `Into<OsString>` generic, the element-0 skip
+  and OsString end to end** (classification runs on the lossy view, the path
+  keeps its original bytes), and it decides **before any window exists**:
+  no switch anywhere ⇒ `LaunchDecision::Open(paths)` (empty ⇒ the empty
+  viewer, PERF-003's oracle — unchanged), the **first switch token** decides
+  (`--help`/`-h`/`-?`/`/?`/`/help`/`?` ⇒ usage on stdout + exit 0;
+  `--version`/`-v` ⇒ one line on stdout + exit 0; an unrecognized switch ⇒
+  **two lines on stderr** — the `unknown switch '…'` line naming it, then
+  `Try 'MarkdownViewer --help' for usage.` — plus `EXIT_USAGE` = 2 and **no
+  window**), and
+  `select_document` applies FR-002's first-wins while **naming the extras on
+  stderr** (v1's silent drop is gone) with `resolve` folding relative paths
+  onto the **launching** process's directory (the warm leg consumes the
+  plugin's forwarded cwd).
+
+  **Three disclosures carried forward for this intake (the dispatch's
+  hand-offs — T-080's review follow-ups 2–4 — recorded, never
+  strengthened):** **(2)** the usage-error shape above is the **shipped
+  two-line** form (`text_command` writes the error line *and* the
+  `Try '… --help' …` hint line), stated here as the intended reading of
+  FR-037's "one line naming that switch plus a usage hint" — the wording
+  ambiguity itself is T-080's follow-up 2, and design does **not** collapse
+  the two lines into one; **(3)** the **focus-only forward** sub-clause (a
+  second launch with no file focuses the running instance) is the one
+  SHALL-bearing sentence of that passage **without an owner round** behind it
+  (T-080's follow-up 3) — carried exactly as written, with nothing designed
+  on top of it; **(4)** on the **warm leg** the `ignoring additional file
+  arguments: …` line may print **twice** — the launching shell's own
+  `select_document` and the receiving instance's each apply the policy they
+  act on (T-077's L4 disclosure, T-080's follow-up 4) — requirements does not
+  pin the count at AC-002's altitude, so test-design reads the duplication as
+  **accepted** (each line individually is the required report), never a
+  defect to paper over. So the old "no flag grammar in v1" line is
+  superseded by O39's owner requirement — switch-shaped tokens are classified,
+  everything else stays a file argument, and **the extension filter stays
+  absent**: no switch, no gate — "a filter would invent a rejection path
+  (Q-006)" stands, and a non-`-`/`/` argument still reaches `open_path`,
+  where FR-006's error path owns its fate (T-077's F4). Requirements'
+  coverage for the CLI half was disclosed on T-077 and has since **landed as
+  FR-037 / AC-045** (T-080's addendum, `bdea930` — a separate ticket's
+  subject, cited here only so this intake description and that requirement
+  agree about what the parser does).
 - `open_path` is the **one** open pipeline architecture mandates: read-only
   bytes → UTF-8 decode → `render_document`. It is shared by argv intake, the
   File→Open dialog, the single-instance forward, the watcher's re-read and
@@ -709,10 +922,18 @@ enum UnreadableRetry {                      // WHAT a reload retries (DS-019):
   nothing). The record is JSON under the app config dir
   (`tauri path::desktop.rs:239`: "Returns the path to the suggested directory
   for your app's config files … `config_dir()/${bundle_identifier}`"
-  [measured]) and holds two enum strings — `skin`, `layout` — and nothing
-  else: no path, no window geometry, no document content (C-003's fence;
-  FR-025's "beyond these three values, nothing persists" — the third value,
-  zoom, lives webview-side, DS-020). Both enums are plain and are declared
+  [measured]) and — **OLD (this sentence until the O36 round):** "holds two
+  enum strings — `skin`, `layout` — and nothing else: no path, no window
+  geometry, no document content (C-003's fence; FR-025's 'beyond these three
+  values, nothing persists' — the third value, zoom, lives webview-side,
+  DS-020)" — **NEW (from here on):** holds **three keys** — `skin`,
+  `layout`, and since item 11 the `recent` path list — and still nothing
+  else: **no document content, no window geometry, no window state**
+  (C-003's fence by FR-030's own words: recents store "paths and nothing
+  else … no document content, no file bytes"), while FR-025's sentence now
+  reads the five-kind version quoted in DS-028 (the record is the page-side
+  `zoom` key's sibling, not its container — DS-020's two-store split
+  unchanged). Both enums are plain and are declared
   where they are used (shell `StoredSettings`, contract `LayoutMode`/`Skin`
   mirrors, menu vocabulary) the way `BlockKind` already is — identity does
   not cross D2/D6, so a mapping test pins them variant-for-variant (DS-001's
@@ -744,6 +965,21 @@ grant (a sixth since) *and* a
 dialog permission the capability floor already denies (DS-002). The dialog
 filters `*.md` (FR-001); cancelling it changes nothing.
 
+**The bar since the O36 round (T-078) — four menus, one build seam.**
+`build_open_menu` draws **File, Edit, View, Help** (FR-017's widened
+enumeration — Edit is the O36 addition, item 5/22) with the four top-level
+labels built **with their mnemonic markers** (`&File`, `&Edit`, `&View`,
+`&Help` — item 4, verified through muda's source in the rows section), and
+File gains **Back, Close, Properties** plus the **recent tail** (items 12/23/
+16/11), Help gains **Keyboard Shortcuts** (item 17), View's Display submenu
+gains **Fit Width** (item 18). The bar's *state-bearing* entries (Back, Close,
+Properties) are built **disabled-or-enabled from `ViewerState`** by
+`sync_file_menu` — the same seam as the title (DS-028), so the menu reads
+true by construction; About keeps its DS-024 arm, and the two new dialogs
+(Properties, Keyboard Shortcuts) are DS-024 siblings — shell-side, crossing
+nothing. All of it is drawn in W12 step 1's amended block; the dispatch map
+and its every-id unit grow with the ids.
+
 **Menu dispatch — the O13–O19 crossing decision (FR-017/020/021, DS-014;
 amended by FR-024 → DS-020; amended again by FR-016/FR-017/FR-018 → DS-021,
 DS-022).**
@@ -756,10 +992,13 @@ Infinite and DIN A4** (O20: "layout also goes to the menu"), with the header's
 View menu now holds **two submenus** of its own (FR-017), the skins alone with
 their marks and "the rest" together — `Infinite`, `DIN A4 Portrait`, `DIN A4 Landscape`, the **fullscreen
 toggle**, `Zoom In / Zoom Out / Reset` — with the header's `#mv-layout` toggle
-retired as before (the **ten** leaf entries — three layout checks since O26's
-mode set — are drawn in W12 step 1). The menu **bar** itself gains its third
-menu this round: **Help → About** (O27 → DS-024 — W12 step 1 draws it, W18's
-workflow carries the arm). The one
+retired as before (the **eleven** leaf entries — three layout checks since O26's
+mode set, **+ Fit Width since O36** — are drawn in W12 step 1). The menu
+**bar** itself gains its **Help** menu in that round (its third menu *then*;
+the bar carries **four** since O36's Edit home):
+**Help → About** (O27 → DS-024 — W12 step 1 draws it, W18's
+workflow carries the arm) **and, since O36, Help → Keyboard Shortcuts**.
+The one
 question stays *how a menu
 selection reaches the view*, and the new items make it four selections with
 three different carriers: the skins have a **platform channel** (the chosen row
@@ -769,7 +1008,14 @@ for either (FR-024 states this as the cited question; requirements quotes design
 W15 decline and lets O20's owner word override it; FR-018 re-opens the same
 question for zoom with a re-examination flag — DS-022 answers it), while the
 fullscreen toggle needs no carrier at all: it is a shell-side window call
-(DS-021). Candidates were verified
+(DS-021). **Since the O36 round the same table carries four more menu selections
+(here come Find, Select All and Copy — items 5/22 — plus Fit Width, item
+18) and one non-menu state (the drag acknowledgment, item 24)** — and they
+all take the *reopen*
+row below (the payload extension): one-shot fields on the same `view`
+envelope, **the variant set untouched** (DS-027), while Close, Back,
+Properties, the recents and the two dialogs need **no carrier at all** —
+shell-side window/menu/dialog calls like the toggle (DS-028). Candidates were verified
 in the local registry, not recalled; the table below is the disposition
 (layout's pick is DS-020's decision, spelled out there):
 
@@ -777,7 +1023,7 @@ in the local registry, not recalled; the table below is the disposition
 |---|---|---|
 | `Webview::eval` | `tauri-2.12.7/src/webview/mod.rs:2173` `pub fn eval(&self, js: …)` | **Rejected** — eval is the banned class (this ticket's constraint; T-003's rejected relay): app data pushed through JS is exactly the hack the five-message set exists to prevent |
 | A fifth `ShellToWebview` variant (e.g. `Menu(…)`) | contract test pins `ipc-contract/src/lib.rs:174-175` `UNKNOWN_FIFTH_MESSAGE = r#"{"open":null}"#`, `:267` "four out-of-contract payloads must be rejected" | **Rejected without the amendment** — the closed-set test would reject it today; growing the enum is architecture's, not this round's (AC1's rule: no fifth message without the amendment) |
-| Payload extension of `Render` | requirements FR-022 mechanism (c): "extending an existing message's payload … is the same count problem in a different shape — not a way around it"; FR-024 (O20 round) re-lists it as a candidate "for design": "the same message with a changed shape, which is a contract change carrying its mirrors and the round-trip test"; the closed-set pin `ipc-contract/src/lib.rs:174-175, :267` counts **variants**, and this row changes none | **Reopened by FR-024, then chosen for layout's view state (DS-020's (a))** — the O13–O19 rejection held for *crossing content the set excludes* (a path / an intent — FR-022(c)'s exact objection, and it still governs `Refresh`); FR-024's candidate carries **two enum-valued fields at most, stated openly** as a contract change: both mirrors and the round-trip samples move, the variant count stayed four at that round (the crate's "no fifth message" claim survived it — AR-1's grant, T-039, later moved both), and architecture gets the note request **AR-2** — "not a way around it" is honored by asking, not by assuming — and the O23–O25 round spends exactly that headroom: the second enum-valued field is DS-022's one-shot `zoom` (`layout` + `zoom`, still two fields, still one variant) |
+| Payload extension of `Render` | requirements FR-022 mechanism (c): "extending an existing message's payload … is the same count problem in a different shape — not a way around it"; FR-024 (O20 round) re-lists it as a candidate "for design": "the same message with a changed shape, which is a contract change carrying its mirrors and the round-trip test"; the closed-set pin `ipc-contract/src/lib.rs:174-175, :267` counts **variants**, and this row changes none | **Reopened by FR-024, then chosen for layout's view state (DS-020's (a))** — the O13–O19 rejection held for *crossing content the set excludes* (a path / an intent — FR-022(c)'s exact objection, and it still governs `Refresh`); FR-024's candidate carries **two enum-valued fields at most, stated openly** as a contract change: both mirrors and the round-trip samples move, the variant count stayed four at that round (the crate's "no fifth message" claim survived it — AR-1's grant, T-039, later moved both), and architecture gets the note request **AR-2** — "not a way around it" is honored by asking, not by assuming — and the O23–O25 round spends exactly that headroom: the second enum-valued field is DS-022's one-shot `zoom` (`layout` + `zoom`, still two fields, still one variant) — and the **O36 round (T-078) spends it to its end**: `action`, `fit_width` and `drag` join as one-shot fields and `RenderPayload` gains the `empty` arm, **still one variant, still five messages** (DS-027 — "at most two enum-valued fields" was this row's own estimate, widened openly twice more, each time with mirrors + samples + the AR-2 note attached) |
 | Frontend-invoked `plugin:window\|set_theme` | `tauri-2.12.7/src/window/plugin.rs:102,296` + permission `core:window:allow-set-theme` (auto-generated reference.md:1795), absent from the floor (main.rs:217 pin) | **Rejected** — wrong direction (the menu event originates *shell*-side; the frontend cannot know the user clicked) and it would grow the capability floor |
 | Frontend-built menus via `@tauri-apps/api/menu` | `node_modules/@tauri-apps/api/menu.js:19` "Menus live on the Rust side, the frontend only holds handles"; `core:menu:default` ∈ `core:default` (acl-manifests measured — capability is **not** the blocker); the pinned API *does* wire the click back to the frontend: `menu/base.js:14-18` `const handler = new Channel(); handler.onmessage = i.action` (same in `newMenu`, `base.js:51-57`), registered shell-side (`tauri-2.12.7/src/menu/plugin.rs:137,161-168`, `handler: Channel<MenuId>` at `:364-365,464`) and fed by the click (`plugin.rs:903-913` `if let RunEvent::MenuEvent(e) = e { … channel.send(e.id.clone()) }`) | **Rejected** — that Channel is a shell→webview delivery of app data **outside the closed event channel**: the five-message set counts only `core:event:default`'s two directions, so the click's answer rides a path the contract does not count — the T-003 rejected-relay / FR-022(c) fifth-crossing class wearing a plugin Channel instead of a fifth variant |
 | **`Window::set_theme` (Rust-side) → theme → media query → O8's listener** | `tauri-2.12.7/src/window/mod.rs:1996` `pub fn set_theme(&self, theme: Option<Theme>)`; Windows chain: `tao-0.37.3/platform_impl/windows/window.rs:945` `set_theme` → `CHANGE_THEME_MSG` (`event_loop.rs:621,2211`) → `update_theme` → `WindowEvent::ThemeChanged` (`event_loop.rs:2249`) → `tauri-runtime-wry-2.12.5/lib.rs:4243-4254` (cfg windows) `webview.set_theme(theme)` → `wry-0.57.4/webview2/mod.rs:2053-2061` `COREWEBVIEW2_PREFERRED_COLOR_SCHEME_{DARK,LIGHT,AUTO}`; wry's own doc `wry-0.57.4/lib.rs:1816` "This affects things like `prefers-color-scheme`"; macOS: `tao macos/window_delegate.rs:360` `set_ns_theme` → `NSAppearanceNameDarkAqua/Aqua` on `NSApplication` (app-wide: `tauri webview_window.rs:2420` "Linux / macOS: Theme is app-wide"); Linux: `tao linux/event_loop.rs:976-985` `set_gtk_application_prefer_dark_theme`, "None means *follow the system*" | **Chosen** — zero messages, zero capability (a plain Rust call — capabilities gate frontend IPC only), no eval; the receiving end is **already shipped**: `frontend/render-surface/render-surface.ts:874` `matchMedia("(prefers-color-scheme: dark)").addEventListener("change", onSystemColorSchemeChange)` (W9 step 2) |
@@ -823,7 +1069,17 @@ chords run (persisting to the same `localStorage` key in the same motion);
 `Render` (FR-021's own words: "re-read entirely shell-side, with no crossing
 at all"); the **about** id runs W18's arm — `app.dialog().message(<credits>)`
 over the already-installed plugin — a native dialog, not a message: it crosses
-nothing at all. The contract stays closed at five (five since AR-1's grant, T-039 —
+nothing at all. **The O36 ids join the map (item rows 5/11/12/16/17/18/21/22/23):**
+`find` / `select-all` / `copy` / `fit-width` ⇒ `pipeline::menu_view_action`,
+a **view-only** `Render` carrying DS-027's one-shot field (the same emit path
+the zoom step rides); `back` ⇒ `pipeline::open_back` (the history pop, DS-028
+(2)); `close` ⇒ `pipeline::close_document` (the `empty` re-present, DS-028
+(4) + DS-027); `properties` / `shortcuts` ⇒ the two DS-024-pattern dialogs;
+`recent-{i}` ⇒ `run_open` on the session list's i-th entry (bounds-checked —
+an unknown id is ignored, the existing rule). None of them adds a variant, a
+capability or a store key of its own; `find`/`select-all`/`copy`/`fit-width`
+are the four that ride the envelope, and their accounting is DS-027's.
+The contract stays closed at five (five since AR-1's grant, T-039 —
 C4's note restates the accounting — the
 `render` *shape* widens, the *variant set* does not), the
 floor stays at two entries, and `tauri.conf.json` carries **no `theme` key**
@@ -1047,9 +1303,13 @@ once more — Ctrl+R and the File→Reload menu item — and retires the
 mandated retry retention: DS-019 and the amended rows above.)*
 
 **Single instance** (architecture AD-003): the shell registers
-`tauri-plugin-single-instance` at setup [known]; its callback re-enters
-`LaunchArgs::parse` on the already-running instance and re-enters the open
-pipeline — never a second window, never a dialog (FR-011).
+`tauri-plugin-single-instance` at setup [known]; its callback re-enters the
+**same argv intake** on the already-running instance — `launch::decide(argv)` →
+FR-002's `select_document` → `resolve(path, cwd)` over the **second process's
+forwarded working directory** (T-077's landed shape: the plugin's third
+callback value; a text decision cannot arrive there, since the second process
+decides at the top of its own `main` and exits) — and re-enters the open
+pipeline: never a second window, never a dialog (FR-011).
 
 **Clipboard writes (O8, since this round).** The shell owns the system
 clipboard (architecture C3/AD-006) and is the only component that touches
@@ -1093,7 +1353,13 @@ the manifest is read in review).
 **The message set — closed, one channel per direction; FIVE since AR-1's
 grant (T-039) — four from O8's copy round until that grant, and O20–O22 added
 none (DS-020 widens the `render` *shape*, not the variant
-set):**
+set)** — and **SEVEN since AR-3's grant (T-079, `26bbdc2`)**: the sixth `back`
+and the seventh `close_document`, both field-less, both granted *after* this
+round's input (`a27a2f3`) was frozen; **the shipped code still carries the
+five** (four variants on the webview→shell channel), C4's picture and its
+round-trip counts are restated by **AR-3's own design-amendment round**
+("design's amendment round follows"), and **the O36 round counted in this
+document adds no variant under either count**:
 
 ```text
 // event channel "shell-to-webview" — payload:
@@ -1103,11 +1369,22 @@ RenderView {                                 // O20–O22's contract change (FR-
     payload: Option<RenderPayload>,          // Some = present a document/error exactly as before; None = view-only update, no DOM swap
     view: ViewSettings,                      // applied by the surface with every render
 }
-ViewSettings {                               // the two enum-valued fields FR-024's row called "at most" — spent now:
+ViewSettings {                               // the two enum-valued fields FR-024's row called "at most" — spent now, then widened openly twice more:
     layout: LayoutMode,                      // shell-owned, menu-marked settled state (W17) — replayed on every render
     #[serde(default, skip_serializing_if = "Option::is_none")]
     zoom: Option<ZoomCommand>,               // DS-022's ONE-SHOT step (wire "in"|"out"|"reset") — set only on the menu click that asked for it, absent on every state delivery, never stored shell-side
+    // O36 (T-078) — DS-027's three ONE-SHOT fields, same invariants as `zoom` (absent on every
+    // state delivery, written only by their own emitter, never replayed by a re-render):
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    action: Option<ViewAction>,              // wire "open_find"|"select_all"|"copy" — the Edit menu's reach (FR-017's widening: ENVELOPE, not a message)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fit_width: Option<FitCommand>,           // wire "on"|"off" — View → Fit Width (FR-035; the page applies the CSS, the shell keeps the mark's session copy)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    drag: Option<DragCommand>,               // wire "enter"|"leave" — item 24's branch A acknowledgment (FR-015)
 }
+ViewAction   = OpenFind | SelectAll | Copy   // wire: "open_find" | "select_all" | "copy"
+FitCommand   = On | Off                      // wire: "on" | "off"      (explicit — see DS-027)
+DragCommand  = Enter | Leave                 // wire: "enter" | "leave"
 LayoutMode  = Infinite | A4Portrait | A4Landscape   // wire: "infinite" | "a4_portrait" | "a4_landscape" — O26's widened value set (DECIDED → DS-023): explicit #[serde(rename)] per variant (the wire is this design's pin, not derived luck), pinned by the round-trip samples on both mirrors; the LEGACY string "a4" is off the wire — only the settings record reads it (DS-023 (d))
 ZoomCommand = In | Out | Reset               // wire: "in" | "out" | "reset" — FR-018's three View-menu entries; a STEP the page applies, never the scale (the shell never learns the scale)
 
@@ -1185,7 +1462,15 @@ with O26's widened layout vocabulary (**DS-023**: **seven Node rejects / nine
 Rust closed-set asserts** — the legacy `{"render":{"payload":null,"view":{"layout":"a4"}}}`
 fails on the layout vocabulary on BOTH mirrors: the wire refuses the old
 string while the settings record reads it as A4Portrait — DS-023 (d), same-file
-motion again) — and either way so a sixth message could not land
+motion again) — and **once more with the O36 round (T-078, DS-027)**: the
+three one-shot fields and the `empty` payload arm add **eight accepts**
+(`action` ×3, `fit_width` ×2, `drag` ×2, `{"state":"empty"}` ×1 — every value
+crosses byte-exactly once, DS-023 (c)'s discipline) and **three vocabulary
+rejects** (`action: "nonsense"`, `fit_width: "toggle_now"`, `drag: "hover"` —
+each fails on its own string with `layout` valid) = **18 accepts / 10 Node
+rejects / 12 Rust closed-set asserts**, five variants and **five messages**
+throughout, every constant re-pinned in **one** implementation motion (the
+tree never holds an intermediate) — and either way so a sixth message could not land
 silently even if one were attempted
 without the amendment. `Refresh` is webview→shell because it carries the
 explicit re-open — the user's F5 (and since W4's FR-021 widening, Ctrl+R),
@@ -1199,6 +1484,7 @@ lives watcher→shell in-process (D3).
 RenderPayload =                          // serde-tagged on "state"
     | Document(DocumentPayload)           // present the document
     | Unreadable(ReadError)               // FR-006's visible, non-fatal error (DS-004)
+    | Empty                               // O36 item 23 (T-078, DS-027): the close arm's EMPTY re-present — wire {"state":"empty"}, no fields; one message, one present entry, as before
 DocumentPayload { html: String, diagnostics: Vec<BlockDiagnostic> }
 BlockDiagnostic { block: BlockId, kind: DiagnosticKind }
 ReadError       { kind: ReadErrorKind }
@@ -1418,6 +1704,32 @@ present(view: RenderView): void            // DS-020: payload: Option<RenderPayl
   skin variables — mermaid's pixels are content (FR-014's fence) and the
   surface under them keeps contrast in all three skins.
 
+**The O36 additions (T-078) — five surfaces, four new seams, still
+contract-free except through the pipes that exist.** (i) *Chrome* (static
+markup + the `mountFindChrome` mounting pattern): the **TOC pane** with its
+toggle and go-to filter (DS-029 (1)/(2)), the **A4 page-position control**
+(DS-029 (3)), the **zoom readout** (DS-029 (4)) — all inside `#mv-chrome` or
+an `<aside>` beside it, print-hidden by W16's existing hide-list (one
+selector joins it for the pane); (ii) *heading controls*: a `#` corner button
+per heading with **empty text content and a CSS `::before` glyph** (item 14 —
+so selection-copy never picks up the control's label), attached in `present`'s
+post-swap phase beside `highlightCodeBlocks`; (iii) *a second diagram
+control* for the mermaid **source copy** (item 26), riding the existing
+`mv:write-clipboard` pipe with the fence line reconstructed from
+`data-mv-source` + the kind constant; (iv) *three input seams* in the
+existing `onDocumentKeyDown` (Esc-first dispatch as `mv:escape`, F3/Ctrl+G,
+the per-mode nav keys — DS-030 (1)–(3)) plus a `{passive:false}` `wheel`
+listener (DS-030 (4)); (v) *the `state: "empty"` payload arm* (item 23):
+re-clone the module-load snapshot of the initial children, re-add `mv-empty`,
+close find — zoom/layout/fit untouched (the reasons are the row's). Three
+more `view` consumers join the view-first arm (`applyViewAction`,
+`applyFitWidth`, `applyDrag` — DS-027), and the scroll-listener chain grows
+two jobs (the n/m derivation and the position write's dirty flag — DS-029
+(3)/(5)). Accounting per surface is the rows' — nothing here imports anything
+new (D4), nothing crosses except the events the bridge already forwards
+(`mv:write-clipboard` for the two copy controls, `mv:escape` as DS-007's third
+use), and **`present` stays the one export** (D5).
+
 ### C6 — bridge
 
 Responsibility (architecture C6): the **sole** frontend module allowed to
@@ -1439,6 +1751,7 @@ DOM:      window keydown → F5 / Ctrl+R (explicit refresh)        // SW-004 / Q
           window keydown → Ctrl+O / Cmd+O → emit OpenDialog      // FR-001's route — AR-1 GRANTED (T-039): SHIPS NOW (W3 step 1; no keydown matches two handlers: `o` is unclaimed elsewhere)
           document listener for "mv:block-error"        // C5's CustomEvent — not a module edge
           document listener for "mv:write-clipboard"    // C5's copy CustomEvent — not a module edge
+          document listener for "mv:escape"             // O36 item 2 (T-078): the Esc reflex render-surface did not consume -> isFullscreen()-gated setFullscreen(false) — DS-007's pattern, third use (DS-030 (1))
 ```
 
 (The `present` entry's *signature* widens with DS-020 — it takes the whole
@@ -1538,9 +1851,10 @@ semantics) is system.md's and unchanged here.
 - **Observer** — the runtime is one observation chain: the watcher observes
   the file and notifies the shell; the shell notifies the webview over the
   contract; the bridge observes the contract channel and the surface's
-  `mv:block-error` / `mv:write-clipboard` events (the second, since O8, is
-  the first pattern reused verbatim: the DOM is the reverse path, a
-  CustomEvent is not a module edge — D4/D5 stay literal). Every hop is a
+  `mv:block-error` / `mv:write-clipboard` events — and, since O36, the
+  surface's `mv:escape` (the same pattern a third time: the DOM is the
+  reverse path, a CustomEvent is not a module edge — D4/D5 stay literal; the
+  second use since O8 is the first pattern reused verbatim). Every hop is a
   typed signal; nothing polls.
 - **State** — `ViewerState` (Empty / Document / Unreadable) decides which
   side effects are legal: a watcher only in `Document`, refresh
@@ -1592,9 +1906,16 @@ every JSON path) — still no path, no handle and no image *type* crossing.
 events only for the watched path; `Changed` only after 100 ms of quiet;
 exactly one live handle per presented document (drop disarms).
 
-**`shell::LaunchArgs` — the path-launch argument** — defined in C3.
-Invariants: `path` is the first argument only; `None` for zero arguments;
-parse never panics, OsString end to end.
+**`shell::LaunchDecision` — the argv intake (O36/T-077 sync; OLD: `shell::LaunchArgs`
+— "the path-launch argument … `path` is the first argument only; `None` for
+zero arguments; parse never panics, OsString end to end")** — defined in C3.
+Invariants (new): `decide` is **pure** (no I/O, no cwd, no exit), element 0 is
+never a user argument, the **first switch token** decides (precedence is
+positional), a path keeps its **original bytes** (classification runs on the
+lossy view), `Open([])` ⇒ the empty viewer, a text decision never reaches the
+window builder, and `select_document` never silently drops an extra file
+(it names it on stderr). OsString end to end and "parse never panics" are
+carried over unchanged.
 
 **`shell::ViewerState`** — defined in C3. Invariants: at most one
 `WatchHandle`, held only in `Document` (`None` there exactly when
@@ -1637,7 +1958,9 @@ effective = Dark | Bright                                   // derived: System r
 Invariants (**FR-025 rewrite of the original invariant**): the launch value
 used to be pinned to `System` — "nothing is read at startup (SW-007; FR-014's
 not-remembered rule)" — and requirements itself now narrows that sentence to
-**"read at launch for these three values"**: the shell reads the record's
+**"read at launch for these three values"** *(quoted from requirements' pre-O36
+text — since O36 the remembered set is FIVE kinds, DS-028; the skin rule
+below is unchanged by that widening)*: the shell reads the record's
 `skin` and applies it via `set_theme` at setup (W17 step 2), so launch is
 *the stored pin, or System when the record is absent/empty*. What is
 unchanged: the frontend's copy of this state is one enum in
@@ -1675,7 +1998,17 @@ existing `stepZoom` / `resetZoom`, not a value this module stores or reports:
 `zoom` the *state* stays exactly what it was (page-owned, `localStorage`-backed,
 written by the apply step), so the two-source rows above are untouched. The anchor
 record for a mode switch (topmost
-block + offset) is transient, live only across the re-scroll.
+block + offset) is transient, live only across the re-scroll. **Since O36
+(T-078)** the module gains two session flags — `fitWidth: boolean`
+(written only by `view.fit_width`'s one-shot, applied as
+`#mv-document[data-fit]`, never persisted, never reported — the shell's
+session copy is what its menu mark reads) and the transient
+drag-acknowledgment flag (written only by `view.drag`) — plus the
+**`positions` store** of DS-029 (5): digest-keyed records
+`{offset, max, layout}`, bounded at 20, written rAF-coalesced on scroll.
+The page's `localStorage` therefore holds **exactly two keys** (`zoom` and
+`positions`) — FR-025's five-kind set with its two page-side members, nothing
+else (SW-007's narrowing).
 
 **`render-surface::PaginatorState` (since O29/O30 — C5-internal, no
 contract type; exists only while an A4 mode is active):**
@@ -1929,7 +2262,27 @@ write_image`, and **no read call ever** (write-only, architecture's rule,
 now assertable headlessly); the production impl is the only place
 `ClipboardExt` appears (D1).
 
-## DS-011 — search: `FindState` + a lazy, single-copy index (W7's internals, decided)
+**Amended by O36 (T-078, items 14 and 26):** two controls join this
+placement family and nothing else moves. **(14) The heading-link button** —
+one `#` corner control per `h1..h6`, hover-revealed and focus-persistent like
+its siblings, but with **empty text content and a CSS `::before` glyph**: a
+labelled button inside a heading would be picked up by
+`Selection.toString()` and pollute FR-013(i)'s selection-copy payload, so the
+glyph lives in a pseudo-element where no selection can reach it. Its payload
+is `"#" + heading.id` — the anchor reference itself (FR-036) — and the id
+comes from mdcore's slugger (item 14's row pins the duplicate-title unit).
+**(26) The mermaid source-copy button** — a second corner control on the
+diagram figure beside the image copy, payload = the fence line
+reconstructed as ` ```mermaid ` + `data-mv-source` + ` ``` ` (the tag *is*
+the block kind — the constant, so this stays inside `present`'s output as the
+rule above demands) dispatched through the same `mv:write-clipboard` pipe.
+Both controls join `.mv-copy-corner`/`.mv-copy-chip`'s print hide-list with
+one selector line, both ride the existing clipboard message (**zero new
+message, zero capability** — FR-036's and FR-013(ii)'s own accounting), and
+the rejected list above is unchanged: still no global toolbar control, still
+no copy buttons on ordinary text.
+
+## DS-011 - search: `FindState` + a lazy, single-copy index (W7's internals, decided)
 
 **Decision:** search is C5-internal — a `FindState` over a lazily built
 `FindIndex` of text-node references, indicated by an **overlay layer**
@@ -2162,7 +2515,8 @@ state, never a config key (**FR-025 supersedes this decision's original
 "launch is system … never written (SW-007)" tail**: the settings record's
 `skin` key is written by the selection handler and read once at setup —
 requirements' restatement: "restored when remembered, system when not";
-SW-007 is narrowed to exactly FR-025's three values, DS-020).
+SW-007 is narrowed to exactly FR-025's records — three values then, five
+since O36 — DS-020, DS-028).
 
 **Amended by FR-024 → DS-020:** the same dispatch table gains the two
 layout ids, whose effect is the *second* shell→view push — the `render`
@@ -2220,7 +2574,17 @@ the last resort is the sanctioned candidate (a) FR-024 already reopened, and it
 is *why* the fallback rule above still stands untouched for anything that would
 need a real sixth message. `File → Open…` keeps its declared accelerator
 untouched (T-023's both-sub-causes record stands; no menu feature depends on
-an accelerator — the shortcut class is the frontend chord per O18).
+an accelerator — the shortcut class is the frontend chord per O18). **Since O36 (T-078 →
+W12 step 3f, DS-027/DS-028)** this dispatch map additionally routes the
+Edit trio (`find` / `select-all` / `copy` ⇒ the view-only `Render` with
+`view.action`), `fit-width` (session flag + `set_checked` + `view.fit_width`),
+`back` (`open_back`), `close` (`close_document` → the `empty` payload),
+`properties` and `shortcuts` (the two DS-024 dialogs) and `recent-{i}`
+(bounds-checked `run_open`) — the ruling itself ("menu actions execute
+shell-side; the shell→view effects ride the surfaces that fit them") is
+applied unchanged: four of the new ids take the sanctioned envelope field,
+the rest cross nothing at all, and **no variant, no capability and no eval
+enter with them** (the table above's three rejections still stand).
 
 ## DS-015 — links: shell-side navigation interception + source-dir resolution (O18/FR-022, decided)
 
@@ -2443,6 +2807,15 @@ entries are the mouse route into the very same step functions (DS-022).
   DS-017's print-interaction judgment) prints exactly the same block set per
   sheet — a uniform scale cannot change which block fits which sheet, so the
   printed N and breaks equal the screen's at any screen zoom (O30's goal).
+**Since O36 (T-078, item 7 → W14 step 5b / DS-030 (4))** the scale gains a
+third trigger: the `{passive:false}` `wheel` listener steps the very
+`stepZoom`/`resetZoom` this decision defines, so the clamp, the exact reset
+and the `localStorage` write are shared by chord, wheel and menu alike — and
+the one-system half of that ruling rests on this decision's own native-hotkey
+quote (`zoom_hotkeys_enabled: false` ⇒ `SetIsZoomControlEnabled(false)` ⇒ no
+Ctrl+wheel zoom in WebView2 on Windows). The readout (item 19) hangs off
+`applyZoom` beside it and reports nothing shell-side, so DS-017's "the scale
+never leaves the page" line needs no re-derivation.
 
 ## DS-018 — highlight engine: frontend `highlight.js` post-pass (O19/FR-023, decided)
 
@@ -2699,13 +3072,20 @@ second crossing, so each value goes to the one side that both *sees* it and
 | `skin` | **shell settings record** (`StoredSettings.skin`) | shell: `set_theme(pin)` at setup → the media query's first evaluation (W9/W17) | the explicit-vs-system distinction exists **only** shell-side (the pin; DS-014: "the frontend keeps no session state of its own"), and the mark is shell-side |
 | `layout` | **shell settings record** (`StoredSettings.layout`) | shell marks the menu at setup; the page applies `view.layout` with the first render (and on every menu click) | O20 coupling: the mark is shell-side. The frontend keeps **no** layout store — its module value is *derived* from `view`, single writer (the shell) ⇒ split-brain is structurally impossible |
 | `zoom` | **webview `localStorage`** (`zoom`) | page, at module load, before any content exists | only the page ever sees the chords; the three menu entries carry **no mark** (DS-022: the scale is never reported shell-side, so a mark could not be kept true — same observability wall as DS-021's fullscreen entry), and a shell-side copy of the *scale* would cost a *webview→shell* variant beyond the closed set (a fifth then, a sixth since AR-1's grant, T-039) for a reader that must not exist — which is why O23–O25's menu route relays the **step** shell→view instead: the store, the writer and this row are unchanged by DS-022 |
+| `recent` (**since O36 → DS-028**) | **shell settings record** (`StoredSettings.recent`, paths only) | shell: the session copy is seeded at setup and the File menu's recent tail is rebuilt from it (item 11) | FR-030 fixes it: "shell-side end to end — the File menu is the shell's and the paths are the shell's"; paths never cross and never leave the shell's own storage |
+| `positions` (**since O36 → DS-029 (5)**) | **webview `localStorage`** (`positions`, digest-keyed) | page: written on scroll, read once in `present`'s document arm | the corrected cost FR-025 quotes — "CONTENT-HASH KEYED (not the path) or it becomes a flagged crossing": only the page ever sees the presented content, and it never learns which path produced it |
 
 Neither store is a mirror of the other: **no value is written twice**, every
-mark is rebuilt from the record the page is also served from, and the record
-holds two enum strings only — no path, no geometry, no document content
-(C-003; FR-025: "beyond these three values, nothing persists"). FR-025's
-"one stored record … keys for skin, zoom and layout" lands as *the record*
-(shell, two keys) plus *the webview's own storage* (zoom) — the split is
+mark is rebuilt from the record the page is also served from, and — **OLD
+(this clause until the O36 round):** "the record holds two enum strings only —
+no path, no geometry, no document content (C-003; FR-025: 'beyond these three
+values, nothing persists')" — **NEW:** the record holds `skin`, `layout` and
+the `recent` **path list**, and still **no document content, no geometry, no
+window state** (FR-030: paths "and nothing else … no document content, no file
+bytes"; the five-kind sentence FR-025 now carries is quoted in DS-028), while
+the page's storage is `zoom` + `positions`. FR-025's "one stored record … keys
+for skin, zoom and layout" lands as *the record* (shell, now three keys) plus
+*the webview's own storage* (zoom, and since O36 positions) — the split is
 forced by the fs boundary (C3 owns the filesystem; the frontend cannot read
 it, the shell cannot read `localStorage` short of eval), and requirements
 leaves the location to this stage ("WHERE the values live is design's
@@ -3480,7 +3860,8 @@ produced it, and AC-033's pin becomes mechanically executable.
   The gate's report names the remedy (run the generator / `npm run build`).
 - **Consumption:** the shell embeds the file with `include_str!` —
   compile-time data, not runtime state: no file read at launch, no path, no
-  packaging resource, no fourth store (FR-025's three values unchanged;
+  packaging resource, no fourth store (FR-025's set unchanged by that round —
+three values then, five since O36;
   C-003's fence untouched — credits are dependencies' names and licenses,
   never a path and never document content).
 - **Scope of the listing (judged):** every direct declaration as enumerated
@@ -3951,7 +4332,7 @@ readable (T-049's live bar carried over).
 capability entry (measurement and DOM moves are plain page code; the floor
 stays exactly as pinned), no eval, no dependency in either tree, six
 commands stay six, network stays none, mdcore untouched (A-002), storage
-unchanged (FR-025's three values), no new number (the envelopes re-measure
+unchanged (FR-025's set — three values at that round, five since O36), no new number (the envelopes re-measure
 unchanged; the 10 MB pass binds through MEM-001's responsiveness clause),
 and infinite's rendered output never changes at any point.
 
@@ -4041,7 +4422,7 @@ Delivery, tao `event_loop.rs`: `WM_WINDOWPOSCHANGED` (`:1149-1163`) reads `if (*
 
 **Post-fix reads (the delta):** (b) becomes the key - menu strip GONE on **both** routes with content growing => the corner is fully closed on this machine; GONE on the menu route but STAYS under F11 when the pre-fix run said `SUPPRESSION-OBSERVED` => **the disclosed residual reproduced on the chord route exactly as worded** (record it - no surprise, no re-design); GONE under F11 too => the links held here. "Not observed" never upgrades to "impossible": headless cannot prove it, so the disclosure stays in W10 either way.
 
-**N-menu - the post-fix verification (T-051's step, with this round's menu-hide legs).** With a document open: (1) **View -> Full Screen**: menu bar **GONE** (File/View/Help absent), title bar + taskbar gone, content per mode (Infinite edge-to-edge with its typography padding; A4 = centered 210/297 mm sheet); (2) the same toggle again: menu bar **RESTORED**, windowed geometry restored, document displayed throughout; (3) **F11**: GONE; **F11 again**: RESTORED; (4) the AC-031 cycle **menu-in -> F11-out -> F11-in -> menu-out**: the bar follows every step (this is where an event-only design would show a missed leg, and where the direct apply must already have hidden it on the menu legs); (5) relaunch: **windowed WITH its menu bar** (FR-025/SW-007); (6) the corner probe above, recorded either way; plus T-048's 4-question discriminator, with its Q2/Q4 extended to "menu strip GONE on **both** routes?" (the route-asymmetry check).
+**N-menu - the post-fix verification (T-051's step, with this round's menu-hide legs).** With a document open: (1) **View -> Full Screen**: menu bar **GONE** (File/Edit/View/Help absent — requirements' AC-031 sentence names File/View/Help; since O36 the bar carries four and all four go with it), title bar + taskbar gone, content per mode (Infinite edge-to-edge with its typography padding; A4 = centered 210/297 mm sheet); (2) the same toggle again: menu bar **RESTORED**, windowed geometry restored, document displayed throughout; (3) **F11**: GONE; **F11 again**: RESTORED; (4) the AC-031 cycle **menu-in -> F11-out -> F11-in -> menu-out**: the bar follows every step (this is where an event-only design would show a missed leg, and where the direct apply must already have hidden it on the menu legs); (5) relaunch: **windowed WITH its menu bar** (FR-025/SW-007); (6) the corner probe above, recorded either way; plus T-048's 4-question discriminator, with its Q2/Q4 extended to "menu strip GONE on **both** routes?" (the route-asymmetry check).
 
 **Delta-acceptance oracle rows (design's *Verifiability* rows updated this round - what the acceptance stage must now observe):**
 
@@ -4054,6 +4435,1473 @@ Delivery, tao `event_loop.rs`: `WM_WINDOWPOSCHANGED` (`:1149-1163`) reads `if (*
 **Stale-cite / stale-claim notes for the next rounds (recorded here, never patched silently):** (i) requirements' AC-031 sentence (`requirements.md:2420+`) does not yet contain the menu-hide clause - **flagged for requirements' next touch** (non-blocking: this design's oracle row routes the observation meanwhile, and FR-016's existing text carries the rule - the same bug-fix reading T-051 classified under); (ii) the requirements line-cites T-051 pinned to `e05b477` have drifted under the O29/O30 commits (`0d1433d`, `78adc68`): FR-016 now sits at `requirements.md:598-616` with its oracle at `:683-698`, and the nine `menu bar` hits T-051 counted were `requirements.md:777/:1611/:1762` + `design.md:820/:2023/:2146/:4655/:4764/:5467` - re-run **after** this round the same grep returns **41** (`design.md` 38, of which 32 are this round's own wording; `requirements.md` still 3), so T-051's "exactly nine" is historical, not current, and neither number is a silence test by itself (the silence test was "none of them is about fullscreen" - still true of the original nine).
 
 **Traces:** the owner's expectation and the silence it fills -> this section's flag paragraph; the two-link edge ruling -> (a) and the disclosure in (d) (and W10 step 4a); the mechanism, both triggers and the platform notes -> (c) / W10 step 4a; the fences -> (b)/(c) and W10 step 8's accounting; the pins -> *Verifiability*'s by-contract row; the acceptance shape -> **AC-031** (menu-hide leg) with **AC-021**'s chord legs untouched, plus the P-corner and N-menu owner-run steps; the requirements-text flag -> (f)(i), for the next requirements touch.
+
+## DS-027 — the O36 contract widening: three one-shot `view` fields + the `empty` payload arm (FR-017 / FR-035 / FR-015 / FR-032, decided)
+
+**The tension.** The O36 round (requirements committed at `a27a2f3`:
+FR-027…FR-036 plus the nine amended sites) asks four *shell → page* things the
+closed set carries no command for: Edit → Find / Select All / Copy must reach
+the page (items 5/22), View → Fit Width must reach the page (item 18), the
+drag acknowledgment must reach the page in branch A (item 24), and File →
+Close must carry the view **back to the empty state** (item 23) — while the
+message set stays at architecture's **five** and the capability floor at
+**two entries**.
+
+**Decision: every one of them rides the `render` envelope. `ViewSettings`
+gains three optional fields and `RenderPayload` gains one arm — envelope
+widening, never a sixth message, never a capability.** Requirements fixes the
+*class*; design fixes the fields:
+
+| Field / arm | Wire value | Kind | The one writer | Requirements' ruling, quoted |
+|---|---|---|---|---|
+| `view.action` | `"open_find"` \| `"select_all"` \| `"copy"` | one-shot (`skip_serializing_if`) | the Edit-menu click (`W12` step 3f) | "the Find entry's shell click must ask the page to open the find bar, which can only ride the existing `render` envelope (a `view.find`-style field — an ENVELOPE widening carrying the contract's mirrors and round-trip with it, explicitly **not a sixth message and not a capability**), and Select All / Copy ride that same envelope-widening class (the shell cannot act on the page's own selection any other way; **the copy half then returns through the clipboard message that already exists**)" (FR-017's widening paragraph) |
+| `view.fit_width` | `"on"` \| `"off"` | one-shot, **explicit on/off** (see below) | the Fit Width menu click | "Frontend-only. A width treatment in the page — no message, no capability." (FR-035(e)) — the *treatment* stays page-side CSS; the *menu route* rides the class FR-017 sanctions ("one design decision … inside architecture's closed set of five crossing messages"). An envelope field is **not** a message: the variant set does not move |
+| `view.drag` | `"enter"` \| `"leave"` | one-shot | the shell's `DragDropEvent::Enter` / `Leave` / `Drop` arms | "the shell already receives the drag's Enter/Over/Leave events, so showing the acknowledgment in the webview means carrying that state through the existing render envelope (a contract widening, explicitly **NOT a sixth message**)" (FR-015's drag-over bullet) |
+| `RenderPayload::Empty` | `{"state":"empty"}` | third payload arm (settled presentation) | `present()`'s close transition | "the shell clears the document state and returns the view to empty through the existing shell→webview message class (an empty re-present — **zero new messages, zero capabilities; how the empty payload is spelled is design's shape question inside the contract**)" (FR-032) |
+
+- **The three fields are one-shot, exactly like `zoom` (DS-022's three
+  invariants, applied verbatim):** each is written only by the emission that
+  asks for it, is absent from every state delivery and from every document
+  render (`skip_serializing_if`), and can never be replayed by a re-render or
+  a file-watch refresh. `present()` consumes them in its `payload === null`
+  arm, beside `applyViewZoom` — one `view`-first step, same entry.
+- **`fit_width` is `On | Off`, not `toggle`, and it is the one new field whose
+  *state* two sides hold.** The shell keeps a **session copy** (memory only —
+  FR-035(d): "FR-025's remembered set does not grow for this") so the View
+  entry can carry a check mark that reads true, and the page keeps a session
+  module flag (`fitWidth`) it applies to `#mv-document[data-fit]`. The two
+  agree by construction: the menu is the **only** commander (no chord, no page
+  control — FR-035's route is the one entry this pick asks for), so there is
+  no desync class DS-021 refused; a relaunch resets both sides to off, so the
+  mark cannot lie about a previous session. Explicit `on`/`off` (rather than
+  `toggle`) is what makes an idempotent command possible and keeps every
+  value byte-crossing exactly once (DS-023 (c)'s discipline).
+- **Rejected, with the standing quotes:** a `ShellToWebview::ViewState`
+  variant — candidate (b), rejected in DS-020 and re-rejected here: growing
+  the enum is the count AC1 guards ("no sixth message exists"); the plugin
+  Channel — candidate (c), re-rejected with DS-014's own quotes
+  (`menu/base.js:14-18`, the T-003 relay class); `Webview::eval` — C3's
+  candidate table, `tauri-2.12.7/src/webview/mod.rs:2173`, the banned class.
+- **The `empty` arm is a payload, not a state the shell invents.** `ViewerState`
+  already has `Empty`; the arm only gives the page something to present (item
+  23 spells the mechanics). `payload_label` and both mirrors grow one case —
+  a match the compiler makes exhaustive.
+
+**Sample set — the round's endpoint, landed in ONE implementation motion
+(DS-023 (e)'s discipline).** Current endpoint: **ten accepts / seven Node
+rejects / nine Rust closed-set asserts** (DS-023). This decision takes it to:
+
+| | Adds | Total |
+|---|---|---|
+| Accepts | `action` ×3 (`open_find`, `select_all`, `copy`), `fit_width` ×2 (`on`, `off`), `drag` ×2 (`enter`, `leave`), `payload: {"state":"empty"}` ×1 — every value crosses byte-exactly once | **18 accepts** (13 shell→webview + 5 webview→shell) |
+| Node rejects | one per new vocabulary: `action: "nonsense"`, `fit_width: "toggle_now"`, `drag: "hover"` — each fails on **its** fault with `layout` valid (DS-022's re-shaping rule) | **10 Node rejects** |
+| Rust closed-set asserts | the same three in `message_set_is_closed_on_every_level` | **12 Rust closed-set asserts** |
+
+Five variants throughout, **five messages** (four webview→shell, one
+shell→webview — five as this round's code and input (`a27a2f3`) stand; **seven
+granted by AR-3 at `26bbdc2`**, whose design round re-bases the accept list by
+the two field-less variants while none of *this* round's shape changes move),
+two-entry floor, six commands, no eval, no capability, no new
+number (a state delivery still carries no command field). AR-2 (the
+architecture wording note on the `render` shape) covers this field list the
+same way it covered `layout`/`zoom` — a note, never a grant.
+
+Cost: three optional fields + one payload arm, both mirrors, the sample set
+above, one `applyViewAction` / `applyFitWidth` / `applyDrag` step in C5, three
+menu ids + their dispatch arms in C3.
+
+## DS-028 — the shell's identity and memory: title, history, recents, the inert-entry rule (FR-027 / FR-030 / FR-031 / FR-032 / FR-033 / FR-034, decided)
+
+**Decision — four shell-side mechanisms behind ONE seam.** `pipeline::present`
+is already the single place every presentation (open, drop, argv, refresh,
+watcher, close, rejected drop) passes through: the state transition runs
+there, then the payload is staged. This decision hangs **two more
+view-side-effects on that same seam** so all four cannot drift apart:
+
+```text
+present(app, transition, payload) =
+    lock → note? → transition(&mut shell) → title = shell.title()   // NEW (item 1)
+                                        → sync_file_menu(record, shell)  // NEW (items 11/12/16/23)
+                              → stage(payload) → emit | hold
+```
+
+1. **Window title (item 1) — `Window::set_title` at the transition.**
+   `shell.title()` derives from state: `Document { path }` ⇒
+   `"{file_name} - MarkdownViewer"` (the file **name** only — never the full
+   path; the format is this stage's, the floor FR-027's: the name present and
+   correct), `Empty` **and** `Unreadable` ⇒ `MarkdownViewer` (no document is
+   displayed in either — FR-027's rule, and a failed open must not title a
+   document that never appeared). The call is `tauri-2.12.7/src/window/mod.rs:1863`
+   `pub fn set_title(&self, title: &str)` — **Rust-side**, so the ACL does not
+   apply (capabilities gate frontend IPC only — DS-014's own words): **no
+   message, no capability**, the same class as the fullscreen toggle's menu
+   route. An `Err` is logged where it happens and ends the write (W10's error
+   row). `APP_TITLE` is one constant, pinned against `tauri.conf.json`'s
+   window `title` ("MarkdownViewer", `:16`) by a command-4 config-pin test on
+   the existing `read_json_config` helper, so the two spellings cannot drift.
+2. **Back history (item 12) — `ShellState.history: Vec<PathBuf>`, session
+   only.** The departure is recorded by ONE rule at the intake seam, not
+   scattered: `ShellState::note_departure(incoming: Option<&Path>)` pushes
+   `current_path()` when it is `Some(from)` and `incoming != Some(from)` —
+   called by `run_open` (every caller: dialog, argv, drop, link, recents,
+   refresh, watcher — the same-path refresh/watcher cases therefore push
+   **nothing**, which is exactly the rule) and by the rejected-drop path.
+   Back pops: `pipeline::open_back(target)` runs the one open pipeline with a
+   **Keep** history mode (no departure note), so stepping back never grows the
+   stack; a subsequent navigation from the stepped-to document pushes again.
+   `close_document` (item 23) runs **no** departure note — FR-032: closing is
+   display state, "the history survives". Full session depth, **no cap** (the
+   depth rule FR-031 fixes is itself the bound; inventing a number here would
+   be a new number for nothing), never persisted (FR-031: a relaunch starts
+   with no history), paths never cross (FR-031's headless pin).
+3. **Recent files (item 11) — a session copy in `settings` + the record's
+   fourth key.** `settings` keeps `recent: Vec<String>` beside its skin/layout
+   session copies; `open_succeeded` records the presented path (`retain` →
+   `insert(0, …)` → `truncate(RECENT_CAP)` — **cap 10, this stage's figure**,
+   FR-030 delegates it: "a fixed small bound is the requirement, and this
+   document invents no number for it") and writes the record through the
+   existing `store_view_settings` motion (write-on-change, no quit hook).
+   The record widens `#[serde(default)] recent: Vec<String>` — old records
+   read fine, the write side emits the key only when the list is non-empty.
+   Paths are stored as **lossy strings** (`to_string_lossy`), because serde's
+   `PathBuf` refuses non-UTF-8 on the wire and one such path must never make
+   the whole record unwritable (the write would fail-log forever): picking a
+   lossy entry later re-enters the ordinary open path and lands in FR-006's
+   visible error if the bytes do not resolve — disclosed, and covered by
+   FR-030's own dead-entry rule ("IF an entry's file has since become
+   unavailable, THEN FR-006 applies unchanged").
+4. **The inert-entry rule — one rule for Back, Close, Properties.** An entry
+   whose referent does not exist is **disabled**, never a no-op: Back with an
+   empty history, Close and Properties with no document. The enable flags are
+   *computed at build time* by the same `sync_file_menu` call that runs on
+   the same seam as the state itself, so they cannot go stale between calls —
+   the DS-021 desync class cannot bite (unlike fullscreen, which a chord can
+   change behind the menu's back, **every state change here happens inside
+   `present`, shell-side, in one process**: the menu is rebuilt from the
+   state it describes). Requirements allows "disabled or no-op, design's
+   choice" for all three; disabled is chosen for all three so the menu reads
+   true before the owner can click.
+
+**The two About-pattern dialogs (items 16/17) extend DS-024, no new DS id.**
+`show_properties`: shell-side, `app.dialog().message(…).title(…).show(|_| {})`
+— the async form DS-024 pins — over `std::fs::metadata(path)` (read-only;
+C-003 stands). Text (this stage's formatting, requirements' floor is the
+three facts):
+
+```text
+Name:      basic.md
+Size:      12604 bytes (12.3 KiB)
+Modified:  2026-11-29 10:58:12
+```
+
+The byte count is the primary figure (AC-041 reads "a size equal to the
+file's byte size"), the KiB figure is beside it; the timestamp is **local
+time, second precision** — formatted with `chrono`, which enters `src-tauri`
+as a **new direct dependency** in O9's one motion: it is already in
+`Cargo.lock` transitively, `MIT` / `Apache-2.0` are ids 1–2 of deny.toml's
+sixteen (so **no license-id change**), and DS-024's credits machinery is what
+keeps it honest (gate 6's freshness check re-generates `credits.txt` and
+would fail on a manifest edit without a regeneration). The rejected
+alternative is stated so it stays refused: a hand-rolled UTC formatter needs
+no dependency but prints a time that differs from what every desktop file
+manager shows on any machine with a UTC offset — AC-041's "matching what the
+filesystem reports" would fail by exactly that offset. The path boundary
+holds in the literal sense: whatever of the path shows, the *shell* shows it
+in a *native dialog*; nothing enters a payload (FR-033's own words).
+`show_shortcuts`: the same dialog call over one `const SHORTCUTS_HELP: &str`
+(static text, no page involvement) — content, floors and truth pin in item 17.
+
+**Storage accounting, stated where it changes (this decision re-derives four
+of this file's own claims — each old text quoted at its site):** the
+remembered set becomes FR-025's **five kinds** — `skin`, `layout`, `recent`
+in the shell record; `zoom`, `positions` in the page's `localStorage` — so
+the Scope guard's "three values", DS-020's "two enum strings only — no path",
+C3's record bullet and W17's "set three values" are re-derived *in this
+round's edits* (old → new at each site). The record's **no-path** claim does
+not die: it narrows to what requirements itself wrote — recents carry "paths
+and nothing else … no document content, no file bytes" (FR-030) while
+**content, window geometry, window state, find state, fit-width and history
+stay out of every store** (SW-007's narrowing, now naming five records).
+**Crossing accounting:** zero messages, zero capabilities (every call above
+is Rust-side), six commands, no eval, no new number (the cap 10 and the 20-entry
+position bound are storage bounds, not budgets), **one new direct
+dependency** (`chrono`, O9 one motion) — the round's only tree growth.
+
+## DS-029 — the page's chrome and position layer: TOC + go-to, the A4 n/m control, the zoom readout, the content-hash position store (FR-029 / FR-036 / FR-019 / FR-018 / FR-025, decided)
+
+Four page-side surfaces over one rule: **everything below lives in C5, crosses
+nothing, and grows no capability** (requirements' own accounting for each).
+They share one chrome: `#mv-chrome` (already print-hidden as a whole by
+W16's stylesheet — the new chrome children inherit that treatment), one
+mounting rule (the `mountFindChrome` pattern: static markup, wired at module
+load), and one input seam (the existing scroll listener + the delegated click
+handler).
+
+1. **TOC pane (item 10) — a fixed left drawer, closed by default, one body
+   attribute.** Static `<aside id="mv-toc">` + a toggle `<button>` inside
+   `#mv-chrome` (page-side, so FR-017's menu enumeration stays literally
+   complete — no menu entry is invented for it); `body[data-mv-toc]` drives
+   both the drawer's translate-in and `#mv-document { margin-left: … }` (the
+   push), on the `data-mv-a4` precedent T-063 established (attribute
+   selectors, never `:has()`, at Q-001's floors). **Starts closed**, so the
+   default render and AC-024's static leg do not move; the toggle button and
+   the two other new controls below change the *chrome*, which is absorbed by
+   the committed baseline's **test-stage re-capture** (DS-023 (b)'s tool,
+   never a gate command — disclosed once for the round). Derivation runs at
+   `present`'s post-swap phase: `root.querySelectorAll("h1,h2,h3,h4,h5,h6")`
+   → `{text, level, element}` records — **element references, not ids**
+   (FR-029's variant, quoted: "it picks the heading ELEMENT out of the
+   presented DOM and moves the view to it — so this feature needs **no heading
+   ids and no slugger** … for THIS consumer the Scope fence stays exactly
+   shut"); node references survive DS-025's move-only passes, so pagination
+   never invalidates the list. Choosing an entry scrolls by element-view —
+   reusing find's `scrollByMargin(rect)` helper (sticky chrome clearance for
+   free). An empty list is rendered as an empty pane (FR-029: "never an
+   error"). Permitted extras **not taken this round**: an active-entry
+   highlight (a scroll observer and a new rendering surface above the floor)
+   — recorded so the choice is visible.
+2. **Go-to-heading (item 25) — the TOC pane's filter, jumping BY ID.** A
+   filter input at the top of the open pane: typing filters the derived list
+   (case-insensitive substring), Enter takes the first match, a click takes
+   the chosen one. The jump resolves `document.getElementById(entry.element.id)`
+   and scrolls to that target — **the id is the mechanism**, which is exactly
+   what keeps FR-036's consumer statement true ("the consumers that justify
+   this lift are exactly two — item 14 … and item 25"); the TOC's own entry
+   selection stays element-view (FR-029's fixed variant — two paths to the
+   same heading, each using the mechanism its requirement fixed). A missing
+   id (never, post-FR-036) falls back to the element scroll with one log line
+   — no invented UI (Q-006). **No menu entry**, so FR-017's completeness
+   claim is untouched (the flag FR-036 carries for the menu fork: "in the last
+   case that entry joins FR-017's enumerated set" — not our branch).
+3. **A4 page-position control (item 9) — one derivation function, three
+   triggers.** `<span id="mv-pagepos">` in `#mv-chrome`, holding a number
+   input and a `/ m` total; visible **only while an A4 mode is active AND a
+   document is presented** (`body[data-mv-a4]` ∩ not `mv-empty` — infinite
+   gains nothing, and the empty view shows no page furniture). `m` =
+   `#mv-document .mv-page` count; `n` = the sheet whose rect contains the
+   viewport's leading edge — one `sheetAtLeadingEdge()` read from rects
+   (`getBoundingClientRect().top <= 0 < …bottom`, so it is correct under CSS
+   `zoom`), called from the **existing** scroll listener (rAF-coalesced by
+   the same dedupe flag find uses), from the paginator's `onPass` hook, and
+   from go-to — **one derivation, so readout, keys and scroll are coherent by
+   construction** (FR-019's flagged interplay with FR-028, answered here).
+   Go-to: Enter/change on the input clamps to `1..m` (**clamp**, this stage's
+   pick over "visibly refused": one rule, no new error surface — FR-019
+   allows either) and `scrollIntoView({block:"start"})`s that sheet, after
+   which the scroll listener re-derives `n`. While the input has focus the
+   scroll updates do **not** overwrite the user's typing (the derived value
+   is written back on blur) — a detail the oracle's reading of "the readout
+   SHALL read that number" needs to stay true.
+4. **Zoom readout (item 19) — one line in `applyZoom`.** `<span id="mv-zoom">`
+   in `#mv-chrome`, **always visible, always page-side**: `applyZoom()` is
+   the single function every zoom change passes (chords, wheel, menu relay),
+   so "updating with every zoom change (chord, wheel or menu alike)" and
+   "reading exactly 100 % after Reset" hold by construction; the module-load
+   `restoreZoom(); applyZoom();` pair sets the launch value before any
+   content. No timer, no fade (a timeout would be a new number — DS-021's
+   ruling applied), and **no shell copy**: FR-018's rule is honored, not
+   reopened — "the scale never crosses out of the page … DS-022 … is honored
+   by this item" — so the menu construction still carries no zoom figure
+   (the existing headless pin stays green).
+5. **The content-hash position store (item 15) — `localStorage["positions"]`.**
+   - **Key = a digest of the presented content, never a path** (requirements'
+     correction, quoted: "the fenceless variant is CONTENT-HASH KEYED (not the
+     path) or it becomes a flagged crossing"). Concretely: **FNV-1a 64-bit**
+     over the presented `payload.html` UTF-8 bytes, lowercase hex (16 chars),
+     computed **in the page** — hand-rolled, ~15 lines, no dependency, no
+     secure-context question (this design deliberately does not reach for
+     `crypto.subtle`, whose availability rides the origin-trust rules of the
+     webview's custom protocol [known: Web Crypto is secure-context-gated]);
+     the algorithm is fixed by definition, so the key is stable across
+     versions and machines.
+   - **Value:** `{"<hex>": {"offset": <px>, "max": <scrollHeight px>,
+     "layout": "infinite"|"a4_portrait"|"a4_landscape"}}` — `offset` alone
+     cannot be re-seated after a layout change, so the record carries the
+     span it was measured against. **Bound: 20 entries**, evicted
+     least-recently-written (a storage bound, not a budget — disclosed as
+     this stage's figure). A record the app did not write (off the shape,
+     non-numeric) is dropped with one log line, the `restoreZoom` precedent
+     (W14 step 4).
+   - **Write:** on `scroll`, coalesced to **at most one `localStorage` write
+     per animation frame** (the dirty-flag pattern the overlay redraw already
+     uses — no timer, no interval, no new number), which records the current
+     offset, span and layout. Exposure disclosed: a hard kill can lose the
+     frame in flight (contrast: the shell record writes on the change itself,
+     so *it* loses nothing); a normal quit, a switch, a close and a mode flip
+     all fire scroll/anchor events that land the write.
+   - **Read:** once, in `present`'s document arm, after the swap: digest →
+     lookup → miss ⇒ **top** (requirements: "a hash MISS — the document
+     changed since — opens at the top, so a stale position from an older
+     version of a file can never misplace the reader") → hit ⇒ set a *pending
+     restore* applied exactly once by `applyPendingRestore()` at the next
+     final-geometry point: the post-present double-rAF, and — A4 only — the
+     first completed pagination pass (`onPass` while pending; whichever runs
+     first clears the flag, so a re-split can never race it). Same layout ⇒
+     exact `offset`; different layout ⇒ proportional (`offset / max` × the
+     new span). The two refused roads stay refused in requirements' own words:
+     a path-keyed page store is the crossing it corrected away, and a
+     content-adjacent shell store puts document-derived state on the wrong
+     side of the no-path boundary.
+   - **Accounting:** zero messages, zero capabilities, no dependency, no new
+     number; this is FR-025's fifth remembered kind and the page's second
+     `localStorage` key — **nothing else** persists.
+
+**Rejected for this layer (kept on the record):** putting the readout, the
+n/m control or the TOC in the **shell's menus** — each would cost either a
+webview→shell report (a sixth message: scale, sheet index) or a menu
+enumeration FR-017 fixed as complete; the page already owns all three of these values (scale, sheet index, heading list).
+
+## DS-030 — the O36 input layer: Esc priority, F3/Ctrl+G, per-mode nav keys, Ctrl+wheel, selection prefill (FR-016 / FR-012 / FR-028 / FR-018, decided)
+
+One decision governs the layer: **the page's `document`-level keydown handler
+(`onDocumentKeyDown`, render-surface) is the single decision point for every
+key whose answer depends on page state; the bridge keeps exactly one keydown
+lane (its existing chords) and is reached from render-surface only through a
+DOM CustomEvent (DS-007's pattern, third use).** Concretely:
+
+1. **Esc priority — three seams, one order (item 2).** Requirements' rule,
+   quoted: "**Esc closes the find bar first, fullscreen second** — WHILE the
+   find bar is open while fullscreen, Esc SHALL close the find bar and the
+   window SHALL STAY fullscreen (first press); WHEN no find bar is open, Esc
+   SHALL exit fullscreen (next press)."
+   - *Seam 1 (existing, gains one line):* the query box's `onQueryKeyDown`
+     keeps `Escape → closeFind()` and gains `event.stopPropagation()` — the
+     press is consumed where the focus is, so it never reaches seam 2. This
+     is the ordering guarantee: without it, seam 2 would read
+     `findState.open === false` *after* seam 1 closed the bar and would exit
+     fullscreen on the **first** press — the priority rule's exact failure.
+   - *Seam 2 (new, in `onDocumentKeyDown`):* `Escape` ⇒ if
+     `findState.open` → `closeFind()` + `preventDefault()` (bar first,
+     whatever had focus — the document-level listener sees every target that
+     bubbles); else → `document.dispatchEvent("mv:escape")`. No window state
+     lives in the page: it does not know and need not know.
+   - *Seam 3 (new, bridge):* `mv:escape` listener → `isFullscreen()` → true
+     ⇒ `setFullscreen(false)` (logged by the arm's own convention), false ⇒
+     no-op. So windowed Esc closes the find bar and nothing else (FR-012's
+     binding), and the exit rides the **already-granted**
+     `core:window:allow-set-fullscreen` — "no new message, no new capability"
+     (FR-016's own accounting).
+   - The C6 allowed-surface list gains one line: `document listener for
+     "mv:escape"`. No second export, no import change (the window API stays
+     bridge-side — D4/D5 literal).
+2. **F3 / Ctrl+G reuse `moveCurrent` / `openFind` verbatim (item 3).** New
+   arms in `onDocumentKeyDown`: `F3` (no modifier) or exactly-one-of
+   Ctrl/Cmd + `g` ⇒ `preventDefault()`; `findState.query === ""` ⇒
+   `openFind()` ("the reflex reaches the feature rather than dying
+   silently"), else ⇒ `moveCurrent(1)` — the **same function** the bar's
+   Next button and Enter call, so "the SAME match set, count, document order
+   and wrap-around … with the indication moving exactly as next/previous
+   does" is true by construction rather than by re-implementation. Honest
+   consequence, stated: `closeFind()` cleared the overlay, so a step with the
+   bar closed lands the view on each match (observable) while the highlight
+   boxes redraw only when the bar is open — reopening shows the count
+   advanced, exactly FR-012's oracle. The arms sit at `document` level, so
+   they fire with the query box focused too (bubbling), and `g`/F3 are
+   unclaimed elsewhere (no keydown matches two handlers — the bridge's own
+   rule).
+   **Platform exposure, quoted, never assumed:** WebView2's browser
+   accelerators are **on** in this app — wry's
+   `PlatformSpecificWebViewAttributes` default is `browser_accelerator_keys:
+   true, // This is WebView2's default behavior` (`wry-0.57.4/lib.rs:1772`)
+   and tauri exposes no switch for it (no `browser_accelerator_keys` token
+   anywhere in `tauri-2.12.7` — verified this round), and Microsoft's list
+   [known: *Differences between Microsoft Edge and WebView2*, "Shortcuts
+   turned off if AcceleratorEnabled is False"] names **Find Next `Ctrl+G`
+   and `F3`** among the browser-side accelerators. Whether they reach the
+   page's keydown on each target is therefore a probe datum (item 3's
+   owner-run legs are exactly this); the evidence in hand is that the *same
+   class's* Ctrl+F / Ctrl+P / F5 arms demonstrably fire on the reference
+   machine (AC-017 / AC-025 / AC-026's accepted owner-run rounds). If a chord
+   proves swallowed on a target, that is a finding carried **up** (a fix
+   would need wry's `with_browser_accelerator_keys(false)`, which tauri does
+   not surface — an architecture-shaped ask, recorded, never a silent skip).
+3. **Nav keys, judged per mode (item 8) — one arm set, one guard, one rule
+   against the double scroll.** New arms in `onDocumentKeyDown`, each
+   `preventDefault()`ed **when handled** (that is the whole double-scroll
+   judgment: a key this design handles never also runs its native default, so
+   the view can move once — "a paged view whose Page key does not turn the
+   page is exactly the break this fixes" cannot become a page-key-plus-sheet
+   double move):
+   - `Home` / `Ctrl+Home` ⇒ top; `End` / `Ctrl+End` ⇒ bottom (both modes);
+   - `PageDown` / `PageUp` in an A4 mode ⇒ one **sheet**: the next/previous
+     `.mv-page` after `sheetAtLeadingEdge()`, clamped at the edges — **this
+     arm ships unconditionally** (native Page keys deliver a *screenful*, and
+     FR-028 rules a *sheet*: no probe can change that verdict);
+   - `PageDown` / `PageUp` in Infinite ⇒ one screenful (`scrollBy(0,
+     innerHeight)`), *if* the probe shows native fall-through does not
+     already deliver FR-028's screenful rule there.
+   - Guard: arms return untouched when `event.target` is an input / textarea
+     / contentEditable (the find query, the TOC filter and the n/m input own
+     their caret and selection semantics); no Shift/Alt combos are claimed
+     (Shift+PageUp remains native selection-extension territory).
+   - The **probe matrix decides the other four arms**, not their correctness:
+     requirements' own split — "Where native delivers the ruled outcome,
+     nothing is built; where a mode swallows the keys, a frontend keydown
+     handler supplies the move … which path delivered it is recorded, never
+     assumed". The spec above is complete so any subset can ship without a
+     second design round.
+4. **Ctrl+wheel through ONE zoom system (item 7) — registry quote in hand.**
+   A `wheel` listener registered at module load with `{passive: false}`:
+   `ctrlKey || metaKey` ⇒ `preventDefault()` + `stepZoom(±1)`; otherwise
+   return (plain wheel scrolls, untouched). Design's figure: **one wheel
+   event with Ctrl held = one zoom step** — the reference platform (Chromium)
+   delivers one event per notch [estimate, the probe's datum]; if a target
+   delivers a burst per physical notch, the documented fallback is signed
+   accumulation to a 100-unit threshold (a mechanism constant, not a budget —
+   disclosed either way, since FR-018 delegates exactly these figures to this
+   stage). The one-zoom ruling keeps its oracle satisfiable because the
+   *native* half is **off by construction on Windows**, quoted from the local
+   registry: wry writes
+   `settings.SetIsZoomControlEnabled(attributes.zoom_hotkeys_enabled)?;`
+   (`wry-0.57.4/src/webview2/mod.rs:684`) and `zoom_hotkeys_enabled`
+   defaults to `false` in both `tauri-runtime-2.12.4/src/webview.rs:533` and
+   the window config's default (`tauri-utils-2.10.4/src/config.rs:2456`),
+   with no key in our `tauri.conf.json` [measured] — and Microsoft's semantics
+   for that setting are explicit [known: `CoreWebView2Settings.IsZoomControlEnabled`
+   — "When disabled, the user is not able to zoom using Ctrl++, Ctrl+-, or
+   Ctrl+mouse wheel"]. So on Windows the page's listener is the *only* zoom a
+   wheel can reach, and **Ctrl+0 after wheel activity restores exactly the
+   pre-wheel default** (`resetZoom` → `zoom: 1`) because no second scale ever
+   acted. Honest limit, stated: wry's sibling knob is
+   `with_hotkeys_zoom`'s "**macOS / Linux / Android / iOS**: Unsupported"
+   (`wry-0.57.4/lib.rs`, the doc above `with_hotkeys_zoom`) — so on those
+   targets this design controls only its own `preventDefault` + steps; if a
+   platform still zooms natively, the Ctrl+0-after-wheel oracle fails and the
+   finding carries up (never a silent second scale).
+5. **Selection prefill lives inside `openFind()` (item 20).** `openFind()`
+   first reads `window.getSelection()`; a **non-empty** selection becomes the
+   query (set the input, then the existing `recomputeMatches()` — "as if it
+   had been typed", every FR-012 rule unchanged); empty or no selection ⇒ the
+   reader's query is untouched ("prefill never clears a query the reader
+   chose"). Because both triggers (Ctrl+F and Edit → Find, item 5) enter
+   through this one function, the convenience route behaves identically from
+   either — one implementation, two triggers (requirements only *requires*
+   the chord leg; extending it to the menu route is this stage's choice,
+   disclosed, and it cannot clear a chosen query).
+
+**Layer accounting:** zero messages (only the already-counted
+`write_clipboard`-class DOM events move inside the page), zero capabilities
+(the fullscreen exit rides the granted entry), no dependency, no new number,
+no store key.
+
+## O36 mechanism rows (items 1–26)
+
+The O36 round's per-item deliverable: **26 rows, one per pick item**, each
+stating its **mechanism**, its **seam** (the file/function that owns it), its
+**five-message accounting** (an envelope widening is *not* a message — every
+row says so explicitly where it applies), its **pins needed**, and — where
+requirements named one — its **owner-run probe**. Items 6 and 24 are specified
+in **both branches** (6: the probe decides which ships; 24: design picks A and
+keeps B fully specified so implementation is unblocked either way); item 13 is
+**conditional text only** (its mechanism is written for the granted round to
+build — status below); item
+21's chord half is conditional in the same class (requirements recorded both
+chord asks for one round). The four decisions above carry the mechanisms the
+rows cite: **DS-027** (envelope), **DS-028** (shell identity/memory),
+**DS-029** (page chrome/position), **DS-030** (input layer).
+
+**The parallel grant, recorded exactly so no row goes stale:** T-079's **AR-3**
+committed at **`26bbdc2`** *while this round ran* — **BOTH chord asks GRANTED**,
+"the sixth `Back` (wire `back`) and the seventh `CloseDocument` (wire
+`close_document`) … The contract moves FIVE → SEVEN in this one round"
+(architecture.md's *Chord routes* section, quoted). Consequences for these
+rows, each stated where it lands:
+
+- rows **13** and **21's chord half** keep their **conditional form** — the
+  AC's contract for this round: **this design round ships no arm** — but their
+  status lines now record the grant as **LANDED** (quoted) and their pin sets
+  key on the **code**, which still carries
+  `WebviewToShell::{Refresh, BlockError, WriteClipboard, OpenDialog}` (four
+  variants / five messages) until AR-3's design-amendment round and its
+  implementation land the two variants;
+- every accounting line in these 26 rows reads **"adds no message"** — true at
+  five and at seven alike (this round widens an envelope, never a variant);
+- the negative pins stay **green today** for exactly that reason (no `Alt+←`
+  or `Ctrl+W` arm anywhere, no chord text in Back's label or the shortcuts
+  dialog) and they **release in one motion** when AR-3's implementation ships
+  the arms — at which point FR-017's label rule and FR-034's truth floor flip
+  Back's label, the dialog and the contract picture together (rows 13, 17 and
+  21 each name that motion).
+
+| Item | Requirement site | AC | Row's decision |
+|---|---|---|---|
+| 1 title | FR-027 | AC-035 | DS-028 (1) |
+| 2 Esc priority | FR-016's Esc block | AC-021 | DS-030 (1) |
+| 3 F3/Ctrl+G | FR-012's repeat bullet | AC-017 | DS-030 (2) |
+| 4 mnemonics | FR-017's Mnemonics block | AC-022 | row only (muda-verified) |
+| 5 Find entry | FR-017's widening paragraph | AC-022 | DS-027 (`action`) |
+| 6 context menu | FR-013(i)'s guarantee | AC-018 | row only (probe-decided) |
+| 7 Ctrl+wheel | FR-018's wheel bullet | AC-023 | DS-030 (4) |
+| 8 nav keys | FR-028 | AC-036 | DS-030 (3) |
+| 9 page position | FR-019's position bullet | AC-024 | DS-029 (3) |
+| 10 TOC | FR-029 | AC-037 | DS-029 (1) |
+| 11 recents | FR-030 + FR-025's widening | AC-038 / AC-030 | DS-028 (3) |
+| 12 Back | FR-031 | AC-039 | DS-028 (2) |
+| 13 Alt+← chord | FR-031's PENDING paragraph | AC-039 (negative) | **conditional text only** |
+| 14 copy heading link | FR-036 | AC-044 | DS-010 amended (row) |
+| 15 reading position | FR-025's item-15 bullet | AC-030 | DS-029 (5) |
+| 16 Properties | FR-033 | AC-041 | DS-028's dialog clause |
+| 17 shortcuts help | FR-034 | AC-042 | DS-028's dialog clause |
+| 18 fit width | FR-035 | AC-043 | DS-027 (`fit_width`) |
+| 19 zoom readout | FR-018's readout bullet | AC-023 | DS-029 (4) |
+| 20 find prefill | FR-012's prefill bullet | AC-017 | DS-030 (5) |
+| 21 Ctrl+W chord | FR-032's mechanisms clause | AC-040 (negative) | DS-027 (`empty`) + conditional arm |
+| 22 Select All / Copy | FR-017's widening paragraph | AC-022 | DS-027 (`action`) |
+| 23 File → Close | FR-032 | AC-040 | DS-028 (4) + DS-027 (`empty`) |
+| 24 drag-over | FR-015's drag-over bullet | AC-020 | DS-027 (`drag`), branch A chosen |
+| 25 go-to-heading | FR-036's second affordance | AC-044 | DS-029 (2) |
+| 26 mermaid source copy | FR-013(ii)'s flip | AC-018 | DS-010 amended (row) |
+
+### Item 1 — the window title names the open file (FR-027 / AC-035)
+
+- **Mechanism:** `Window::set_title(&str)` (Rust-side) applied at the
+  presentation seam: `shell.title()` ⇒ `"{file_name} - MarkdownViewer"` for
+  `Document { path }`, the `APP_TITLE` constant for `Empty` **and**
+  `Unreadable`. Every route reaches `present`, so open / drop / argv / link /
+  recent pick / Back / refresh / close / rejected drop update the title by
+  construction — there is no second place to forget (FR-027's seven named
+  routes are one seam). Format is this stage's; the floor is the file name
+  present and correct. **NAME out to the title bar, never the path into the
+  webview** — pin: the title derives from `file_name()` only, and the payload
+  keeps carrying no path (C4's rule untouched).
+- **Seam:** `src-tauri/src/pipeline.rs` → `present()` (+ `shell.title()` in
+  `state.rs`); `APP_TITLE` in `main.rs` beside `CREDITS`.
+- **Accounting:** a shell-side window call — **zero messages, zero
+  capabilities** (FR-027: "No message and no capability: a shell-side window
+  call, the same class as the fullscreen toggle's"; the ACL gates frontend
+  IPC only — `tauri-2.12.7/src/window/mod.rs:1863`).
+- **Pins needed:** (a) command-4 source pin — `present`'s body contains the
+  `set_title` call *inside* the transition section (before `stage`), so a
+  held first payload still titles the window; (b) config-pin — `APP_TITLE ==
+  tauri.conf.json`'s window `title`; (c) frontend negative pin — no
+  `document.title` write anywhere in `frontend/` (the "no name into the
+  webview" half FR-027's headless leg asks for).
+- **Owner-run probe (FR-027's oracle, last stage):** live title readings —
+  open `basic.md` ⇒ title carries `basic.md`; open/drop/link to B ⇒ the title
+  follows and no longer names A; association launch ⇒ names the launched file;
+  close ⇒ the application name.
+
+### Item 2 — Esc priority: find bar first, fullscreen second (FR-016 / AC-021)
+
+- **Mechanism:** the three-seam order DS-030 (1) specifies — query-box
+  handler consumes the press when the box has focus (`stopPropagation` added
+  to the existing `Escape` branch), the document-level handler decides
+  find-first (`findState.open` ⇒ `closeFind()`), and the unconsumed reflex
+  reaches the bridge as `mv:escape`, where `isFullscreen()` gates
+  `setFullscreen(false)`. Single decision point ⇒ the first press can never
+  exit fullscreen while the bar is open, and the second (bar already closed,
+  focus back on the document) always reaches the gate.
+- **Seam:** `frontend/render-surface/render-surface.ts` (`onQueryKeyDown` +
+  `onDocumentKeyDown`) → DOM CustomEvent `mv:escape` → `frontend/bridge/bridge.ts`.
+- **Accounting:** zero messages; the exit rides the granted
+  `core:window:allow-set-fullscreen` — **zero capability growth** (FR-016:
+  "no new message, no new capability").
+- **Pins needed:** (a) frontend source pin — the query's `Escape` branch
+  contains `stopPropagation()` (the ordering guarantee made checkable);
+  (b) source pin — `onDocumentKeyDown`'s Escape arm checks `findState.open`
+  *before* dispatching `mv:escape`; (c) C6 surface pin — bridge declares the
+  `mv:escape` listener and no new import.
+- **Owner-run probe (FR-016's Esc legs, live keys):** fullscreen + no find ⇒
+  Esc returns to windowed with geometry restored; fullscreen + find open ⇒
+  first Esc closes the bar and the window **stays** fullscreen, second Esc
+  exits; windowed + find open ⇒ Esc closes only the bar.
+
+### Item 3 — F3 / Ctrl+G reuse `moveCurrent` / `openFind` (FR-012 / AC-017)
+
+- **Mechanism:** DS-030 (2) — the arms call the bar's own functions verbatim;
+  empty query ⇒ `openFind()`, otherwise `moveCurrent(1)` (wrap-around,
+  re-derive-never-stale all inherited from that function and from `present`'s
+  `invalidateFind()`).
+- **Seam:** `onDocumentKeyDown` in `render-surface.ts` (document level, so
+  the query box's focus still bubbles to it).
+- **Accounting:** a frontend chord — zero messages, zero capabilities, no
+  envelope field (the chord never crosses).
+- **Pins needed:** (a) frontend source pin — the F3 / `g` arms exist and both
+  call `openFind` / `moveCurrent` (no second stepping implementation);
+  (b) exclusivity pin — no other handler claims `F3` or `g` (the
+  no-keydown-claimed-twice audit grows by this row);
+  (c) **the pending-chord negative pin stays**: the shortcut truth pin (item
+  17) refuses a listed chord with no shipping arm.
+- **Owner-run probe (FR-012's repeat legs, owner-run):** run the search,
+  close the bar, press F3 then Ctrl+G ⇒ stepping continues through the same N
+  matches (view lands on each, wrap intact), reopening shows the count still
+  `N`; no query ever entered ⇒ F3 opens the bar (nothing-silent fails); the
+  record of *which path delivered the key* on each target (page handler vs
+  WebView2's browser-accelerator list — DS-030 (2)'s quoted exposure) is
+  written down, never assumed.
+
+### Item 4 — mnemonics: `&F &E &V &H`, verified from the muda registry source (FR-017 / AC-022)
+
+- **Mechanism:** the four **top-level** submenu labels are built with their
+  mnemonic markers (`Submenu::with_items(app, "&File"…)`, `&Edit`, `&View`,
+  `&Help`); every other label is untouched (requirements fixes the top-level
+  set; submenus keep plain text). The marker reaches the platform because
+  muda passes label text through **verbatim** — verified in the local
+  registry this round, per platform:
+  - **Windows:** the construction encodes `&args.text` unchanged —
+    `util::encode_wide(&args.text)` (`muda-0.20.0/src/platform_impl/windows/mod.rs:748`)
+    and `set_text`'s `util::encode_wide(text)` (`:505`) — into
+    `AppendMenuW` / `InsertMenuW` / `SetMenuItemInfoW` with `MF_STRING`
+    (`:797`, `:514`), never an owner-draw item, so Win32's own menu-string
+    semantics read `&` as the underline marker [known: Win32 menu strings].
+  - **Linux:** muda *converts* it to GTK's convention —
+    `to_gtk_mnemonic("H&ello") == "H_ello"` (unit at
+    `muda-0.20.0/src/platform_impl/gtk/mnemonic.rs:55`) applied to every
+    label (`gtk/mod.rs:762`, `.use_underline(true)` beside it) — so `&`
+    passes through the library and binds there too.
+  - **macOS:** `strip_mnemonic` removes it (`macos/util.rs:43` — AppKit has
+    no mnemonic), so the marker is inert but harmless on that target.
+  ⇒ **the `&` passes through on all three** (the requirement's own test), and
+  the verified gap FR-017 names (plain literals, no `&` anywhere) closes.
+- **Seam:** `build_open_menu` in `main.rs` (labels only — construction, not
+  behavior).
+- **Accounting:** label strings in the shell's own menu — zero messages,
+  zero capabilities, zero contract surface.
+- **T-023 doctrine interaction, stated:** the mnemonic is **not** an
+  accelerator — no `AcceleratorTable` entry, no `HACCEL`, exactly as today
+  ("No accelerators on any entry (W12 step 1)"); T-023's measured finding
+  ("native menu accelerators do not dispatch while the page holds focus") is
+  about *that* mechanism, so it does not decide this one. What the mnemonic
+  path does under webview focus is native behavior no source read settles —
+  and WebView2's own default list already turns **off** its `Alt+E`/`Alt+F`
+  "Show App Menu" shortcuts [known: Microsoft's always-off table], which says
+  the webview does not consume them for itself but not that the top-level
+  window answers them. Requirements makes that half the probe's datum.
+- **Pins needed:** (a) command-4 source pin — the menu-building source
+  declares `&File`, `&Edit`, `&View`, `&Help` (no plain-literal-only top
+  level left) — the existing `file_entry_labels…` / `menu_source_declares…`
+  pins grow by this list; (b) negative pin — no `Some("CmdOrCtrl+…")`
+  accelerator argument reappears anywhere.
+- **Owner-run probe (FR-017's mnemonic legs):** headless first (`&` markers
+  present — construction binds either way), then the owner runs Alt+F /
+  Alt+V / Alt+H / Alt+E live and **records what the platform does** — menu
+  focus, underline, or nothing — as the probe's datum.
+
+### Item 5 — Edit → Find reaches the bar on the `action` field (FR-017 / AC-022)
+
+- **Mechanism:** the Edit menu is built (item/DS row below) with a `find`
+  entry whose label carries `Ctrl+F` as text (FR-017's label rule); its
+  dispatch arm (`MenuAction::Find`) emits the **view-only** `Render`
+  `{"render":{"payload":null,"view":{"layout":<current>,"action":"open_find"}}}`
+  through the shell's one render-emit path (`pipeline::menu_view_action`,
+  the `menu_zoom` pattern); `present`'s view-first arm runs
+  `applyViewAction("open_find")` ⇒ `openFind()` (with item 20's prefill — one
+  function, two triggers). The chord stays frontend and unchanged.
+- **Seam:** `main.rs` (`build_open_menu` + `dispatch_menu_action`) →
+  `pipeline::menu_view_action` → `render-surface.present` / `openFind`.
+- **Accounting (quoted against the ruling):** requirements — "an ENVELOPE
+  widening carrying the contract's mirrors and round-trip with it,
+  explicitly **not a sixth message and not a capability**". So: **the message
+  set stays five** (one shell→webview variant, `Render`), the mirrors and the
+  round-trip samples move (DS-027's three `action` accepts + the vocabulary
+  reject), **no capability entry** (the emission rides the channel the
+  layout/zoom clicks already ride).
+- **Pins needed:** (a) menu-source pin — the Edit submenu declares `Find`
+  with `Ctrl+F` label text and no accelerator object; (b) dispatch pin —
+  `menu_action` maps `find` to exactly one action (the existing every-id
+  unit grows); (c) round-trip — `action: "open_find"` accept + `action`
+  vocabulary reject (DS-027's table); (d) frontend pin — `applyViewAction`
+  exists in `present`'s view-first arm.
+- **Owner-run probe (FR-017's Edit legs):** click Edit → Find in the live
+  app ⇒ the bar opens with FR-012's four elements live (the
+  shell-click-to-page reach observed end-to-end, which is exactly the
+  "cited, not solved" question FR-017 left).
+
+### Item 6 — right-click context menu: BOTH branches, the probe decides which ships (FR-013(i) / AC-018)
+
+- **What binds (requirements' two truths, kept apart):** the *outcome* —
+  right-click with a selection reaches a menu from which **Copy and Select
+  All work** — binds whether the engine or the viewer carries it; *which*
+  one carries it is unknown headless and is the probe's answer. Our tree
+  builds no context menu and suppresses none (T-071's verified state, still
+  true), so **branch A is the shipped default today and needs no code**.
+- **Branch A — the engine menu is present (nothing to build).** Registry
+  evidence: wry defaults `default_context_menus: true, // This is WebView2's
+  default behavior` (`wry-0.57.4/lib.rs`, `PlatformSpecificWebViewAttributes`
+  default) and applies it with
+  `settings.SetAreDefaultContextMenusEnabled(pl_attrs.default_context_menus)?;`
+  (`webview2/mod.rs:687`); tauri exposes no switch for it (no
+  `context_menu` token in `tauri-2.12.7` — verified this round), so this app
+  runs at Microsoft's documented default — "`AreDefaultContextMenusEnabled` …
+  The default value is `true`" [known] — and Chromium's menu carries Cut /
+  Copy / Paste / **Select all**. WebKitGTK and WKWebView present their own
+  native menus [known], which is why the probe still runs per target.
+  *Seam:* none (status quo). *Pins:* the negative source pin "our tree builds
+  no `contextmenu` construction and no `oncontextmenu` suppression" stays
+  green. *Accounting:* zero messages, zero capabilities.
+- **Branch B — the engine menu does not appear: a frontend menu.** A
+  `contextmenu` listener in `render-surface` (delegated, beside
+  `onDocumentClick`): over `#mv-document` ⇒ `preventDefault()` (which is how
+  every engine suppresses its own menu [known: DOM `contextmenu`
+  cancelation]) plus a small page-side menu — a positioned `<div>` with plain
+  `button`s **Copy** and **Select All**, closed by click-away and by Escape
+  (its own capture-phase listener, so it does not fight item 2's rule),
+  keyboard-operable by construction. Copy ⇒ `selection.toString()` → the
+  existing `dispatchWriteClipboard({text})` pipe; Select All ⇒
+  `Selection.selectAllChildren(#mv-document)` — both page-side, no crossing.
+  *Permitted extra, recorded as not taken:* FR-013(i) explicitly permits
+  viewer entries ("find-from-selection is the example … permitted, not
+  required") — the floor ships this round; the extra would be one line on top
+  of item 20's prefill. *Pins:* `contextmenu` handler + `preventDefault`
+  present; the two buttons' handlers emit nothing new (no second clipboard
+  route — the `mv:write-clipboard` pipe only). *Accounting:* zero messages
+  beyond the one copy already uses, zero capabilities.
+- **The probe (FR-013(i)'s oracle, owner-run — requirements' P-corner
+  pattern):** right-click a selection live ⇒ a menu appears carrying Copy and
+  Select All, and Copy lands the selection on the clipboard; **record WHICH
+  menu carried it** (native | viewer) — the leg passes either way, the answer
+  is written down, and the branch that ships follows the answer, never the
+  other way round.
+
+### Item 7 — Ctrl+wheel zooms through the one page-side scale (FR-018 / AC-023)
+
+- **Mechanism:** DS-030 (4) — `{passive:false}` wheel listener, Ctrl/Cmd
+  guard, `preventDefault()`, `stepZoom(±1)` (the chord's own clamped,
+  persisted step), one event = one step (the 100-unit accumulation fallback
+  documented if a target bursts).
+- **Seam:** `render-surface.ts`'s module-load listener block (beside the
+  existing scroll/keydown mounts); no shell involvement.
+- **Accounting:** a frontend listener — zero messages, zero capabilities, no
+  envelope field, no store key ("the wheel listener is page-side and crosses
+  nothing" — FR-018's own accounting).
+- **The native half, verified and quoted (FR-018: "design VERIFIES the
+  surface in the local registry and quotes it"):** wry sets
+  `SetIsZoomControlEnabled(zoom_hotkeys_enabled)` (`webview2/mod.rs:684`) and
+  the flag defaults to `false` on both the runtime and config paths
+  (`tauri-runtime-2.12.4/src/webview.rs:533`,
+  `tauri-utils-2.10.4/src/config.rs:2456`), our config carries no key
+  [measured] ⇒ on Windows "the user is not able to zoom using Ctrl++, Ctrl+-,
+  or Ctrl+mouse wheel" [known: Microsoft's `IsZoomControlEnabled`] — **there
+  is exactly one zoom system on that target, and it is ours.** macOS/Linux:
+  wry's own doc marks the knob "**Unsupported**" there, so those targets rest
+  on this listener's `preventDefault` alone (quoted, never assumed).
+- **Pins needed:** (a) frontend source pin — the wheel listener registers
+  `passive: false` and calls `preventDefault` before `stepZoom`; (b) no
+  `wheel` handler exists anywhere else; (c) the config pin (no
+  `zoomHotkeysEnabled` key) rides the existing config-pin test family.
+- **Owner-run probe (FR-018's O36 legs, owner-run — the probe decides):**
+  Ctrl+wheel up ⇒ measured steps like the chord's, clamp at the top;
+  **Ctrl+0 after wheel activity restores EXACTLY the pre-wheel default (the
+  one-system proof)**; plain wheel scrolls and does not zoom.
+
+### Item 8 — navigation keys, judged per mode (FR-028 / AC-036)
+
+- **Mechanism:** DS-030 (3) — the arm table, the input-focus guard, and
+  `preventDefault()` on every handled key (the double-scroll hazard is closed
+  by construction: one handler, one move, no native default behind it). The
+  A4 sheet arm ships unconditionally (native cannot deliver "one sheet");
+  the edge keys and Infinite's screenful ship if the probe shows they are
+  missing (requirements: "Where native delivers the ruled outcome, nothing is
+  built").
+- **Seam:** `onDocumentKeyDown` in `render-surface.ts`; the A4 arm reads the
+  same `.mv-page` list item 9 derives `n` from (one page model, DS-025).
+- **Accounting:** page-side key handling — zero messages, zero capabilities,
+  no contract surface ("a frontend keydown handler supplies the move
+  (page-side — no crossing, no capability)" — FR-028's own text).
+- **Pins needed:** (a) frontend source pin — the five keys are claimed in
+  exactly one handler with `preventDefault` in each arm (a key claimed
+  twice — or handled without consumption — fails); (b) the input-focus guard
+  present (the find query / TOC filter / n-m input keep their caret);
+  (c) **the recording pin** — the W-row/test note must carry *which* path
+  delivered each key on the reference machine ("which path delivered it is
+  recorded, never assumed"), as a source-adjacent note the test stage reads.
+- **Owner-run probe (FR-028's oracle, both layout families):** Infinite: End
+  ⇒ document end, Home ⇒ start (Ctrl+End/Ctrl+Home likewise), PageDown ⇒ one
+  screenful, PageUp ⇒ back. A4 portrait (then landscape as the spot-check):
+  Home ⇒ first sheet, End ⇒ last sheet, PageDown ⇒ exactly one sheet, PageUp
+  ⇒ one back, **and the n/m readout agrees on each landing** (item 9's
+  coherence leg is the same observation). Native fall-through or frontend
+  handler — the readings look identical either way; the answer is written
+  down.
+
+### Item 9 — A4 page-position readout and go-to-page (FR-019 / AC-024)
+
+- **Mechanism:** DS-029 (3) — the chrome control (number input + `/ m`),
+  one `sheetAtLeadingEdge()` derivation from rects with three triggers
+  (scroll, pagination pass, go-to), clamp-to-range go-to, hidden in Infinite
+  and on the empty view ("Infinite mode gains NOTHING here: it has no pages
+  by design").
+- **Seam:** static markup in `index.html`'s `#mv-chrome` + `render-surface`
+  (derivation and go-to handler, mounted by the `mountFindChrome` pattern;
+  the delegated click/change handling joins `onDocumentClick`'s family).
+- **Accounting:** frontend-only, exactly as ruled — "the paginator already
+  computes the sheets, so the display and the jump cross nothing — no
+  message, no capability" ⇒ **zero messages, zero capabilities**; the control
+  prints hidden for free (`#mv-chrome` is already in W16's print hide-list).
+- **Definitions honored:** `m` = the content-derived sheet count (never
+  pinned), `n` = the sheet under the viewport's leading edge (scroll moves
+  `n`; the readout follows the position instead of lagging).
+- **Pins needed:** (a) markup pin — `#mv-pagepos` exists in `#mv-chrome`
+  and no page-position control exists in the **shell's** menu construction
+  (the "no shell-side display" half of the ruling); (b) frontend pin —
+  `sheetAtLeadingEdge` is called from the scroll listener and the `onPass`
+  hook (the coherence wiring); (c) the Infinite-absence pin —
+  `body[data-mv-a4]` gates the control's visibility in source.
+- **Owner-run probe (FR-019's position legs):** in A4, scroll ⇒ `n` tracks;
+  enter a sheet number ⇒ the view lands and the readout reads it; enter
+  `0` / `m+1` ⇒ clamped, no crash, no blank view; PageDown lands and the
+  readout agrees (FR-028's interplay spot-check); switch to Infinite ⇒ no
+  readout, no control (absence observed).
+
+### Item 10 — table-of-contents pane, element-view variant (FR-029 / AC-037)
+
+- **Mechanism:** DS-029 (1) — static `<aside id="mv-toc">` + a chrome
+  toggle, closed by default, `body[data-mv-toc]` push (T-063's attribute
+  pattern), derivation from `h1..h6` **elements** post-swap, entry selection
+  scrolls by element-view through find's `scrollByMargin` helper.
+- **Seam:** `index.html` (markup + CSS) and `render-surface` (derive /
+  toggle / choose — all inside C5, beside `mountFindChrome`).
+- **Accounting:** "Frontend-only: the pane derives from what is already
+  displayed, so it crosses nothing — no message, no capability" ⇒ **zero
+  messages, zero capabilities, zero contract surface**.
+- **Pins needed (FR-029's headless leg, made precise):** (a) the TOC's
+  derivation carries **no id/slugger dependency** — source pin: the TOC code
+  selects elements and never reads `getElementById` / `.id` for *this*
+  feature (the ids that arrive for items 14/25 are deliberately not a
+  dependency here); (b) markup pin — the pane and its toggle exist, no menu
+  entry does (FR-017's enumeration stays complete); (c) the empty-pane path
+  exists (no error surface for a heading-less document).
+- **Owner-run probe (FR-029's oracle, last stage):** open a fixture with
+  `#`/`##`/`###` ⇒ listed in document order, levels distinguishable; choose
+  the third ⇒ the view moves so that heading is displayed; switch documents ⇒
+  the pane re-derives; heading-less fixture ⇒ empty pane, no error.
+
+### Item 11 — recent files: session copy + the record's fourth key (FR-030 / FR-025 / AC-038 + AC-030)
+
+- **Mechanism:** DS-028 (3) — `settings::recent` session copy, most-recent
+  first, one entry per path (re-open moves it to the front, `retain` then
+  `insert(0, …)`), **cap 10** (this stage's figure, requirements delegates
+  it), written on change through the existing record write; the File menu's
+  **recent tail** (separator + up to ten `recent-{i}` items) rebuilt by
+  `sync_file_menu` on the same seam as the title — so the menu is rebuilt
+  from the store at startup *and* stays true while the session runs.
+  Choosing an entry re-enters `run_open` — FR-001's own pipeline, "no second
+  open path, no new budget"; a dead entry lands in FR-006's visible error and
+  **stays in the list** (design's stated fate under FR-030 — kept, not
+  dropped: only the cap and the MRU move ever remove an entry, so a healed
+  path is still pickable), the window responsive throughout.
+- **Seam:** `settings.rs` (session copy + record), `state.rs`'s
+  `open_succeeded` (the insert), `main.rs`'s `sync_file_menu` (the tail) and
+  `menu_action` (`recent-{i}` ⇒ the i-th session entry, bounds-checked — an
+  unknown id is ignored, the existing rule).
+- **Accounting (quoted):** "shell-side end to end — the File menu is the
+  shell's and the paths are the shell's — **no crossing, no capability, zero
+  messages**" ⇒ the row states it exactly: zero messages, zero capabilities;
+  persistence is FR-025's widening (the record's `recent` key), paths only.
+- **The store shape, quoted with no drift:** FR-025's old → new — *old:*
+  "Beyond these three values, nothing persists." *new:* "beyond exactly FIVE
+  kinds of remembered record — skin, zoom, layout, the recent-files list and
+  the per-document reading position — nothing persists"; FR-030's own
+  condition, carried: "It stores **paths and nothing else** — no document
+  content, no file bytes … so C-003 stands and this is not a document
+  cache." ⇒ the record is `skin` + `layout` + `recent`; **no content, no
+  geometry, no window state** (the no-path claims this file carried for the
+  *position* store and for content are re-derived at their sites — DS-028's
+  accounting paragraph lists them).
+- **Pins needed:** (a) settings unit — the record round-trips `recent`
+  (order preserved, cap applied on write), an **old record without the key**
+  reads as empty, and the record still carries **no document content** (the
+  C-003 half of the old pin, kept; the "never contains a path" half is
+  re-derived to "paths only in `recent`, never content" — quoted old→new in
+  the Verifiability row); (b) menu-source pin — the File submenu's recent
+  tail is built from the store (recents present at startup = the
+  FR-025 widening's own headless leg); (c) no-path-crossing pin — no payload
+  field gained a path (the contract's no-path grep stays clean).
+- **Owner-run probe (FR-030's oracle):** open A, B, C ⇒ the list reads C, B,
+  A front to back; re-open A ⇒ moves to front, still once; relaunch ⇒ the
+  list is still there and a click opens rendered and watched (FR-025's
+  persistence leg); point an entry at a renamed file ⇒ FR-006's visible
+  error, window responsive.
+
+### Item 12 — File → Back over a session history (FR-031 / AC-039)
+
+- **Mechanism:** DS-028 (2) — `ShellState.history`, the departure rule at
+  `run_open`/`run_drop` (`note_departure`), Back = `open_back` (pop, **Keep**
+  history mode, the one open pipeline re-runs: read → render → watch re-arms
+  per FR-002's replace), inert (disabled) on an empty history, session-only,
+  unbounded (FR-031's own depth rule), never persisted.
+- **Seam:** `state.rs` (push/pop) + `pipeline.rs` (`open_back`) +
+  `main.rs` (`MenuAction::Back` ⇒ `open_back`, and the enabled flag in
+  `sync_file_menu`).
+- **Accounting (quoted):** "the history lives where the paths live (the
+  shell), and a Back step re-runs the open path shell-side … **no message,
+  no capability**" ⇒ zero messages, zero capabilities; "the history record
+  lives shell-side (source pin: **no history field in any message payload** —
+  no crossing)".
+- **Rules pinned in the mechanism:** every Back step *is* an FR-002 switch
+  (one document on screen, watch re-armed — the disk-edit-after-Back leg of
+  the oracle observes exactly that); a stale entry re-enters FR-006 (the
+  pipeline does not know "history"); Close does **not** clear it (item 23's
+  transition runs no departure note and no pop); Back and recents stay
+  distinct affordances (one pops memory, the other opens by path — either may
+  follow the other, because both land in the same `run_open`).
+- **Pins needed:** (a) state unit — `note_departure` pushes only on a
+  changed path (a watcher re-read pushes nothing) and `open_back` pushes
+  nothing (walk the A→B→Back→Back sequence in a unit); (b) the no-history-
+  in-payload pin (part of the contract's no-path grep); (c) menu-source pin —
+  `back` declared, its label carries **no chord text** (item 13's negative);
+  (d) enabled-flag pin — Back's `set_enabled` is called from `sync_file_menu`
+  only (one seam ⇒ cannot go stale).
+- **Owner-run probe (FR-031's oracle):** open A then B ⇒ Back shows A, and a
+  disk edit to A refreshes into the view (watch re-armed by the step); Back
+  again ⇒ inert (nothing moves, no error); one document ever opened ⇒ Back
+  inert from the start.
+
+### Item 13 — Alt+← : CONDITIONAL TEXT ONLY — the grant has since LANDED (AR-3, T-079) (FR-031's PENDING paragraph / AC-039's negative pin)
+
+- **Status, verbatim from requirements:** the chord "would be a SIXTH
+  message, and five→six is architecture's grant to make, not requirements' …
+  **PENDING**: the need is registered … the grant must be REAL — an
+  architecture round that grants it, recorded on the record — and until that
+  grant no chord ships by slip: no message is added here, none is silently
+  reused, no hack stands in." **This design round grants nothing and ships
+  nothing**: the mechanism below exists as text for the granted round to
+  build — and the grant itself has since **LANDED**:
+
+  **Grant status — LANDED, quoted exactly (recorded so this row cannot go
+  stale):** architecture ruled both asks in **AR-3, T-079, committed
+  `26bbdc2`**: *"BOTH of O36's pending chord asks are GRANTED, each as a
+  field-less `WebviewToShell` variant — the sixth `Back` (wire `back`) and
+  the seventh `CloseDocument` (wire `close_document`). The contract moves
+  FIVE → SEVEN in this one round: the sixth answers item 13 (Alt+←,
+  FR-031's chord half)…"* (architecture.md's *Chord routes* section), with
+  its own hand-off *"design's amendment round follows"*. So the condition
+  this row was written under is satisfied **on the record**; what stays
+  conditional is only *this round's delivery* — T-078 writes the build spec,
+  AR-3's design-amendment round restates C4's picture (mirror, samples,
+  counts), and AR-3's implementation ticket lands the arm.
+
+  **Activation (architecture's hand-off, quoted):** *"**Row 13 is
+  ACTIVATED.** … design may now write the mechanism … with the modifier
+  spelling and the inert-state handling as its calls."* The mechanism below
+  **is** that writing — both calls are named — and what stays conditional is
+  delivery only: this round writes the spec (and ships no arm), AR-3's design
+  round restates C4's picture, AR-3's implementation ships it.
+- **The granted build's mechanism (conditional only as to WHO ships it — this
+  round ships nothing):** a frontend
+  keydown arm — `Alt+ArrowLeft` (exactly Alt held, no Ctrl/Cmd/Shift) —
+  emits a **field-less sixth** variant, wire `"back"`, matching `Refresh`'s
+  bare-string class; the shell arm calls the *same* `pipeline::open_back`
+  item 12 specifies (one implementation, two triggers); the `Alt+←` chord
+  text joins **Back's label** and **FR-034's shortcuts dialog** in the same
+  motion (FR-017's label rule + FR-034's truth floor both flip together —
+  "Back's menu entry carries NO chord text while no chord exists").
+  *Platform feasibility note carried into the conditional (quoted, not
+  assumed):* Microsoft's table lists **Back `Alt+Left Arrow`** among the
+  shortcuts disabled only when `AreBrowserAcceleratorKeysEnabled` is false
+  [known] — i.e. at this app's default it is a browser accelerator that may
+  swallow the key before the page sees it (the same exposure item 3 carries);
+  **IF granted, the arm ships behind the same probe** — a chord that cannot
+  arrive on a target is a finding carried up, never a silent arm. The menu
+  route (item 12) ships regardless: it is fenceless and complete on its own.
+- **Seam (conditional):** `render-surface` (or bridge — whichever lane the
+  granted arm's modifier rules place it in, decided with the grant) →
+  `WebviewToShell::Back` → `pipeline::open_back`.
+- **Accounting:** **TODAY — the contract *code* still carries exactly five
+  messages** (four variants; AC-039's negative pin reads against the code and
+  holds — "a slip toward the sixth would fail this pin"; AR-3's grant makes a
+  sixth and seventh *lawful*, not *present*); no arm exists, no label text,
+  no dialog line, and nothing in this round writes `back`.
+- **Pins needed (the negative set, live now):** (a) contract pin — the
+  `WebviewToShell` enum still has four variants / five messages **in code**
+  (seven granted at `26bbdc2`, unbuilt — the pin releases when AR-3's
+  implementation lands both variants *together with* the mirror and the
+  round-trip counts); (b) frontend
+  pin — no keydown arm matches `Alt` + `ArrowLeft` anywhere; (c) menu pin —
+  Back's label carries no chord text; (d) shortcuts-dialog pin — `Alt+←`
+  absent from `SHORTCUTS_HELP` (item 17's truth pin covers it).
+- **Owner-run probe:** none until AR-3's implementation ships the arm (there
+  is nothing to run yet); afterwards the arm's probe is item 3's class — does
+  `Alt+←` arrive on the target? (the browser-accelerator quote above then
+  binds the *granted build*) — plus FR-031's oracle unchanged (steps work,
+  inert at the end).
+
+### Item 14 — copy heading link (FR-036 / AC-044)
+
+- **Mechanism:** (a) **mdcore emits the id** — a slugger pass over `h1..h6`
+  at render: lowercase; every run of characters that is not a Unicode letter,
+  mark, digit, `-` or `_` becomes one `-`; leading/trailing `-` trimmed;
+  empty ⇒ `heading`; duplicates disambiguated **`-1`, `-2`, … in document
+  order** (the common markdown-platform idiom FR-036 delegates: "the exact
+  slug function design's, per the common idiom"). Deterministic (A-002's
+  rule), `id` attributes inside `html` ⇒ **no new payload field, no crossing**
+  (D2: mdcore stays IPC-free; the ids travel *inside the document it already
+  produces*). (b) The affordance — a **corner `#` control on each heading**,
+  DS-010's placement family (hover-revealed, focus-persistent, plain
+  `button`), with **empty text content and a CSS `::before` glyph** so the
+  control contributes nothing to `Selection.toString()` (a labelled button
+  inside a heading would pollute selection-copy with its own label — the
+  reason this row departs from `.mv-copy`'s text labels; print-hidden with
+  the `.mv-copy-*` family by the same one-selector rule). Click ⇒
+  `"#" + heading.id` through `dispatchWriteClipboard({text})` — **the
+  clipboard message that already exists** (FR-036: "the copy rides the
+  clipboard message that already exists: no new message, no capability").
+- **Seam:** `mdcore/src/lib.rs` (slugger + `id` emission, pure),
+  `render-surface.ts` (`attachHeadingControls` in `present`'s post-swap
+  phase beside `highlightCodeBlocks`, delegated click in `onDocumentClick`).
+- **Accounting:** zero messages, zero capabilities, no payload field; the
+  payload is the anchor reference itself — "not a `file://` URL, not a
+  fabricated http URL" (FR-036).
+- **Pins needed:** (a) mdcore unit — the duplicate-title fixture: two
+  `Setup` headings ⇒ `setup` + `setup-1` (AC-044's own headless leg), and
+  every heading carries an `id`; (b) frontend pin — the control's text
+  content is empty and the glyph is `::before` (selection-copy cleanliness);
+  (c) the clipboard-write pin — the emission goes through the existing
+  `mv:write-clipboard` → `WriteClipboard` route (no second pipe); (d)
+  determinism — same input ⇒ same ids (A-002).
+- **Owner-run probe (FR-036's oracle):** invoke copy-heading-link on the
+  first `Setup` heading ⇒ the clipboard holds the exact `#…` fragment
+  matching the emitted id (compared headlessly against the emission in the
+  same round's evidence).
+
+### Item 15 — the reading position, content-hash keyed (FR-025's item-15 bullet / AC-030)
+
+- **Mechanism:** DS-029 (5) — `localStorage["positions"]`, FNV-1a-64 hex key
+  over `payload.html`, value `{offset, max, layout}`, cap 20
+  least-recently-written, rAF-coalesced scroll writes, one-shot
+  `applyPendingRestore()` (post-present double-rAF, plus the first
+  completed A4 pass), miss ⇒ top, hit ⇒ exact (same layout) or proportional
+  (different layout).
+- **Seam:** `render-surface.ts` only (the existing scroll listener chain,
+  `present`'s document arm, the `setPaginationHooks` `onPass` hook).
+- **Accounting (both rulings quoted, scoped):** the correction — "the
+  fenceless variant is CONTENT-HASH KEYED (not the path) or it becomes a
+  flagged crossing"; the oracle's pin — "the reading position is stored and
+  looked up by a content HASH (the store key is a digest, and no store key
+  or record carries a path — the no-path pin)". **Scope, stated so neither
+  quote drifts:** that no-path pin binds *this* store (the page's position
+  record — its keys are digests, its values are numbers and a layout
+  vocabulary); the shell's `recent` record carries paths by FR-030's own
+  words quoted in item 11 (the same oracle paragraph's other half: "the
+  shell store's recent list is read and rebuilt into the File menu at
+  startup (path records, no content)"). Zero messages, zero capabilities,
+  no dependency, no new number (FR-025's widening: computing a hash "rides
+  the open pipeline and introduces no new number" — here it rides the
+  payload the page already holds, so not even that much).
+- **The two refused roads, kept refused:** a path-keyed page store = the
+  crossing requirements corrected away; a content-adjacent shell store =
+  document-derived state on the wrong side of the boundary.
+- **Pins needed:** (a) source pin — the positions store's key space contains
+  no path (grep: no `location`/`path`/file name near the store's read/write),
+  and the digest function is the FNV-1a pair (write + lookup share one
+  function); (b) store-shape pin — `JSON.parse` of the stored value yields
+  only `offset`/`max`/`layout` keys; (c) the cap exists (a write that exceeds
+  20 entries evicts); (d) `ZOOM_STORAGE_KEY` and `positions` are the page's
+  **only** two keys (FR-025's five kinds, page half).
+- **Owner-run probe (FR-025's O36 legs):** scroll a long document past its
+  start, quit, relaunch, reopen ⇒ the view restores the position (hash hit);
+  edit the document, reopen ⇒ opens at the **top** (hash miss — the
+  stale-position refusal observed).
+
+### Item 16 — File → Properties (FR-033 / AC-041)
+
+- **Mechanism:** DS-028's dialog clause — `show_properties` on the
+  About-pattern (`app.dialog().message(…).title(…).show(|_| {})`, the async
+  form DS-024 pins), text built shell-side from `std::fs::metadata`:
+  file name, byte size (+ KiB), local modified time (`chrono`, O9's one
+  motion); disabled (never a no-op) when no document is displayed — the same
+  `sync_file_menu` seam as items 11/12/23.
+- **Seam:** `main.rs` (`show_properties` + `MenuAction::Properties` +
+  `sync_file_menu`).
+- **Accounting (quoted):** "the dialog is SHELL-side, exactly like About
+  (the established zero-crossing pattern … crossing nothing)" ⇒ **zero
+  messages, zero capabilities, no payload field**; "the dialog reads only
+  (C-003 stands)" — one `fs::metadata`, no write anywhere.
+- **Path boundary:** only the file **name** is shown (requirements' floor,
+  "does not require the full path"), and it is shown BY THE SHELL IN A NATIVE
+  DIALOG — never in a payload (the no-path rule keeps paths in the shell).
+- **Pins needed:** (a) command-4 source pin — the arm contains `fs::metadata`
+  and **no** `.emit(` / channel write / `render` emission (the About
+  no-crossing pin's sibling); (b) menu pin — `properties` declared, disabled
+  in the empty state (the build function's state argument is present);
+  (c) dependency pin — `chrono` appears in `src-tauri/Cargo.toml` and in the
+  regenerated credits (gate 6's freshness check is the enforcement).
+- **Owner-run probe (FR-033's oracle):** with B displayed ⇒ the dialog shows
+  B's exact name, a size equal to the byte size, and a modified time matching
+  the filesystem's; with no document ⇒ the entry is disabled, no dialog, no
+  error.
+
+### Item 17 — Help → Keyboard Shortcuts (FR-034 / AC-042)
+
+- **Mechanism:** DS-028's dialog clause — `show_shortcuts` over one static
+  `const SHORTCUTS_HELP: &str` (plain text, no page involvement; the dialog
+  wraps, DS-024's capacity finding covers it). Content = FR-034's floor list
+  **plus** the routes this design can prove act: `Ctrl+A` / `Ctrl+C` (native
+  fall-through, listed because FR-013(i) requires the routes and FR-034's
+  floor is "at least"). Every line is `Chord — action`; wording is this
+  stage's ("wording and layout are design's").
+- **The two floors, mechanism for each:** *completeness* — the constant is
+  checked against the floor list by the pin below, not by eye; *truth* —
+  **no pending chord may appear**: `Ctrl+W`, `Alt+←` are absent (items 21/13
+  conditional), and the pin fails if either string enters the constant while
+  the corresponding arm is still absent.
+- **Seam:** `main.rs` (`SHORTCUTS_HELP` + `show_shortcuts` +
+  `MenuAction::Shortcuts`).
+- **Accounting:** "a shell-side static dialog of the About pattern ('an arm
+  that crosses nothing at all'), static text, no page involvement" ⇒ zero
+  messages, zero capabilities, no store key, no new number.
+- **Pins needed (AC-042's headless leg, designed):** a command-4 unit reads
+  `SHORTCUTS_HELP` and (a) asserts every chord named in FR-034's floor list
+  is present (`Ctrl+O`, `Ctrl+F`, `F3`, `Ctrl+G`, `F11`, `Ctrl+Cmd+F`, `Esc`,
+  `Ctrl++`, `Ctrl+-`, `Ctrl+0`, `Ctrl+wheel`, `Ctrl+P`, `Ctrl+R`, `F5`,
+  `Home`, `End`, `PageUp`, `PageDown`, `Ctrl+Home`, `Ctrl+End`); (b) asserts
+  every chord listed **with an arm in our source** is findable there (the
+  bridge / render-surface keydown arms enumerated), with the two native
+  fall-through routes (`Ctrl+C`, `Ctrl+A`) asserted the *other* way — **no
+  interception** anywhere in `frontend/` (A7's never-intercepted rule made
+  checkable); (c) asserts `Ctrl+W` and `Alt+←` are absent while their arms
+  are (the truth floor). Menu pin: `shortcuts` declared under `Help`.
+- **Owner-run probe (FR-034's oracle):** open the dialog live (document open
+  and none), spot-check two listed chords (Ctrl+F, F11) against what the
+  listing claims.
+
+### Item 18 — fit-width, an additive toggle beside O26's default (FR-035 / AC-043)
+
+- **Mechanism:** DS-027's `view.fit_width` (`"on"`/`"off"`, one-shot) + the
+  page's `fitWidth` session flag applied as `#mv-document[data-fit]`; the CSS
+  rule is **scoped to infinite** by construction —
+  `#mv-document[data-fit]:not([data-layout]) { max-width: 70ch; margin-inline:
+  auto }` (infinite is exactly "no `data-layout` attribute" — DS-023 (a)'s
+  vocabulary, no `:has()`, no body attribute needed), so "the A4 modes keep
+  FR-019's sheet geometry byte-for-byte" holds literally: the rule cannot
+  match a sheet. **O26's default untouched:** the flag starts off at every
+  launch (the shell's session copy starts false; nothing persists it —
+  FR-035(d)), so "infinite uses the size of the window" is what every launch
+  shows, and the cap exists only while the reader opts in. The measure
+  `70ch` is this stage's figure (the classic 66–75-character prose measure)
+  and centers the column; the entry is a **`CheckMenuItem`** whose mark
+  reads the shell's session flag (single commander — DS-027's reasoning),
+  rebuilt true/off by the same record-and-mark motion skins/layout use.
+- **Seam:** `main.rs` (entry + mark + `MenuAction::FitWidth` ⇒
+  `pipeline::menu_view_action(..., FitWidth::On|Off)`), `index.html` (the one
+  scoped rule), `render-surface.ts` (`applyFitWidth` in the view-first arm).
+- **Accounting (both quotes reconciled, no drift):** FR-035(e) "Frontend-only.
+  A width treatment in the page — no message, no capability" — the
+  *treatment* is page CSS; the *menu route* rides FR-017's sanctioned class
+  ("one design decision … inside architecture's closed set of five crossing
+  messages"). Concretely: **zero messages (the envelope field is not a
+  message), zero capabilities, zero store keys** (session-only on both
+  sides).
+- **Pins needed:** (a) round-trip — `fit_width` `"on"` and `"off"` accepts +
+  the vocabulary reject (DS-027's table); (b) markup/pin — the scoped rule
+  exists and the **base** `#mv-document` rule still carries no `max-width`
+  (AC-024's static leg must be scoped to the base rule so the fit rule's own
+  `max-width` does not trip it — flagged for the pin's selector); (c) the
+  session-only pin — no store key named for fit (FR-035(d)); (d) A4-absence
+  pin — the rule's selector carries `:not([data-layout])`.
+- **Owner-run probe (FR-035's oracle):** wide window, infinite ⇒ default
+  follows the window (unchanged leg); View → Fit Width ⇒ bounded measure,
+  nothing clipped; again ⇒ default returns (clean round trip); switch to A4
+  ⇒ sheets still 210/297 mm (absence observed); relaunch ⇒ default active
+  (session-only), mark off.
+
+### Item 19 — zoom readout, page-side only (FR-018 / AC-023)
+
+- **Mechanism:** DS-029 (4) — `#mv-zoom` in `#mv-chrome`, always visible,
+  written inside `applyZoom()` (the one function every route passes: chord,
+  wheel, menu), value `{zoomPercent} %`, so Reset reads `100 %` by
+  construction; launch value set by the module-load `restoreZoom()` →
+  `applyZoom()` pair.
+- **Seam:** `index.html` (one span) + `render-surface.ts` (`applyZoom`).
+- **Accounting (DS-022 honored, not reopened):** "the readout lives
+  PAGE-SIDE … and SHALL NOT appear in the shell's menu or any other
+  shell-side display, because the scale never crosses out of the page (the
+  standing no-scale-crosses ruling — DS-022 — is honored by this item, not
+  reopened by it)" ⇒ **zero messages** (nothing is reported), **zero
+  capabilities**; the readout's chrome home is print-hidden with `#mv-chrome`
+  for free.
+- **Pins needed:** (a) the existing "no zoom figure in the menu
+  construction" pin stays green and is joined by a negative: `mv-zoom` is
+  referenced only from `render-surface` (never from the shell's source);
+  (b) frontend pin — the `mv-zoom` write sits inside `applyZoom`'s body
+  (updates with every change, one place); (c) the markup pin — the span
+  exists in `#mv-chrome`.
+- **Owner-run probe (FR-018's O36 readout leg):** the percentage updates on
+  each chord, wheel notch and menu choice alike, reads `100 %` after Reset,
+  is observed page-side, and no scale value appears in menu labels or shell
+  chrome.
+
+### Item 20 — find-from-selection prefill (FR-012 / AC-017)
+
+- **Mechanism:** DS-030 (5) — inside `openFind()`: a non-empty selection
+  becomes the query (then the existing recompute), an empty/no selection
+  leaves the reader's query untouched; "that query behaves exactly as if it
+  had been typed".
+- **Seam:** `render-surface.ts` → `openFind()` (the one entry both Ctrl+F
+  and Edit → Find use).
+- **Accounting:** page-side selection read — zero messages, zero
+  capabilities, no envelope field (the selection never leaves the page).
+- **Pins needed:** (a) frontend pin — the prefill branch lives in
+  `openFind` (both routes inherit it — no second open path); (b) the
+  never-clear branch present (the empty-selection arm must *not* assign);
+  (c) the no-interception pin for native copy stays untouched (the prefill
+  reads the selection, it does not claim Ctrl+C).
+- **Owner-run probe (FR-012's prefill leg):** select a known word, invoke
+  find (Ctrl+F) ⇒ the query input carries it and the matches show (count as
+  if typed); with a query already chosen and no selection ⇒ the query is
+  untouched.
+
+### Item 21 — Ctrl+W's chord arm: conditional form kept — the grant has since LANDED (AR-3, T-079) (FR-032 / AC-040)
+
+- **Status (requirements, quoted):** reaching the shell to close "is a
+  request the closed five do not carry: exactly as with item 13's chord, that
+  is an architecture-shaped ask — a frontend→shell close request beyond the
+  five — **RECORDED HERE, NOT GRANTED**, asked in the same architecture round
+  item 13's chord asks for." This round ships **no arm**. **Status update,
+  exact (recorded so this row cannot go stale):** that round happened —
+  **AR-3, T-079, committed `26bbdc2`** — and granted it as **the seventh
+  field-less variant, `CloseDocument`, wire `close_document`** (quoted in row
+  13), with *"design's amendment round follows"* as the hand-off. So the ask
+  is no longer pending; only *this round's delivery* stays conditional:
+  spec here → C4 restated by AR-3's design-amendment round → arm built by its
+  implementation ticket.
+- **The granted build's mechanism (conditional only as to WHO ships it):** a
+  frontend keydown arm on
+  `W` with exactly one of Ctrl/Cmd held (the family rule Ctrl+O / Ctrl+F
+  already use; the macOS probe below decides Cmd+W's availability) emits a
+  field-less variant — **the seventh, wire `close_document`** (AR-3's exact
+  spelling at `26bbdc2`); the shell arm calls **the same**
+  `pipeline::close_document` item 23 specifies — "TWO routes, ONE ruling"
+  holds because both routes are one function. **If AR-3's implementation
+  ever routes the chord through the window's own close API instead, that
+  changes the semantics FR-032 ruled (document closes, window stays) and
+  comes back to requirements first** — quoted from requirements, not
+  paraphrased; this design does not pick that branch. `Ctrl+W` then joins
+  Back's label and the shortcuts dialog in
+  one motion (all three truth surfaces flip together).
+- **Seam (for the granted build):** the chord lane → `WebviewToShell::CloseDocument` →
+  `pipeline::close_document` → `present` (the `empty` payload).
+- **Accounting:** **today — five messages stand in the code (seven granted at
+  `26bbdc2`, unbuilt)**; the close *menu* route is
+  fenceless (item 23) and ships regardless; no chord text exists in any label
+  or the dialog (the negative pins of items 12/13/17 cover it).
+- **Pins needed (negative, live now):** no `W`+Ctrl/Cmd arm in `frontend/`;
+  `WebviewToShell` unchanged *in code* (four variants / five messages; seven
+  granted, unbuilt); `Ctrl+W` absent
+  from `SHORTCUTS_HELP` and from every menu label.
+- **Owner-run probe:** none until AR-3's implementation ships the arm
+  (nothing to run yet); the menu route's
+  legs are item 23's.
+
+### Item 22 — Edit → Select All and Copy (FR-017 / AC-022)
+
+- **Mechanism:** the same envelope class as item 5, two more values —
+  `MenuAction::SelectAll` / `MenuAction::Copy` emit
+  `{"render":{"payload":null,"view":{"layout":<current>,"action":"select_all"|"copy"}}}`.
+  Page side: `select_all` ⇒ `Selection.removeAllRanges()` +
+  `Selection.selectAllChildren(#mv-document)` when a document is presented
+  (empty view ⇒ no-op with a log line — there is no document text to
+  select); `copy` ⇒ a non-empty selection → `dispatchWriteClipboard({text:
+  selection.toString()})` — **the copy half returns through the clipboard
+  message that already exists** (requirements' exact words), so the round
+  trip is envelope-out / message-back with the count untouched. Empty
+  selection ⇒ no-op + log (nothing to copy; never an invented error). The
+  chords (Ctrl+A / Ctrl+C) stay frontend **and unintercepted** (A7's HAVE ✓:
+  the native selection copy owns them — this row adds a *menu* route only).
+- **Seam:** `main.rs` (entries + dispatch) → `pipeline::menu_view_action` →
+  `render-surface` (`applyViewAction`).
+- **Accounting (quoted):** "Select All / Copy ride that same
+  envelope-widening class (the shell cannot act on the page's own selection
+  any other way; the copy half then returns through the clipboard message
+  that already exists)" ⇒ **the message set stays five** (the return trip is
+  `WriteClipboard`, the fourth message, unchanged — no sixth), **zero
+  capabilities**, the mirrors/samples move with item 5's motion (one
+  envelope amendment, DS-027).
+- **Pins needed:** (a) menu-source pin — Edit declares `Select All\tCtrl+A`
+  and `Copy\tCtrl+C` as label text with no accelerator object; (b)
+  round-trip — the two `action` accepts + the vocabulary reject (DS-027);
+  (c) **never-intercepted pin** — no keydown arm claims plain `Ctrl+C` /
+  `Ctrl+A` (A7); (d) page pin — both handlers run only through
+  `applyViewAction` (no second shell→selection path exists, which is what
+  the "cannot act any other way" claim rests on).
+- **Owner-run probe (FR-017's Edit legs):** click Select All ⇒ the
+  document's text is selected; click Copy ⇒ the selection is on the
+  clipboard (the shell-side write observed — the envelope-out/message-back
+  round trip seen end to end).
+
+### Item 23 — File → Close: the document closes, the window stays (FR-032 / AC-040)
+
+- **Mechanism:** DS-028 (4) + DS-027's `empty` arm — `MenuAction::Close` ⇒
+  `pipeline::close_document(app)`: the transition drops the `WatchHandle`
+  (state → `Empty`; **no departure note** — history survives), then
+  `present` stages `RenderPayload::Empty` and runs the seam's other two
+  side-effects (title → `APP_TITLE`, `sync_file_menu` disables Close and
+  Properties). Page side, `present`'s payload arm: `root.classList.add("mv-empty")`
+  and the empty state restored from the **module-load snapshot** of the
+  initial children (taken when the module self-mounts, which provably runs
+  before the bridge's first `present` can — so no markup is duplicated and
+  index.html keeps its launch-time empty state byte-for-byte); the find bar
+  closes (`invalidateFind` + `closeFind` — the bar operates on a displayed
+  document; requirements defines no empty-view find state and this design
+  invents no UI for it); **zoom, layout and fit-width are left exactly as
+  they are** — a zoom reset here would *write* `localStorage` and destroy the
+  remembered scale FR-025's oracle restores on relaunch (stated because the
+  tempting "reset" would fail an acceptance leg two rounds away); the TOC
+  re-derives to an empty pane; the n/m control hides (no document).
+- **Seam:** `pipeline.rs` (`close_document` + the `present` tail),
+  `state.rs` (`ShellState::close_document`), `main.rs`
+  (`MenuAction::Close` + the disabled flag), `render-surface.ts` (the
+  `state: "empty"` arm), `ipc-contract` + `messages.ts` (the arm).
+- **Accounting (quoted):** "returns the view to empty through the existing
+  shell→webview message class (an empty re-present — **zero new messages,
+  zero capabilities**) … the shell's close arm re-presents empty inside the
+  existing message class (**no sixth message — the five-message pin still
+  holds**)" ⇒ **five messages** (the arm is a payload value, not a variant of
+  `WebviewToShell`), zero capabilities, no store growth ("no 'closed' flag
+  persists — FR-025's set does not grow").
+- **The observables the mechanism must produce (FR-032's aftermath, each
+  mapped):** empty view ✓ (the arm), watch released ✓ (the transition drops
+  the handle — a disk edit to the closed file cannot resurrect it), title →
+  application name ✓ (the seam), nothing written ✓ (C-003), history survives
+  ✓ (no departure note; Back from empty re-opens the last entry), inert with
+  no document ✓ (disabled entry — "never an error").
+- **Pins needed:** (a) round-trip — `{"state":"empty"}` accept on both
+  mirrors (DS-027's table); (b) state unit — `close_document` drops the
+  watch, keeps `history`, leaves `recent` alone, and the `Empty` payload
+  routes through the same presentation gate (`Staged::Emit`/`Held` — the
+  held-first-payload case included); (c) menu pin — `close` declared and
+  disabled in `Empty`; (d) frontend pin — the empty arm re-clones the
+  module-load snapshot (no `innerHTML` literal duplicating the markup) and
+  adds `mv-empty`; (e) **negative** — no `closed`/`dismissed` key in any
+  store (FR-032: relaunch after closing is an ordinary no-file launch).
+- **Owner-run probe (FR-032's oracle):** with a document displayed, File →
+  Close ⇒ empty view, window open, title = application name; edit the
+  just-closed file on disk ⇒ the view does NOT resurrect it; Back from the
+  empty view re-opens the last history entry (if any); File → Open works as
+  always; Close with nothing open ⇒ inert (disabled — no error).
+
+### Item 24 — drag-over acknowledgment: branch A CHOSEN, branch B fully specified (FR-015 / AC-020)
+
+- **Requirements left the pick to design, quoted:** "HOW the indication is
+  shown is design's decision, cited not solved: the shell already receives
+  the drag's Enter/Over/Leave events, so showing the acknowledgment in the
+  webview means carrying that state through the existing render envelope (a
+  contract widening, explicitly NOT a sixth message) while a shell-drawn
+  overlay crosses nothing at all — design picks, states the choice, and never
+  a hack."
+- **Branch A — CHOSEN: the envelope carries the state.** The shell's
+  existing `WindowEvent::DragDrop` arms (the same callback that runs the
+  drop chain) emit a view-only `Render` carrying `view.drag`: `Enter` ⇒
+  `"enter"`, `Leave` **and `Drop`** ⇒ `"leave"` (the Drop arm is what makes
+  "clears … when the drag … completes" hold even where no `Leave` follows);
+  the shell holds a `drag_over` guard so repeated Enter/Leave pairs emit only
+  on a real change (the page applies either value idempotently, so the guard
+  is an emission optimisation, not a correctness requirement). The page shows
+  a drop-target acknowledgment in the chrome (a `body[data-mv-drag]` state
+  with a visible banner/ring over the view — shape this stage's, printed
+  hidden with the chrome), and clears it on `"leave"`. Works in `Empty`
+  (view-only updates land in every state — DS-020's rule), which is the case
+  FR-015 itself requires ("the same drop into the empty view is the same
+  open route"). `Over` is deliberately **not** forwarded (a mouse-move-rate
+  emission would re-arm the envelope continuously for no observable gain —
+  the guarantee is enter/leave, not hover tracking). Whether the indication
+  distinguishes a rejected item is a detail under FR-006's rule (permitted,
+  not required — not taken: the drop's own error stays the sole rejection
+  signal).
+  *Seam:* `main.rs`'s DragDrop arms → `pipeline::menu_view_action`-style
+  view-only emit (with the change guard in `ShellState`) → `render-surface`'s
+  `applyDrag` in the view-first arm. *Accounting:* **envelope widening, not a
+  message** — five messages, zero capabilities, `Over` not counted because it
+  never crosses. *Pins:* the two `drag` accepts + the vocabulary reject
+  (DS-027); a source pin that the emit sits in the `Enter`/`Leave`/`Drop`
+  arms only; the no-`Over`-emit negative. *Probe:* FR-015's item-24 leg
+  (owner-run, same run as the drop): drag B over the view without releasing
+  ⇒ acknowledgment appears; drag away ⇒ clears; drop ⇒ clears with the drop.
+  **Honest dependency:** this rides the same native event stream as the drop
+  itself, so T-032/T-024's open delivery question (events arriving at all on
+  a target) applies to it identically — if the events do not arrive, no
+  acknowledgment can either, and that is the bug ticket's finding, not a
+  design hole (requirements carries the same split in FR-015's live-route
+  paragraph).
+- **Branch B — SPECIFIED, not chosen: a shell-drawn overlay.** If a later
+  round flips the pick, the fenceless member is a **shell-side cursor
+  acknowledgment**: on `Enter` the shell calls
+  `WebviewWindow::set_cursor_icon(CursorIcon::Copy)` (`tauri-2.12.7/src/webview/webview_window.rs:2250`),
+  restoring `Default` on `Leave`/`Drop` — zero crossing, zero window, ~6
+  lines beside the existing arms. Its honest limits are stated, not hidden:
+  during an OLE drag the *source* drives the feedback cursor through its
+  `GiveFeedback` response, so whether a host-set icon is visible at all is
+  native behavior no source read decides [known, platform-owned] — the probe
+  decides it, and a source that overrides the icon makes branch B's cheap
+  member fail-visible rather than silently absent. The *strong* shell member
+  (a real drawn panel) costs a second always-on-top window — a second
+  webview, which puts NFR-MEM-001 in the re-measure and architecture's
+  single-window posture in question (architecture.md:590) — **recorded as an
+  architecture-shaped ask and not taken**, so branch B never depends on it.
+  *Seam:* `main.rs`'s DragDrop arms (cursor calls) — no contract change at
+  all (the `drag` field simply stays unbuilt). *Accounting:* zero messages,
+  zero capabilities, zero new numbers. *Pins (if B ships):* the negative —
+  no `drag` field in the contract (DS-027's table drops two accepts if B is
+  the branch **chosen before implementation starts**, so the sample set is
+  pinned once, not twice); the cursor calls sit in the three arms.
+- **Decision, stated once:** **branch A ships** — it is the only shell-side
+  mechanism that produces the acknowledged *panel* FR-015 describes in the
+  view, it works in the empty view, its cost is honest (one envelope field,
+  mirrors, samples — never a message), and branch B's cheap member may not
+  even be visible (the quote above). Branch B remains fully specified so
+  implementation is unblocked if the probe or a later round flips it.
+
+### Item 25 — go-to-heading through the TOC pane's filter (FR-036 / AC-044)
+
+- **Mechanism:** DS-029 (2) — filter input at the top of the open TOC pane;
+  substring match over the derived heading list; Enter = first match, click =
+  chosen match; the jump resolves `getElementById(entry.element.id)` (the id
+  is the mechanism — FR-036's consumer statement), falls back to the element
+  scroll with one log line if the id were absent. Page-side only.
+- **Seam:** `render-surface.ts` (filter + jump inside the TOC module state)
+  + `index.html` (the input in `#mv-toc`).
+- **Accounting (quoted):** "The jump itself is page-side: scroll to the id's
+  target in the displayed document — **no crossing**" ⇒ zero messages, zero
+  capabilities, no payload field.
+- **The flag FR-036 carries is answered:** the surface fork's third option
+  (a menu entry) is **not** taken — "in the last case that entry joins
+  FR-017's enumerated set (flagged here, not slipped in)" — so the menu's
+  complete enumeration stays true and this row adds no menu id. The chosen
+  option is the review's "prefer solving via the TOC" route, which FR-036
+  explicitly allows.
+- **Pins needed:** (a) frontend pin — the jump calls `getElementById` with
+  the heading's id (the id-consumption half of the fence lift is *used*, not
+  decorative); (b) no menu id `go-to-heading` exists; (c) mdcore's id
+  emission (item 14's unit) is this row's upstream — the two share one pin
+  family.
+- **Owner-run probe (FR-036's oracle):** invoke go-to-heading, choose a
+  deeply placed heading ⇒ the view moves to display it.
+
+### Item 26 — mermaid source-copy affordance (FR-013(ii) / AC-018)
+
+- **Mechanism:** a **second corner control on the diagram figure**, beside
+  the existing image-copy button — DS-010's placement family exactly
+  (hover-revealed, focus-persistent, plain `button`, corner group on the
+  fixed canvas), label `Source` (aria: "Copy mermaid source"). Payload: the
+  **fence line included** — the placeholder carries only the fence's body in
+  `data-mv-source`, so the button reconstructs
+  `` ```mermaid\n{source}\n``` `` (the tag *is* the block kind — a constant,
+  never a lookup outside `present`'s output, DS-010's own rule) and dispatches
+  `dispatchWriteClipboard({text})` — **the clipboard route is the one copy
+  already uses** (FR-013(ii): "this adds no message and no capability"). The
+  image copy keeps its own payload untouched (the "SHALL NOT" stays superseded
+  *for the source affordance and kept for the image control* — the oracle's
+  side-by-side leg).
+- **Seam:** `render-surface.ts` — `attachCopyControl` (mermaid branch adds
+  the second button) + `onDocumentClick` (`data-mv-copy="source"` arm beside
+  the existing `copyFrom`).
+- **Accounting (quoted):** "the clipboard route is the one copy already uses,
+  so this adds no message and no capability" ⇒ **five messages** (the return
+  trip is `WriteClipboard`, unchanged), zero capabilities, no payload field,
+  no store key.
+- **Pins needed:** (a) frontend pin — the source arm builds the fence text
+  from `data-mv-source` + the kind constant and emits through
+  `dispatchWriteClipboard` (no second clipboard path — no direct
+  `write_clipboard` construct anywhere else); (b) print pin — the new
+  control joins the `.mv-copy-corner` / `.mv-copy-chip` hide-list (one
+  selector); (c) the image-copy negative stays green — the image payload
+  still contains no source text (AC-018's pinned observation).
+- **Owner-run probe (FR-013(ii)'s side-by-side leg):** image copy on the
+  flowchart ⇒ clipboard holds image data and **no** mermaid source; invoke
+  the source control ⇒ clipboard text **is** that diagram's mermaid source
+  with the fence line; checksums unchanged (C-003).
+
+
 
 ## Files - landed state and content shape
 
@@ -4074,6 +5922,15 @@ exception); every other row reads exists as before. **The O29/O30 round
 before. **The T-053 menu-hide round adds no row and no PENDING file**: the
 mechanism lives in `src-tauri/src/main.rs` (a function, a closure arm and a
 call site - files that already exist), so every row below reads as before.
+**The O36 round (T-078) adds no row and no PENDING file either:** every
+mechanism its 26 rows design lives in a file that already exists
+(`main.rs`, `pipeline.rs`, `state.rs`, `settings.rs`, `render-surface.ts`,
+`bridge.ts`, `index.html`, `messages.ts`, `ipc-contract/src/lib.rs`,
+`mdcore/src/lib.rs`) — the round's only tree growth is `chrono` in
+`src-tauri/Cargo.toml` (an existing file; O9's one motion, credits
+regenerated by `gen-credits.mjs`, gate 6 enforcing it), and the committed
+baseline needs a **test-stage re-capture** (DS-023 (b)'s tool) because the
+chrome grows three controls.
 
 | File | Component | Content shape (what it does) |
 |---|---|---|
@@ -4106,26 +5963,35 @@ supersessions and its acceptance shape).
 ### W1 — cold start, no argument
 
 1. The OS starts `MarkdownViewer.exe` with no arguments.
-2. shell: `LaunchArgs::parse(env::args_os())` ⇒ `path: None`. No file work,
+2. shell: `launch::decide(env::args_os())` ⇒ `LaunchDecision::Open([])` (no
+   switch, no file argument — the text arms would have exited before the
+   builder runs, T-077's landed intake). No file work,
    no mdcore call, no watcher (architecture: zero arguments ⇒ empty viewer;
    QA-001: the shell does no document work before the window shows).
-3. shell: window created and shown; **File + View menus built** (File = Open… /
-   Print / Reload; View = the two submenus — Skins ×3 with their marks from the
-   record, and "the rest" ×7 = Infinite, DIN A4 Portrait, DIN A4 Landscape,
-   Full Screen, Zoom In / Out / Reset — W12 step 1, since O13, grouped since O23,
-   modes widened since O26; **and since O27 the bar carries a third menu,
-   Help → About** — W12 step 1, DS-024);
+3. shell: window created and shown; **the four menus built** (File = Open… /
+   Print / Reload **+ Back / Close / Properties disabled + the recent tail
+   built from the record — since O36**, items 11/12/16/23 → DS-028;
+   **Edit = Find / Select All / Copy — since O36**, items 5/22 → DS-027;
+   View = the two submenus — Skins ×3 with their marks from the
+   record, and "the rest" ×8 = Infinite, DIN A4 Portrait, DIN A4 Landscape,
+    Full Screen, Zoom In / Out / Reset **+ Fit Width** — W12 step 1, since O13, grouped since O23,
+    modes widened since O26, fit-width since O36;
+   **Help → About + Keyboard Shortcuts** — W12 step 1, DS-024 / item 17;
+   the four top-level labels carry their `&` markers since O36 — item 4);
    single-instance
    plugin registered; `webview-to-shell` listener attached; state =
    `ViewerState::Empty`.
 4. webview: loads the bundled static tree (offline, SW-003);
    `bridge.start()` subscribes `shell-to-webview` and wires F5/Ctrl+R, the
-   fullscreen chord (W10), and the `mv:block-error` and `mv:write-clipboard`
-   listeners (C6); once the subscription resolves it emits the startup
+   fullscreen chord (W10), and the `mv:block-error`, `mv:write-clipboard`
+   **and `mv:escape`** listeners (C6); once the subscription resolves it emits the startup
    `Refresh` (C3's gate fix) — a silent no-op here: `ViewerState::Empty`
    holds nothing to re-present (the path-launch leg is W2 step 9).
    render-surface's
-   chrome — find/zoom/print chords, the launch-default `data-skin`
+   chrome — find/zoom/print chords **plus, since O36, the Esc-first /
+   F3 / Ctrl+G / nav-key arms and the `{passive:false}` wheel listener
+   (DS-030), the TOC pane, the n/m control and the zoom readout (DS-029) —**
+   the launch-default `data-skin`
    derivation from the OS preference
    — mounted when its module loaded (C5's mounting rule; W9 step 1).
 5. render-surface: the initial DOM is the empty state — `present` has not
@@ -4142,11 +6008,15 @@ nothing in steps 2–5 touches a file or a parser.
 1. The association verb starts `"…\MarkdownViewer.exe" "C:\docs\a.md"`
    [known: `register.ps1`'s command line, architecture's association table] — or a user types the path on
    the command line; the intake is the same.
-2. shell: `LaunchArgs::parse` ⇒ `path = Some(…)`. **Cold:** this process's
-   own argv. **Warm:** the process start is intercepted by the
-   single-instance plugin, which hands the argv to the running instance;
-   that instance re-enters at this step — no second window, no dialog
-   (FR-011, AD-003).
+2. shell: `launch::decide` ⇒ `LaunchDecision::Open([…])` — **Cold:** this process's
+   own argv (`select_document` keeps the first file and names any extras on
+   stderr; `resolve` folds a relative path onto this process's cwd).
+   **Warm:** the process start is intercepted by the
+   single-instance plugin, which hands the argv **and the second process's
+   working directory** to the running instance;
+   that instance re-enters at this step through the same three units — no
+   second window, no dialog
+   (FR-011, AD-003; T-077's landed shape).
 3. shell: window shown first (W1 step 3); the open pipeline starts
    independently — window show never waits on read or parse (QA-001 /
    NFR-PERF-003).
@@ -4285,7 +6155,8 @@ document presented without auto-refresh (C2's accepted edge).
    resolves the handler and starts `MarkdownViewer.exe "%1"` — or, if an
    instance is already running, the single-instance forward delivers the
    path to it.
-3. From here it is **exactly W2**: `LaunchArgs::parse` → `open_path` →
+3. From here it is **exactly W2**: `launch::decide` → `select_document` →
+   `resolve` → `open_path` →
    mdcore → `to_payload` → `Render` → `present`. No dialog on either the
    cold or the warm leg (FR-011), and the same renderer as an in-app open —
    "the same rendered state the in-app open produces" (FR-011's own words) —
@@ -4693,11 +6564,26 @@ the row). Ordered steps with the types they touch:
    consumes the gesture on all three OSes, and no HTML5 `drop` event reaches
    the webview (on Windows the native handler *replaces* WebView2's —
    architecture's measured config quote). The OS supplies the standard drag
-   cursor; this design shows nothing of its own mid-drag — FR-015/AC-020
+   cursor. **The mid-drag claim, OLD → NEW (O36 item 24 supersedes it):**
+   *old* "this design shows nothing of its own mid-drag — FR-015/AC-020
    observe only the drop's outcome — so architecture's offered drag-over
-   highlight ("design's polish call") is deliberately **not spent**: no
+   highlight ('design's polish call') is deliberately **not spent**: no
    listener, no highlight, nothing invented the requirement does not ask for
-   (Q-006 discipline, the same stance DS-013 takes).
+   (Q-006 discipline, the same stance DS-013 takes)" → *new (from here on):*
+   O36's pick **spends** that call — requirements now *requires* "a visible
+   indication that the gesture is recognized … clear when the drag leaves the
+   view or completes" (FR-015's drag-over bullet), and design chose **branch
+   A** in item 24: the shell's existing `Enter`/`Leave`/`Drop` arms emit the
+   one-shot `view.drag` field (DS-027) and the page shows the acknowledgment —
+   **a contract widening, explicitly not a sixth message**, with `Over`
+   deliberately not forwarded (enter/leave is the guarantee; hover tracking is
+   not) — while **branch B** (the shell-side `set_cursor_icon` class, and the
+   overlay-window member recorded as an architecture-shaped ask) stays fully
+   specified in the row so implementation is unblocked if the pick is flipped.
+   The acknowledgment changes no acceptance, failure or outcome rule — the
+   drop's own rules in steps 3–7 stand untouched, and the honest dependency
+   (T-032/T-024's event-delivery question governs the acknowledgment exactly
+   as it governs the drop) is disclosed in the row.
 2. **Native paths arrive shell-side.** The runtime delivers
    `tauri::DragDropEvent::Drop { paths: Vec<PathBuf> }` to the shell's
    builder callback (`Builder::on_window_event` matching
@@ -4718,7 +6604,15 @@ the row). Ordered steps with the types they touch:
    live). The webview never sees a path: relaying one would be the fifth
    crossing message, and reading the file webview-side would be the second
    open pipeline — both rejected in architecture's drop section, which also
-   measured the contract grep-clean of `drag`/`drop` types.
+   measured the contract grep-clean of `drag`/`drop` types. **Since O36
+   (item 24 → DS-027)** the same callback's `Enter`/`Leave`/`Drop` arms also
+   carry the acknowledgment: each emits a **view-only `Render`** with
+   `view.drag` = `enter`/`leave` (the shell's guard skips a no-op change;
+   `Drop` always emits `leave`, so "clears … when the drag … completes"
+   holds where no `Leave` follows) — and the grep-clean claim stands in the
+   sense architecture made it: no `drag` **message or type** crosses, no path
+   crosses; the new token is a field *value* on the counted envelope (five
+   messages), and `Over` is deliberately never emitted.
 3. **The count check — shell, before any open.** `drop_intake(paths)` runs
    the acceptance gate: exactly one item (`paths.len() == 1`), the item is a
    file rather than a directory, and its extension is `.md` — the dialog's
@@ -4735,7 +6629,7 @@ the row). Ordered steps with the types they touch:
    the gate yields one kind everywhere. It is a pure
    `Vec<PathBuf>` → `Result<PathBuf, ReadError>` function, so gate command 4
    tests it headlessly beside the
-   `LaunchArgs::parse`/`open_path` units — architecture's conformance row
+   `launch::decide`/`open_path` units — architecture's conformance row
    already parks "the FR-015 filter rule" in shell's drop-intake lane.
 4. **Rejected ⇒ W6(a), unchanged.** The gate's `Err` is
    `ReadError { kind: NotTextFile }` — this design's kind for "not a single
@@ -4794,15 +6688,21 @@ dropped path ⇒ steps 5–6 (FR-002, FR-015, Q-002); drop = open, nothing else
 folder drop shows a visible FR-006 error with a responsive window and a
 later valid drop opening it, checksums unchanged — are the oracle.
 
-### W12 — menu dispatch (FR-017/020/021 menu entries, O13 — grown and labelled by FR-024/FR-017's label rule, O20/O22; grouped into two submenus by O23 and given the fullscreen + zoom ids by O24/O25 — O23–O25; the Help submenu + About arm by O27 — O26/O27 delta round; DS-014, DS-020, DS-021, DS-022, DS-024)
+### W12 — menu dispatch (FR-017/020/021 menu entries, O13 — grown and labelled by FR-024/FR-017's label rule, O20/O22; grouped into two submenus by O23 and given the fullscreen + zoom ids by O24/O25 — O23–O25; the Help submenu + About arm by O27 — O26/O27 delta round; **the O36 set by T-078 — the Edit home (Find / Select All / Copy), File's Back / Close / Properties + the recent tail, View's Fit Width, Help's Keyboard Shortcuts, the four `&` mnemonics and the inert-entry rule — items 5/11/12/16/17/18/21/22/23 → DS-027, DS-028**; DS-014, DS-020, DS-021, DS-022, DS-024)
 
 The menu lives in the shell; the effects split by owner. Ordered steps:
 
 1. **Build (shell, at setup — W1 step 3 gains these):** `File` submenu =
-   Open…, **Print**…, **Reload**; `View` submenu = **two submenus** per
+   Open…, **Print**…, **Reload**, then — **since O36 (T-078)** — a
+   separator, **Back / Close / Properties** (built *enabled or disabled* from
+   `ViewerState` and the history's emptiness — DS-028 (4)'s inert rule), a
+   second separator and the **recent tail** (up to ten `recent-{i}` items
+   built from the record, item 11); `Edit` submenu = **Find / Select All /
+   Copy** (the O36 home, items 5/22 → DS-027's `action`); `View` submenu =
+   **two submenus** per
    FR-017's O23 grouping; **`Help` submenu = About (one leaf — O27 →
    DS-024/W18, designed this round; FR-026 fixed the placement, this step
-   draws it)**. This step used to read "`View` submenu = **Dark /
+   draws it) + Keyboard Shortcuts (since O36, item 17)**. This step used to read "`View` submenu = **Dark /
    Bright / System** as three `CheckMenuItem`s **plus Infinite / DIN A4 as
    two more** (FR-024's entries joining the same submenu — five entries
    total, each set exclusive within itself; `tauri menu/check.rs:49 with_id`,
@@ -4826,14 +6726,20 @@ The menu lives in the shell; the effects split by owner. Ordered steps:
        ├─ ─────────      separator (window | zoom)
        ├─ Zoom In        MenuItem, NO check — DS-022                    (FR-018)
        ├─ Zoom Out       MenuItem, NO check — DS-022                    (FR-018)
-       └─ Reset          MenuItem, NO check — DS-022                    (FR-018)
+       ├─ Reset          MenuItem, NO check — DS-022                    (FR-018)
+       └─ Fit Width      CheckMenuItem — since O36 (item 18 → DS-027: the mark reads the shell's
+                          SESSION fit flag — single commander, so the mark cannot go stale)
    ```
 
-   **Ten leaf entries across two submenus** (3 skins + 3 layout
-   + 1 fullscreen + 3 zoom — the layout pair grew to O26's three-mode set in
-   requirements' final FR-017 text, read at the end of this round), both mark
+   **Eleven leaf entries across two submenus since O36** (3 skins + 3 layout
+   + 1 fullscreen + 3 zoom **+ Fit Width** — the layout pair grew to O26's three-mode set in
+   requirements' final FR-017 text, read at the end of this round; Fit Width
+   joins this round's own build — item 18), both mark
    sets built **from the settings record**
-   (`view_settings()` — W17 step 2), so on a stored launch the View menu
+   (the fit-width check is the one exception: it reads the shell's *session*
+   flag — FR-035(d) keeps it out of the record, so a launch marks it off),
+   and the two *stored* mark sets still come from `view_settings()`
+   (W17 step 2), so on a stored launch the View menu
    already reads dark and the stored layout mode when the window appears. Judgments stated:
    the two submenu **names** (`Skins`, `Display`) are design's wording —
    requirements enumerates membership, not labels; the **separators** split
@@ -4885,6 +6791,44 @@ The menu lives in the shell; the effects split by owner. Ordered steps:
    action); and FR-017's two-submenu **View** structure stays exactly as drawn
    above (About is a bar menu, not a View entry). The dispatch arm is step
    3e; the generation and dialog flow are W18.
+   **The O36 build (T-078) — File's growth, the Edit home and the four
+   mnemonics** (items 4, 5, 11, 12, 16, 17, 22, 23 → DS-027 / DS-028):
+
+   ```text
+   File
+   ├─ Open…\tCtrl+O      MenuItem (unchanged)
+   ├─ Print…\tCtrl+P     MenuItem (unchanged)
+   ├─ Reload\tCtrl+R     MenuItem (unchanged)
+   ├─ ─────────  separator
+   ├─ Back               MenuItem — enabled iff history non-empty        (item 12)
+   ├─ Close              MenuItem — enabled iff a document is presented  (item 23)
+   ├─ Properties         MenuItem — enabled iff a document is presented  (item 16)
+   ├─ ─────────  separator
+   └─ recent-0 … recent-{n}   MenuItem ≤ 10, labels = file names, from the record (item 11)
+
+   Edit
+   ├─ Find               MenuItem, label "Find\tCtrl+F"        (item 5  → action:"open_find")
+   ├─ Select All         MenuItem, label "Select All\tCtrl+A"  (item 22 → action:"select_all")
+   └─ Copy               MenuItem, label "Copy\tCtrl+C"        (item 22 → action:"copy")
+
+   Help (gains one leaf)
+   └─ Keyboard Shortcuts MenuItem, NO check, NO chord — static text dialog (item 17)
+   ```
+
+   **Labels and mnemonics:** the Edit entries carry their chords as label
+   text exactly as File's do (FR-017's rule — "the text is a label, never an
+   accelerator"; no activator joins them, A7's never-intercepted chords stay
+   frontend), Back/Close/Properties/recents/Keyboard Shortcuts carry **no**
+   chord text (Back has no chord while item 13 is ungranted; Close none while
+   item 21's arm is — the truth floors), and the **four top-level labels are
+   built with their mnemonic markers** — `&File`, `&Edit`, `&View`, `&Help`
+   — passed through muda verbatim (registry evidence in item 4's row: Win32
+   reads `&`, GTK receives muda's `&`→`_` conversion, macOS strips it);
+   submenus and leaf labels take no `&` (requirements fixes exactly the
+   top-level set). **The enabled flags and the recent tail are (re)built at
+   the one seam** — `sync_file_menu(record, state)` runs inside `present`
+   after the transition, beside the title (DS-028), so no flag can describe a
+   state the seam has not already seen.
 2. **Mouse dispatch (the guaranteed route):** the user clicks an item with
    the mouse ⇒ muda delivers `MenuEvent` ⇒ the shell's `on_menu_event`
    (the `build_open_menu` pattern, main.rs:92) routes by id. T-023's
@@ -4958,6 +6902,35 @@ The menu lives in the shell; the effects split by owner. Ordered steps:
     the plugin's own rule). Every count statement below is untouched by this
     arm because it crosses *nothing*: five messages, two entries, six commands,
     no eval, no dependency — DS-024's accounting.
+3f. **The O36 ids ⇒ their arms (T-078; items 5/11/12/16/17/18/21/22/23):**
+    - `find` / `select-all` / `copy` ⇒ `pipeline::menu_view_action`, the
+      **view-only `Render` with DS-027's one-shot `view.action`** — the same
+      emit path step 3d already uses, so the variant count, the capability
+      floor and the eval ban are untouched; `present`'s view-first arm runs
+      `applyViewAction` (`openFind()` with item 20's prefill / select the
+      document / dispatch the copy), and **copy's answer returns on the
+      existing `WriteClipboard` message** — envelope out, message back, five
+      messages the whole way (FR-017's quoted class).
+    - `fit-width` ⇒ flip the shell's **session** fit flag, `set_checked` on
+      the entry (no record write — FR-035(d)), and emit the same view-only
+      `Render` carrying `view.fit_width` = `on`/`off` (DS-027); the page
+      applies `data-fit`, scoped to infinite by CSS.
+    - `back` ⇒ `pipeline::open_back` — pop the history, `Keep` mode, the one
+      open pipeline re-runs (watch re-arms, FR-002 switch); inert (disabled
+      entry) when the history is empty. No mark, no record, no crossing.
+    - `close` ⇒ `pipeline::close_document` — drop the watch, state →
+      `Empty`, `present` stages `RenderPayload::Empty` (the seam then
+      re-titles and re-syncs this menu); disabled when nothing is presented.
+    - `properties` ⇒ `show_properties` (`std::fs::metadata` → name / bytes /
+      local modified time, `chrono`) and `shortcuts` ⇒ `show_shortcuts`
+      (`SHORTCUTS_HELP` constant) — both DS-024-pattern dialogs, both
+      crossing nothing.
+    - `recent-{i}` ⇒ bounds-checked `run_open` on the session list's i-th
+      entry (an unknown id is ignored, step 2's rule); the pick re-enters
+      the normal open, so FR-006 owns a dead entry unchanged.
+    None of these arms writes the record except through step 8's existing
+    write-on-select (recents ride it), and none adds a variant, a capability
+    or a store key of its own.
 4. **The chain to the view:** theme change ⇒ `ThemeChanged`
    (`tao windows/event_loop.rs:2249`) ⇒ runtime-wry forwards to
    `webview.set_theme` (`lib.rs:4243-4254`, cfg windows) ⇒
@@ -5005,8 +6978,12 @@ The menu lives in the shell; the effects split by owner. Ordered steps:
 
 No new contract variant (the set stays five — five since AR-1's grant, T-039; C4's note; the `render` *shape*
 widens under FR-024/DS-020 — `layout` — and again under FR-018/DS-022 — the
-one-shot `zoom`, restated in both), no capability
-entry, no eval, no dependency — and the **About** arm (step 3e, O27) crosses
+one-shot `zoom` — and **a third time under O36/DS-027** — `action`,
+`fit_width`, `drag` plus the `empty` payload arm, item rows and DS-027's
+sample table; restated in C4), no capability
+entry, no eval, no dependency in this step — the round's one shell dependency
+(`chrono`, item 16) is DS-028's disclosure, entering under O9's one motion —
+and the **About** arm (step 3e, O27) crosses
 nothing at all (a native dialog is not a message), so this accounting is
 untouched by it too (DS-024). A menu feature whose value is **not
 shell-owned** used to name a zoom menu entry as the declined example (W14) —
@@ -5017,10 +6994,14 @@ explicit **architecture-amendment request**, never a message on this side of
 it beyond the closed set (a fifth at that pass, a sixth since AR-1's grant,
 T-039).
 
-Traces: the menu source declaring **the two submenus with their ten leaf
-entries** (three skin checks, three layout checks, the unmarked fullscreen item,
-the three unmarked zoom items) **+ the bar's third menu `Help` with its
-`About` leaf (step 1's O27 drawing — AC-033's headless declaration half)**
+Traces: the menu source declaring **the two submenus with their eleven leaf
+entries since O36** (three skin checks, three layout checks, the unmarked fullscreen item,
+the three unmarked zoom items, **+ the Fit Width check**) **+ the bar's four
+menus — File's growth (Back/Close/Properties disabled-or-enabled + the recent
+tail), the Edit home's three leaves, and `Help` with its `About` and
+`Keyboard Shortcuts` leaves (step 1's drawings — AC-033's headless declaration
+half, plus the new AC-035/038/041/042 headless halves) + the four `&`
+mnemonic markers (item 4's construction pin)**
 + the File titles
 carrying their chord text + `Full Screen` and the zoom titles carrying theirs
 + the header losing
@@ -5032,7 +7013,13 @@ selection ⇒ steps 3/3b; the fullscreen toggle reaching the same window state
 from the menu with no crossing ⇒ step 3c (AC-031 — DS-021's plain-action
 answer observed there); the menu zoom step matching the chord's measured step
 ⇒ step 3d (AC-032 — DS-022); the About arm reaching the native dialog with
-its credits and no crossing at all ⇒ step 3e (AC-033 — DS-024, W18); the
+its credits and no crossing at all ⇒ step 3e (AC-033 — DS-024, W18); **the
+O36 arms — Edit's three reaching the page on `view.action` (owner-run:
+click Find opens the bar; click Select All selects; click Copy writes the
+clipboard — AC-022's Edit legs), Fit Width's round trip (AC-043), Back's
+steps (AC-039), Close's empty re-present with the watch released (AC-040),
+Properties' and Keyboard Shortcuts' dialogs (AC-041/AC-042), the recents'
+click-through (AC-038) ⇒ step 3f and its headless pins**; the
 surface switching while the document stays
 displayed ⇒ steps 3–4 (AC-022); the layout mark moving with the sheets
 following ⇒ step 3b (AC-029); explicit-wins and system-follows legs ⇒
@@ -5167,6 +7154,33 @@ click a local link (renders + the watch follows), click an http link
    (`wry lib.rs:1772` default `true`) — *measured in this repo*: F5's chord
    works today (`bridge.ts:78-84` preventDefaults its keydown) and T-023's
    capture saw page keydowns under focus.
+5b. **The wheel trigger (O36 item 7 → DS-030 (4)) — one zoom system:** a
+   module-load `wheel` listener registered `{passive: false}`: Ctrl/Cmd held ⇒
+   `preventDefault()` + `stepZoom(±1)` (the chord's own clamped, persisted
+   step — one implementation, three triggers), otherwise return so a plain
+   wheel still scrolls. Design's figure: **one wheel event with Ctrl held =
+   one step** (the reference platform delivers one event per notch [estimate] —
+   the signed 100-unit accumulation is the documented fallback if a target
+   bursts; no budget either way). The *other* half of the one-zoom ruling is
+   step 5's own quote, and it is decisive on Windows:
+   `SetIsZoomControlEnabled(false)` follows from `zoom_hotkeys_enabled: false`,
+   so WebView2's own Ctrl+wheel / Ctrl+± cannot act there at all ("the user is
+   not able to zoom using Ctrl++, Ctrl+-, or Ctrl+mouse wheel" [known]) —
+   leaving exactly one scale. macOS/Linux: wry marks that knob "Unsupported"
+   on those targets, so the listener's `preventDefault` + steps are the whole
+   mechanism there (quoted, never assumed) — if a platform still zooms
+   natively, the Ctrl+0-after-wheel oracle fails and the finding carries
+   **up**, never a second silent scale.
+5c. **The readout (O36 item 19 → DS-029 (4)) — page-side only:** a single
+   `#mv-zoom` span in `#mv-chrome` written **inside `applyZoom()`** — the one
+   function every trigger passes (chord, wheel, menu step), so "updates with
+   every zoom change" and "reads exactly 100 % after Reset" hold by
+   construction; the module-load restore sets the launch value before any
+   content. Always visible, no timer (a fade would cost a new number —
+   DS-021's ruling applied), and **nothing reports the value shell-side** —
+   DS-022's no-scale-crosses ruling honored, not reopened, so the menu
+   construction still carries no zoom figure (the existing pin stays green and
+   grows a negative: `mv-zoom` is referenced only from render-surface).
 6. **The menu route (O25) — this step's decline, quoted then replaced:**
    **What it read (verbatim, the post-O20–O22 record):** "**No zoom menu entry
    (declined — reason updated, verdict unchanged):** FR-018 *may* offer one
@@ -5230,7 +7244,15 @@ and exact reset, then quit and relaunch for the **remembered-scale leg
 store ⇒ default — AC-030)** — and, since O25, **AC-032's menu leg**: choose
 each entry in the live application and read the same scale steps, confirming
 the menu route matches the chord route exactly and that a menu-set zoom
-survives the relaunch (FR-025's one value) — all under **AC-023**,
+survives the relaunch (FR-025's one value) — and, **since O36 (items 7/19 →
+DS-030 (4) / DS-029 (4))**: the wheel legs (Ctrl+wheel steps through the same
+measured scale, clamp at the top, **Ctrl+0 after wheel activity restores
+EXACTLY the pre-wheel default — the one-system proof**, plain wheel still
+scrolls) and the readout leg (the percentage updates on every chord, wheel
+notch and menu choice, reads `100 %` after Reset, observed **page-side** with
+no zoom figure in the menu construction) — headless = the `{passive:false}`
+wheel-listener pin, the `mv-zoom`-inside-`applyZoom` pin and its
+shell-side negative — all under **AC-023**,
 **AC-032** and **AC-030**.
 
 ### W15 — layout modes: infinite / DIN A4 portrait + landscape (FR-019, O15; trigger and persistence amended by FR-024/FR-025 — O20/O21; DS-016, DS-020; O26's mode set adopted at menu level by T-043 and its MECHANICS designed here by T-044 — DS-023)
@@ -5239,7 +7261,8 @@ survives the relaunch (FR-025's one value) — all under **AC-023**,
    frontend (the attribute on the container); the mode *value* is now
    shell-owned view state, persisted in the settings record (FR-025 — this
    step's "session-only, not persisted" wording is retired: the requirement
-   itself narrowed SW-007 to these three values). Putting sheets in the payload
+   itself narrowed SW-007 to these three values — a set that reads five since
+O36, this paragraph's judgment untouched). Putting sheets in the payload
    would make the *default* markup carry A4 structures (violating
    FR-019's zero-regression sentence — the default view must contain no
    sheet wrapper and no fixed page width) or require a second payload
@@ -5637,17 +7660,22 @@ flattening DS-025 quotes old → new);
 WebKitGTK's in-page availability ⇒ the owner-run design-verification flag
 above (never executed here).
 
-### W17 — view settings: the stored record, startup restore, live switches (FR-024/FR-025; DS-020)
+### W17 — view settings: the stored record, startup restore, live switches (FR-024/FR-025; DS-020; **widened by O36 → items 11/15, DS-028/DS-029**)
 
 The one workflow that owns storage end to end; W9/W12/W14/W15 cite it for
-their restore legs. Ordered steps, with the types they touch:
+their restore legs — and since O36 it owns FR-025's **five** kinds: the
+shell record's three (`skin`, `layout`, `recent`) and the page's two
+(`zoom`, `positions`). Ordered steps, with the types they touch:
 
 1. **Read (shell, once):** `view_settings(app)` → `StoredSettings` from
    `app_config_dir()/…` (tauri `path/desktop.rs:239` — the "suggested
    directory for your app's config files … `config_dir()/${bundle_identifier}`"
    [measured]); absent, unreadable or malformed ⇒ **launch defaults**
-   (`skin = System`, `layout = Infinite`) with one log line — never an error
-   surface, never a retry loop (Q-006 discipline). **One value between
+   (`skin = System`, `layout = Infinite`, **`recent = []`**) with one log line — never an error
+   surface, never a retry loop (Q-006 discipline); **a record written before
+   O36 simply lacks the `recent` key** (`#[serde(default)]`) and reads as an
+   empty list — not malformed (the same "the record has history" reasoning
+   DS-023 (d) applies to `layout`). **One value between
    malformed and default, decided by DS-023 (d):** a record whose `layout`
    holds the **legacy `"a4"`** written by pre-O26 builds is *not* malformed —
    it reads as **A4Portrait** (the only A4 that ever existed when it was
@@ -5667,7 +7695,12 @@ their restore legs. Ordered steps, with the types they touch:
    read no record value, so they change this ordering claim not at all —
    there is no state for them to disagree with at startup (fullscreen starts
    windowed by FR-016's rule; the scale is the page's own at module load,
-   step 3).
+   step 3). **Since O36 the same build also reads `recent` and draws the
+   File menu's recent tail from it** (item 11: "the shell rebuilds the menu
+   from its own store at startup" — FR-025's widening, one read, one build),
+   with Back/Close/Properties enabled-or-disabled from the (empty) startup
+   state — DS-028 (4)'s rule, correct by construction because the state
+   *is* `Empty` at build.
 3. **First paint (page):** zoom comes from `localStorage` at module load
    (before any content exists); skin comes from the media query, which the
    step-2 pin set *before* the document's first evaluation (DS-020's measured
@@ -5676,28 +7709,47 @@ their restore legs. Ordered steps, with the types they touch:
    (payload `Some` + `view` in one message) — so the first paint that shows
    content shows it in the stored layout (**AC-030's sheets/zoom legs**).
 4. **Write-on-select (shell):** every skin or layout menu selection writes
-   the record in the same handler that moves the mark (W12 steps 3/3b) —
+   the record in the same handler that moves the mark (W12 steps 3/3b), and —
+   **since O36** — every successful open writes it too when `recent` moves
+   (`retain` + `insert(0, …)` + `truncate(10)` inside `open_succeeded`, then
+   the same `store_view_settings`; item 11) —
    no quit hook, no periodic flush; a killed process loses only what was never
    chosen. Zoom steps write `localStorage` in the same frontend step that
    applies them (W14 step 4) — **including a menu-delivered step**: the View
    menu's instruction reaches `stepZoom`/`resetZoom`, which perform that same
    write (W12 step 3d; FR-025's one value whatever the route), while the
    fullscreen toggle writes nothing at all (it is transient window state —
-   FR-025's fence, W10 step 8).
+   FR-025's fence, W10 step 8). **The page's second key (O36 item 15 →
+   DS-029 (5)):** the reading position writes `localStorage["positions"]`
+   coalesced to at most one write per animation frame on scroll (offset +
+   span + layout under the content digest), and is read **once** in
+   `present`'s document arm (hit ⇒ one-shot restore after final geometry;
+   miss ⇒ top) — the store's bound (20 entries, least-recently-written) and
+   its malformed-value drop follow the `restoreZoom` precedent. The shell
+   never touches this key and never holds a digest (the path stays shell-side,
+   the content stays page-side — the boundary the corrected cost names).
 5. **Quit:** writes nothing (step 4 already did) — `set_theme` stays runtime
-   window state, `tauri.conf.json` keeps no `theme` key [measured].
+   window state, `tauri.conf.json` keeps no `theme` key [measured]; the
+   position's last scroll write already landed (the rAF-coalesced window is
+   one frame, disclosed in the row).
 6. **Empty store ⇒ defaults everywhere:** system skin, default scale,
-   infinite layout, and the marks say so (FR-025's WHERE-clause; AC-030's
+   infinite layout, **an empty recent list and no position records**, and the
+   marks say so (FR-025's WHERE-clause; AC-030's
    second Given).
 
 Traces: the record read + defaults + **the legacy `"a4"` ⇒ portrait restore**
-+ both mark sets at build ⇒ headless source pins (the settings unit — with
-DS-023 (d)'s legacy-read pin — the menu-entry and label pins —
++ both mark sets at build + **the recent tail rebuilt from the store at
+startup** ⇒ headless source pins (the settings unit — with
+DS-023 (d)'s legacy-read pin **and O36's `recent` round-trip / absent-key /
+no-content pins** — the menu-entry and label pins —
 *Verifiability*); the three restore legs with the marks agreeing, then the
-cleared-store launch ⇒ **AC-030's owner-run step** (set three values, quit,
-relaunch, read back; clear the store, relaunch, read the defaults);
+cleared-store launch ⇒ **AC-030's owner-run step** (set the values, quit,
+relaunch, read back; clear the store, relaunch, read the defaults) — **plus
+AC-030's two O36 legs**: the recents survive a relaunch (open two, quit,
+relaunch, click) and the position restores on a **hash hit** / opens at the
+top on a **hash miss** (item 15's row names the store-shape pins);
 NFR-PERF-003/001 re-run unchanged with persistence present (no new number —
-one small file read and one `localStorage` read, both off any measured
+one small file read and two `localStorage` reads, both off any measured
 envelope's trigger).
 
 ### W18 — About: build-time credits → embedded text → menu arm → native dialog (FR-026, O27; DS-024)
@@ -5714,9 +7766,10 @@ envelope's trigger).
    printed) — the file cannot drift from the locks while the gate is green.
 2. **Embed (compile):** the shell compiles the file in with `include_str!` —
    the credits are binary data, not state: no store, no runtime read, no path
-   (FR-025's three values stand; C-003 untouched). A missing file fails at
+   (FR-025's five records stand and none of them is this file; C-003 untouched). A missing file fails at
    compile time — the honest failure point, before any dialog can lie.
-3. **Build (setup — W12 step 1):** the menu bar gains its third menu —
+3. **Build (setup — W12 step 1):** the menu bar gains its **Help** menu (its
+   third *then*; the bar carries four since O36's Edit home) —
    `Help ▸ About` — a plain `MenuItem` with id `about`, bare label (About has
    no keyboard route, so FR-017's label rule yields no chord text). No mark,
    no record value, nothing to rebuild at startup.
@@ -5778,6 +7831,16 @@ all three platforms (DS-024's evidence).
 | A view-only `render` arrives carrying `view.zoom` | the step applies through the same `stepZoom`/`resetZoom` the chords call — clamped, persisted, `layout` compared so nothing else moves; in `Empty` it behaves exactly as the unconditional chord handler does today (scale on an empty surface, no error, no invented UI) | FR-018 (the trigger behaves the same in the named case); AC-032; DS-022 |
 | Settings record written by a pre-O26 build (`layout: "a4"`) | reads as **A4Portrait** (DS-023 (d)'s read-side mapping) — never the malformed arm, never a silent downgrade to infinite; the next selection writes the new spelling and the record is upgraded | FR-019/FR-025; AC-030 (the settings unit pins both halves) |
 | About credits stale or missing (`src-tauri/credits.txt` out of step with the locks) | caught **before any runtime exists**: stale ⇒ a counted error inside gate 6 (freshness check, remedy named); missing ⇒ compile failure at `include_str!` — never a dialog showing wrong credits, never a runtime surface | FR-026's consistency rule; AC-033 (gate 6); DS-024 |
+| `Window::set_title` rejects (platform refuses) | logged where it happens, the workflow ends, the title keeps its previous value — fail-visible to the title reading, never a crash; presentation itself is untouched (the payload was already staged) | FR-027 has no failure oracle; Q-006 discipline; DS-028 (1) |
+| A recent entry's file has since vanished / been renamed | the pick re-enters the ordinary open path ⇒ FR-006's visible error, window responsive, nothing crashes; **the entry stays in the list** (kept, not dropped — design's stated choice under FR-030, so a healed path is pickable again and only the cap/MRU rule ever removes it) | FR-030's dead-entry rule; AC-038's last leg; DS-028 (3) |
+| A history entry's file no longer reads (Back to a stale path) | the same open path ⇒ FR-006's visible error — "a stale entry never fails silently"; history keeps its entries (nothing is popped twice) | FR-031's interaction clause; AC-039; DS-028 (2) |
+| Back / Close / Properties delivered with no referent (defensive: a platform dispatching a disabled item) | no-op — no dialog, no state change, no error surface (the menu already prevents it by being disabled) | FR-031/032/033's "inert … never an error"; DS-028 (4) |
+| `fs::metadata` fails for Properties (the displayed file vanished underneath) | one log line, no dialog opens — this design invents no error dialog for an edge no requirement covers (FR-033's floor is a *displayed* document's facts); the visible error for the vanished document itself is the watcher's FR-006 path | FR-033 has no such oracle; Q-006 discipline; DS-028's dialog clause |
+| Go-to-page entry outside `1…m` (or `m == 0`) | clamped to the existing sheet (`0`/empty ⇒ last valid or no move); never a crash, never a blank view — and with zero sheets the control is hidden | FR-019 allows clamp *or* visible refusal; AC-024's position leg; DS-029 (3) |
+| The positions record is malformed, or the digest key is absent | the bad entry is dropped with one log line and the open proceeds as a **miss** (top) — the `restoreZoom` precedent, never a partial guess | FR-025's miss rule; AC-030's hash-miss leg; DS-029 (5) |
+| `localStorage` unavailable (page store) | default scale + no position restore, each with its existing log line — the surface keeps working (the zoom row's failure rule, now covering both keys) | DS-020's Failures row; DS-029 (5) |
+| A platform still zooms natively under Ctrl+wheel (macOS/Linux exposure) | the one-system proof fails observably (**Ctrl+0 after wheel activity does not restore the pre-wheel default**) → a finding carried **up** to requirements/architecture; this design never tolerates a second live scale and never patches it with a mirror of either value | FR-018's one-zoom ruling; AC-023's wheel legs; DS-030 (4) |
+| F3 / Ctrl+G (or Alt+← after a grant) never reach the page on a target | the probe records the datum (browser accelerator, quoted); the requirement's guarantee stands and the fix (if any) is an architecture-shaped ask — never a silently dead arm and never an unlisted chord in the shortcuts dialog | FR-012's repeat floor; FR-034's truth floor; DS-030 (2), row 3/13/17 |
 
 ## Verifiability — the component-test split this design implies
 
@@ -5793,25 +7856,25 @@ into cases; nothing below is written now.
 | `render_document` parse behaviour | mdcore units, over the generated fixtures | GFM/footnote/math output; mermaid fence → placeholder with the source not literal; `$…$` / `$$…$$` → math placeholders | 4 |
 | `render_document` containment | mdcore units | malformed fixtures yield a `Diagnostic` and a complete `html`; hostile and 10 MB inputs do not panic | 4 |
 | debounce and path discipline | watcher units, timing assertions | one `Changed` per burst, ≥ 100 ms after the last event; re-arm keeps the same path; `Removed` only after sustained absence | 4 |
-| `LaunchArgs::parse` | shell units | 0 args ⇒ `None`; first argument wins; OsString-safe; no flag grammar | 4 |
+| `launch::decide` + `text_command` + `select_document` + `resolve` — **OLD row until T-077: `LaunchArgs::parse` \| shell units \| 0 args ⇒ `None`; first argument wins; OsString-safe; no flag grammar** | shell units | `Open([])` ⇒ the empty viewer with no document work; the **first switch token** decides (each help/version signature pinned; an unknown switch ⇒ `UsageError` + exit `2` + **no window**); the first file argument wins and the extras are named on stderr; path-shaped `/docs/x.md` and `.\x.md` arguments stay file arguments; OsString survives byte-for-byte (classification runs on the lossy view only); a relative path resolves against the **launching** process's directory | 4 |
 | `open_path` error mapping | shell units | missing / permission / non-UTF-8 / I/O ⇒ the right `ReadErrorKind`; read-only | 4 |
 | **`drop_intake` acceptance gate (W11)** | shell units, the FR-015 filter rule's lane | one path only, file-not-directory, `.md` extension ⇒ accepted set identical to the dialog filter; every rejection ⇒ `NotTextFile` before any read; gate never writes | 4 |
 | **`to_payload` (DS-001)** | shell units | field-by-field projection; both `RenderPayload` arms; span dropped, block id preserved; enum variants equal across crates | 4 |
 | `ViewerState` transitions | shell units | watcher armed only in `Document`; disarm on every exit from `Document`; `block_errors` reset per presentation | 4 |
 | **presentation gate + `Refresh` arm (C3, since the first-render fix; retry rule since FR-021)** | shell units | `stage` holds before page load and flushes once, emits straight out after; the `Refresh` arm re-derives per state — `Document` ⇒ re-run the open path, `Unreadable` ⇒ re-run the recorded retry entry (`Open`/`Gated` re-yield the same kind; `retry: None` re-presents), `Empty` ⇒ no-op — so a post-subscription startup request yields an emission whenever the state holds a presentation (`Empty` stays a no-op) and startup/manual need no intent field (the live ordering itself is W2's AC-010 run; the two retry cells are AC-026's new units) | 4 |
-| contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror, byte-identically; drift fails. Sample set = **all five messages**: webview→shell = the four unchanged (`refresh`, `block_error`, `write_clipboard` with both `text` and `image_png`) plus AR-1's field-less `open_dialog` (T-039) = **five accepts**, and shell→webview = **three accepts on the new render wire** — `payload: Some(<document-form>)`, `payload: Some(<unreadable-form>)` (**both `RenderPayload` arms kept** — the crate's own "plus both `RenderPayload` arms" rule, lib.rs:156-159/:226-228, is spent by nothing here), and `payload: None` + `view` (the view-only update) — so the driver runs **eight accepts** (**nine since O23–O25**: the zoom-carrying view-only form joins as DS-022's fourth shell→webview accept, the other three byte-identical; **ten at the combined O23–O25 + O26 endpoint — one motion, DS-023 (e)**: DS-023's landscape view-only accept joins, `{"render":{"payload":null,"view":{"layout":"a4_landscape"}}}`, so every layout value crosses byte-exactly — `infinite` in both payload-carrying samples, `a4_portrait`/`a4_landscape` in the view-only forms, the zoom form re-pinned in the same pass); rejects: the three constants the shape change cannot misread (`"open"`, the cross-channel sample **re-cast to the new render wire** so it fails on direction, `{"write_clipboard":{"clip":"x"}}`), **two re-shaped so each fails for its intended fault** — `BAD_DIAGNOSTIC_KIND` now carries a valid `payload` + `view` and fails on `kind: "mystery"`, and the unknown-state sample is now `{"render":{"payload":{"state":"nonsense"},"view":{"layout":"infinite"}}}` failing on the `state` tag (not on missing fields) — **plus one new reject** `{"render":{"payload":null,"view":{"layout":"nonsense"}}}` pinning the new `layout` vocabulary cross-mirror: **five Node rejects / seven Rust closed-set asserts** — **six Node rejects / eight Rust closed-set asserts** since O23–O25, the `view.zoom` vocabulary reject joining (`{"render":{"payload":null,"view":{"layout":"infinite","zoom":"nonsense"}}}`, layout valid so it fails on `zoom` only — DS-022 counts the movement) — **and one more at the O26 endpoint (DS-023)**: the legacy `{"render":{"payload":null,"view":{"layout":"a4"}}}` fails on the layout vocabulary on BOTH mirrors — the wire refuses the old string while the settings record reads it as A4Portrait (DS-023 (d)) — giving **seven Node rejects / nine Rust closed-set asserts** in the same single motion (AR-1's grant adds an accept, not a reject — it "touches neither reject"; a non-object `payload` is rejected by serde's type check itself, so it earns no pin of its own). The crate's count and shape texts ("six accepts … four out-of-contract payloads must be rejected" as this round first found them, plus "both `RenderPayload` arms", its diagram and canonical-payload lines) moved **in the same implementation motion** — same-file shape texts per the review hand-off, explicitly NOT an architecture hand-off — and AR-1's grant (T-039) moved the count texts once more (**eight accepts / five rejects / five variants** — and **nine accepts / six rejects / five variants** since O23–O25's `zoom` field); and **ten accepts / seven rejects / five variants** at the combined O26 endpoint (DS-023's widened layout vocabulary landed with that field in ONE motion — the legacy `"a4"` wire reject is the seventh) — while the claim under test is unchanged in kind: the closed set is tested at its current size, **five variants** | 4 |
+| contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror, byte-identically; drift fails. Sample set = **all five messages**: webview→shell = the four unchanged (`refresh`, `block_error`, `write_clipboard` with both `text` and `image_png`) plus AR-1's field-less `open_dialog` (T-039) = **five accepts**, and shell→webview = **three accepts on the new render wire** — `payload: Some(<document-form>)`, `payload: Some(<unreadable-form>)` (**both `RenderPayload` arms kept** — the crate's own "plus both `RenderPayload` arms" rule, lib.rs:156-159/:226-228, is spent by nothing here), and `payload: None` + `view` (the view-only update) — so the driver runs **eight accepts** (**nine since O23–O25**: the zoom-carrying view-only form joins as DS-022's fourth shell→webview accept, the other three byte-identical; **ten at the combined O23–O25 + O26 endpoint — one motion, DS-023 (e)**: DS-023's landscape view-only accept joins, `{"render":{"payload":null,"view":{"layout":"a4_landscape"}}}`, so every layout value crosses byte-exactly — `infinite` in both payload-carrying samples, `a4_portrait`/`a4_landscape` in the view-only forms, the zoom form re-pinned in the same pass); rejects: the three constants the shape change cannot misread (`"open"`, the cross-channel sample **re-cast to the new render wire** so it fails on direction, `{"write_clipboard":{"clip":"x"}}`), **two re-shaped so each fails for its intended fault** — `BAD_DIAGNOSTIC_KIND` now carries a valid `payload` + `view` and fails on `kind: "mystery"`, and the unknown-state sample is now `{"render":{"payload":{"state":"nonsense"},"view":{"layout":"infinite"}}}` failing on the `state` tag (not on missing fields) — **plus one new reject** `{"render":{"payload":null,"view":{"layout":"nonsense"}}}` pinning the new `layout` vocabulary cross-mirror: **five Node rejects / seven Rust closed-set asserts** — **six Node rejects / eight Rust closed-set asserts** since O23–O25, the `view.zoom` vocabulary reject joining (`{"render":{"payload":null,"view":{"layout":"infinite","zoom":"nonsense"}}}`, layout valid so it fails on `zoom` only — DS-022 counts the movement) — **and one more at the O26 endpoint (DS-023)**: the legacy `{"render":{"payload":null,"view":{"layout":"a4"}}}` fails on the layout vocabulary on BOTH mirrors — the wire refuses the old string while the settings record reads it as A4Portrait (DS-023 (d)) — giving **seven Node rejects / nine Rust closed-set asserts** in the same single motion (AR-1's grant adds an accept, not a reject — it "touches neither reject"; a non-object `payload` is rejected by serde's type check itself, so it earns no pin of its own). The crate's count and shape texts ("six accepts … four out-of-contract payloads must be rejected" as this round first found them, plus "both `RenderPayload` arms", its diagram and canonical-payload lines) moved **in the same implementation motion** — same-file shape texts per the review hand-off, explicitly NOT an architecture hand-off — and AR-1's grant (T-039) moved the count texts once more (**eight accepts / five rejects / five variants** — and **nine accepts / six rejects / five variants** since O23–O25's `zoom` field); and **ten accepts / seven rejects / five variants** at the combined O26 endpoint (DS-023's widened layout vocabulary landed with that field in ONE motion — the legacy `"a4"` wire reject is the seventh) — while the claim under test is unchanged in kind: the closed set is tested at its current size, **five variants** — and **eighteen accepts / ten Node rejects / twelve Rust closed-set asserts** at the **O36 endpoint** (DS-027, one motion): shell→webview gains the `action` accept per value (`open_find`, `select_all`, `copy`), the `fit_width` accepts (`on`, `off`), the `drag` accepts (`enter`, `leave`) and the empty payload accept `{"render":{"payload":{"state":"empty"},"view":{"layout":"infinite"}}}` — 13 shell→webview + 5 webview→shell = **18**; the reject side gains the three vocabulary rejects (`action: "nonsense"`, `fit_width: "toggle_now"`, `drag: "hover"` — each failing on its own string with `layout` valid) = **10 Node rejects**, the same three asserted in Rust = **12 closed-set asserts**; five messages, five variants throughout | 4 |
 | **`withGlobalTauri` pin (DS-002)** | shell unit reading `tauri.conf.json` | `app.withGlobalTauri == false` | 4 |
 | **capability-floor pin, expected set (DS-002, since O11)** | shell unit reading `capabilities/default.json` | the permissions array is exactly `["core:default", "core:window:allow-set-fullscreen"]` — no `dialog:*` / `http:*` / `fs:*` creeps in; the set change and the config land in one round, so this unit is what fails if either half moves alone | 4 |
 | **`ClipboardPort` write mapping (DS-009/DS-010)** | shell units with a recording fake port | `Text` ⇒ exactly one `write_text`; `ImagePng` ⇒ exactly one `write_image`; **no read call ever**; a tiny fixture PNG decodes through `Image::from_bytes` to its pinned width × height | 4 |
 | **`WriteClipboard` listener dispatch (C3)** | shell units over the deserialized message | a `{"write_clipboard": …}` payload reaches the port byte- and string-identical; unknown/garbled payloads never reach it (the enum is closed) | 4 |
 | **menu dispatch routing (W12, DS-014/DS-020/DS-021/DS-022)** | shell units over the id→action map | each id routes to exactly one action (skin ⇒ mark + record write + `set_theme`; **layout ⇒ mark + record write + a view-only `Render` with `payload: None` and `view.layout`**; **fullscreen ⇒ `is_fullscreen`-read + `set_fullscreen` toggle, NO mark, NO record write**; **zoom ⇒ a view-only `Render` with `payload: None` + the one-shot `view.zoom` step carrying the record's layout, NO mark, NO record write**; print ⇒ `Webview::print`; reload ⇒ the refresh arm); an unknown id is ignored; no path crosses for any of them and no variant is added | 4 |
 | **fullscreen menu-hide sync (W10 step 4a, DS-026)** | shell units over the builder source + the sync's own body (the `config_pin`/source-pin precedent) | **positive**: the `.on_window_event(` closure matches `tauri::WindowEvent::Resized` **and** `tauri::WindowEvent::Moved` and calls the sync, whose body contains `is_fullscreen()`, `is_menu_visible()`, `hide_menu()`, `show_menu()` — and `toggle_fullscreen`'s region calls the same sync **after** `set_fullscreen`; **negatives**: the sync body carries **no mirror** (no `static` / `AtomicBool` / `Mutex<bool>` / `OnceLock`), **no timer** (no interval/sleep loop — DS-021's new-number fence) and **no crossing** (no `.emit(` / `emit_to(` / `invoke(` — already covered on the same region by `drop_arms_add_no_new_crossing_route`) | 4 |
-| **`StoredSettings` read/write (W17, DS-020; legacy restore since O26 → DS-023 (d))** | shell units over a temp config dir | read ⇒ the stored `skin`/`layout` (the three-value layout vocabulary); **the legacy `"a4"` record reads as A4Portrait — a fourth unit pins that read beside it**; absent/unreadable/malformed (any layout string off all four spellings) ⇒ launch defaults (System/Infinite) with one log line, no error surface; write ⇒ only the enum strings round-trip (`layout` emitted as `infinite`/`a4_portrait`/`a4_landscape`) — the record never contains a path or document bytes (C-003) | 4 |
+| **`StoredSettings` read/write (W17, DS-020; legacy restore since O26 → DS-023 (d))** | shell units over a temp config dir | read ⇒ the stored `skin`/`layout` (the three-value layout vocabulary); **the legacy `"a4"` record reads as A4Portrait — a fourth unit pins that read beside it**; absent/unreadable/malformed (any layout string off all four spellings) ⇒ launch defaults (System/Infinite/**empty `recent`**) with one log line, no error surface, **and a pre-O36 record without the `recent` key reads as empty (not malformed)**; write ⇒ the enum strings round-trip (`layout` emitted as `infinite`/`a4_portrait`/`a4_landscape`) — **OLD claim until O36:** "the record never contains a path or document bytes (C-003)" → **NEW:** the record also carries `recent` (item 11 — order preserved, capped at 10, `to_string_lossy` strings) and **still never document bytes, window geometry or window state** (C-003 stands: paths and nothing else, FR-030's own words) — while the page-side `positions` store is pinned by DS-029 (5)'s own unit (digest keys only, `offset`/`max`/`layout` values, cap 20, malformed entry ⇒ drop + log) so the **no-path pin binds both stores, each in its own lane** | 4 |
 | **`route_navigation` decision (W13, DS-015)** | shell units, pure function over `(url, state)` | marker ⇒ resolve vs the source dir + gate; `http(s)` ⇒ external browser; fragment ⇒ cancel; app origin ⇒ allow; every other scheme ⇒ external system open; the app page is never allowed to navigate away after the initial load | 4 |
 | **relative-href resolution (W13)** | shell units | a raw href from a document in a subdirectory joins onto that directory (`./x`, `../x`, `docs/x` all land right — *including* `..`, which origin-resolution would have clamped); an absolute `http(s)` href and an in-page anchor are untouched (mdcore's marking unit pins the same triple on the parse side) | 4 |
 | **href marking (DS-015)** | mdcore units | scheme-less non-fragment hrefs ⇒ marker form with the raw text recoverable; `http(s):`, other schemes and `#…` byte-identical; output stays deterministic (A-002) and path-free (D2) | 4 |
 | **`language-*` emission (DS-018)** | mdcore units | a fence tagged `rust`/`ts` ⇒ `class="language-…"` on the `pre>code` (the surface highlight.js consumes); a mermaid fence stays a placeholder without it (existing assertion `mdcore/src/lib.rs:602`) | 4 |
-| **source pins: markup + menu + labels + print stylesheet + the window-width base + About + the pagination path (AC-001/AC-022/AC-024/AC-025/AC-029/AC-031/AC-032/AC-033/AC-034)** | shell units reading files, the config-pin pattern (`main.rs config_pin` precedent) | `frontend/index.html` carries no `id="mv-skins"` row **and no `id="mv-layout"` control**, and **the base `#mv-document` rule carries no `max-width` and no fixed `width` (the window-width default — AC-024's static leg, DS-023 (b)) with both `[data-layout="a4_portrait"]`/`[data-layout="a4_landscape"]` value selectors present**; the menu-building source declares the View menu's **two submenus with their ten leaf entries** — the skin submenu's three skin checks, the second submenu's three layout checks (Infinite, DIN A4 Portrait, DIN A4 Landscape), the **unmarked fullscreen item** (handler a shell-side `is_fullscreen`/`set_fullscreen` call — no message for the route) and the **three unmarked zoom items** — **plus the bar's third menu, `Help` with its `About` leaf (id `about`), and the About arm containing the dialog call and NO emit/channel write (DS-024's no-crossing pin)**; the three File titles carry their chord text (`Ctrl+O`/`Ctrl+P`/`Ctrl+R`) **and the fullscreen/zoom titles theirs** (`F11`, `Ctrl++`, `Ctrl+-`, `Ctrl+0`) with **no declared accelerators** (About carries no chord text — it has no route); the stylesheet's `@media print` block contains each element of FR-020's hide-list and keeps `#mv-document` shown**, and since O29/O30 (AC-034's headless legs + DS-025) the shipped frontend source carries the pagination path for BOTH A4 values (the pass keyed to `a4_portrait`/`a4_landscape`, `unpaginate` on the infinite arm), `frontend/render-surface/paginator.ts` contains no `cloneNode` (the move-only pin — FR-019's one-DOM-copy made checkable), the band-era `a4_page_edge_pin` is re-derived to the pagination truth (no `repeating-linear-gradient` in `[data-layout]`; `--mv-sheet-width`/`--mv-sheet-height` + the `.mv-page` rule present; the print arm carrying `break-after: page` / `:last-of-type` `auto` and the mode-scoped `@page { size: A4 …; margin: 0 }` present; `content-visibility: auto` still present; no `width: auto` / `background-image: none` flatten on the A4 arm) with the census delta recorded** | 4 |
+| **source pins: markup + menu + labels + print stylesheet + the window-width base + About + the pagination path (AC-001/AC-022/AC-024/AC-025/AC-029/AC-031/AC-032/AC-033/AC-034)** | shell units reading files, the config-pin pattern (`main.rs config_pin` precedent) | `frontend/index.html` carries no `id="mv-skins"` row **and no `id="mv-layout"` control**, and **the base `#mv-document` rule carries no `max-width` and no fixed `width` (the window-width default — AC-024's static leg, DS-023 (b)) with both `[data-layout="a4_portrait"]`/`[data-layout="a4_landscape"]` value selectors present**; the menu-building source declares the View menu's **two submenus with their eleven leaf entries since O36** — the skin submenu's three skin checks, the second submenu's three layout checks (Infinite, DIN A4 Portrait, DIN A4 Landscape), the **unmarked fullscreen item** (handler a shell-side `is_fullscreen`/`set_fullscreen` call — no message for the route) and the **three unmarked zoom items** — **plus the bar's `Help` menu (its third at O27; the bar's fourth since O36's Edit home) with its `About` and `Keyboard Shortcuts` leaves (ids `about`, `shortcuts`), and the About arm containing the dialog call and NO emit/channel write (DS-024's no-crossing pin)**; the three File titles carry their chord text (`Ctrl+O`/`Ctrl+P`/`Ctrl+R`) **and the fullscreen/zoom titles theirs** (`F11`, `Ctrl++`, `Ctrl+-`, `Ctrl+0`) with **no declared accelerators** (About carries no chord text — it has no route); the stylesheet's `@media print` block contains each element of FR-020's hide-list and keeps `#mv-document` shown**, and since O29/O30 (AC-034's headless legs + DS-025) the shipped frontend source carries the pagination path for BOTH A4 values (the pass keyed to `a4_portrait`/`a4_landscape`, `unpaginate` on the infinite arm), `frontend/render-surface/paginator.ts` contains no `cloneNode` (the move-only pin — FR-019's one-DOM-copy made checkable), the band-era `a4_page_edge_pin` is re-derived to the pagination truth (no `repeating-linear-gradient` in `[data-layout]`; `--mv-sheet-width`/`--mv-sheet-height` + the `.mv-page` rule present; the print arm carrying `break-after: page` / `:last-of-type` `auto` and the mode-scoped `@page { size: A4 …; margin: 0 }` present; `content-visibility: auto` still present; no `width: auto` / `background-image: none` flatten on the A4 arm) with the census delta recorded**, and since O36 (T-078 → DS-027…DS-030) the O36 pin set: the menu-building source declares the **four `&`-marked top-level labels** (`&File` `&Edit` `&View` `&Help`), the **Edit trio** with chord text (`Find\tCtrl+F`, `Select All\tCtrl+A`, `Copy\tCtrl+C`) and **no accelerator object anywhere**, **File's Back / Close / Properties + the recent tail**, **Help's Keyboard Shortcuts**, and **Display's Fit Width**; `SHORTCUTS_HELP` covers FR-034's floor list, carries **no pending chord** (`Ctrl+W`, `Alt+←` absent) and every listed chord has a shipping arm — with `Ctrl+C`/`Ctrl+A` pinned the other way (no interception anywhere in `frontend/`); `present` contains the `set_title` call in its transition section and `frontend/` writes **no `document.title`**; the query's Escape branch **stops propagation** and the document arm checks `findState.open` before dispatching `mv:escape` (bridge: the listener + `isFullscreen` gate, no new import); the F3/`g` arms call `openFind`/`moveCurrent` and claim those keys exactly once; the nav keys are claimed once each, `preventDefault`ed, with the input-focus guard; the wheel listener registers `{passive:false}` and calls `preventDefault` before `stepZoom`; `#mv-toc` (+ toggle + filter), `#mv-pagepos` and `#mv-zoom` exist in the markup with **`mv-zoom` referenced only from render-surface** (never the shell); the TOC derivation reads **elements, not ids**; the fit rule is `:not([data-layout])`-scoped while the base `#mv-document` rule stays uncapped (AC-024's pin scoped to the base rule); the go-to jump calls `getElementById`; the source-copy arm rebuilds the fence from `data-mv-source` + the kind constant and joins the `.mv-copy-*` print hide-list; the heading-link button's text content is **empty** (`::before` glyph); `positions`' stored shape carries only `offset`/`max`/`layout` (no path, no file name); the `drag`/`action`/`fit_width`/`empty` wire spellings appear only in the contract samples and their two mirrors | 4 |
 
 **Beside command 4 — the gate's other lanes for this round (no seventh
 command):** the **credits-freshness check** runs *inside* gate command 6
@@ -5865,7 +7928,7 @@ limit stands):**
 | W9 skin derivation — launch = stored pin (or OS default with no record), media-driven switches, live OS flip, restore-on-relaunch | AC-019's run over the document surface's computed colors (its relaunch leg now observes the remembered skin); the *selection* half (mark + record write + theme pin) is W12/AC-022 | 5 (lint), test stages |
 | W10 fullscreen - chord enters and exits (F11 / Ctrl+Cmd+F), chord-alone exit, document stays displayed, skin/search untouched, **and the MENU BAR hidden on entry / restored on exit on both routes (since T-053 → DS-026)** | AC-021's real-app run on all three OSes (enter, restore geometry, cycle twice, relaunch windowed - **unchanged by FR-025**: fullscreen is not one of the three remembered values); the chord *handler* itself has no JS unit home - lint only. **The O24 menu route has no webview home either - it is shell-side by decision (DS-021), so its observations are AC-031's owner-run step and its no-crossing/no-mark claims are the command-4 dispatch unit + source pins above. The menu-hide sync (W10 step 4a) is shell-side the same way: headless = the command-4 pin row above (positive + no-mirror/no-timer/no-crossing), live = AC-031's / AC-021's owner-run legs plus the P-corner probe (DS-026 (f))** | 4 (shell seam), 5 (lint of the TS), test stages |
 | W11 drag-and-drop open — switch, watch follows the dropped path, rejected drop visible, recovery, checksums unchanged | AC-020's real-app run (drag fixtures onto the view; native events are consumed shell-side, so there is **no frontend file to lint or unit** — that absence is the architecture decision, AD-009); the gate itself is the command-4 shell unit above | 4 (Rust gate), test stages |
-| W12 menu dispatch + theme chain — item mark moves, surface switches, document stays displayed, explicit-wins / system-follows, marks true after relaunch (+ the two-submenu View menu with its ten leaf entries, layout ids, the unmarked fullscreen + zoom ids, chord-as-text labels) | AC-022's / AC-029's owner-run step (mouse selection in the live app, surface colors + menu mark + sheets — the step that also closes T-023's item-dispatch leg), plus **AC-031's and AC-032's menu legs** (the fullscreen toggle and the three zoom entries clicked in the live app); the id→action map, the settings write and the no-cross/no-capability accounting are command 4 + source pins above | 4 (map + source pins), 5 (lint), test stages |
+| W12 menu dispatch + theme chain — item mark moves, surface switches, document stays displayed, explicit-wins / system-follows, marks true after relaunch (+ the two-submenu View menu with its eleven leaf entries since O36 (Fit Width joins), the layout ids, the unmarked fullscreen + zoom ids, **the O36 ids — Edit's trio, Back/Close/Properties, `recent-{i}`, Fit Width, `shortcuts` — and the four `&` top-level markers**, chord-as-text labels) | AC-022's / AC-029's owner-run step (mouse selection in the live app, surface colors + menu mark + sheets — the step that also closes T-023's item-dispatch leg), plus **AC-031's and AC-032's menu legs** (the fullscreen toggle and the three zoom entries clicked in the live app); the id→action map, the settings write and the no-cross/no-capability accounting are command 4 + source pins above | 4 (map + source pins), 5 (lint), test stages |
 | W14 zoom — scale steps, clamp, exact reset, remembered-scale restore, **and (since O25) the three menu entries driving the same steps** | AC-023's owner-run step (chords pressed in the live app, scale read before/between/after, relaunch read-back) **+ AC-032's owner-run step (the menu route clicked, same readings — and the relaunch leg with a menu-set zoom)**; headless = lint/typecheck counted zero with the handler present, plus the `localStorage` key's presence in the source, **the three entries declared with their chord labels (source pin) and the round-trip samples pinning `view.zoom`** | 4 (round-trip), 5 (lint), test stages |
 | W15 A4 layout — portrait 210 mm / landscape 297 mm sheets, **true pagination (since O29/O30: content breaks at the sheet ends, the gap is the visible separation)**, end-reached scroll, round trip, menu-driven switch, stored-mode restore, **and the window-width infinite default (since O26)** | AC-024's static source inspection (default markup/styles carry no wrapper and **no fixed or capped width — the base rule follows the window**, the in-gate no-cap pin of DS-023 (b)) + AC-029's headless pins (View entries in the menu source, `#mv-layout` gone from index.html) + the **baseline manifest's test-stage re-capture** (DS-023 (b) — geometry/fields portable, screenshot hash `--reference`) + their owner-run geometry/mouse steps (both orientations) **+ the O29/O30 pagination legs — headless: the shipped source carries the pagination path for both A4 values, the band-era `a4_page_edge_pin` re-derived to the pagination truth with the census delta recorded, the move-only (`cloneNode`-absent) pin, and FR-020's print reconciliation present in source (AC-034's named headless legs; DS-025 states the whole acceptance shape — what pins headlessly vs what the owner runs, print-preview oracle included); owner-run: AC-034's geometry, no-crossing, tail, zoom and find legs** | 5 (lint), source inspection, test stages |
 | W16 print — chrome hidden, light surface, multipage pagination **(in an A4 mode: the screen's sheets = the printed pages, since O29/O30)** | AC-025's stylesheet source pin (command 4 above) + owner-run Ctrl/Cmd+P step **+ AC-034's print leg (DS-025): headless = the A4 print arm reconciled in source (no `width: auto` / `background-image: none` flatten, `break-after: page` + the injected `@page { size: A4 …; margin: 0 }` present) beside AC-025's untouched checks; owner-run = the print-preview oracle (same N sheets, same breaks as the screen, no blank/double sheets — both orientations, both skins)**; WebKitGTK's in-page `window.print()` availability = the owner-run design-verification flag (DS-019), never executed here | 4 (source pin), 5 (lint), test stages |
@@ -5888,7 +7951,7 @@ limit stands):**
 | W7 in-document search | **AC-017** (FR-012: indication + count N, document-order walk with wrap, zero with a no-match indication) — and its non-regression clause is **AC-010 / AC-011** running unchanged with search present |
 | W8 copy, three payloads | **AC-018** (FR-013: selection text as plain text, diagram as image data with no mermaid source, exact `$$\int_0^1 x\,dx$$` markup; file checksum unchanged ⇒ C-003) |
 | W9 skins | **AC-019** (FR-014 + **FR-025's amended relaunch leg**: OS-dark launch surface, runtime bright/dark/system switches with the document displayed, live OS flip, **relaunch restores the stored skin with its mark — and an empty/absent record starts system**; the old "relaunch in system — not remembered" wording is superseded) |
-| W10 fullscreen toggle | **AC-021** (FR-016: chord enters, the same chord alone exits with no title-bar/chrome button, document stays displayed with no reload, skin and search unaffected, geometry restored, cycle twice, relaunch windowed - no new numbers **(and, since T-053 / DS-026, this run also observes the MENU BAR gone on F11 entry and restored on exit - no new AC text: FR-016's "the view fills the screen" carries the rule)**. **FR-025 leaves this row's relaunch leg untouched by decision**: fullscreen is transient window state, not one of FR-025's three values — "FR-016's fresh-launch-windowed rule stands untouched" (requirements), so AC-021 still observes *windowed* on relaunch) **+ AC-031** (FR-016's menu leg, since O24: the View-menu toggle enters and exits the same window state, both routes alternating over one toggle with the document displayed throughout and no crossing added for the route — the owner-run step also records design's mark-vs-action answer: **plain action, DS-021** - relaunch still windowed. **SINCE T-053 / DS-026, AC-031 GAINS THE MENU-HIDE LEG**: the menu route's fullscreen state **arrives with the menu bar GONE (File/View/Help absent)** and the second choice **RESTORES it**; over the alternating cycle (menu in / chord out / chord in / menu out) **the bar follows every step on both routes** - headless legs = the existing menu-building / no-crossing pins **plus the new sync pin (W10 step 4a) and its no-mirror / no-timer / no-crossing negatives**; live legs = the N-menu step and the re-keyed P-corner probe (DS-026 (f)). The requirements AC-031 sentence does not yet carry this clause - **flagged for requirements' next touch** (DS-026 (f)(i); non-blocking, this row routes the observation meanwhile) - relaunch still windowed) |
+| W10 fullscreen toggle | **AC-021** (FR-016: chord enters, the same chord alone exits with no title-bar/chrome button, document stays displayed with no reload, skin and search unaffected, geometry restored, cycle twice, relaunch windowed - no new numbers **(and, since T-053 / DS-026, this run also observes the MENU BAR gone on F11 entry and restored on exit - no new AC text: FR-016's "the view fills the screen" carries the rule)**. **FR-025 leaves this row's relaunch leg untouched by decision**: fullscreen is transient window state, not one of FR-025's remembered records (three values then, five since O36) - "FR-016's fresh-launch-windowed rule stands untouched" (requirements), so AC-021 still observes *windowed* on relaunch) **+ AC-031** (FR-016's menu leg, since O24: the View-menu toggle enters and exits the same window state, both routes alternating over one toggle with the document displayed throughout and no crossing added for the route — the owner-run step also records design's mark-vs-action answer: **plain action, DS-021** - relaunch still windowed. **SINCE T-053 / DS-026, AC-031 GAINS THE MENU-HIDE LEG**: the menu route's fullscreen state **arrives with the menu bar GONE (File/View/Help absent)** and the second choice **RESTORES it**; over the alternating cycle (menu in / chord out / chord in / menu out) **the bar follows every step on both routes** - headless legs = the existing menu-building / no-crossing pins **plus the new sync pin (W10 step 4a) and its no-mirror / no-timer / no-crossing negatives**; live legs = the N-menu step and the re-keyed P-corner probe (DS-026 (f)). The requirements AC-031 sentence does not yet carry this clause - **flagged for requirements' next touch** (DS-026 (f)(i); non-blocking, this row routes the observation meanwhile) - relaunch still windowed) |
 | W11 drag-and-drop open | **AC-020** (FR-015: B replaces A with none of A's content or badges left, a change to B on disk refreshes — the watch follows the dropped path, a `.png` or folder drop shows a visible FR-006 error with a responsive window and no silent swallow, a later valid drop opens it, checksums unchanged before and after) |
 | W12 menu dispatch (skins / layout / fullscreen / zoom / print / reload) | **AC-022** (FR-017: View opens onto **the two grouped submenus** — the skin submenu listing dark/bright/system with the active skin marked, the second submenu carrying the rest — choosing bright switches the surface while the document stays displayed and the mark moves, system follows the OS, **relaunch restores the stored skin with the mark agreeing (empty store ⇒ system)**, header has no skin row — plus the headless source pins and the File-title label pins, and this step also closes T-023's item-dispatch leg) **+ AC-029** (FR-024: the layout entries **in the second submenu**, both selections moving mark and sheets together, header carries no `#mv-layout`) **+ AC-030** (FR-025's mark-agreement legs) **+ AC-031** (the fullscreen id's shell-side route) **+ AC-032** (the three zoom ids' view-only route); its print half **AC-025**'s owner-run, its reload half **AC-026**'s error-view legs, its Ctrl+O label half **AC-001**'s headless check, and its **About arm (step 3e) half ⇒ AC-033's declaration + no-crossing pins** (the live dialog half is W18's row) |
 | W13 link activation | **AC-027** (FR-022: relative href resolves against the source document's directory headlessly, `http(s)`/anchor untouched, license row if a dependency enters — here none does; owner-run: local link renders with the watch following, http opens the default browser, anchor leaves the view unchanged) |
@@ -5903,15 +7966,38 @@ limit stands):**
 The gate's own zero/zero outcome remains **AC-014**'s and is not re-tested
 here.
 
+**O36 row oracles (T-078):** the index table in *O36 mechanism rows (items
+1–26)* is this round's workflow-oracle surface — each item mapped to its
+requirement site, its AC (the new AC-035…AC-044 and the amended AC-017,
+AC-018, AC-020, AC-021, AC-022, AC-023, AC-024, AC-030, AC-039, AC-040) and,
+per row, the headless pins it needs plus the owner-run probe requirements
+named. No new W-row is split for them: every O36 mechanism lands in an
+**existing** workflow's seam — `present` (title, close, position restore),
+`build_open_menu`/`dispatch_menu_action` (Edit, Fit Width, Back, Close,
+Properties, recents, shortcuts), the drag callback (acknowledgment),
+`onDocumentKeyDown`/the wheel listener (Esc, F3, nav keys, wheel) and
+`applyZoom` (readout) — which is exactly what each row's *Seam* line states.
+
 ## Architecture-amendment requests (design proposes, architecture decides)
 
 Written for architecture's next touch; nothing here was implemented or
 assumed **before a grant** — **AR-1 is GRANTED (T-039) and the
 implementation round (T-041) ships it** (the variant, the chord, the shell
 handler and the counts below), while AR-2 remains a wording note. Design
-took the axes it owns (the `render` shape — AR-2 is a
+took the axes it owns (the `render` shape - AR-2 is a
 *note*, the type is design's per architecture's own Interfaces bullet); the
 axes architecture owns arrive as explicit requests.
+
+**This round (O36 / T-078) writes no AR.** Every O36 row rides an
+already-counted surface (the `render` envelope's fields — DS-027) or crosses
+nothing (shell-side calls, page-side listeners, DS-028…DS-030); and the one
+ask this file once would have carried (item 13's chord, held PENDING by
+requirements) was **ruled by architecture itself — AR-3, T-079, committed
+`26bbdc2`**: both chords granted as the sixth `back` and seventh
+`close_document`, five → seven, "design's amendment round follows". Rows 13
+and 21 record that grant and hand the build spec over; the amendment that
+restates C4's picture and counts belongs to AR-3's own design round, not to
+this one.
 
 **AR-1 — FR-001's keyboard route: add the fifth `WebviewToShell` variant
 `OpenDialog` (field-less) — GRANTED (T-039), shipped by the implementation
@@ -5990,8 +8076,10 @@ untouched, as upstream left them": installer formats beyond NSIS,
 distribution channels, package-manager packaging and auto-update — SW-010 /
 Q-005): with no installer there is no packaging story; requirements' Q-005
 closes them, deferred nowhere. **Still untouched, as upstream left them:**
-the **remaining** Q-006 extras (table of contents, export, recent files — the dark theme is no
-longer among them: it is in scope as FR-014 and designed in W9/DS-012).
+the **remaining** Q-006 extras — **export to PDF only**: the table of
+contents and the recent-files list **came in with O36** (FR-029/FR-030 —
+designed in DS-029 (1) and DS-028 (3)), and the dark theme is no
+longer among them either: it is in scope as FR-014 and designed in W9/DS-012.
 Two micro-decisions are explicitly *implementation's* within these contracts
 rather than open questions: the badge and error strings (owned by
 render-surface, keyed by kind) and the concrete frontend build tool behind
@@ -6059,6 +8147,24 @@ in this headless round — the owner's no-popups rule):**
    build could fix it (see the Unsupported quote), so it would be a
    requirements/design round — never a silent `cfg` branch. Never executed
    here.
+
+6. **The O36 round's owner-run probes (T-078) — enumerated per row, never
+   executed in this headless round.** Each probe lives in its item row with
+   its exact observation and its record-keeping rule (the P-corner pattern:
+   the probe's answer is written down, never assumed): the title readings
+   (row 1), the Esc priority cycle (row 2), F3/Ctrl+G **delivery** per target
+   (row 3), the Alt mnemonic probe (row 4), the **context-menu branch** probe
+   that decides A vs B (row 6), Ctrl+wheel + the **Ctrl+0-after-wheel**
+   one-system proof (row 7), the nav-key probe across both layout families
+   with the delivery path recorded (row 8), n/m + go-to (row 9), TOC choose +
+   go-to-heading (rows 10/25), recents / Back / Close / Properties /
+   shortcuts live legs (rows 11, 12, 16, 17, 23), hash hit/miss (row 15),
+   the fit-width round trip (row 18), the readout (row 19), selection
+   prefill (row 20), Select All/Copy click-through (row 22), the drag-over
+   acknowledgment (row 24) and the source-copy side-by-side (row 26) — plus
+   the two platform questions already quoted in their rows (WebView2's
+   browser-accelerator list for F3/Ctrl+G and the conditional chords; the
+   "Unsupported" zoom knob off Windows).
 
 Three further carriers, not open questions
 when this stage wrote — **two** since delivered: the **native title bar** is
@@ -6313,7 +8419,9 @@ AC-021's chord legs and DS-002's floor are untouched.
   counted message), the round-trip sample set moving **eight accepts / five
   Node rejects / seven Rust asserts → nine / six / eight** (DS-022's field alone) — and **→ ten / seven / nine at the combined O26 endpoint** (DS-023's widened vocabulary lands with it in ONE motion — DS-023 (e)). Cost: one shape change (both mirrors +
   samples) **plus DS-022's field (both mirrors + one accept + one reject) plus DS-023's widened value set (both mirrors + one accept + one reject + one Rust assert — the two committed together)**,
-  one settings file, one `localStorage` key, no variant, no
+  one settings file (three keys since O36: `skin`, `layout`, `recent` —
+  DS-028's widening), two `localStorage` keys since O36 (`zoom`, `positions` —
+  DS-029 (5)), no variant, no
   capability, no dependency, no new number.
 - **DS-021** **the fullscreen menu entry is a PLAIN action (O24 / FR-016)** —
   `MenuItem`, no check mark, handler = `is_fullscreen()`-read →
@@ -6406,7 +8514,10 @@ AC-021's chord legs and DS-002's floor are untouched.
   declaration/no-crossing source pins + the owner-run dialog. Cost: two
   build-plane files + one script + one in-step check — zero message, zero
   capability, zero dependency, no eval, no storage, no network, no new
-  number.
+  number. **Since O36 the pattern is reused twice more — Properties and
+  Keyboard Shortcuts (DS-028's dialog clause, items 16/17), each crossing
+  nothing — and `chrono` joins as the round's one direct dependency (O9's one
+  motion, this credits check doing the enforcing).**
 - **DS-025** **O29/O30's true pagination (FR-019's rewrite / FR-020's
   print-match clause / AC-034; O30's goal line)** — mechanism: a CUSTOM
   in-page splitter inside C5 (`frontend/render-surface/paginator.ts`,
@@ -6470,3 +8581,97 @@ AC-021's chord legs and DS-002's floor are untouched.
   a positive pin and three negatives - **zero message, zero timer, zero
   capability, zero mark/mirror/record, zero dependency, no new number, no
   new file**.
+- **DS-027** **the O36 envelope widening (T-078 / items 5, 18, 21, 22, 23,
+  24 — decided)** — three ONE-SHOT `ViewSettings` fields plus one `RenderPayload`
+  arm, so four shell→page asks ride the message that already reaches the page:
+  `action` (`open_find` | `select_all` | `copy` — FR-017's Edit home, whose
+  ruling is quoted in full: ENVELOPE widening, "explicitly not a sixth message
+  and not a capability", with "the copy half … returns through the clipboard
+  message that already exists"), `fit_width` (`on` | `off` — FR-035's menu
+  route; the page owns the CSS, the shell owns the mark's session copy,
+  single commander ⇒ no DS-021 desync class), `drag` (`enter` | `leave` —
+  item 24's **branch A**, chosen over the cursor/overlay branch B, which stays
+  fully specified with its costs), and `RenderPayload::Empty`
+  (`{"state":"empty"}` — FR-032's empty re-present: "how the empty payload is
+  spelled is design's shape question"). All three fields follow DS-022's
+  invariants exactly (written only by their own emitter, absent from every
+  state delivery, never replayed); candidates (b) a `ViewState` variant and
+  (c) the plugin Channel are re-rejected with DS-020/DS-014's own quotes,
+  eval with C3's. Endpoint: **18 accepts / 10 Node rejects / 12 Rust
+  closed-set asserts, five variants, five messages**, one motion. Cost: three
+  optional fields + one payload arm, both mirrors, one sample block, four
+  small `present` consumers — **zero variants, zero capability, zero new
+  number, no dependency** (chrono is DS-028's).
+- **DS-028** **the shell's identity and memory (T-078 / items 1, 11, 12, 16,
+  17, 21, 23 — decided)** — four mechanisms behind ONE seam: `present()` after
+  the transition applies `shell.title()` (`"{file_name} - MarkdownViewer"` for
+  `Document`, `APP_TITLE` for `Empty`/`Unreadable` — Rust-side
+  `Window::set_title`, so no message and no capability; `APP_TITLE` pinned
+  against `tauri.conf.json`) **and** re-syncs the File menu (`sync_file_menu`:
+  the Back/Close/Properties enabled flags — computed at build, never cached,
+  so they cannot go stale — plus the recent tail rebuilt from the store). The
+  Back history is `ShellState.history` (session-only, unbounded per FR-031's
+  own depth rule) filled by `note_departure` at the intake seam (same-path
+  refreshes push nothing) and popped by `open_back` in `Keep` mode; Close runs
+  neither, so history survives it. The recents live in a `settings` session
+  copy with the record's third key (`recent`, cap **10**, lossy strings
+  disclosed), written on change; a dead entry is **kept** (design's stated
+  fate under FR-030) and lands in FR-006. Properties and Keyboard Shortcuts
+  are DS-024-pattern dialogs — `std::fs::metadata` (+ `chrono`'s local
+  timestamp) and the `SHORTCUTS_HELP` constant with its completeness/truth pin.
+  Cost: `shell.title`, `note_departure`, `open_back`, `close_document`,
+  `sync_file_menu`, two dialog fns, one record key + its units and pins —
+  **zero messages, zero capability, zero store growth beyond FR-025's fourth
+  kind, one direct dependency (`chrono`, O9 one motion), no new number**
+  (cap 10 disclosed as a storage bound).
+- **DS-029** **the page's chrome and position layer (T-078 / items 9, 10, 15,
+  19, 25 — decided)** — five page-side surfaces over one rule (everything in
+  C5, crossing nothing): the **TOC pane** (static `<aside>` + chrome toggle,
+  closed by default so the default render and AC-024's static leg do not move,
+  `body[data-mv-toc]` push on T-063's attribute-selector precedent, derivation
+  from `h1..h6` **elements** so FR-029's fence-stays-shut variant is literal,
+  entry selection reusing find's `scrollByMargin`); the **go-to-heading
+  filter** inside that pane (jumps **by id** — the mechanism that keeps
+  FR-036's consumer statement true — with the element as a logged fallback;
+  no menu entry, so FR-017's enumeration stays complete); the **A4 n/m
+  control** (one `sheetAtLeadingEdge()` rect-based derivation with three
+  triggers — scroll, pagination pass, go-to — so readout/keys/scroll are
+  coherent by construction; clamp on out-of-range; hidden in Infinite and on
+  the empty view; the input keeps focus against scroll clobbering); the
+  **zoom readout** (`#mv-zoom` written inside `applyZoom`, always visible, no
+  timer, nothing reported shell-side — DS-022 honored); and the
+  **content-hash position store** (`localStorage["positions"]`, FNV-1a-64 hex
+  over `payload.html` — no path, no secure-context dependency, cap 20,
+  rAF-coalesced writes with the hard-kill window disclosed, one-shot restore
+  after final geometry with same-layout-exact / different-layout-proportional
+  rules, miss ⇒ top — both refused roads kept refused). Cost: three markup
+  blocks + their CSS (one join in the print hide-list), one derivation
+  function, one filter, one store pair — **zero messages, zero capability, no
+  dependency, no new number** (the caps are storage bounds), and the round's
+  chrome growth is absorbed by the committed baseline's **test-stage
+  re-capture** (DS-023 (b)'s tool, disclosed once).
+- **DS-030** **the O36 input layer (T-078 / items 2, 3, 7, 8, 20 — decided)**
+  — one decision point: render-surface's `document` keydown handler decides
+  every key whose answer depends on page state, and the bridge keeps one lane
+  reached only by a DOM CustomEvent (DS-007's pattern, third use). **Esc
+  priority** ("find bar first, fullscreen second") is a three-seam order — the
+  query box consumes its press with `stopPropagation` (without it the second
+  handler would read the bar already closed and exit fullscreen on the FIRST
+  press), the document arm closes find when open and otherwise dispatches
+  `mv:escape`, and the bridge gates `setFullscreen(false)` on `isFullscreen()`
+  (windowed Esc therefore changes nothing — FR-012's binding), riding the
+  granted capability. **F3/Ctrl+G** call `moveCurrent`/`openFind` verbatim
+  (same match set, count and wrap by construction) with WebView2's
+  browser-accelerator exposure quoted and probed, never assumed. **Nav keys**
+  ship as a complete arm table with `preventDefault` (the double-scroll hazard
+  closed by construction: one handler, one move) and an input-focus guard —
+  the A4 sheet arm unconditional, the rest probe-decided per FR-028's own
+  "record which path delivered it" rule. **Ctrl+wheel** is a
+  `{passive:false}` listener stepping the chord's own functions, with the
+  one-system proof resting on wry's `SetIsZoomControlEnabled(false)` quote
+  (registry) + Microsoft's semantics, and the off-Windows "Unsupported"
+  exposure disclosed. **Selection prefill** lives inside `openFind()` so both
+  triggers behave identically. Cost: one Escape arm + one F3/Ctrl+G pair + the
+  nav block + one wheel listener + one CustomEvent pair — **zero messages,
+  zero capability, zero store, no new number** (the wheel threshold is a
+  disclosed mechanism figure with its documented fallback).
