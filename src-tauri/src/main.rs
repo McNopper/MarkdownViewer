@@ -1008,31 +1008,30 @@ mod config_pin {
         );
     }
 
-    /// Architecture's O9 compliance handoff, pinned beside its two siblings:
-    /// the NSIS compressor is `zlib` (the approved-sixteen module), never
-    /// the LZMA default (CPL-1.0, off the list) — and the FR-010 association
-    /// declaration stays the single `.md` source alongside it.
-    #[test]
-    fn nsis_compression_is_pinned_to_zlib_and_associations_stay_intact() {
-        let config = read_json_config("tauri.conf.json");
-        assert_eq!(
-            config["bundle"]["windows"]["nsis"].get("compression"),
-            Some(&Value::String("zlib".to_string())),
-            "O9 compliance pin: bundle.windows.nsis.compression must be zlib",
-        );
-        let associations = config["bundle"]["fileAssociations"]
-            .as_array()
-            .unwrap_or_else(|| panic!("bundle.fileAssociations must stay an array (FR-010)"));
-        assert_eq!(
-            associations.len(),
-            1,
-            "SW-006: fileAssociations remains the single association declaration",
-        );
-        assert_eq!(
-            associations[0]["ext"],
-            Value::Array(vec![Value::String("md".into())])
-        );
-    }
+    // O32 cut (T-067): two pins lived in this module and left with the
+    // installer they watched — their subjects (`bundle.windows.nsis.*`,
+    // `bundle.fileAssociations`) are gone from tauri.conf.json, so each of
+    // their assertions now reads Null.
+    //   * `nsis_compression_is_pinned_to_zlib_and_associations_stay_intact`
+    //     (purpose: O9's compliance handoff — the NSIS compressor pinned to
+    //     `zlib`, never the LZMA default whose CPL-1.0 is off the approved
+    //     list, beside FR-010's single `.md` association declaration). The
+    //     compression half dies with NSIS: no compressor remains to pin. What
+    //     still guards the concern is gate command 6, `cargo deny check
+    //     licenses bans sources`, which checks every dependency's license
+    //     over the whole Cargo tree (deny.toml), and the association
+    //     declaration now lives in registration/register.ps1 (FR-010 — the
+    //     standalone script, not a bundler input).
+    //   * `nsis_uninstall_cleanup_hook_is_wired` (purpose: T-019's
+    //     uninstall-cleanup guarantee — nsis-hooks.nsh stays wired into
+    //     installer.nsi while `bundle.windows.nsis.installerHooks` names it,
+    //     because no other gate command read that wiring; a dropped key or
+    //     file would silently resurrect the three post-uninstall residues
+    //     T-016's F4 found). It evaporates because O32 rewrote the AC: with
+    //     no installer built or installed (FR-010, portable executables)
+    //     that NSIS-written association material can never exist, so there
+    //     is no wiring left to guard — registration/unregister.ps1 owns the
+    //     teardown of what register.ps1 writes.
 
     /// W12 step 8 / W9 step 1's headless half — T-038 re-cut, old/new in one
     /// place. OLD (pre-T-038) this pin claimed the whole relaunch leg:
@@ -1068,36 +1067,6 @@ mod config_pin {
             "W12 step 8 / W17 step 2: tauri.conf.json must carry no `theme` key — the launch \
              pin comes from the settings record read at setup, never from config (a configured \
              pin can never survive into a run)",
-        );
-    }
-
-    /// T-019's uninstall-cleanup half (architecture's association table,
-    /// cleanup-ownership cell — the repo-owned NSIS hook): the bundler
-    /// compiles the hook into `installer.nsi` only while
-    /// `bundle.windows.nsis.installerHooks` names the file, and no other
-    /// gate command reads either half of that wiring — a dropped key or a
-    /// renamed file would silently bring back the three post-uninstall
-    /// residues T-016's F4 found (the `Markdown_backup` value, the empty
-    /// `.md` default, Explorer's `FileExts\.md\OpenWithProgids` entry).
-    /// So the wiring itself is pinned beside its two NSIS siblings: key
-    /// present, file present, uninstall hook point defined. Deleting this
-    /// pin is review-visible, exactly like the O9 compression pin's.
-    #[test]
-    fn nsis_uninstall_cleanup_hook_is_wired() {
-        let config = read_json_config("tauri.conf.json");
-        assert_eq!(
-            config["bundle"]["windows"]["nsis"].get("installerHooks"),
-            Some(&Value::String("nsis-hooks.nsh".to_string())),
-            "T-019: bundle.windows.nsis.installerHooks must name the repo-owned \
-             uninstall-cleanup hook file",
-        );
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("nsis-hooks.nsh");
-        let hooks = std::fs::read_to_string(&path)
-            .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
-        assert!(
-            hooks.contains("!macro NSIS_HOOK_POSTUNINSTALL"),
-            "T-019: nsis-hooks.nsh must define NSIS_HOOK_POSTUNINSTALL (installer.nsi \
-             calls it after APP_UNASSOCIATE has restored the extension default)",
         );
     }
 }
