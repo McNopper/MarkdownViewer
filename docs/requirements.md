@@ -12,7 +12,7 @@ asked for, and the **contributors** who will take the project through the
 subsequent design, implementation and testing steps. Every requirement below
 traces back to a sentence of the owner's rough requirements (quoted verbatim in
 the *Owner's rough requirements* section and cited per requirement as
-"Source: O1…O36"). Anything the owner's text does not support is either absent or
+"Source: O1…O39"). Anything the owner's text does not support is either absent or
 listed under *Open questions* — never smuggled in as a requirement.
 
 This document says **what** the software must do and **why**. How it is built —
@@ -206,6 +206,42 @@ there).
   (fit-width is an additional toggle); and the three native-behavior
   verify items — 6, 7 and 8 — keep owner-run legs in their oracles.
 
+- **O37** (owner input, 2026-11-29) — "also, if possible, the executable should be one file."
+  (the owner's sentence kept on one line so it stays char-exact-matchable)
+  — the deliverable's FORM: one runtime file (copy the
+  executable and it runs), the honest version being "one FILE given the
+  platform webview" (T-076's measured wording). LANDING: **T-076**, the
+  one-file spike that measured `target\release`, proved the embedded chain
+  (frontend dist + credits) and wrote README's WebView2 prerequisite line —
+  commit `058c856`, reviewed DONE. It changes **no requirement text here**:
+  FR-009 still names the per-platform artifacts and FR-010 the portable
+  executables as the deliverable, and no clause yet states the single-file
+  property — recorded that way on purpose (T-075's O37 note handed the
+  deliverable-form clause forward; this round's contract is the trail plus
+  T-077's oracle gap, so the omission is named rather than smuggled in).
+  (The owner's sentence is kept on one line above so it stays
+  char-exact-matchable against T-001's comment.)
+- **O38** (owner input, 2026-11-29) — "also, command line should be possible e.h. MarkdownViewer foo.md"
+  [sic: "e.h." for "e.g."] — a file argument on
+  the command line opens that file, from any working directory. LANDING:
+  **T-077**, the CLI parser/resolution/forwarding round — relative paths
+  resolved once against the launching process's working directory, the
+  second-instance forward carrying the *second* process's working directory,
+  first file argument wins with the extras named on stderr — reviewed DONE
+  2026-11-29 (commit `a07da62`). Its three disclosed oracle gaps are written
+  in this round: the terminal-relative open into **FR-011/AC-016**, the warm
+  forward into **FR-002/AC-002** (with O38's multi-file policy in the same
+  home).
+- **O39** (owner input, 2026-11-29) — "also, that the signature of the commands are exepcted and typical for an operating system"
+  [sic] — the command-line signature must be what an operating-system user
+  expects: help/version to stdout with exit 0, an unknown switch to stderr with a
+  non-zero exit and no window ("never a silent GUI window opening for a
+  typo'd flag"), no arguments = the plain window. LANDING: **T-077** as its
+  addendum (registered on T-001 at 10:35:03Z and as that ticket's O39
+  scope-extension comment — no separate ticket), reviewed DONE with O38. Its
+  oracle is written in this round as the new **FR-037/AC-045**, the homes
+  argued in T-080's evidence.
+
 **Scope.** MarkdownViewer is a *viewer*: open a file, render it. It is not an
 editor and not a synchronization/collaboration service — see constraint C-003.
 The amendment-round features are reading affordances and change nothing here:
@@ -307,7 +343,14 @@ at five, the capability floor stays at two entries, offline stays decided
 cloud and sync, tabs and windows, tool rows, preferences, ruler tools,
 tab-switching, multi-window split, marquee zoom, and find options) stays
 **OUT** by the owner's category choice — the pick covers the HAVE-TO and
-COULD categories only, recorded here once.
+COULD categories only, recorded here once. O37–O39 change nothing about what
+is displayed or written: O37 is the deliverable's *form* (proven and
+documented at T-076, no requirement text), while O38 and O39 add
+launch-intake behavior only — where a typed file argument is read from, how a
+launch reaches a running instance, and what a switch does — every file still
+arriving through the same open pipeline under FR-011's and FR-002's rules
+(FR-037 governs the switches themselves): no new surface, no new state, and
+nothing written on disk — C-003 stands.
 
 ## User Stories
 
@@ -422,8 +465,38 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   displayed document as a switch of exactly this kind, and closing
   (FR-032) leaves the empty view — in every case documents never stack,
   so exactly one document (or the empty view) is on screen at a time.
-  - Source: O1 — a viewer lets the user open a file.
-  - Oracle: open file A, then file B; the view shows B's content and none of A's.
+  Two launch-side clauses make exactly that rule hold where the file arrives
+  from *outside* the running window (O38):
+  - **The running instance is served, never doubled (the warm case).** WHEN a
+    MarkdownViewer launch carrying a file argument arrives while an instance
+    is already running, that instance SHALL be the one that opens the
+    document — its window comes to the front and shows the newly launched
+    file — and **no second window and no second document** SHALL appear
+    (documents never stack decides it). The file SHALL be read relative to
+    the directory the launch came from: the launching process's working
+    directory, NOT the directory the running instance was started in — so
+    `MarkdownViewer bar.md` typed in any folder shows *that* folder's
+    `bar.md` in the window already on screen — while an absolute path (the
+    association's `%1`) is used unchanged. A launch with no file argument is
+    the focus-only case: the window comes to the front and nothing switches.
+  - **The multi-file policy, stated where this rule meets argv.** WHEN a
+    launch names more than one file, the FIRST file argument SHALL become the
+    document and every further file argument SHALL be named on the launching
+    shell's standard error and dropped — reported, never silently guessed
+    away (one document on screen, FR-002's rule; the extras are observable).
+  - Source: O1 — a viewer lets the user open a file; O38 — "also, command line should be possible e.h. MarkdownViewer foo.md"
+    (the launch-side cases: the already-running instance, and more than one
+    file argument).
+  - Oracle: open file A, then file B; the view shows B's content and none of
+    A's. Owner-run (the executable is never agent-run): with the app running
+    and a document displayed, start `MarkdownViewer bar.md` from another
+    folder — the existing window comes to the front and shows `bar.md`, with
+    no second window (the discriminating leg); start it with no argument from
+    another folder — the window only comes to the front; start
+    `MarkdownViewer a.md b.md` — `a.md` is displayed and `b.md` is named on
+    the launching shell's standard error. Headless: the intake policy's units
+    (first argument wins, extras reported, relative input joined onto the
+    forwarded directory).
 
 - **FR-003 (mermaid diagrams).** WHEN the opened document contains a fenced code
   block marked ` ```mermaid `, the MarkdownViewer SHALL render that block as a
@@ -536,23 +609,38 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     re-disposed by O32), and nothing of that kind is deferred, because the
     owner has ruled the executables sufficient.
 
-- **FR-011 (launch with file path).** WHEN the operating system launches
-  MarkdownViewer with a Markdown file path (double-click, right-click → Open,
-  or any equivalent association-triggered launch), the application SHALL open
-  a window showing that file's rendered content, with **no intervening
-  open-file dialog**. This is the association-entry counterpart of FR-001: it
-  lands in the same rendered state the in-app open produces, while FR-002
-  (switching documents inside a running instance) and FR-006 (a file that
-  cannot be read) continue to apply unchanged. This launch path is measured
+- **FR-011 (launch with file path).** WHEN the operating system — or a
+  command line — launches MarkdownViewer with a Markdown file path
+  (double-click, right-click → Open, any equivalent association-triggered
+  launch, **or a terminal invocation naming a file**: `MarkdownViewer
+  foo.md`), the application SHALL open a window showing that file's rendered
+  content, with **no intervening open-file dialog**. THE RESOLUTION RULE
+  (O38): a path given to a launch SHALL be read relative to the directory the
+  launch came from — the launching process's working directory, i.e. the
+  terminal's current folder for a typed invocation — so a relative argument
+  opens *that* folder's file, and an absolute path (the association verb's
+  `%1`) is used unchanged; the resolution happens once, when the launch is
+  accepted, never re-resolved later against some other directory. This is the
+  association-entry counterpart of FR-001: it lands in the same rendered
+  state the in-app open produces, while FR-002 (switching documents inside a
+  running instance — including its warm case) and FR-006 (a file that cannot
+  be read) continue to apply unchanged. This launch path is measured
   against the existing envelopes — NFR-PERF-003 (window shown and interactive
   within 1.5 s of cold launch) and NFR-PERF-001 (first fully rendered frame
   within 2.0 s) — and introduces no new numbers.
   - Source: O7 — "right clicking and fast opening and rendering" (path in,
-    rendered window out, no dialog, within the existing speed budgets).
+    rendered window out, no dialog, within the existing speed budgets);
+    O38 — "also, command line should be possible e.h. MarkdownViewer foo.md"
+    (the terminal route and the relative-argument resolution rule).
   - Oracle: with MarkdownViewer associated, double-click a fixture `.md` file
     in the file manager; a window opens showing the file rendered and no
     open-file dialog appears, and a cold-start launch meets NFR-PERF-003 and
-    NFR-PERF-001 as stated there.
+    NFR-PERF-001 as stated there. Owner-run terminal leg (the executable is
+    never agent-run): given a folder containing `foo.md`, run
+    `MarkdownViewer foo.md` from that folder's terminal — the window renders
+    *that* folder's `foo.md` with no dialog and no error (the relative
+    argument read against the launching directory); repeat with the absolute
+    path to the same file — it opens unchanged (the association's form).
 
 - **FR-012 (in-document text search).** WHEN the user opens the in-document
   find bar — invoked with the platform-standard find shortcut (Ctrl+F on
@@ -2794,6 +2882,50 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     pin) and the clipboard write riding the existing message (the
     contract still carries exactly five — the pin holds).
 
+- **FR-037 (command-line signature).** WHEN MarkdownViewer is started with a
+  switch-shaped argument, the outcome SHALL be decided by the **first such
+  argument, wherever it appears in the command line**, and SHALL match the
+  operating system's customary signatures:
+  - `--help`, `-h`, `/?` — plus the Windows-typical `-?`, `/help` and bare
+    `?` forms, matched case-insensitively — → the usage text is written to
+    **standard output** and the process exits with code **0**;
+  - `--version`, `-v` → one version line (`MarkdownViewer <version>`) is
+    written to **standard output** and the process exits with code **0**;
+  - any other switch-shaped argument → one line **naming that switch** plus a
+    usage hint is written to **standard error** (nothing to stdout) and the
+    process exits with code **2** — the command line's own "this invocation
+    is wrong" code.
+  In all three cases **no window opens**: a text command ends the process at
+  the command line, and WHEN one is issued while an instance is already
+  running the new process SHALL answer locally and exit — a switch is never
+  forwarded to the running instance. A file argument does not save a typo:
+  the first switch-shaped token decides even when file arguments precede it
+  (`foo.md --bogus` is the usage error, no window), and where several
+  switches appear the first one wins (`--help --bogus` answers help).
+  WHEN the command line carries **no switch**, the file arguments fall to
+  FR-011 (open that file) and FR-002 (the first file wins, the extras are
+  named on stderr); WHEN it carries **no arguments at all**, the plain window
+  SHALL open with no document — never a usage error.
+  - Source: O39 — "also, that the signature of the commands are exepcted and typical for an operating system"
+    (the signature set, the stdout/stderr split, exit 0 / 0 / non-zero,
+    "never a silent GUI window opening for a typo'd flag", "no arguments →
+    the plain window"); O38 — "also, command line should be possible e.h. MarkdownViewer foo.md"
+    (the no-switch routes this requirement's switch rule must not disturb).
+  - Oracle: (headless) the pure intake decision, unit by unit — every
+    signature above decides its own outcome case-insensitively; the first
+    switch-shaped token decides wherever it sits; an unknown switch decides
+    the usage error *naming that argument*; exit codes read 0 / 0 / 2; help
+    and the version line target stdout while the usage error targets stderr;
+    no switch → the file arguments in order; no argument → the plain window.
+    (owner-run, the executable is never agent-run — the real process's
+    streams and codes are read by the owner): `MarkdownViewer --help` writes
+    the usage to stdout and exits 0 with no window (spot-check `-h` and `?`),
+    `MarkdownViewer --version` writes one line and exits 0, `MarkdownViewer
+    --bogus` writes the switch-naming error plus the usage hint to stderr and
+    exits 2 with no window (redirected forms and `%ERRORLEVEL%` /
+    `$LASTEXITCODE` read by the owner), and with an instance already running
+    `MarkdownViewer --help` still prints locally and exits 0.
+
 ## Non-Functional Requirements
 
 Only the qualities the owner named matter here: speed (dominant), cross-platform
@@ -2862,7 +2994,12 @@ documents through the shared open pipeline with no separate budget (like
 FR-022's link opens before them); and the reading position's content hash
 rides the open path, so its binding non-regression is NFR-PERF-001
 re-measured with the feature ON and coming back unchanged — no new number
-anywhere in the round. With these features present, the stated envelopes SHALL hold as stated. Thresholds marked
+anywhere in the round. The O37–O39 round (FR-011's resolution rule, FR-002's
+two launch-side clauses and FR-037's command-line signature) is in that
+position once more: it introduces no new numbers — a text command writes and
+exits instead of launching a window (NFR-PERF-003's trigger is not even
+armed), and every windowed launch it covers rides NFR-PERF-003 and
+NFR-PERF-001 exactly as FR-011 already states. With these features present, the stated envelopes SHALL hold as stated. Thresholds marked
 *to be confirmed at system stage* depend on the technology stack, which is
 deliberately not chosen yet (C-002); the numbers below are the requirements-stage
 proposals, each defensible from the constraints stated alongside it.
@@ -3110,11 +3247,11 @@ Assumptions (reasonable defaults taken from the owner's text; challenged in
 ## Acceptance Criteria
 
 Given/When/Then scenarios for every functional and non-functional
-requirement (AC-001…AC-044 below, mapping onto FR-001…FR-036 and the five
+requirement (AC-001…AC-045 below, mapping onto FR-001…FR-037 and the five
 NFRs — one scenario per requirement, except three that carry a *second*
 scenario on their owning requirement: AC-031 for FR-016's fullscreen
 toggle, AC-032 for FR-018's zoom entries, AC-034 for FR-019's true
-pagination — 44 scenarios over 41 requirements, counted honestly rather
+pagination — 45 scenarios over 42 requirements, counted honestly rather
 than stretched to a 1:1 claim).
 Constraints and assumptions are checked via the Oracles stated alongside
 them rather than by separate scenarios; together, those scenarios and
@@ -3137,7 +3274,18 @@ execute earlier.
   dialog-opening legs are the owner-run step, last stage (nothing is
   launched before it).
 - **AC-002 (FR-002):** Given file A is displayed, When the user opens file B,
-  Then the view shows B's content and none of A's.
+  Then the view shows B's content and none of A's. Launch-side legs (O38),
+  owner-run — the executable is never agent-run: Given the app running with A
+  displayed, When the owner runs `MarkdownViewer bar.md` from a folder that
+  is not A's, Then the existing window comes to the front and shows `bar.md`,
+  with no second window and no second document; Given the app running, When
+  the owner runs `MarkdownViewer` with no argument from another folder, Then
+  the existing window only comes to the front and the displayed document is
+  unchanged; Given a launch naming `a.md b.md`, Then `a.md` is the document
+  displayed and `b.md` is named on the launching shell's standard error.
+  Headless legs, named: the intake policy's units (first file argument wins,
+  further arguments reported on stderr, a relative input joined onto the
+  directory the launch carried).
 - **AC-003 (FR-003):** Given a document containing a ` ```mermaid ` flowchart
   block, When it is opened, Then a diagram image is displayed in place of the
   block and the mermaid source text is not displayed.
@@ -3202,7 +3350,13 @@ execute earlier.
   never an installer), When the user double-clicks it (or uses right-click
   → Open), Then a MarkdownViewer window opens with that file rendered and no
   open-file dialog appears; a cold-start launch additionally stays within
-  the NFR-PERF-003 and NFR-PERF-001 envelopes (AC-012, AC-010).
+  the NFR-PERF-003 and NFR-PERF-001 envelopes (AC-012, AC-010). Terminal
+  leg (O38; owner-run — the executable is never agent-run): Given a folder
+  containing `foo.md`, When the owner runs `MarkdownViewer foo.md` from that
+  folder's terminal, Then the window renders that folder's `foo.md` with no
+  open-file dialog and no error; Given the same file's absolute path, When it
+  is run the same way, Then it opens unchanged — the relative argument read
+  against the directory the launch came from, the absolute one untouched.
 - **AC-017 (FR-012):** Given the 1 MB fixture containing a planted term whose
   match count N is known, When the user presses Ctrl+F (Cmd+F on macOS) and
   enters the term, Then every occurrence is indicated in the view, the count
@@ -3710,6 +3864,29 @@ execute earlier.
   updated leg); Headless legs: slugger/id emission present in the render
   path, the clipboard write riding the existing message, and the contract
   still at exactly five messages. Owner-run legs, last stage.
+- **AC-045 (FR-037):** Given a terminal in any folder, When the owner runs
+  `MarkdownViewer --help` (spot-checking `-h`, `/?` and bare `?`), Then the
+  usage text is written to stdout, the process exits 0 and no window opens;
+  When run as `MarkdownViewer --version` (and `-v`), Then one version line
+  naming `MarkdownViewer <version>` is written to stdout, the process exits 0
+  and no window opens; When run as `MarkdownViewer --bogus`, Then stdout
+  carries nothing, stderr carries a line naming `--bogus` plus a usage hint,
+  the process exits 2 and no window opens; Given the arguments `foo.md
+  --bogus`, Then the switch decides — the usage error again (exit 2, no
+  window), a file argument not saving the typo; Given `--help --bogus`, Then
+  help answers (usage to stdout, exit 0) — the first switch wins; Given no
+  arguments at all, When the owner starts the deliverable, Then the plain
+  window opens with no document (AC-012's cold-launch leg), never a usage
+  error; Given an instance already running, When the owner runs
+  `MarkdownViewer --help`, Then it prints from its own terminal and exits 0 —
+  never forwarded to the running instance. Headless legs, named: the intake
+  decision's units — every signature and its exit code (0 / 0 / 2), the
+  stdout-vs-stderr split, case-insensitive matching, first-switch-token
+  decides wherever it sits, the usage error naming its argument, no switch →
+  file arguments in order, no argument → plain window — plus the source
+  checks the gate already counts. Owner-run legs, last stage: every stream
+  and exit code above is read by the OWNER from the real executable — the
+  executable is never agent-run.
 
 ## Open Questions
 
