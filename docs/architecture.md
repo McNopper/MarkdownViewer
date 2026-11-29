@@ -83,7 +83,7 @@ is not the decomposition.
 | C1 | **mdcore** (Rust library crate) | Parse a document: GFM + footnotes + `$…$`/`$$…$$` math via pulldown-cmark into a self-contained HTML payload with mermaid/math placeholders; contain malformed fragments (FR-007) so the rest still renders. Pure functions over `&str` — no files, no windows, no Tauri. | P2 | pulldown-cmark, std only |
 | C2 | **watcher** (Rust library/module) | Watch the *currently open* path with a 100 ms debounce (SW-004), emit change events; handle replace/rename. Knows one path, never opens files. | P4 | notify-class crate, std |
 | C3 | **shell** (Rust binary crate, Tauri app) | Window + lifecycle, argv/path intake at cold start and on instance-forward, native open-file dialog, the FR-015 drag-drop intake (native drop events, handled Rust-side — drop section), read-only file read, orchestration: path → mdcore → IPC; the clipboard writes of FR-013 through the Tauri clipboard plugin (the only component that touches the system clipboard); process exit. No logic beyond orchestration. The only component allowed to import Tauri APIs. | P1 | C1, C2, C4, Tauri, `tauri-plugin-clipboard-manager` |
-| C4 | **ipc-contract** (Rust module + TypeScript mirror) | The message types crossing the shell ⇄ webview boundary: render payload, refresh trigger, per-block error signals (FR-007), the write-clipboard payload (FR-013 — O8's **fourth** crossing message, see the copy section), and the field-less `open_dialog` request (FR-001's keyboard route — AR-1's grant at T-039, the **fifth** crossing message). Types only — no behavior. | P1/P3 edge | serde (Rust side) |
+| C4 | **ipc-contract** (Rust module + TypeScript mirror) | The message types crossing the shell ⇄ webview boundary: render payload, refresh trigger, per-block error signals (FR-007), the write-clipboard payload (FR-013 — O8's **fourth** crossing message, see the copy section), the field-less `open_dialog` request (FR-001's keyboard route — AR-1's grant at T-039, the **fifth** crossing message), and — since AR-3's grant at T-079 — the two field-less chord requests `back` and `close_document` (FR-031's / FR-032's keyboard routes, the **sixth and seventh** crossing messages, chord section below). Types only — no behavior. | P1/P3 edge | serde (Rust side) |
 | C5 | **render-surface** (webview frontend) | Display the HTML/CSS; run bundled offline mermaid.js on diagram fences and KaTeX on math placeholders (SW-003); per-block error badges (FR-007); hold the single DOM copy of the document; host the in-document find bar (FR-012), the three skins (FR-014) and the per-block copy controls including the canvas rasterization of a diagram to PNG (FR-013). | P3 | C4 mirror, bundled assets |
 | C6 | **bridge** (webview frontend) | The **only** module in the frontend that may import Tauri APIs (`@tauri-apps/api`); delivers payloads from IPC into render-surface and sends error signals — and the FR-013 write-clipboard message — back. | P3 edge | Tauri frontend API, C4, C5 |
 | C7 | **bundle-config** (build plane) | The `tauri.conf.json` app/window config plus the bundle section reduced to what feeds the exe's icon (O32: no installer is built — T-067's landed shape `active: false`, `targets: []`, `icon` kept; `bundle.fileAssociations` and the NSIS target left the config with the cut) — plus the repo-owned registration files, the *only* association material (see the association section). Produces, per platform, the deliverable of FR-009 (portable artifact — no association emission). | P5 | nothing at runtime |
@@ -152,10 +152,23 @@ stage's to write; what is fixed here is the shape and the direction.
   Read-only file access; `ReadError` maps to FR-006's visible, non-fatal error
   message. This path is used by *all three* entry points (dialog pick, argv and
   the FR-015 drop) — there is exactly one open pipeline.
-- **shell argv intake:** `argv -> Option<PathBuf>` — first positional argument
-  is the file path; zero arguments means the empty viewer (PERF-003's oracle).
-  No flags are consumed in v1; association launches never route through the
-  dialog (FR-011).
+- **shell argv intake:** `argv -> LaunchDecision` (the pure intake decision in
+  `src-tauri/src/launch.rs`, read this pass) — **the first switch-shaped token
+  decides, wherever it appears in the command line**: the help signatures
+  (`--help`, `-h`, `-?`, `/?`, `/help` and bare `?`, matched
+  case-insensitively) write the usage text to **standard output and exit 0**,
+  the version signatures (`--version`, `-v`) write one version line to
+  **standard output and exit 0**, any other switch-shaped argument names
+  itself on **standard error and exits 2**, and in all three cases **no window
+  opens** (a text command ends at the command line and is never forwarded to a
+  running instance) — FR-037's command-line signature in that requirement's own
+  terms, from T-077's shipped parser (O39). With **no switch** the positional
+  rules stand unchanged: the first positional argument is the file path
+  (FR-011's open, FR-002's first-file-wins), zero arguments means the empty
+  viewer (PERF-003's oracle), and association launches never route through the
+  dialog (FR-011). *(Superseded wording, kept as the record: **"No flags are
+  consumed in v1"** — true until T-077's O39 parser shipped; the switch grammar
+  is FR-037's now.)*
 - **shell drag-drop intake:** `DragDropEvent::Drop { paths }` (Rust-side,
   FR-015) — the shell filters the dropped paths against the dialog's accepted
   set (`.md`, one rule for both routes) and re-enters `open_path`; a rejected
@@ -164,7 +177,7 @@ stage's to write; what is fixed here is the shape and the direction.
 - **watcher → shell:** `watch(path) -> WatchHandle`, emitting a debounced
   `Changed` event for that path only; the explicit re-open path stays
   available (SW-004 / Q-002).
-- **ipc-contract messages — FIVE, the count since AR-1's grant (T-039):** shell →
+- **ipc-contract messages — SEVEN, the count since AR-3's grant (T-079):** shell →
   webview `render(payload)` (initial paint and every replacement + the
   view-state carry/apply (FR-024) — AR-2's wording sync); webview →
   shell `refresh` (explicit re-open), `block-error(kind, position)` (FR-007's
@@ -177,13 +190,24 @@ stage's to write; what is fixed here is the shape and the direction.
   it and the shell calls the existing `open_file_dialog` (DS-006 unchanged:
   the dialog, the filter and the path all stay shell-side — no path
   crosses, no capability entry — the two-entry floor stands — no
-  dependency). Count history: **three** messages before O8's copy round,
-  **four** since it, **five** since this grant — design's amendment round
-  amends its enums to exactly these five (the precise type and serde
+  dependency) — and, **granted by AR-3 at T-079** for FR-031's and FR-032's
+  keyboard routes, the two field-less variants sixth `Back` (wire `back`)
+  and seventh `CloseDocument` (wire `close_document`): the bridge's Alt+←
+  and Ctrl+W keydown arms emit them and the shell re-runs **the same
+  state-derived arm each menu route already runs** (the FR-031 history step
+  and the FR-032 close step — both shell-side, see the chord section):
+  field-less, so no path, no history entry and no window flag crosses, no
+  capability entry — the two-entry floor stands — no dependency. Count
+  history: **three** messages before O8's copy round, **four** since it,
+  **five** since AR-1's grant (T-039), **seven** since this grant (AR-3,
+  T-079 — both O36 chord asks ruled in one round: the sixth is item 13's
+  back chord, the seventh is item 21's close chord, which FR-032 disclosed
+  as this round's second ask); design's amendment round
+  amends its enums to exactly these seven (the precise type and serde
   spelling is design's). No other round adds a message: the O10 drag-drop
   round's shell-side intake adds none (drag-drop section) and O11's
   fullscreen took its capability entry, not a message (fullscreen section).
-  The set stays closed at these five — no sixth message (AR-1's
+  The set stays closed at these seven — no eighth message (AR-3's
   granted-amendment form of the contract's closed-set pin; the crate doc
   line moves with the implementation ticket).
   Both sides serialize through the same type definitions; the Rust side is
@@ -267,9 +291,10 @@ the runtime containers plus the build plane, and one **Component** view per
 runtime container (shell first, webview second) - so no component, message or
 edge is drawn twice at the same depth. Element names are this document's own:
 C1...C8 with their component names (mdcore, watcher, shell, ipc-contract,
-render-surface, bridge, bundle-config, gate-tooling) and the five crossing
+render-surface, bridge, bundle-config, gate-tooling) and the seven crossing
 message names (`render(payload)`, `refresh`, `block-error(kind, position)`,
-`write-clipboard(payload)`, `open_dialog`) - the diagrams cannot drift from
+`write-clipboard(payload)`, `open_dialog`, `back`, `close_document`) - the
+diagrams cannot drift from
 the tables above.
 Mermaid source lives in this file per C-006: it renders in this product and in
 any mermaid renderer.
@@ -336,7 +361,7 @@ C4Container
     Rel(os, shell, "argv / single-instance forward (FR-011); window frame applied (FR-016)")
     Rel(shell, files, "open_path: read-only file read")
     Rel(shell, webview, "ipc-contract: render(payload)")
-    Rel(webview, shell, "ipc-contract: refresh; block-error(kind, position); write-clipboard(payload); open_dialog - FIVE messages in total (C4)")
+    Rel(webview, shell, "ipc-contract: refresh; block-error(kind, position); write-clipboard(payload); open_dialog; back; close_document - SEVEN messages in total (C4)")
     Rel(webview, shell, "core window command set_fullscreen (FR-016) - capability core:window:allow-set-fullscreen, not an ipc-contract message")
     Rel(shell, clipboard, "clipboard plugin write_text / write_image, Rust-side (AD-006)")
     Rel(bundle, shell, "configures on the build plane (D7): window, exe icon (O32: no association emission)")
@@ -352,14 +377,14 @@ C4Component
         Component(shell, "shell (C3)", "Tauri app orchestration", "Window and lifecycle, argv/dialog intake, the single open pipeline, clipboard writes through the plugin (AD-006); the only component importing Tauri APIs (D1)")
         Component(mdcore, "mdcore (C1)", "Pure Rust library", "render_document(source: &str) -> RenderPayload: GFM, footnotes, math placeholders, contained diagnostics (FR-007); no files, no windows, no Tauri (D2)")
         Component(watcher, "watcher (C2)", "Rust library", "Watches the open path only, 100 ms debounced Changed event (SW-004); never opens files (D3)")
-        Component(contract, "ipc-contract (C4)", "Rust module + TypeScript mirror", "The FIVE crossing message types - render, refresh, block-error, write-clipboard, open_dialog; serde only, types only (D6); the webview half of the mirror is drawn in the container view above")
+        Component(contract, "ipc-contract (C4)", "Rust module + TypeScript mirror", "The SEVEN crossing message types - render, refresh, block-error, write-clipboard, open_dialog, back, close_document; serde only, types only (D6); the webview half of the mirror is drawn in the container view above")
     }
     System_Ext(clipplugin, "tauri-plugin-clipboard-manager", "Rust-side clipboard write, write-only (FR-013, AD-006)")
     Rel(shell, mdcore, "open_path: render_document(source) -> RenderPayload (the single parse, PERF-001)")
     Rel(mdcore, shell, "RenderPayload, or contained error markers on malformed input (FR-006/FR-007)")
     Rel(shell, watcher, "watch(path) -> WatchHandle; re-arm on replace")
     Rel(watcher, shell, "debounced Changed for the open path only (inside PERF-002, SW-004)")
-    Rel(shell, contract, "serializes the five messages onto the event channel and dispatches the inbound four (round-trip test, command 4)")
+    Rel(shell, contract, "serializes the seven messages onto the event channel and dispatches the inbound six (round-trip test, command 4)")
     Rel(shell, clipplugin, "write_text / write_image on write-clipboard (FR-013), Rust-side only")
 ```
 
@@ -373,9 +398,9 @@ C4Component
         Component(bridge, "bridge (C6)", "Frontend module", "The sole legal @tauri-apps importer (D5): delivers render(payload) into present() and carries the webview-to-shell messages back; owns the fullscreen chord and its set_fullscreen call (FR-016)")
         Component(assets, "bundled offline assets", "mermaid.min.js + katex, copied from the pinned npm dist", "No network at render time (SW-003, Q-003)")
     }
-    Container(shellX, "shell (C3)", "Rust, Tauri 2 runtime", "Hosts the event channel, the five ipc-contract messages and the core window command (container view above)")
+    Container(shellX, "shell (C3)", "Rust, Tauri 2 runtime", "Hosts the event channel, the seven ipc-contract messages and the core window command (container view above)")
     Rel(shellX, bridge, "render(payload) delivered over the event channel")
-    Rel(bridge, shellX, "refresh; block-error(kind, position); write-clipboard(payload); open_dialog - the webview side, four of the FIVE; plus set_fullscreen (capability core:window:allow-set-fullscreen, not a contract message)")
+    Rel(bridge, shellX, "refresh; block-error(kind, position); write-clipboard(payload); open_dialog; back; close_document - the webview side, six of the SEVEN; plus set_fullscreen (capability core:window:allow-set-fullscreen, not a contract message)")
     Rel(bridge, renderSurface, "present(payload) - the replace, never merge entry (FR-002)")
     Rel(renderSurface, bridge, "block-error and write-clipboard emissions, sent through the bridge only")
     Rel(assets, renderSurface, "mermaid.run / KaTeX rendering of the payload placeholders")
@@ -634,7 +659,10 @@ hidden behavior.
 1. **Cold launch:** the OS runs `MarkdownViewer.exe "C:\path\doc.md"` — the
    association verb's command line is `"…\MarkdownViewer.exe" "%1"`
    **[known: `register.ps1`'s `shell\open\command` writes exactly this line; the pre-O32 NSIS template's verb was its twin]**.
-2. **shell** reads `std::env::args`; the first positional argument is the
+2. **shell** reads `std::env::args`; a **switch-shaped token is decided
+   first** (FR-037 / T-077's parser: help / version / usage-error answer at
+   the command line with no window — the *shell argv intake* interface above),
+   and with none present the first positional argument is the
    path (zero arguments ⇒ empty viewer, PERF-003's oracle). No dialog on this
    path (FR-011); the dialog belongs only to the in-app open.
 3. **shell** reads the file read-only. Unreadable ⇒ FR-006's visible error,
@@ -728,9 +756,9 @@ on paths, never on file contents.
   in the webview instead would be exactly the **second open pipeline FR-015
   forbids**, and shipping contents to the shell would be a **further crossing
   message** — a fifth before AR-1's grant, a sixth after it — rejected by the
-  count discipline the contract pins: the set is closed at five since that
-  grant (T-039), which amends the crate doc's closed-set line to the
-  five-message set.
+  count discipline the contract pins: the set was closed at five since that
+  grant (T-039) and is closed at seven since AR-3's (T-079), each amendment
+  moving the crate doc's closed-set line with its implementation ticket.
 - **On Windows it does not even reach the webview without a config flip.**
   With the default `dragDropEnabled: true`, Tauri *replaces WebView2's
   drag-drop handler* (doc quote above), so HTML5 drop events never arrive on
@@ -746,13 +774,15 @@ two failures (no path for the watch; content reading = second pipeline). One
 mechanism, exactly as the copy decision argued.
 
 **Crossing-message impact — measured, none; the set stays FOUR at that pass —
-five since AR-1's grant (T-039, Interfaces bullet), which the drop does not
+five since AR-1's grant (T-039, Interfaces bullet), seven since AR-3's
+(T-079), which the drop does not
 touch.** The contract
 on disk was exactly `ShellToWebview::Render` plus
 `WebviewToShell::{Refresh, BlockError, WriteClipboard}` with the crate-level
 doc *"The message set is closed at FOUR … no fifth message"* — that pass's
 pin, superseded by AR-1's grant (T-039): the closed set, and that doc line,
-are five with `OpenDialog` added. Grep for
+are five with `OpenDialog` added, and seven with `back` and
+`close_document` (AR-3, T-079). Grep for
 `drag`/`drop` over `ipc-contract/` returned zero hits (both read this pass).
 The drop itself never crosses: it is shell-side intake, like argv. FR-006's
 rejection surface already crosses — `RenderPayload::Unreadable(ReadError)`
@@ -794,8 +824,9 @@ the **paths payload**: `DragDropEvent`'s `enter` and `drop` variants carry
 the dropped paths even though the File API gives none. Relaying them
 webview → shell is still rejected **on the count**: a path is app data outside
 the typed message set — a fifth crossing before AR-1's grant, a sixth after
-it — which the contract closes (five since that grant, T-039; the crate doc's
-closed-set line moves with it); and the fs/content
+it — which the contract closes (five since AR-1's grant, T-039; seven since
+AR-3's, T-079 — the crate doc's
+closed-set line moves with each grant); and the fs/content
 route (the webview reading the file itself) hits DS-002's no-frontend-`fs:*`
 floor ("no frontend `fs:*` (file access is shell-owned, C3/D1)") plus FR-015's
 second-pipeline ban. Completeness of the (b)-rejection above, not a change of
@@ -829,7 +860,7 @@ reads "the *mechanism* — shell-side drag-drop events vs a webview
 `dataTransfer` + path bridge, i.e. whether this adds an IPC message — is
 architecture's decision, as with the clipboard row"; this section is that
 decision (shell-side native events, no crossing message — five since AR-1's
-grant, T-039), and the row's deferral
+grant, T-039, seven since AR-3's, T-079), and the row's deferral
 clause retires whenever system's lane next touches the row — the exact
 clipboard pattern, no other system change owed.
 
@@ -1084,6 +1115,358 @@ window was run here); AC-021's oracle observes it on all three OSes, and a
 platform that fails to restore sends the answer back to requirements/design,
 never to silent geometry bookkeeping in the shell.
 
+## Chord routes (FR-031 / FR-032) — decided here (AR-3, T-079)
+
+**Decision: BOTH of O36's pending chord asks are GRANTED, each as a
+field-less `WebviewToShell` variant — the sixth `Back` (wire `back`) and the
+seventh `CloseDocument` (wire `close_document`). The contract moves FIVE →
+SEVEN in this one round: the sixth answers item 13 (Alt+←, FR-031's chord
+half), the seventh answers item 21 (Ctrl+W, FR-032's chord half) — the
+second ask requirements itself disclosed when it ruled FR-032: *"the pick's
+close chord makes TWO architecture asks in this round (items 13 and 21), not
+one — both pending, neither assumed."* Both menu routes are untouched by the
+ruling: they were already fenceless and ship regardless (FR-031's and
+FR-032's own words — *"The menu route above ships regardless — it is
+fenceless and complete on its own"* / *"What ships fenceless first is the
+menu route"*).
+
+*Numbering for the record: AR-1 = T-039's fifth-variant grant; AR-2 =
+design's wording-note request, closed inside T-039's round; the next contract
+amendment is **AR-3**, this one. Both asks were written upstream as PENDING —
+their home is the requirements text (FR-031's chord paragraph, FR-032's chord
+paragraph) — so, exactly as with AR-1, the request lives upstream and the
+grant is this stage's, recorded on the record. FR-031 states the demand this
+round answers: *"the grant must be REAL — an architecture round that grants
+it, recorded on the record — and until that grant no chord ships by slip."*
+This section is that record.*
+
+**Authorization — the owner's O36 word, quoted (requirements' trail entry,
+read this pass):** **O36** (owner amendment 25, 2026-11-29) — *"Implement ✅
+HAVE-TO — habit breaks today (fix these) and also 💡 COULD — value-adds
+(pick any)"* — referencing the rubberduck T-071 report's numbered pick list;
+and requirements' own gloss of what that word covers: *"The owner's blanket
+word IS the authorization the review demanded for every 'owner round' fence —
+the Q-006 lifts for 10/11, the FR-025 widening for 11/15, the FR-013(ii)
+flip for 26, the Scope-fence lift for 14/25, the FR-017 set widening for
+5/22, and the five→six contract for 13 via a proper architecture round —
+each still gets its written requirement/amendment in this specification
+(T-036 discipline: the word registers, the requirement states). Item 13's
+chord is recorded PENDING that architecture grant, never granted here."*
+Items 13 (back chord) and 21 (Ctrl+W close) are both numbered picks of that
+word (COULD class), and T-075's round dispositioned the whole class as
+*"implement ALL NINE HAVE-TOs + THE COULD CLASS"* — this grant is the
+"proper architecture round" the word names for 13, and the round requirements
+deliberately routed the second ask to for 21.
+
+### The four tests, applied to each ask (AC1)
+
+**(a) Is there really no existing carrier? — read on disk this pass.**
+`ipc-contract/src/lib.rs` (crate doc + enum) carries exactly five messages:
+
+```text
+channel "shell-to-webview":  ShellToWebview::Render(RenderView)
+channel "webview-to-shell":  WebviewToShell::{Refresh, BlockError, WriteClipboard, OpenDialog}
+```
+
+wire spellings `render`, `refresh`, `block_error`, `write_clipboard`,
+`open_dialog` (the crate doc's canonical samples, read this pass); the
+TypeScript mirror is the same union —
+`type WebviewToShell = "refresh" | { block_error: BlockError } | { write_clipboard: ClipboardWrite } | "open_dialog"`
+(`frontend/contract/messages.ts`, read this pass). Judged one by one:
+`refresh` re-opens the *current* document (F5/Ctrl+R or the bridge's startup
+request) — the semantic opposite of both asks, which step *away* from the
+current document; `block_error` is FR-007's report; `write_clipboard` is
+FR-013's payload; `open_dialog` is FR-001's dialog request — each names its
+own action, none is a generic key-intent carrier; `render` runs the other
+direction. So **no existing message carries frontend→shell key intent** —
+the review reading this ticket relays (*"NO existing message carries
+frontend→shell key intent except the render/check pair"*) checked against
+both files this pass: neither member of the pair that phrasing excepts can
+serve either ask. `render` is the shell→webview direction and is not a
+frontend→shell carrier at all; and `refresh` — the *one* webview→shell
+message a chord already emits (F5 / Ctrl+R) — cannot stand in for either ask,
+for the reason just given. Reusing `refresh` for
+either chord would be exactly what FR-031 forbids by
+name — *"no message is added here, none is silently reused, no hack stands
+in"* — and would lie about what the shell does. The claim stands: a new
+request is needed for each chord.
+
+**(b) AR-1's criteria — the precedent's grant text, quoted (AD-010, this
+document):** *"FR-001's keyboard route is a fifth, field-less
+`WebviewToShell` variant `OpenDialog` (wire `open_dialog`) — the bridge's
+Ctrl+O keydown arm emits it, the shell calls the existing `open_file_dialog`
+— granted by AR-1 at T-039: no path datum (C4's no-path rule untouched), no
+capability entry (the two-entry floor stands), no dependency in either tree,
+no command (six-command gate untouched); cost: one contract variant plus its
+doc line, TypeScript mirror and round-trip counts, applied by the
+implementation ticket."* Every criterion of that form is met here: **(i)** the
+action lives shell-side (the session history and the open document + watch
+live where the paths live — requirements' own ruling for both menu routes),
+so the request must cross, exactly as the dialog had to; **(ii)** field-less
+→ C4's no-path rule untouched, no capability, no dependency; **(iii)** the
+shell re-runs **the arm the menu entry already runs** — the pattern AR-1
+used (*"the shell runs the SAME dialog flow File→Open runs"*); **(iv)** the
+cost is one variant each, plus doc line, mirror and round-trip counts;
+**(v)** the gate's counts move *inside* command 4 — no seventh command.
+
+**(c) The cost accounting — grep over the tree this pass.** *Mirror files:*
+the two that always move together — `ipc-contract/src/lib.rs` (two unit
+variants, the crate doc's closed-set line, the channel listing, the canonical
+sample list, the accept samples) and `frontend/contract/messages.ts` (union
+arms, the bare-string parse branch, the header count) — plus **the round-trip
+test** in command 4 (`ACCEPT_SAMPLES` 10 → 12, the Rust test
+`all_five_messages_round_trip_on_the_rust_side` → seven messages, the Node
+driver's `accepted` assert 10 → 12; rejects unchanged, since the new bare
+strings were already refused by the closed set). *Capability floor:
+untouched — a message is not a capability:* both variants ride the very
+event channel the existing five ride — main.rs's own pin comment read this
+pass, *"core:default (the event channel the five messages use)"* — so
+`src-tauri/capabilities/default.json` stays exactly
+`["core:default", "core:window:allow-set-fullscreen"]` and the config pin
+`capability_is_core_default_only` (main.rs) **does NOT flip** — stated
+plainly because the pin counts *capabilities*, and this grant adds none.
+*Two honest corrections to the obvious guesses, both grep-verified this
+pass:* `src-tauri/src/state.rs` carries **no message-count pin at all** (its
+only `*_contract_pin` module is `anchor_contract_pin`, DS-026's
+pagination-anchor contract — a different contract entirely), and the
+`config_pin` module counts *capabilities* and config keys, not messages — no
+config pin holds the message count (it lives in
+ipc-contract's own tests). *Doctrines unaffected:* DS-021 (no timer, no
+poll, no mark, no record, no new number) and DS-022 (no scale crosses) are
+untouched — these variants carry **requests**, never results or state, which
+is also why they differ from O11's rejected chord-*result* report (fullscreen
+section: a report is a different ask, still refused).
+
+**(d) The convention value on T-071's axis — both weighed together, one
+story.** The rubberduck's report (the source O36 adopted) puts the axis on
+the record: row C4 — *"Back/forward navigation history (browsers: Alt+←/Back;
+Acrobat: Back button in the toolbar) … Follow a local link, then go back —
+universal … md's local links (FR-022 opens `./other.md` in-view) make
+back-navigation a real reading loop; without it a link click is one-way"*,
+verdict *"COULD (strong) … ship the menu route first (fenceless), chord only
+with the owner's architecture round"*; row A14 — *"Ctrl+W close
+document/window | Browsers close a tab; Acrobat Ctrl+W closes the document …
+close-the-thing reflex"*, verdict COULD with its chord cost spelled
+*"chord route needs a frontend→shell request = would be a sixth message —
+keep the menu route"*. The report's fence ledger counted *"exactly one
+sixth-message candidate (C4's Alt+← chord — flagged, requires architecture
+round, menu route offered fenceless instead)"*. Weighed together, the two
+reflexes are **one mechanism class**, and this round gives them **one
+ruling**: a chord whose action lives shell-side rides one field-less variant
+that re-runs the menu's own arm — `back` for the browser-back reflex (the
+higher-frequency one: the link-reading loop above), `close_document` for the
+close-document reflex. Ruling them differently would make the contract's
+shape follow the report's ledger rather than the mechanism: the record prices
+item 13's increment explicitly (*"the five→six contract for 13"*) and prices
+item 21's nowhere (*"both pending, neither assumed"*) — but the cost of each
+increment is the same class of benign variant, both chords are owner-picked
+SHALLs of the same round, and FR-032 routes its ask to this stage for this
+round's decision. One class, one story, two variants — the count
+reconciliation is stated below rather than hidden. Requirements'
+window-close refusal constrains the payload and is honored exactly:
+`CloseDocument` carries **close-document intent only** (spec below).
+
+### The message spec (AC2)
+
+**`Back` — the sixth crossing message.**
+- **Type:** unit variant `WebviewToShell::Back` (`ipc-contract`), spelled by
+  the enum's existing `#[serde(rename_all = "snake_case")]` as **wire
+  `"back"`** — a bare string on the line, exactly like `refresh` and
+  `open_dialog`. Mirror: `| "back"` in `messages.ts`'s `WebviewToShell` union
+  plus the bare-string branch of `parseWebviewToShell`.
+- **Emission:** the bridge's (C6) window `keydown` arm for **Alt+←** — the
+  proven class (FR-031's own words: *"That chord is a frontend keydown that
+  must reach the shell with a request the closed set of five messages does not
+  carry"*; the same class as the existing Ctrl+O / F5 / F11 arms). The
+  exact modifier exclusivity, the `preventDefault`-on-match-only rule and any
+  platform spelling are **design's**, per this document's interface rule
+  (architecture fixes the message, design fixes the arm).
+- **Semantics — what the shell does:** the new `pipeline` arm re-runs **the
+  state-derived arm File → Back runs**: pop one entry off the session history
+  (shell-side, FR-031), re-enter the single open pipeline (`open_path` →
+  mdcore → `render` → the watcher re-arms on the stepped path), and do
+  nothing at all when the history is empty (FR-031's inert rule — no error,
+  no blank view, nothing moves). One arm, two routes: menu click and chord
+  are the same shell code, the AR-1 dialog pattern applied a second time.
+- **Payload judgment: unit variant — not an empty struct, not a tagged
+  payload.** (i) The message carries *intent* and nothing else: there is no
+  datum for it to carry (no path — C4's no-path rule; no history entry or
+  position — AC-039's *"no history field in any message payload"* pin; no
+  window flag). (ii) Field-less makes those pins **true by construction** —
+  a variant with no fields cannot leak what it does not have. (iii) It is the
+  set's own idiom (`Refresh`, `OpenDialog` are unit variants whose name *is*
+  the intent). (iv) An empty struct (`{"back":{}}`) would add wire shape with
+  zero information and a second mirror branch whose only job is to reject
+  everything.
+
+**`CloseDocument` — the seventh crossing message.**
+- **Type:** unit variant `WebviewToShell::CloseDocument` → **wire
+  `"close_document"`**; mirror `| "close_document"` + the parse branch.
+- **Emission:** the bridge's window `keydown` arm for **Ctrl+W** (the macOS
+  twin's spelling is design's; requirements' ruling names Ctrl+W).
+- **Semantics — what the shell does:** the new arm re-runs **the state-derived
+  arm File → Close runs**: clear the document state, **release the file
+  watch** (AC-040's strongest observable — a disk edit of the closed file must
+  NOT resurrect it into the view), re-present the empty view **through the
+  existing shell → webview `render` message class** (nothing new crosses that
+  direction; how the empty payload is spelled is design's shape question
+  inside the contract, FR-032's own deferral), reset the title to the
+  application name (FR-027), keep the window open, and leave the history
+  intact (FR-031: Back from the empty view re-opens the last entry). With no
+  document open the arm is inert (FR-032's oracle — nothing happens, no
+  error).
+- **Payload judgment: close-DOCUMENT intent only, unit-shaped.** Requirements
+  refused window-close on the record (*"Close = the document closes, the
+  window stays"*; the window-close reading *"refused ON THE RECORD"*), and
+  FR-032 warns that routing the chord through the window's own close API
+  *"changes the SEMANTICS ruled above and comes back to requirements first"*.
+  The granted variant honors the ruling **by construction**: it is field-less,
+  so there is no window flag to carry and no payload to misread — the chord
+  means "close the document", never "quit"; quitting stays OS chrome (title-bar
+  X / Alt+F4), exactly as FR-032 ruled.
+
+### What changes, what does NOT (AR-1's amends/stays form)
+
+**Amends (this grant's full surface):**
+1. `ipc-contract/src/lib.rs`: the two unit variants with their doc lines; the
+   crate doc's closed-set line and channel listing (five → seven, "no eighth
+   message exists"); the canonical sample list gains `"back"` and
+   `"close_document"`; `ACCEPT_SAMPLES` 10 → 12; the test names/comments that
+   state the count.
+2. `frontend/contract/messages.ts`: the two union arms, the bare-string parse
+   branch, the header/doc counts — the same wire, mirrored.
+3. The round-trip test (command 4): two new accepts on each side (the Node
+   driver's `accepted` 10 → 12); the reject list keeps refusing object forms —
+   and may gain the object-form twins of the two new bare strings (design's
+   call; AR-1's `UNKNOWN_FIFTH_MESSAGE` is the precedent).
+4. `src-tauri/src/pipeline.rs`: the two dispatch arms (re-running the menu
+   arms above), beside the existing `WebviewToShell::OpenDialog =>` arm.
+5. `frontend/bridge/bridge.ts`: the two keydown arms.
+6. The menu labels when the Back/Close entries land: their chords as **label
+   TEXT** (`Back\tAlt+←`, `Close\tCtrl+W`) with the accelerator argument
+   staying `None::<&str>` — main.rs's measured record stands: the old
+   `Some("CmdOrCtrl+O")` *"did not dispatch while the page held focus"* and
+   *"chords belong to the frontend lanes …, not to this menu"* — so **no menu
+   accelerator object is added, ever**, and T-023's doctrine is what makes the
+   frontend route the ONLY route (there is no shell-side chord path to prefer
+   instead of this grant).
+7. The count texts across the tree — the pin list below.
+
+**Does NOT change (the stays list):**
+- **The capability floor stays exactly two** —
+  `["core:default", "core:window:allow-set-fullscreen"]`; no capability
+  entry, no ACL question, no change to `capability_is_core_default_only`. A
+  message is not a capability: both variants ride the event channel the
+  existing five already ride.
+- **No new capability-shaped behavior:** no plugin, no core command, no
+  frontend Tauri import beyond what D5 already allows (the event API the
+  bridge already uses).
+- **No dependency and no D-rule change:** D1–D7 stand as written; ipc-contract
+  stays serde-only (D6); mdcore and watcher are untouched (D2/D3); nothing
+  imports shell (D1).
+- **Nothing crosses but the intent:** no path (C4), no history field
+  (AC-039), no window flag (FR-032's refusal), no document content (C-003).
+- **No mark, no timer, no record, no new number:** DS-021/DS-022 untouched;
+  the six-command gate is unchanged (counts move inside command 4 — no
+  seventh command).
+- **Requirements' semantics are satisfied, not re-opened:** FR-031's history
+  rules, FR-032's document-close ruling and its window-close refusal, FR-017's
+  label rule, FR-034's truth floor — this grant writes no requirement text
+  (the pinned negatives that must follow are flagged, not edited, below).
+- **The menu routes:** unchanged and fenceless — they ship with or without
+  this grant.
+
+### The count reconciliation (disclosed, not smuggled)
+
+O36's trail entry prices *"the five→six contract for 13"* — that is item
+13's increment alone; in the same requirements round, FR-032 disclosed that
+the round carries a **second** ask (*"TWO architecture asks … not one — both
+pending, neither assumed"*). This round rules both asks, so the honest
+endpoint of the grant is **seven**: sixth = item 13's, seventh = item 21's.
+Two shapes could have reported six, and both are rejected on doctrine: one
+bundled `key_intent`-style payload carrying both intents would hide the
+second increment inside a field — and requirements' own rule says an intent
+carried in a payload is *"the same count problem in a different shape — not a
+way around it"* (FR-022(c), quoted in design); and granting only the priced
+half while refusing the other would split one mechanism class by ledger
+rather than by architecture (test (d)). Every count text in this document and
+in the code moves **five → seven in one motion**, exactly as AR-1 moved four
+→ five — the pin list below is that motion's work order for the other lanes.
+
+### Design-row activation (T-078) and handoff
+
+- **Row 13 is ACTIVATED.** T-078's AC1 carries it as *"the PENDING chord -
+  mechanism ONLY conditional on T-079's grant"* — this grant is that
+  condition satisfied: design may now write the mechanism (the bridge Alt+←
+  arm emitting `"back"`, the shell dispatch arm re-running FR-031's history
+  step, the `Back` label text), with the modifier spelling and the inert-state
+  handling as its calls.
+- **Row (21+23) gains its chord half — flagged to the design lane.** T-078's
+  row list marked *only* 13 conditional (*"(21+23) close-to-empty mechanics
+  (the re-present path)"*), because requirements' second ask was disclosed in
+  the same round this ticket rules; with item 21 GRANTED, the Ctrl+W arm
+  emitting `"close_document"` joins that row. `docs/design.md` is untouched by
+  this ticket (disjoint lanes) — this paragraph is the flag, and design's
+  own count texts (the ~35 sites reading *"five since AR-1's grant"* / *"the
+  crate's 'no sixth message exists' claim"*), its Verifiability round-trip row
+  and its W-rows follow at design's next touch, in AR-1's precedent.
+- **Implementation picks the code half** from the amends list above (the crate
+  doc line moves with it, as AR-1's did).
+
+### Pin-flip list for the implementation lanes (grep over the tree this pass)
+
+Code pins that state the count and flip **five → seven**:
+
+| Site | What it pins today |
+|---|---|
+| `ipc-contract/src/lib.rs:1` , `:11-18` , `:26` | crate doc header *"the five messages crossing"*; *"The message set is closed at FIVE … the count is FIVE"* + the channel listing |
+| `ipc-contract/src/lib.rs:234-235` | enum doc *"Closed set: five messages, no sixth message exists"* |
+| `ipc-contract/src/lib.rs:345` , `:401-403` , `:415` , `:421` , `:531-532` | `ACCEPT_SAMPLES` (10), the Rust round-trip test name/loop/comments, the Node driver's `accepted: 10` assert |
+| `ipc-contract/src/lib.rs:433-435` | the closed-set test's comment *"a sixth message would be a new variant"* (its ordinal follows the count: an eighth) |
+| `src-tauri/src/pipeline.rs:180` , `:266` , `:455` , `:483` | *"five messages since AR-1's grant"* comments + the dispatch match that gains the two arms |
+| `src-tauri/src/launch.rs:15` | *"five-message contract is untouched by construction"* (launch adds no message — the count word is stale) |
+| `src-tauri/src/links.rs:28` | *"ipc-contract stays its five messages"* |
+| `src-tauri/src/main.rs:149` , `:222` , `:800` , `:1058` , `:1879` , `:2246` / `:2267` | five-message count comments + `drop_arms_add_no_new_crossing_route`'s assertion message *"(contract stays FIVE)"* |
+| `frontend/contract/messages.ts:1` , `:90-97` , `:266-274` | header *"the five crossing messages"*, the union + doc, the bare-string parse branch |
+| `frontend/bridge/bridge.ts:88` | *"five messages since …"* |
+| `frontend/render-surface/highlight.ts:13` | *"the five-message set …"* |
+
+Pins that **do NOT flip** (stated so the impl lane does not "fix" them):
+`capability_is_core_default_only` (main.rs config pin — capability floor,
+still two); `src-tauri/src/state.rs` — no message-count pin exists there
+(grep this pass: only `anchor_contract_pin`, DS-026's pagination contract);
+`drop_arms_add_no_new_crossing_route`'s *assertion* (the drop arms still add
+no route — only its message text names the count); the D1–D7 conformance
+rows' mechanisms; every capability/drag-drop/fullscreen pin that counts
+entries rather than messages.
+
+**Requirements-side pins that flip — FLAG, not edited here.**
+requirements.md is a closed stage *and* the concurrent T-080 lane's file
+(git status this pass: `M docs/requirements.md` — not mine), so these are
+named by id/content for the requirements lane, never touched: AC-039's
+negatives (*"no frontend key arm claims Alt+←, the contract still carries
+exactly five messages"* + the *NO chord text* label leg) and FR-031's PENDING
+paragraph + oracle pin; AC-040's negatives (*"Ctrl+W's chord arm is ABSENT
+until its architecture grant"* + *"no sixth message — the five-message pin
+still holds"*) and FR-032's *"RECORDED HERE, NOT GRANTED … both pending,
+neither assumed"* paragraph; O36's trail line (*"the five→six contract for
+13 … Item 13's chord is recorded PENDING that architecture grant"*);
+**AC-044**'s headless leg (*"the contract still at exactly five messages"*
+— another five-count statement, this one in FR-036's round); the
+six `five`-count statements in the **FR-016 / FR-019 / FR-020 / FR-021 /
+FR-022 / FR-026** texts (fullscreen, layout, print, reload, links, About —
+mapped in one pass this round: requirements.md grew during it, so ids, not
+line numbers); and FR-034 / AC-042's
+Keyboard-Shortcuts listing, which now includes both granted chords
+(FR-034's truth floor: the dialog lists routes that ARE).
+
+**Other-lane doc pins (flagged, not edited — disjoint lanes):** design.md's
+~35 count sites + the conditional rows (T-078's lane, above);
+system.md has **no** count doctrine to flip (grep this pass: its
+*Shell ⇄ webview IPC* row lists message contents, no count — T-039's
+none-found stands); this repository's `AGENTS.md` has no count claim (grep
+this pass: 0 hits).
+
 ## Conformance: how the boundary rules are checked (AC4)
 
 The dependency rules above are worth only what verifies them. Per rule, the
@@ -1097,7 +1480,7 @@ mechanism — and honestly, which part stays review-enforced:
 | **D4/D5 — frontend: no Tauri import outside bridge; bridge is sole importer** | **ESLint-enforced:** the flat config carries `no-restricted-imports` rules blocking `@tauri-apps/*` for every path except `bridge/` (and the bridge's own surface rules). This is configuration *of gate command 5*, exactly like the existing declared path scopes — not a seventh command. Unchanged by O8: the clipboard plugin's JS package is never imported anywhere (the plugin is reached Rust-side through the `write-clipboard` message), so the rule still covers every frontend Tauri import. | command 5 |
 | **D6 — ipc-contract depends on serde only; no behavior on either side** | **Review-enforced.** Adding a dependency to the contract crate compiles, so **no command checks the serde-only claim** — command 6 may fail *incidentally* on such an added dep (git source, non-allow-listed license, duplicate version), but it never enforces a per-component crate list; "no business logic" is a design property that no lint in the six commands asserts. The nearest command check is the C4 round-trip below — it fails on *type drift*, not on added behavior. The contract crate's manifest and source are read at review. | review (command 4 covers drift only, not this rule; command 6 incidental only) |
 | **D7 — bundle-config and gate-tooling live on the build plane, never imported by runtime code** | **Review-enforced.** These are configuration and scripts, not linkable modules; nothing in the six commands watches who reads or writes them (ESLint restricts only `@tauri-apps/*`, per D4/D5), so no command fails on a violation. The separation is a design property — held by review, and structurally supported by keeping runtime code out of the build plane's directories. | review |
-| **C4 — ipc-contract stays one contract** | Round-trip unit test: the same sample payloads deserialize on the Rust side and parse against the TypeScript mirror; drift fails the test. The set it pins is **all five messages** (render, refresh, block-error, write-clipboard, open_dialog) since AR-1's grant (T-039); **all four** (render, refresh, block-error, write-clipboard) from O8 until that grant. | command 4 |
+| **C4 — ipc-contract stays one contract** | Round-trip unit test: the same sample payloads deserialize on the Rust side and parse against the TypeScript mirror; drift fails the test. The set it pins is **all seven messages** (render, refresh, block-error, write-clipboard, open_dialog, back, close_document) since AR-3's grant (T-079); **all five** (render, refresh, block-error, write-clipboard, open_dialog) from AR-1's grant (T-039) until it; **all four** (render, refresh, block-error, write-clipboard) from O8 until AR-1's grant. | command 4 |
 | **C1/C2/C3 behavior (parse containment, debounce, argv intake, open pipeline)** | Component test split: mdcore owns the bulk (fixture-level units for FR-001…FR-007 at the parse level), watcher owns debounce-timing units, shell owns argv/open-path/drop-intake units (the FR-015 filter rule rides the same headless lane) — all headless Rust inside command 4. | command 4 |
 | **C5/C6 webview behavior (badges, replacement, presentation — and since O8: find, skins, copy controls)** | Honest limit: the six-command gate has no JavaScript unit-test runner — the frontend fast lane is lint (command 5) plus this architecture's *thin-webview* rule; behavior over real fixtures (mermaid/math badges, replacement, and the FR-012/FR-013/FR-014 behaviors behind AC-017…AC-019) is exercised by the fixture-driven packaging and performance gates and the test stages. Keeping logic in Rust (QA-003) is what keeps this gap small. | commands 5, packaging gate, test stages |
 
@@ -1110,13 +1493,14 @@ capability — both unchanged from system.md. Two O8
 facts this document pins, on top of system.md's own round (which added the
 *System clipboard* row and left its mechanism to this stage): the clipboard
 output is **write-only, plugin-mediated, and never read**, and the
-shell ⇄ webview IPC row's crossing set becomes **five** messages (render,
-refresh, block-error, write-clipboard, open_dialog — four until AR-1's grant
-at T-039) — design's amendment round follows.
+shell ⇄ webview IPC row's crossing set becomes **seven** messages (render,
+refresh, block-error, write-clipboard, open_dialog, back, close_document —
+four until AR-1's grant
+at T-039, five until AR-3's at T-079) — design's amendment round follows.
 And system's *Drag-and-drop onto the view* row (added by its
 stale-verification round) has its answer here: **shell-side native drag-drop
-events, no crossing message** (drag-drop section above — the set is five
-with AR-1's grant, T-039) — the same
+events, no crossing message** (drag-drop section above — the set is seven
+with AR-3's grant, T-079) — the same
 deferred-to-here pattern as the clipboard row, its deferral clause retiring
 on system's next touch of the row. The rest of system.md's table stands as
 written (argv in, dialog in, file read, OS registration out); the
@@ -1288,7 +1672,8 @@ system.md already declared (the HKCU fallback), not runtime features.
   `set_fullscreen`, entered and exited by the same chord - with exactly one
   capability entry (`core:window:allow-set-fullscreen`, authorized by FR-016
   itself): no crossing message (the contract stayed FOUR at this round — five
-  since AR-1's grant, T-039), no new component, no new Rust dependency; cost:
+  since AR-1's grant, T-039, seven since AR-3's, T-079), no new component, no
+  new Rust dependency; cost:
   the capability floor grows by that one entry and the capability config-pin
   test's expected set grows with it (design + implementation handoff,
   fullscreen section above).
@@ -1299,7 +1684,8 @@ system.md already declared (the HKCU fallback), not runtime features.
   webview `dataTransfer` route rejected: no path datum on WebView2/WebKitGTK/
   WKWebView, and Windows consumes the gesture while the native handler is on);
   cost: none measurable — no crossing message (contract count unchanged at
-  FOUR then; five since AR-1's grant, T-039), no capability entry, no config
+  FOUR then; five since AR-1's grant, T-039, seven since AR-3's, T-079), no
+  capability entry, no config
   change; the optional drag-over highlight is
   design's polish call on Tauri's core drag events (drop section).
 - **AD-010** FR-001's keyboard route is a fifth, field-less `WebviewToShell`
@@ -1310,6 +1696,21 @@ system.md already declared (the HKCU fallback), not runtime features.
   (six-command gate untouched); cost: one contract variant plus its doc line,
   TypeScript mirror and round-trip counts, applied by the implementation
   ticket.
+- **AD-011** FR-031's and FR-032's keyboard routes are two field-less
+  `WebviewToShell` variants — `Back` (wire `back`) and `CloseDocument` (wire
+  `close_document`) — the bridge's Alt+← and Ctrl+W keydown arms emit them
+  and the shell re-runs the state-derived arm each menu route already runs
+  (history step / close step; chord section) — granted by AR-3 at T-079
+  (O36's blanket owner word + FR-031's and FR-032's SHALLs, both asks routed
+  here by requirements): no path, no history field, no window flag crosses
+  (C4's no-path rule and AC-039's shell-side pin hold by construction),
+  no capability entry (the two-entry floor stands — a message is not a
+  capability), no dependency in either tree, no command (six-command gate
+  untouched), no mark, no timer, no record (DS-021's no-new-number ruling
+  untouched), and no menu accelerator object (T-023's measured doctrine —
+  the chord lives in the frontend lane); cost: two contract variants plus
+  their doc lines, TypeScript mirror and round-trip counts — the set moves
+  five → **seven**, applied by the implementation ticket.
 
 ## Open questions
 
