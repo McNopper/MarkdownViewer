@@ -15,6 +15,7 @@ mod pipeline;
 mod settings;
 mod state;
 
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use ipc_contract::{LayoutMode, WebviewToShell, ZoomCommand};
@@ -22,7 +23,7 @@ use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{Listener, Manager, Theme};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
-use launch::LaunchArgs;
+use launch::LaunchDecision;
 use pipeline::{
     flush_pending_after_page_load, handle_webview_message, run_drop, run_open, WEBVIEW_TO_SHELL,
 };
@@ -34,13 +35,54 @@ fn main() {
     // segments itself into runs (`pipeline::trace` documents the destination
     // and the `MDVIEWER_DROP_TRACE` override / `off` switch).
     pipeline::trace("process start");
+    // O38/O39's argv intake — decided BEFORE anything of the app is built.
+    // The text commands (help / version / usage error) end THIS process right
+    // here with their own output and exit code — a typo never reaches the
+    // window — and only the open decision continues into the builder. The
+    // single-instance plugin runs later still (it intercepts inside the
+    // build, before `Builder::run`), so a second process's `--help` prints
+    // from its own terminal instead of being forwarded. O38's resolution
+    // happens once, at startup, against THIS process's working directory —
+    // the launching shell's: the terminal's directory for
+    // `MarkdownViewer foo.md`, the shortcut's "Start in" for a GUI launch.
+    let launch_paths = match launch::decide(std::env::args_os()) {
+        LaunchDecision::Open(paths) => paths,
+        decision => {
+            let code =
+                launch::text_command(&decision, &mut std::io::stdout(), &mut std::io::stderr())
+                    // `None` is the `Open` arm matched above — stand down
+                    // defensively rather than start a window nobody asked for.
+                    .unwrap_or(launch::EXIT_USAGE);
+            std::process::exit(code);
+        }
+    };
+    let document = if launch_paths.is_empty() {
+        None // no file argument: the plain window, no document work (W1 step 2)
+    } else {
+        let cwd = std::env::current_dir().unwrap_or_else(|error| {
+            eprintln!(
+                "shell: cannot read the working directory ({error}); a relative \
+                 argument stays relative and resolves at read time"
+            );
+            PathBuf::new() // "" joins to a no-op — launch::resolve's logged degradation
+        });
+        // FR-002's single-document policy runs where the owner can SEE it:
+        // the launching shell's stderr carries the ignored-extras line (on the
+        // warm leg the second process prints it from its own terminal too —
+        // forward_launch applies the same policy again where the document
+        // actually opens).
+        launch::select_document(launch_paths, &mut std::io::stderr())
+            .map(|path| launch::resolve(path, &cwd))
+    };
     tauri::Builder::default()
         // FR-011 / AD-003: a second process start is intercepted before any
         // window of its own exists — its argv re-enters the same pipeline on
         // the running instance (W2's warm leg; W1-style empty forward = just
-        // focus).
-        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            forward_launch(app, argv);
+        // focus). O38/O39: the plugin's third callback value is the SECOND
+        // process's working directory (lib.rs:41-44), consumed by
+        // forward_launch so a relative forward resolves where it was typed.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            forward_launch(app, argv, cwd);
         }))
         // DS-006: the dialog API is shell-side; the capability floor keeps
         // the webview without any dialog permission.
@@ -85,7 +127,7 @@ fn main() {
             pipeline::seed_layout(stored.layout); // the first render stamps the stored layout (T-037's hand-off)
             pin_theme(app.handle(), stored.skin); // the stored pin — System included (None = follow the OS)
             listen_to_webview(app)?;
-            launch_from_cold_argv(app);
+            launch_from_cold_argv(app, document);
             Ok(())
         })
         // The presentation gate's FIRST half (design C3): Tauri events are
@@ -916,35 +958,69 @@ fn listen_to_webview(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Cold start (W1/W2): `LaunchArgs::parse(env::args_os())` — zero file
-/// arguments means the empty viewer with no document work before the window
-/// shows (QA-001 / NFR-PERF-003). A path's open runs on its own thread so
-/// window show never waits on read or parse (W2 step 3).
-fn launch_from_cold_argv(app: &tauri::App) {
-    if let Some(path) = LaunchArgs::parse(std::env::args_os()).path {
+/// Cold start (W1/W2): the document O38's intake produced at the top of
+/// `main` — `launch::decide` + FR-002's first-document policy +
+/// `launch::resolve` against the process's working directory, all before the
+/// builder runs. `None` means the empty viewer with no document work before
+/// the window shows (QA-001 / NFR-PERF-003), unchanged by O38/O39. A path's
+/// open runs on its own thread so window show never waits on read or parse
+/// (W2 step 3).
+fn launch_from_cold_argv(app: &tauri::App, document: Option<PathBuf>) {
+    if let Some(path) = document {
         let app_handle = app.handle().clone();
         std::thread::spawn(move || run_open(&app_handle, &path));
     }
 }
 
 /// The single-instance forward (W2 warm leg): focus the running window, then
-/// re-enter `LaunchArgs::parse` + the open pipeline — no second window, no
+/// re-enter the SAME argv intake — `launch::decide`, FR-002's first-document
+/// policy, `launch::resolve` — and the open pipeline: no second window, no
 /// dialog (FR-011, AD-003).
 ///
 /// The plugin's argv carries the program name as element 0, exactly like
-/// `env::args_os()` (its docs, read at this ticket), so both routes feed
-/// `LaunchArgs::parse` unchanged. The forwarded working directory is
-/// deliberately not consumed: design pins "first argument only", and the
-/// association verb hands over an absolute path (`"%1"`), so a *relative*
-/// forward resolves against this instance's working directory — stated here
-/// rather than inventing a cwd rule the design does not have.
-fn forward_launch(app: &tauri::AppHandle, argv: Vec<String>) {
+/// `env::args_os()` (its docs, lib.rs:41-43), so both routes feed the same
+/// `launch::decide` unchanged — and its THIRD callback value is the second
+/// process's working directory (lib.rs:43-44; sent from that process's own
+/// `std::env::current_dir()`, windows.rs:122-125). O38's fix consumes BOTH:
+/// a relative `MarkdownViewer bar.md` launched from another directory
+/// resolves against THAT directory — the pre-O38 comment stood the other way
+/// ("a *relative* forward resolves against this instance's working
+/// directory", which is simply the wrong process). The association verb's
+/// `"%1"` arrives absolute and passes straight through `launch::resolve`
+/// — the association-with-the-app-running case (FR-011/AC-016).
+///
+/// A text decision cannot arrive here by construction: the second process
+/// decides at the top of its own `main` and exits before the plugin ever
+/// runs — logged defensively if one ever did.
+fn forward_launch(app: &tauri::AppHandle, argv: Vec<String>, cwd: String) {
     if let Some(window) = app.get_webview_window("main") {
         if let Err(error) = window.set_focus() {
             eprintln!("shell: cannot focus the running window: {error}");
         }
     }
-    if let Some(path) = LaunchArgs::parse(argv).path {
+    let paths = match launch::decide(argv) {
+        LaunchDecision::Open(paths) => paths,
+        decision => {
+            eprintln!(
+                "shell: single-instance forward carried a non-open decision, ignored: {decision:?}"
+            );
+            return;
+        }
+    };
+    let base = if cwd.is_empty() {
+        // The plugin defaults an unreadable forwarding directory to "" — log
+        // it and leave a relative path relative (std resolves it against this
+        // instance, i.e. exactly the pre-O38 behaviour).
+        eprintln!(
+            "shell: single-instance forward carried no working directory; a relative \
+             argument resolves against this instance"
+        );
+        PathBuf::new()
+    } else {
+        PathBuf::from(cwd)
+    };
+    if let Some(path) = launch::select_document(paths, &mut std::io::stderr()) {
+        let path = launch::resolve(path, &base);
         let app_handle = app.clone();
         std::thread::spawn(move || run_open(&app_handle, &path));
     }
@@ -1940,7 +2016,7 @@ mod menu_dispatch {
             .find("pipeline::seed_layout(stored.layout)")
             .expect("T-037's hand-off: the record seeds the shell's current layout");
         let launch = setup
-            .find("launch_from_cold_argv(app)")
+            .find("launch_from_cold_argv(app, document)")
             .expect("setup cold-starts the argv intake");
         assert!(
             pin < launch && seed_layout < launch,
