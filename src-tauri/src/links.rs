@@ -506,7 +506,7 @@ mod tests {
         for target in [
             "mailto:docs@example.com",
             "ftp://example.com/x",
-            "file:///C:/temp/x.txt",
+            "file:///tmp/sample.txt",
         ] {
             assert_eq!(
                 route_navigation(&url(target), None),

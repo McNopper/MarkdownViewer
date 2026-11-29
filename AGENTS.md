@@ -17,7 +17,10 @@ files: GitHub-flavoured Markdown + footnotes, mermaid diagrams, `$…$`/`$$…$$
 math (KaTeX), on Windows/Linux/macOS from one source tree (O1/O2/O3, FR-008).
 Stack (SW-001): **Tauri 2** — a Rust shell hosting the OS system webview, with
 bundled offline assets (SW-003/Q-003: the runtime declares **no network
-capability** and writes nothing to disk or registry — SW-007, the external-
+capability**, never writes a registry key, and never modifies an opened
+document; its only writes since FR-025 are the view-settings record (skin,
+layout) in the app's local config dir (`view-settings.json`) and the webview's
+own `localStorage` `zoom` key — SW-007 narrowed accordingly, the external-
 interface table, architecture's runtime boundary).
 
 Scope lines that bind every worker: it is a **viewer only** — no editing, no

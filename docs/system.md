@@ -94,8 +94,12 @@ six parts above:
 - **FR-014 skins** = **CSS custom properties + `prefers-color-scheme`**
   (webview-local): the three skins are a variable set over the payload already
   on screen, and *system* follows OS preference changes live. No new
-  dependency; FR-014's session-only selection adds no persisted state, so
-  SW-007 stands (the requirement asks for exactly that).
+  dependency; the skin selection *is* one of FR-025's persisted values — the
+  settings record's `skin`, written by `settings.rs` beside `layout` — so
+  SW-007 is narrowed, not standing: "these view settings persist (FR-025),
+  and SW-007 is narrowed accordingly — everything else stays session-only"
+  (requirements:511), the extent fixed by design: exactly three remembered
+  values (skin, layout, zoom), nothing else.
 - **FR-013 copy** = the webview's clipboard surface (selection-copy already
   exists on rendered text; the per-block controls emit text or image payloads).
   The **mechanism** — the webview's own clipboard API versus a Tauri clipboard
@@ -389,7 +393,7 @@ section above).
 | **Q-003** offline assets | **DECIDED: fully offline.** mermaid.js, KaTeX + its fonts are pinned as npm dependencies at build time and copied into the bundled assets; the runtime **denies network capability** (no HTTP scope in the Tauri capability config) — the app never fetches at render time. | Deterministic ≤2.0 s first render with no network in the loop; hermetic test oracles; air-gap correctness; supply chain pinned once, in `package-lock.json`. |
 | **Q-004** Markdown dialect | **DECIDED: GitHub-flavoured Markdown** — GFM tables, strikethrough, task lists + footnotes + `$…$`/`$$…$$` math — as implemented by pulldown-cmark's extension set (which also emits native math events, feeding KaTeX without string hackery). Plain-CommonMark documents must render identically (GFM ⊇ CommonMark) — fixtures cover both. | GFM is what real READMEs and docs use; one dependency gives the whole answer; fixtures and test expectations derive from this decision. |
 | **Q-005** packaging scope | **RE-DISPOSED per O7:** association registration material is **required** and ships with every platform's deliverable (mechanism classes fixed in the OS-integration section above). **DEFERRED to architecture, with reason:** installer format (NSIS vs MSI), distribution channels, package-manager packaging, auto-update — the owner asked for none of these, and no downstream stage needs those answers to build or verify FR-009/FR-010. | Reconciles AC3 with AC6: "bare deliverables only" is no longer true — deliverable = artifact + its association material. |
-| **Q-006** nice-to-haves | **RE-DISPOSED per O8:** the theme item is now **REQUIRED** — dark, bright and system skins, derived as **FR-014** (owner O8), so it is no longer a nice-to-have and no longer out of scope. **Still out:** TOC sidebar, PDF export and recent-files list — any of them needs a new requirement (C-003) before implementation touches it. | Reconciles AC3 with the O8 amendment, mirroring requirements' Q-006 re-disposal. The remaining extras would also drag in state persistence (recent files) that this stage deliberately does not create; FR-014 is session-only by requirement, so that decision (SW-007) survives the theme coming into scope. |
+| **Q-006** nice-to-haves | **RE-DISPOSED per O8:** the theme item is now **REQUIRED** — dark, bright and system skins, derived as **FR-014** (owner O8), so it is no longer a nice-to-have and no longer out of scope. **Still out:** TOC sidebar, PDF export and recent-files list — any of them needs a new requirement (C-003) before implementation touches it. | Reconciles AC3 with the O8 amendment, mirroring requirements' Q-006 re-disposal. The remaining extras would also drag in state persistence (recent files) that this stage deliberately does not create; the theme's skin is remembered per FR-025 — one of SW-007's three narrowed values — so SW-007 is narrowed accordingly and everything beyond those three values still does not persist. |
 
 ## Verification gate (AC4 — NFR-QA-001's concrete tool set)
 
@@ -643,15 +647,23 @@ setup step (it was missing on the reference machine at stage time
 
 ## Data storage
 
-**The application persists no state.** It reads the opened `.md` file
-(read-only) and watches that path; it writes nothing to disk at runtime — no
-settings file, no cache, no recent-files list (Q-006 deferred), no database.
-The O8 amendment changes nothing here either: FR-014's skin selection is
-**session-only by requirement** (every launch starts in *system*), so skins add
-no persisted state and SW-007 stands. File-system scope: *read* the opened document, *watch* its path; no writes
-anywhere (consistent with C-003, viewer-only). If a future requirement adds
-persisted state (e.g. recent files), it lands in the OS-standard per-app
-config directory — that is an architecture decision *then*, not now.
+**The application persists exactly FR-025's view settings and nothing else.**
+It reads the opened `.md` file (read-only) and watches that path; the one
+runtime write is the view-settings record — skin and layout, JSON written by
+`settings.rs` `write_record` into the app config dir's `view-settings.json`
+(design's W17 storage row) — plus the webview's own `localStorage` `zoom`
+key. No cache, no recent-files list (Q-006 deferred), no database, no
+registry key is ever written, and no document is modified.
+FR-025 narrowed SW-007, verbatim from requirements: "these view settings
+persist (FR-025), and SW-007 is narrowed accordingly — everything else stays
+session-only"; design fixes the extent: "exactly three remembered values —
+one shell settings record (`skin`, `layout`) plus the webview's own `zoom`
+key — nothing else persists, and the record never carries a path or any
+document content (C-003)". File-system scope: *read* the opened document,
+*watch* its path; documents stay read-only, no writes to them anywhere
+(consistent with C-003, viewer-only). Any further persisted state (e.g.
+recent files, still deferred) lands in the same OS-standard per-app config
+directory — that is an architecture decision *then*, not now.
 Repository-side writes: generated fixtures and `gate-logs/` are gitignored.
 
 ## External interfaces
@@ -661,7 +673,7 @@ Repository-side writes: generated fixtures and `gate-logs/` are gitignored.
 | **OS launch / file association** (argv) | in | file path argument at process start (FR-011, CLI automation for the perf oracles); zero args ⇒ empty viewer (PERF-003) |
 | **Native open-file dialog** (Tauri dialog) | in | user-selected file path (FR-001/FR-002); *this dialog is never shown on association launches* |
 | **Drag-and-drop onto the view** (OS drag gesture) | in | dropped file path (FR-015), into the running application — a second route into FR-001's rendered state (not a second pipeline), the watch following the dropped path (Q-002); the *mechanism* — shell-side drag-drop events vs a webview `dataTransfer` + path bridge, i.e. whether this adds an IPC message — is architecture's decision, as with the clipboard row |
-| **File system** | read | file contents of the opened document; watcher events on that path. **No writes, no delete, no create** |
+| **File system** | read | file contents of the opened document; watcher events on that path. **No writes, no delete, no create to documents** (C-003 — the shell's only file write is the config-dir view-settings record, FR-025, inventoried under *Data storage*) |
 | **Network** | — | **NONE.** No network capability is declared; rendering is fully offline (Q-003) |
 | **System clipboard** | out | FR-013 payloads, written on user action only: selected text as plain text, a rendered diagram as image data, math as its original markup. No file is ever modified (C-003); the *mechanism* (webview clipboard API vs Tauri plugin) is architecture's decision — O8 feasibility note above |
 | **OS registration surfaces** | out | Windows registry shell verbs (via installer/registration step), Linux `.desktop`/`xdg-mime`, macOS `Info.plist`/Launch Services — the material FR-010 needs to be set default |
@@ -714,7 +726,11 @@ No sockets, no services, no stdin protocols, no remote APIs.
 - **SW-006** Association: one declarative `tauri.conf.json`
   `fileAssociations` source for all three OS mechanisms; deliverable =
   artifact + association material (FR-010, Q-005).
-- **SW-007** No persisted application state (Data storage).
+- **SW-007** Narrowed by FR-025, not deleted: exactly three view values
+  persist — the shell's `view-settings.json` record (skin, layout) under the
+  app config dir plus the webview's `localStorage` `zoom` key; no other
+  application state, no network, no registry write, documents read-only
+  (Data storage).
 - **SW-008** Gate: `node tools/verify.mjs`, six steps, counted zero/zero, no
   message suppression (NFR-QA-001); step 6 enforces the C-005 license policy
   over **both** trees — cargo-deny against `deny.toml` for Cargo, and the npm
