@@ -12,7 +12,7 @@ asked for, and the **contributors** who will take the project through the
 subsequent design, implementation and testing steps. Every requirement below
 traces back to a sentence of the owner's rough requirements (quoted verbatim in
 the *Owner's rough requirements* section and cited per requirement as
-"Source: O1…O30"). Anything the owner's text does not support is either absent or
+"Source: O1…O32"). Anything the owner's text does not support is either absent or
 listed under *Open questions* — never smuggled in as a requirement.
 
 This document says **what** the software must do and **why**. How it is built —
@@ -134,6 +134,28 @@ there).
 - **O30** (owner amendment 23, 2026-11-28) — "the goal is, when it is
   dina4, that i can properly print it!" — the WHY of O29's feature: the
   DIN A4 mode exists in order to print properly.
+- **O31** (owner decision, 2026-11-29) — "the hephaestus tickets should
+  remain in this repo, as this is our proof of concpet, that Hephaestuis
+  works." — a decision rather than a feature ask (the project's ticket store
+  stays where it lives, in the harness repository); it changes nothing in
+  this specification and is carried here numbered for the trail's own
+  completeness.
+- **O32** (owner amendment 24, 2026-11-29) — "Implement the latest feedback
+  and get the repo stable. the executables are sufficient, so remove the
+  installer part." — THE CUT: the portable executables of FR-009 are the
+  deliverable and are sufficient as they are; the installer/packaging
+  machinery leaves the project (the packaging story Q-005 carried is closed,
+  FR-010's "where installed" framing and its install-time oracles are
+  rewritten), while O7's right-click default SURVIVES — association is not
+  an installer: it is provided by the standalone build-plane scripts
+  `registration/register.ps1` and its mirror `registration/unregister.ps1`,
+  run by the owner (FR-010 rewritten to that truth; the running application
+  never registers). License-gate consequence recorded here for the
+  implementation round: the NSIS compression pin (zlib, chosen so the
+  bundler's LZMA module — CPL-1.0 — never enters the shipped set) existed
+  only to keep the installer on O9's approved list, so it dies WITH the
+  bundler — pin and its guard removed in the same motion; O9's gate itself
+  is unchanged (still the sixteen-id list over the locked tree).
 
 **Scope.** MarkdownViewer is a *viewer*: open a file, render it. It is not an
 editor and not a synchronization/collaboration service — see constraint C-003.
@@ -193,7 +215,15 @@ offline stays decided) — none of it is a requirement here. One line keeps
 that boundary honest: what O18 puts in scope from that list is only anchor
 **routing** (FR-022's rule for a `#` href — neither an open nor a browser
 navigation); the anchor feature itself — heading-id emission, the slugger —
-stays deferred with (vi).
+stays deferred with (vi). O31–O32 add no feature: O31 is a store-placement
+decision (the ticket store stays in the harness repository — recorded for
+the trail, nothing in this specification changes), and O32 removes a
+delivery mechanism — the installer and its packaging story leave the
+project, the portable executables of FR-009 are the deliverable, and the
+`.md` association O7 asks for survives via the standalone owner-run
+registration scripts (FR-010 rewritten to that truth, Q-005 closed by the
+owner's word); nothing displayed changes and nothing on disk is written by
+the running application — C-003 stands.
 
 ## User Stories
 
@@ -362,24 +392,53 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   - Oracle: build on each platform and check the named artifact exists there and
     starts a windowed application when run.
 
-- **FR-010 (default Markdown handler).** WHERE MarkdownViewer is installed on
-  a target platform, the deliverable SHALL register MarkdownViewer as an
+- **FR-010 (default Markdown handler).** The portable executables of FR-009
+  are the deliverable and are sufficient as they are (O32 verbatim: "the
+  executables are sufficient, so remove the installer part"): MarkdownViewer
+  ships no installer, and no packaging or installation step participates in
+  the association. MarkdownViewer SHALL be registrable as an
   operating-system handler for Markdown files (`.md`) on Windows, Linux and
   macOS, and the user SHALL be able to make MarkdownViewer the **default**
   handler for those files, so that opening a Markdown file from the file
-  manager launches MarkdownViewer. The per-platform mechanism class may be
-  named as options — Windows shell/registry association, Linux `.desktop`
-  entry with a Markdown MimeType set as default via `xdg-mime`, macOS
-  `Info.plist` document type registered with Launch Services — while the
-  exact mechanics are decided at system/architecture stage. Registration
-  support is what makes a packaging story required (see Q-005); installer
-  formats, distribution channels and auto-update remain deferred.
-  - Source: O7 — "this should become my default Markdown viewer".
-  - Oracle: on each platform, after installation the OS lists MarkdownViewer
-    among the handlers for `.md` files, and after the user designates it the
-    default handler, double-clicking a `.md` file in the file manager launches
+  manager — right click or double click — launches MarkdownViewer (the WHY,
+  O7 verbatim: "this should become my default Markdown viewer, e.g. right
+  clicking and fast opening and rendering"). Association is provided by
+  **standalone build-plane scripts** owned by the repository and run **by
+  the owner** — `registration/register.ps1` and its mirror
+  `registration/unregister.ps1` (owner-run, zero installer; agents never
+  execute registration — no installs, the standing rule). The running
+  application SHALL never register anything: registration material lives
+  outside the executable and is never written by the running app (the
+  runtime boundary — association is a build-plane artifact, not a runtime
+  action). The per-platform mechanism class may be named as options —
+  Windows shell/registry association (the shipped script pair implements it,
+  user scope), Linux `.desktop` entry with a Markdown MimeType set as
+  default via `xdg-mime`, macOS `Info.plist` document type registered with
+  Launch Services — while the exact mechanics beyond the shipped pair are
+  decided at system/architecture stage.
+  - Source: O7 — "this should become my default Markdown viewer" + O32 —
+    "the executables are sufficient, so remove the installer part".
+  - Oracle (headless): the registration scripts exist as a mirror pair and
+    declare the `.md` association material, and the shipped application
+    source contains no registration path — the running app never registers.
+  - Oracle (owner-run, last stage — nothing agent-side ever executes
+    registration): after the owner runs `registration/register.ps1`, the OS
+    lists MarkdownViewer among the handlers for `.md` files, and after the
+    user designates it the default handler, right-clicking or
+    double-clicking a `.md` file in the file manager launches
     MarkdownViewer — both states observable through that platform's own
-    handler query or file-manager "Open with" UI.
+    handler query or file-manager "Open with" UI; after the owner runs
+    `registration/unregister.ps1`, exactly that material is removed and the
+    machine returns to its pre-registration state.
+  - Supersession (O32): the previous text framed this requirement as
+    "WHERE MarkdownViewer is installed on a target platform, the
+    deliverable SHALL register MarkdownViewer as an operating-system
+    handler …" and ended "Registration support is what makes a packaging
+    story required (see Q-005); installer formats, distribution channels
+    and auto-update remain deferred" — that framing is gone with the
+    installer: there is no installation step, no packaging story (Q-005
+    re-disposed by O32), and nothing of that kind is deferred, because the
+    owner has ruled the executables sufficient.
 
 - **FR-011 (launch with file path).** WHEN the operating system launches
   MarkdownViewer with a Markdown file path (double-click, right-click → Open,
@@ -1988,8 +2047,9 @@ proposals, each defensible from the constraints stated alongside it.
 - **C-004 (desktop, three platforms).** Targets are desktop Windows, Linux and
   macOS; mobile and web deployment are out of scope.
   - Source: O1. Oracle: the per-platform deliverables of FR-009 — together
-    with the FR-010 registration material that ships as part of them — are the
-    only shipped artifacts.
+    with the standalone FR-010 registration scripts
+    (`registration/register.ps1` / `unregister.ps1`) — are the only shipped
+    artifacts.
 - **C-005 (free and open-source components only).** Every component the
   project depends on, bundles or ships SHALL be free and open source. This is
   O9 read as a licensing constraint on the whole component set: it applies to
@@ -2012,13 +2072,14 @@ proposals, each defensible from the constraints stated alongside it.
   well, at the cost of a webview we bundle and ship ourselves; it is a real
   alternative the owner may prefer, and taking it would simply be this
   interpretation overturned. One consequence is
-  stated so the boundary cannot quietly widen: if installing MarkdownViewer
-  ever requires *us* to redistribute a platform runtime (a webview
-  bootstrapper, for instance), that redistributed piece becomes a component
-  we ship and falls under this constraint. Stated outright, because this is
-  where it bites: under today's packaging, redistributing WebView2's
-  bootstrapper would put an off-FOSS component in our shipped set and fail
-  C-005.
+  stated so the boundary cannot quietly widen: if MarkdownViewer's
+  distribution ever requires *us* to redistribute a platform runtime (a
+  webview bootstrapper, for instance), that redistributed piece becomes a
+  component we ship and falls under this constraint. Stated outright, because
+  this is where it bites: there is no installation media today — O32 removed
+  the installer; the deliverable is the portable executables of FR-009 — and
+  shipping WebView2's bootstrapper were that ever to change would put an
+  off-FOSS component in our shipped set and fail C-005.
   - Source: O9 — "and of course, requirements, free and only open source
     components."
   - Oracle: a third-party component inventory lists every component the
@@ -2182,16 +2243,27 @@ execute earlier.
 - **AC-014 (NFR-QA-001):** Given a clean tree, When the project's verification
   gate (defined at system/architecture stage) runs, Then it exits 0 and its
   output contains zero error-severity and zero warning-severity diagnostics.
-- **AC-015 (FR-010):** Given MarkdownViewer installed on a target platform,
-  When the user makes it the default handler for `.md` files (by that
-  platform's means), Then the OS lists it as a handler for Markdown files and
-  double-clicking a `.md` file in the file manager launches MarkdownViewer —
-  demonstrated on Windows, Linux and macOS.
-- **AC-016 (FR-011):** Given a `.md` file in the file manager, When the user
-  double-clicks it (or uses right-click → Open), Then a MarkdownViewer window
-  opens with that file rendered and no open-file dialog appears; a cold-start
-  launch additionally stays within the NFR-PERF-003 and NFR-PERF-001
-  envelopes (AC-012, AC-010).
+- **AC-015 (FR-010):** Given the portable executable of FR-009 on a target
+  platform and its registration material applied **by the owner** (on
+  Windows: the shipped script `registration/register.ps1` run by the owner;
+  agents never run registration — no installs, the standing rule), When the
+  user makes MarkdownViewer the default handler for `.md` files (by that
+  platform's means), Then the OS lists it as a handler for Markdown files
+  and right-clicking or double-clicking a `.md` file in the file manager
+  launches MarkdownViewer — demonstrated on Windows, Linux and macOS.
+  Headless legs, named: the mirror-pair scripts exist and declare the
+  association material, and the shipped application source performs no
+  registration. Owner-run cleanup leg: Given the registration created by
+  `register.ps1`, When the owner runs `registration/unregister.ps1`, Then
+  exactly that material is removed — `.md` no longer lists
+  MarkdownViewer.Markdown, any pre-existing handlers are untouched — and
+  nothing of ours is left behind on the machine.
+- **AC-016 (FR-011):** Given a `.md` file in the file manager and the
+  association registered per FR-010 (the owner-run registration script —
+  never an installer), When the user double-clicks it (or uses right-click
+  → Open), Then a MarkdownViewer window opens with that file rendered and no
+  open-file dialog appears; a cold-start launch additionally stays within
+  the NFR-PERF-003 and NFR-PERF-001 envelopes (AC-012, AC-010).
 - **AC-017 (FR-012):** Given the 1 MB fixture containing a planted term whose
   match count N is known, When the user presses Ctrl+F (Cmd+F on macOS) and
   enters the term, Then every occurrence is indicated in the view, the count
@@ -2538,14 +2610,22 @@ Not requirements — undecidable at this stage or deliberately left for the owne
 - **Q-004:** Which Markdown dialect/fidelity is expected (plain CommonMark vs
   GitHub-flavoured with task lists, strikethrough, footnotes)? The owner did not
   specify; it determines the test fixtures.
-- **Q-005 (re-disposed by O7):** association registration (FR-010) now makes a
-  packaging story that supports the association **required**: each platform's
-  deliverable must carry whatever creates the `.md` association — a
-  bundle-declared document type, a registration step, or an installer step;
-  the form is a system/architecture decision. Still open and deliberately
-  deferred to system/architecture: installer formats and distribution
-  channels, package-manager packaging and auto-update — the owner has asked
-  for nothing beyond association support.
+- **Q-005 (re-disposed by O32):** the packaging story is **NOT NEEDED** —
+  settled by the owner's word: "the executables are sufficient, so remove
+  the installer part" (O32). The portable executables (FR-009) are the
+  deliverable; the `.md` association is carried by the standalone owner-run
+  registration scripts (FR-010), not by packaging; so no installer format,
+  distribution channel, package-manager packaging or auto-update is
+  required *or* deferred — the question is closed, not parked at
+  system/architecture. (Superseded text, kept as the record of what O32
+  removed — pre-O32: "association registration (FR-010) now makes a
+  packaging story that supports the association **required**: each
+  platform's deliverable must carry whatever creates the `.md` association —
+  a bundle-declared document type, a registration step, or an installer
+  step; the form is a system/architecture decision. Still open and
+  deliberately deferred to system/architecture: installer formats and
+  distribution channels, package-manager packaging and auto-update — the
+  owner has asked for nothing beyond association support.")
 - **Q-006 (re-disposed by O8):** the dark-theme item formerly listed here is
   now **required** — O8 asks for dark, bright and system skins, derived as
   FR-014 (so it is no longer a nice-to-have and no longer out of scope). The
