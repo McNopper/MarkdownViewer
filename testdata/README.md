@@ -1,8 +1,7 @@
 # testdata/
 
 Copies of the local owner-checklist inputs, kept in the repo so a fresh clone
-has them too (the originals live outside the repo so the manual checklist paths
-keep working).
+and any checklist run have them.
 
 - `REPORT.MD` — the dialog-pick report: opening it exercises picking a file
   whose name is an UPPERCASE `.md` through the open dialog (the heading must
