@@ -545,8 +545,10 @@ macOS need none because their registration *is* a file.
 
 **Runtime boundary:** registration is a packaging/tooling action on the build
 plane; the running application performs no registration, no self-association
-and no registry writes — consistent with system.md's external interfaces
-(read-only file access, no writes, no network). This adds no new external
+and no registry writes — consistent with system.md's external interfaces:
+read-only file access, no network, and no writes to documents — the shell's
+only file write is the config-dir view-settings record (FR-025, inventoried
+under system.md's *Data storage*). This adds no new external
 interface.
 
 ## Path launch (FR-011): launch policy and argv flow
@@ -1060,8 +1062,12 @@ mechanism — and honestly, which part stays review-enforced:
 | **C1/C2/C3 behavior (parse containment, debounce, argv intake, open pipeline)** | Component test split: mdcore owns the bulk (fixture-level units for FR-001…FR-007 at the parse level), watcher owns debounce-timing units, shell owns argv/open-path/drop-intake units (the FR-015 filter rule rides the same headless lane) — all headless Rust inside command 4. | command 4 |
 | **C5/C6 webview behavior (badges, replacement, presentation — and since O8: find, skins, copy controls)** | Honest limit: the six-command gate has no JavaScript unit-test runner — the frontend fast lane is lint (command 5) plus this architecture's *thin-webview* rule; behavior over real fixtures (mermaid/math badges, replacement, and the FR-012/FR-013/FR-014 behaviors behind AC-017…AC-019) is exercised by the fixture-driven packaging and performance gates and the test stages. Keeping logic in Rust (QA-003) is what keeps this gap small. | commands 5, packaging gate, test stages |
 
-**Storage and external interfaces:** no persisted application state, read-only
-file access, no network capability — all unchanged from system.md. Two O8
+**Storage and external interfaces:** persistence is exactly FR-025's view
+settings and nothing else — skin and layout in the view-settings record (JSON
+written by `settings.rs` `write_record` into the app config dir's
+`view-settings.json`) plus the webview's own `zoom` key, consistent with
+system.md's narrowed SW-007; read-only file access to documents, no network
+capability — both unchanged from system.md. Two O8
 facts this document pins, on top of system.md's own round (which added the
 *System clipboard* row and left its mechanism to this stage): the clipboard
 output is **write-only, plugin-mediated, and never read**, and the
