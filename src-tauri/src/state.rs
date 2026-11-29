@@ -1339,8 +1339,39 @@ mod window_width_base_pin {
 //      box ⇒ a 297 mm sheet pushed onto a second sheet = double
 //      pagination — exactly what AC-034's preview oracle must never see),
 //      and DS-025's separation is the GAP between boxes — background ink,
-//      never a drawn edge (the reference's own `.page { box-shadow: none }`
-//      says the same).
+//      never a drawn edge.
+//      T-063'S AMENDMENT TO (5) — the owner's word, old → new, on FR-024's
+//      recorded precedent (the same pattern W15's override ran):
+//      OLD — the forbidden set `["box-shadow", "border:", "border-",
+//      "outline"]` applied to BOTH bodies, and the header justified it partly
+//      by "the reference's own `.page { box-shadow: none }`" (that quote is
+//      the reference's PRINT rule, leistungsnachweis1_uebung1.html:657–697 —
+//      their SCREEN `.page` carries `box-shadow: 0 3px 14px rgb(0 0 0 / 45%)`
+//      over the desk `html, body { background: #6d7278 }`).
+//      NEW — `box-shadow` is **RELEASED ON THE SHEET ALONE** (`.mv-page`
+//      carries the reference's screen value, pinned present below) for the
+//      owner's steer (T-063, verbatim): "check our rendering against the one
+//      from leistungsnachweis. in leistungsnachweis, a clean dina4 page is
+//      visible." — while `border:`/`border-`/`outline` stay forbidden on
+//      BOTH bodies (they ARE layout — the exact-fit reason above stands
+//      unchanged) and `box-shadow` stays forbidden on the stack container
+//      (its old home; nothing in the shipped design needs it there, and a
+//      container shadow would draw exactly the frame line T-063 exists to
+//      eliminate). Why the release cannot hurt the chain: the shadow is
+//      decoration-only BY SPEC (css-backgrounds-3 §6.1.3: "Shadows do not
+//      influence layout … Shadows do not trigger scrolling or increase the
+//      size of the scrollable overflow area"), so the border-box height
+//      still IS the sheet. The same motion adds the A4 DESK
+//      (`body[data-mv-a4] { background: var(--mv-muted) }`, mirrored from
+//      `data-layout` by render-surface's applyLayout — same flip, no new
+//      message) and NEUTRALIZES both on paper (`box-shadow: none` on the
+//      sheet's print rule; the desk returns to `var(--mv-bg)`); all four
+//      are assertions in block (7) below.
+//   6. T-063's presentation assertions — the desk rule (screen) painting
+//      `var(--mv-muted)` — the gap's tone, so sheet-versus-desk IS
+//      T-049's measured 6.11:1 / 6.15:1 pair; the sheet's reference
+//      shadow present, both print neutralizations present, and the body
+//      mirror present at its source (render-surface).
 //
 // The census delta (this pin re-derived in place + the new splitter units
 // beside it) is recorded on the ticket — updated in place vs. added units,
@@ -1463,10 +1494,16 @@ mod a4_page_edge_pin {
         // quoted in this module's header: FR-019 released only "no wrapper"
         // and "no DOM mutation"; the no-box duty transfers to the box that
         // now structures the content — a drawn edge breaks the exact-fit
-        // chain either way, and the separation is a gap, never ink). Its old
-        // home keeps the check AND the new sheet box takes it.
+        // chain either way, and the separation is a gap, never ink), as
+        // T-063 re-derives it on the owner's word (old → new quoted in the
+        // header's amendment): the drawn-EDGE class (`border:`/`border-`/
+        // `outline`) stays forbidden on BOTH bodies — it IS layout, and the
+        // exact-fit reason stands — while `box-shadow` is released on the
+        // SHEET alone (decoration-only per css-backgrounds-3 §6.1.3, the
+        // owner's reference value pinned present below) and stays forbidden
+        // on the stack container, its old home.
         for body in [&shared, &page] {
-            for forbidden in ["box-shadow", "border:", "border-", "outline"] {
+            for forbidden in ["border:", "border-", "outline"] {
                 assert!(
                     !body.contains(forbidden),
                     "W15 step 3 / T-052's review follow-up (a): the sheet structure never \
@@ -1475,6 +1512,11 @@ mod a4_page_edge_pin {
                 );
             }
         }
+        assert!(
+            !shared.contains("box-shadow"),
+            "T-063: the stack container still grows no drawn box — a shadow on the \
+             container is the frame line the desk backdrop replaces (got body: {shared})",
+        );
 
         // (4) THE PRINT ARM (the supersession's new text): each box prints
         // as one sheet, the last forces no sheet after it, the screen gap is
@@ -1554,6 +1596,57 @@ mod a4_page_edge_pin {
             "FR-019's one-DOM-copy made checkable: the pagination source MOVES nodes \
              (appendChild) and never copies them (cloneNode absent) — exactly one copy \
              of the content exists before, during and after any pass",
+        );
+
+        // (7) T-063 — THE PRESENTATION LAYER (the owner's reference look):
+        // the DESK backdrop (A4-scoped on <body>, mirrored from data-layout
+        // in applyLayout's same motion), the SHEET's reference shadow, and
+        // BOTH neutralized on paper. The desk paints the gap's own tone
+        // (`var(--mv-muted)`), so the surround — left, right and between —
+        // reads as one desk and the sheet keeps T-049's measured pair:
+        // 6.11:1 bright / 6.15:1 dark, one number carrying sheet-versus-gap
+        // AND sheet-versus-desk over the >= 3:1 bar.
+        let desk = first_body(
+            &screen,
+            "body[data-mv-a4]",
+            "T-063: the A4 desk backdrop rule exists on screen (body[data-mv-a4])",
+        );
+        assert!(
+            desk.contains("background: var(--mv-muted)"),
+            "T-063: the A4 desk is the skin's --mv-muted — the gap's tone, the \
+             measured 6.11:1 / 6.15:1 partner of --mv-bg (got body: {desk})",
+        );
+        assert!(
+            page.contains("box-shadow: 0 3px 14px rgb(0 0 0 / 45%)"),
+            "T-063 (the owner's reference, screen rule): the sheet carries the \
+             reference's drop shadow — decoration-only, css-backgrounds-3 §6.1.3 \
+             \"Shadows do not influence layout\" (got body: {page})",
+        );
+        assert!(
+            print_page.contains("box-shadow: none"),
+            "T-063: no shadow on paper — the reference's own print rule \
+             (.page {{ box-shadow: none }}) (got body: {print_page})",
+        );
+        let print_desk = first_body(
+            &print,
+            "body[data-mv-a4]",
+            "T-063: the desk is addressed in print (paper gets no backdrop)",
+        );
+        assert!(
+            print_desk.contains("background: var(--mv-bg)"),
+            "T-063: on paper the desk returns to the sheet tone — var(--mv-bg) is \
+             #ffffff under the print palette pin, whatever the screen skin \
+             (got body: {print_desk})",
+        );
+        // The mirror at its source (the honest limit stands: this pin reads
+        // SOURCE — the shipped applyLayout sets and clears the body
+        // attribute alongside data-layout, same motion, one flip).
+        let surface = read_repo_file("../frontend/render-surface/render-surface.ts");
+        assert!(
+            surface.contains("document.body.dataset.mvA4 = next")
+                && surface.contains("delete document.body.dataset.mvA4"),
+            "T-063: applyLayout mirrors the A4 state onto <body> in the same motion \
+             (data-mv-a4 set with data-layout, deleted on the infinite arm)",
         );
     }
 }

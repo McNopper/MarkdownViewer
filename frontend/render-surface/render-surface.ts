@@ -1189,13 +1189,24 @@ function persistZoom(): void {
  * block → page), while the infinite arm removes the rule and FLATTENS the
  * sheets first — `unpaginate`, then the very same anchor restore, so the
  * round trip lands on the same content node-for-node.
+ *
+ * T-063's body mirror rides this same flip: `data-mv-a4` on <body> marks
+ * "an A4 mode is active" for index.html's desk-backdrop rule — set and
+ * deleted in the SAME motion as `data-layout` (same record, same flip, no
+ * new message, no shell change; an attribute selector holds at every Q-001
+ * webview floor where `:has()` does not — see the rule's comment).
  */
 function applyLayout(root: HTMLElement, mode: LayoutMode, keepDom: boolean): void {
   const next = mode === "infinite" ? undefined : mode;
   if (root.dataset.layout === next) return; // unchanged: nothing to flip
   const anchor = keepDom ? anchorRecord(root) : null;
-  if (next === undefined) delete root.dataset.layout;
-  else root.dataset.layout = next;
+  if (next === undefined) {
+    delete root.dataset.layout;
+    delete document.body.dataset.mvA4; // T-063: infinite carries no desk
+  } else {
+    root.dataset.layout = next;
+    document.body.dataset.mvA4 = next; // T-063: the A4 desk backdrop state
+  }
   if (next === undefined) {
     // Infinite: no injection and no boxes — its print path and its rendered
     // output are byte-unchanged (the anti-creep edge, literally).

@@ -193,9 +193,57 @@
         height: var(--mv-sheet-height);
         padding: 2rem 1.5rem 4rem;
         background: var(--mv-bg);
+        /* T-063 — the reference's screen shadow, verbatim
+           (`leistungsnachweis1_uebung1.html` `.page { … box-shadow: 0 3px 14px
+           rgb(0 0 0 / 45%) }`): decoration ONLY — css-backgrounds-3 §6.1.3,
+           "Shadows do not influence layout …", so the exact-fit chain
+           (border-box height = sheet) is untouched; `@media print` below
+           neutralizes it beside the reference's own print rule. */
+        box-shadow: 0 3px 14px rgb(0 0 0 / 45%);
       }
       #mv-document[data-layout] .mv-page + .mv-page {
         margin-top: 10px;
+      }
+
+      /* ------------------------------------------------------------------
+         T-063 — THE A4 DESK (the owner's reference look, steer verbatim:
+         "check our rendering against the one from leistungsnachweis. in
+         leistungsnachweis, a clean dina4 page is visible."). The reference
+         floats its sheets on a mid-gray desk — `html, body { background:
+         #6d7278 }` with `.page { … margin: 14px auto; box-shadow: … }` —
+         sheets INSET from the window, desk visible left AND right AND
+         between. Before this rule our body painted `var(--mv-bg)`, the SAME
+         token as the sheet, so the sheet blended into its surroundings and
+         no page boundary read at all.
+
+         THE DESK: `body[data-mv-a4]` paints the skin's `var(--mv-muted)` —
+         the same tone the gap strips paint — so the whole surround (left of
+         the stack, right of the stack, the 10 px between sheets) reads as
+         ONE desk, exactly like the reference's margins, and the sheet
+         (`--mv-bg`) keeps T-049's measured pair: 6.11:1 bright / 6.15:1
+         dark — one measurement now carrying sheet-versus-gap AND
+         sheet-versus-desk (the same two tones), over the >= 3:1 bar.
+
+         THE MECHANISM (why a body attribute, not `body:has(…)`): the state
+         mirrors `#mv-document[data-layout]` — render-surface's `applyLayout`
+         sets/deletes `data-mv-a4` on <body> in the SAME motion as the
+         attribute flip (no new message, no shell change). An attribute
+         selector has no version gate at Q-001's webview floors (system.md:
+         Win10 1809+ / WebView2 Evergreen, macOS 12+, WebKitGTK 4.1 on the
+         Debian 11+/Ubuntu 20.04+ class), while `:has()` does NOT hold inside
+         them (caniuse: Safari/WebKit only 15.4+ — macOS 12.0–12.2 predate
+         it; the Linux floor ships pre-15.4 WebKitGTK) — the ticket's sound
+         fallback is therefore the shipped mechanism. The NAME deliberately
+         avoids the old layout-toggle hook's spelling — AC-029's banned
+         markup token, main.rs's pin — because `data-mv-a4` is presentation
+         state, never a control.
+
+         A4 ONLY (P8's anti-creep): infinite never carries `data-mv-a4` —
+         applyLayout deletes it alongside `data-layout` — so the default /
+         infinite body keeps byte-identical pixels.
+         ------------------------------------------------------------------ */
+      body[data-mv-a4] {
+        background: var(--mv-muted);
       }
 
       /* One layout pass over the single DOM copy; off-screen top-level
@@ -616,9 +664,22 @@
         #mv-document[data-layout] .mv-page {
           break-after: page;
           margin: 0;
+          /* T-063 — no shadow on paper (the reference's own print rule,
+             `.page { … box-shadow: none; … }`,
+             leistungsnachweis1_uebung1.html:657–697). */
+          box-shadow: none;
         }
         #mv-document[data-layout] .mv-page:last-of-type {
           break-after: auto;
+        }
+        /* T-063 — no desk on paper either: print forces the bright surface
+           (W16 step 4 above), so the A4 backdrop returns to the sheet tone
+           — `var(--mv-bg)` is #ffffff under that print pin whatever the
+           screen skin. Matches the reference's print `html, body {
+           background: #fff }`. Scoped to `body[data-mv-a4]`, so infinite's
+           print path matches nothing new (byte-unchanged). */
+        body[data-mv-a4] {
+          background: var(--mv-bg);
         }
       }
     </style>

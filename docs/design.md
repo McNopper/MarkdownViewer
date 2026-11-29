@@ -5465,6 +5465,44 @@ override is written on FR-024's recorded precedent:
     from `frontend/render-surface/paginator.ts` (FR-019's one-DOM-copy made
     checkable). The census delta is recorded when it lands (updated in place
     vs. one added unit — never a silent swap).
+- **T-063 STATUS NOTE (W15/DS-025) — THE SHEET-SHADOW FORK, OLD → NEW
+  (quoted), owner's word on FR-024's recorded precedent.** **OLD:** this
+  block ships the A4 sheet under "no box property (`box-shadow`/`border:`/
+  `border-`/`outline` forbidden)" on both bodies — with the header's ground
+  "the reference's own `.page { box-shadow: none }` says the same" (that
+  quote is the reference's PRINT rule, `leistungsnachweis1_uebung1.html:657–697`)
+  — and DS-025's separation is "the **gap between boxes** … (sheet-versus-gap
+  contrast ≥ 3:1 on both skins)". **NEW (the owner's comparison, T-063,
+  verbatim):** "check our rendering against the one from leistungsnachweis.
+  in leistungsnachweis, a clean dina4 page is visible." — the reference's
+  SCREEN rule is `.page { … box-shadow: 0 3px 14px rgb(0 0 0 / 45%) }` over
+  its desk `html, body { background: #6d7278 }` (sheets inset from the
+  window, desk visible left, right AND between), so the clean-page look the
+  owner asks for INCLUDES the drop shadow and the mid-gray surround.
+  **Shipped:** `.mv-page` (A4, screen) carries that value verbatim —
+  decoration-only per css-backgrounds-3 §6.1.3 ("Shadows do not influence
+  layout … Shadows do not trigger scrolling or increase the size of the
+  scrollable overflow area"), so the exact-fit chain and DS-025's binning
+  guarantee stand untouched — and the body outside the stack paints the desk
+  (`body[data-mv-a4] { background: var(--mv-muted) }`, mirrored from
+  `data-layout` by render-surface's `applyLayout` in the SAME flip: same
+  record, no new message, no shell change; `data-mv-a4` is the name because
+  `data-mv-layout` is AC-029's banned markup token, and a plain attribute
+  selector holds at every Q-001 webview floor where `:has()` does not —
+  Safari/WebKit ≥ 15.4 only, which macOS 12.0–12.2 and the Debian 11+-class
+  WebKitGTK floors predate). `border:`/`border-`/`outline` stay forbidden on
+  both bodies (layout — the exact-fit reason stands), `box-shadow` stays
+  forbidden on the stack container, and the gap keeps its separation duty —
+  the desk paints the SAME tone, so surround and gap read as one desk and
+  T-049's measured 6.11:1 / 6.15:1 pair carries sheet-versus-gap AND
+  sheet-versus-desk. `@media print` neutralizes BOTH additions beside the
+  reference's own print rules (`box-shadow: none` on `.mv-page`; the desk
+  returns to `var(--mv-bg)`), so paper stays white-on-white. **Both
+  anti-creep edges intact:** infinite never carries `data-mv-a4` (applyLayout
+  deletes it with `data-layout`), the base rule and infinite's reads stay
+  byte-unchanged (P8), and `a4_page_edge_pin` re-derives in place — same
+  test, census delta 0 — with the old/new quote and the new block (7)
+  recorded on T-063.
 - **Step 4 (the anchor) and step 5 (the restore) stand, with step 4 extended
   by DS-025:** after a pass the anchor restores through the `blockPage` map —
   the topmost visible block's page is scrolled into view first, then the
