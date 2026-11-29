@@ -46,6 +46,8 @@ Prerequisites:
 - Rust stable toolchain (via [rustup](https://rustup.rs), default profile —
   `rustc`, `cargo`, `rustfmt`, `clippy` on your `PATH`)
 - Node.js 20 or newer, with npm
+- **To run the app on Windows:** Microsoft's WebView2 Evergreen Runtime —
+  preinstalled on Windows 10/11; without it the executable does not start
 
 Steps, in order:
 
@@ -64,6 +66,14 @@ documented generation point: it type-checks and bundles the frontend into
 the locked dependency trees. The Rust build embeds both, so they must exist
 and be current before the binary compiles. (`tauri build` / `tauri dev` run
 the same step automatically via their `before-build`/`before-dev` hooks.)
+
+**One file.** `cargo build --release` produces a single self-contained
+`target/release/MarkdownViewer.exe`: the frontend tree, the credits and the
+WebView2 loader are compiled into it — no `.dll`, data folder or resource
+directory is needed beside it, so copying the executable alone is enough (the
+WebView2 prerequisite above is part of Windows, not a file of the app).
+Everything else the build leaves in `target/release/` (`.pdb`, `.d`, `.rlib`,
+build folders) is build output and is never loaded at runtime.
 
 ## Test
 
