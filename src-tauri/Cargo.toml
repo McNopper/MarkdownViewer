@@ -3,6 +3,7 @@ name = "markdownviewer"
 description = "MarkdownViewer shell — window, lifecycle and orchestration (architecture component C3)."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish = false
 
 # FR-009: the Windows deliverable is MarkdownViewer.exe (Linux: MarkdownViewer).

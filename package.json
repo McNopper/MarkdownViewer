@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "MarkdownViewer build-plane tooling (gate command 5) plus the pinned runtime JS assets (mermaid, katex) and the frontend bundler (esbuild-wasm) that assembles the static tree tauri.conf.json names (design's Files row, implementation part 2).",
+  "description": "Build tooling for MarkdownViewer, a fast offline desktop Markdown viewer: frontend bundler, bundled runtime assets (mermaid, KaTeX, highlight.js), and the verification gate.",
+  "license": "MIT",
   "scripts": {
     "gate": "node tools/verify.mjs",
     "fixtures": "node tools/gen-fixtures.mjs",

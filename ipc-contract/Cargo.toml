@@ -3,6 +3,7 @@ name = "ipc-contract"
 description = "The four shell -> webview crossing messages (architecture component C4) — types only, serde only (D6)."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish = false
 
 [dependencies]
