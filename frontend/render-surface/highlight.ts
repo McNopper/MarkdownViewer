@@ -8,12 +8,12 @@
 // failure, so FR-007's visible indication stays reserved), and
 // auto-detection stays off so "unknown" never silently colors.
 //
-// Crossing audit (design's stated consequence): this is presentation only —
+// Crossing audit (design's stated consequence): this is presentation only -
 // no `BlockKind` growth (`Mermaid | MathInline | MathDisplay` untouched), no
-// message, no capability, no eval; the five-message set (five since AR-1's
-// grant, T-039) and the two-entry
+// message, no capability, no eval; the seven-message set (seven since AR-3's
+// grant, T-079) and the two-entry
 // capability floor stand, because the pass speaks only to the DOM the swap
-// just produced (D4: the module imports nothing — not even the contract).
+// just produced (D4: the module imports nothing - not even the contract).
 //
 // The engine is a bundled offline global-script asset (`window.hljs`, loaded
 // by index.html before the module entry runs — the mermaid/katex precedent's

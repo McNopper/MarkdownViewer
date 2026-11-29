@@ -15,11 +15,23 @@
 //             window keydown → Ctrl+O / Cmd+O → emit OpenDialog (FR-001's
 //             keyboard route — AR-1 granted at T-039, W3 step 1; no keydown
 //             matches two handlers: `o` is unclaimed elsewhere)
+//             window keydown → Alt+ArrowLeft → emit Back (FR-031's chord
+//             route — AR-3 granted at T-079, O36 row 13: exactly Alt held,
+//             no Ctrl/Cmd/Shift; `ArrowLeft` is unclaimed elsewhere)
+//             window keydown → Ctrl/Cmd+W → emit CloseDocument (FR-032's
+//             chord route — AR-3 granted at T-079, O36 row 21: the Ctrl+O /
+//             Ctrl+F family rule; `w` is unclaimed elsewhere)
 //             document listener for "mv:block-error" (C5's CustomEvent — not
 //             a module edge; DS-007)
 //             document listener for "mv:write-clipboard" (C5's copy
 //             CustomEvent — not a module edge; DS-009's second use of the
 //             DS-007 pattern)
+//             document listener for "mv:escape" (O36 item 2, DS-030 (1)'s
+//             SEAM 3: render-surface's unconsumed Esc reflex — find bar
+//             closed first, fullscreen second; `isFullscreen()` gates
+//             `setFullscreen(false)` on the ALREADY-GRANTED
+//             core:window:allow-set-fullscreen entry — no message, no
+//             capability, no second export, the window API stays bridge-side)
 //
 // `start()` routes `ShellToWebview.Render` to `present(view)` with no
 // interpretation and no conversion (DS-001 puts conversion on the Rust side;
@@ -53,7 +65,9 @@ const WEBVIEW_TO_SHELL = "webview-to-shell";
 
 /** Wire the page once: the subscription plus its startup request, the
  *  F5/Ctrl+R reload chord, the fullscreen chord, the Ctrl+O open-dialog
- *  chord (AR-1, T-039), and the two CustomEvent forwards. */
+ *  chord (AR-1, T-039), AR-3's two granted chords (Alt+← → Back, Ctrl+W →
+ *  CloseDocument, T-079), the `mv:escape` reflex (DS-030 (1) seam 3), and
+ *  the two CustomEvent forwards. */
 export function start(): void {
   // shell → webview: the closed one-message channel (design C4, its shape
   // widened by DS-020 — the message now carries `RenderView`). The parse
@@ -71,7 +85,7 @@ export function start(): void {
     // the presentation from state, which repairs any earlier emission that
     // raced ahead of this subscription (the measured page-load flush case).
     // Same message, second trigger (F5/Ctrl+R is the user side) — the set
-    // is five since AR-1's grant (T-039), and this arm adds none of them.
+    // is seven since AR-3's grant (T-079), and this arm adds none of them.
     .then(() => {
       const message: WebviewToShell = "refresh";
       void emit(WEBVIEW_TO_SHELL, message);
@@ -85,8 +99,8 @@ export function start(): void {
 
   // F5 **or Ctrl+R** = the user's explicit re-open (SW-004 / Q-002; FR-021
   // joined the browser-typical reload chord into this SAME listener — same
-  // message, same spelling, no variant of its own; five messages since
-  // AR-1's grant, T-039; W4 step 5).
+  // message, same spelling, no variant of its own; seven messages since
+  // AR-3's grant, T-079; W4 step 5).
   // Both keys are consumed so the webview never reloads the page underneath
   // the shell (FR-021: reloading re-reads the DOCUMENT — the application
   // view itself never reloads or restarts, no blank flash, no state reset).
@@ -146,7 +160,7 @@ export function start(): void {
     // same capability-gated core command in both directions. The calls run
     // over Tauri's own IPC from the bridge, gated by DS-002's
     // core:window:allow-set-fullscreen; no contract message crosses (the
-    // crossing set stays five since AR-1's grant, T-039). Logging is
+    // crossing set stays seven since AR-3's grant, T-079). Logging is
     // console-local (design follow-up 4);
     // every non-success outcome is logged where it happens.
     void (async () => {
@@ -193,6 +207,100 @@ export function start(): void {
       .catch((error) => {
         console.error("bridge: Ctrl+O chord emit failed:", error);
       });
+  });
+
+  // AR-3's granted sixth chord (O36 row 13, FR-031's chord half — GRANTED at
+  // T-079, `26bbdc2`): Alt+← — "exactly Alt held, no Ctrl/Cmd/Shift" (row
+  // 13's modifier spelling) — emits the FIELD-LESS `Back` request, wire
+  // `"back"`, a bare string on the wire like `Refresh`/`open_dialog`. The
+  // shell re-runs the same state-derived history step File→Back runs (one
+  // implementation, two triggers); no path, no history entry and no window
+  // flag cross, so C4's no-path rule and the two-entry capability floor both
+  // stand. `ArrowLeft` is claimed by no other keydown arm (the chords above
+  // and render-surface's find/print/zoom handler), so no keydown matches two
+  // handlers. The listener is unconditional, like every chord here; row 13's
+  // platform note (WebView2's browser accelerators may swallow `Alt+←` on a
+  // target) is the owner-run probe's datum — a chord that cannot arrive is a
+  // finding carried up, never a silently dead arm (DS-030 (2)'s quoted class).
+  window.addEventListener("keydown", (keyboardEvent) => {
+    const backChord =
+      keyboardEvent.altKey &&
+      !keyboardEvent.ctrlKey &&
+      !keyboardEvent.metaKey &&
+      !keyboardEvent.shiftKey &&
+      keyboardEvent.key === "ArrowLeft";
+    if (!backChord) return;
+    keyboardEvent.preventDefault();
+    // Outcome logging, the SAME convention the chords above follow (success
+    // `console.log`, failure `console.error`); what the shell answers with
+    // (the history step, or its inert end) is shell-side and unlogged here.
+    const message: WebviewToShell = "back";
+    void emit(WEBVIEW_TO_SHELL, message)
+      .then(() => {
+        console.log("bridge: Alt+ArrowLeft chord -> back emitted");
+      })
+      .catch((error) => {
+        console.error("bridge: Alt+ArrowLeft chord emit failed:", error);
+      });
+  });
+
+  // AR-3's granted seventh chord (O36 row 21, FR-032's chord half — GRANTED
+  // at T-079, `26bbdc2`): Ctrl+W — "the family rule Ctrl+O / Ctrl+F already
+  // use" (exactly one of Ctrl/Cmd held, no shift/alt) — emits the FIELD-LESS
+  // `CloseDocument` request, wire `"close_document"`. The shell re-runs the
+  // same close step File→Close runs: the document closes, the window STAYS
+  // (FR-032's ruling holds by construction — the variant is field-less, so
+  // there is no window flag to carry: the chord means "close the document",
+  // never "quit"). `w` is claimed by no other keydown arm, so no keydown
+  // matches two handlers; Cmd+W's availability on macOS is the owner-run
+  // probe's datum (row 21 says so).
+  window.addEventListener("keydown", (keyboardEvent) => {
+    const closeChord =
+      (keyboardEvent.ctrlKey !== keyboardEvent.metaKey) &&
+      !keyboardEvent.shiftKey &&
+      !keyboardEvent.altKey &&
+      keyboardEvent.key.toLowerCase() === "w";
+    if (!closeChord) return;
+    keyboardEvent.preventDefault();
+    // Outcome logging, the SAME convention the chords above follow.
+    const message: WebviewToShell = "close_document";
+    void emit(WEBVIEW_TO_SHELL, message)
+      .then(() => {
+        console.log("bridge: Ctrl+W chord -> close_document emitted");
+      })
+      .catch((error) => {
+        console.error("bridge: Ctrl+W chord emit failed:", error);
+      });
+  });
+
+  // DS-030 (1) SEAM 3 (O36 item 2, FR-016): Esc priority is three seams in
+  // ONE order — the query box consumes the press while it has focus
+  // (`stopPropagation` added to its Escape branch, seam 1),
+  // `onDocumentKeyDown` closes an open find bar first and dispatches the
+  // `"mv:escape"` CustomEvent only when nothing consumed it (seam 2, the
+  // render-surface side of this DS-007 pattern), and THIS arm is the third:
+  // `mv:escape` → `isFullscreen()` → true ⇒ `setFullscreen(false)` (logged by
+  // the arm's own convention), false ⇒ no-op. So in "fullscreen + find open"
+  // the FIRST Esc closes the bar and the window STAYS fullscreen, and the
+  // NEXT press exits — the stopPropagation guarantee at seam 1 is what keeps
+  // seam 2 from reading a just-closed bar as "closed" on that first press.
+  // Window state lives only shell/bridge-side: the page does not know and
+  // need not know. The exit rides the ALREADY-GRANTED
+  // core:window:allow-set-fullscreen entry — no new message, no new
+  // capability, no second export, the window API stays bridge-side (D4/D5,
+  // row 2's C6 surface pin: this listener is the allowed-surface line).
+  document.addEventListener("mv:escape", () => {
+    void (async () => {
+      try {
+        const currentWindow = getCurrentWindow();
+        if (await currentWindow.isFullscreen()) {
+          await currentWindow.setFullscreen(false);
+          console.log("bridge: mv:escape -> exited fullscreen");
+        }
+      } catch (error) {
+        console.error("bridge: mv:escape fullscreen exit failed:", error);
+      }
+    })();
   });
 
   // C5's block-error CustomEvent → `WebviewToShell.BlockError`, forwarded

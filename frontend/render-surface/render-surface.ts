@@ -27,6 +27,23 @@
 // frame — with the find integration (epoch redraw, page-first scroll, the
 // W7 step 6 index drop) pushed into it through its hooks.
 //
+// Since O36 (DS-027 / DS-029 / DS-030) it also hosts the round's PAGE-side
+// surfaces, every one of them crossing nothing new: the three one-shot
+// `view` consumers (`applyViewAction` / `applyFitWidth` / `applyDrag`, each
+// beside `applyViewZoom` in the view-first step), the `state: "empty"`
+// close-to-empty re-present (item 23), the input seams (Esc priority's
+// seams 1+2, F3/Ctrl+G, the per-mode nav keys — DS-030 (1)–(3) — plus the
+// `{passive: false}` `wheel` listener, DS-030 (4)) and the selection
+// prefill inside `openFind` (DS-030 (5)), the chrome layer DS-029 defines
+// (the TOC pane + go-to, the A4 n/m control, the zoom readout, the drag
+// banner), the heading ids + `#` copy-link controls and the mermaid
+// source-copy button (items 14/26), and the content-hash position store
+// (`localStorage["positions"]` — the page's second and LAST key beside
+// `zoom`, FR-025's five kinds, page half). Accounting is the rows': zero
+// messages (the copy controls ride `mv:write-clipboard` and the Esc reflex
+// rides `mv:escape` — DS-007's third use), zero capabilities, no
+// dependency, no new number; `present` stays this module's one export (D5).
+//
 // Imports: the TypeScript mirror and the DOM only (D4 — no `@tauri-apps/*`,
 // no bridge, no plugin JS package: the `write-clipboard` message *is* the
 // only path to the clipboard, DS-009). The shell-bound emissions are DOM
@@ -48,9 +65,12 @@ import type {
   BlockKind,
   ClipboardWrite,
   DiagnosticKind,
+  DragCommand,
+  FitCommand,
   LayoutMode,
   ReadErrorKind,
   RenderView,
+  ViewAction,
   ZoomCommand,
 } from "../contract/messages";
 import { highlightCodeBlocks } from "./highlight";
@@ -99,6 +119,20 @@ const COPY_ARIA: Record<"diagram" | "math", string> = {
   diagram: "Copy diagram as image",
   math: "Copy formula markup",
 };
+
+/** O36 item 26's second diagram control (FR-013(ii)'s flipped truth): the
+ *  label `Source` and its aria (row 26), beside the image copy — both ride
+ *  the ONE `mv:write-clipboard` pipe, so no message and no capability is
+ *  added. */
+const SOURCE_LABEL = "Source";
+const SOURCE_ARIA = "Copy mermaid source";
+
+/** Row 26's fence line: the tag IS the block kind — a CONSTANT, never a
+ *  lookup outside `present`'s output (DS-010's own rule, quoted), and the
+ *  fence line included is exactly what FR-013(ii)'s flip requires ("with
+ *  the fence line included — the payload a diagram author wants back"). */
+const MERMAID_FENCE_TAG = "mermaid";
+const FENCE_LINE = "```";
 
 /** Why the bundled renderers are globals, not imports (D4: the mirror and
  *  the bundled static assets only). The scripts in index.html load the UMD
@@ -149,6 +183,19 @@ let diagramAttempts = 0;
  * one-shot `view.zoom` step beside the unchanged `layout`, applied through
  * the very step functions the chords run (so the menu route lands FR-025's
  * single persisted zoom value for free).
+ *
+ * Since O36 the view-first step widens the same way (DS-027): beside
+ * `applyViewZoom` it consumes the three optional one-shot fields
+ * (`action`, `fit_width`, `drag`) — each absent ⇒ no-op, so nothing replays
+ * — and the payload side grows the **third arm**: `{"state":"empty"}` (item
+ * 23) re-clones the module-load snapshot of the initial children, re-adds
+ * `mv-empty` and leaves zoom/layout/fit-width exactly as they are. The
+ * document arm's post-swap phase joins the O36 surfaces (heading ids +
+ * copy-link controls, the TOC derivation, the page-position refresh, the
+ * content-hash position read), and the double-rAF tail is also where the
+ * pending position restore lands at infinite's final geometry (the A4
+ * geometry finalizes in the pagination pass's `onPass` — one restore, one
+ * flag, whichever point runs first).
  */
 export function present(view: RenderView): void {
   const { payload, view: settings } = view;
@@ -167,6 +214,16 @@ export function present(view: RenderView): void {
   // route and the chord route are one implementation).
   applyLayout(root, settings.layout, payload === null);
   applyViewZoom(settings.zoom);
+  // DS-027's three one-shot consumers, in the SAME view-first step (the
+  // design's literal wording: "`present()` consumes them in its
+  // `payload === null` arm, beside `applyViewZoom` — one `view`-first step,
+  // same entry"). Each field is absent from every state delivery and every
+  // document render (`skip_serializing_if`), so — exactly like `zoom` —
+  // only the emission that asked for it ever acts, and `drag` works in
+  // `Empty` because view-only updates land in every state (DS-020's rule).
+  applyViewAction(settings.action);
+  applyFitWidth(settings.fit_width);
+  applyDrag(settings.drag);
   if (payload === null) return; // the view-only update: nothing else runs
 
   epoch += 1;
@@ -174,6 +231,37 @@ export function present(view: RenderView): void {
   // index — O(1), before the swap, so no find work lands inside PERF-002's
   // 300 ms window (system.md's mandate 2).
   invalidateFind();
+  // DS-029 (5): the position store's last write lands PRE-swap — before any
+  // payload branch can replace the DOM (a swapped-out view clamps the scroll
+  // to its own short content, and the record must keep the reader's REAL
+  // position: "a normal quit, a switch, a close and a mode flip all fire
+  // scroll/anchor events that land the write"). One motion: write, then stop
+  // targeting this document — the new document's read below re-arms it, and
+  // the empty/error views' own clamped scrolls can never overwrite the
+  // record (no document ⇒ no target ⇒ no write).
+  flushDocumentPosition();
+
+  if (payload.state === "empty") {
+    // O36 item 23's page half (row 23 — DS-027's `empty` arm, the close
+    // transition's own presentation): the find bar closes (`invalidateFind`
+    // above + `closeFind`: the bar operates on a displayed document, and
+    // this design invents no empty-view find state), and the view is
+    // restored from the MODULE-LOAD SNAPSHOT of index.html's initial
+    // children — re-cloned, so no markup literal ever duplicates the launch
+    // state. Zoom, layout and fit-width are left exactly as they are: a
+    // zoom reset here would *write* `localStorage` and destroy the
+    // remembered scale FR-025's oracle restores on relaunch. The TOC
+    // re-derives to an empty pane and the n/m control hides (no document).
+    closeFind();
+    root.replaceChildren(
+      ...emptyStateSnapshot.map((node) => node.cloneNode(true)),
+    );
+    root.classList.add("mv-empty");
+    deriveToc(root);
+    refreshPagePosition();
+    return;
+  }
+
   root.classList.remove("mv-empty");
 
   if (payload.state === "unreadable") {
@@ -183,6 +271,10 @@ export function present(view: RenderView): void {
     message.className = "mv-read-error";
     message.textContent = READ_ERROR_COPY[payload.kind];
     root.replaceChildren(message);
+    // No document behind the error either (the position store stopped above)
+    // and the TOC derives an empty pane from the message-only DOM.
+    deriveToc(root);
+    refreshPagePosition();
     return;
   }
 
@@ -190,6 +282,12 @@ export function present(view: RenderView): void {
   // The single, whole-document swap (NFR-MEM-001's one DOM copy; FR-002's
   // replace-never-merge: the new document *is* the view).
   root.innerHTML = payload.html;
+  // DS-029 (5) (item 15): the content-hash READ runs once, immediately
+  // after the swap — a hit sets the one-shot pending restore (applied at
+  // the final-geometry point below), a miss opens at the TOP (a stale
+  // position from an older version of a file can never misplace the
+  // reader).
+  beginDocumentPosition(payload.html);
 
   const diagnostics = new Map<BlockId, DiagnosticKind>(
     payload.diagnostics.map((diagnostic) => [diagnostic.block, diagnostic.kind]),
@@ -237,16 +335,38 @@ export function present(view: RenderView): void {
   // message, no capability, no BlockKind growth).
   highlightCodeBlocks(root);
 
+  // O36's post-swap phase (rows 14 / 10 / 15 / 9): the heading ids + their
+  // `#` copy-link controls attach over the presented DOM beside the
+  // highlight pass, the TOC derives its ELEMENT list from the same
+  // presentation (node references survive DS-025's move-only passes), and
+  // the page-position control refreshes — in A4 the pagination pass below
+  // refreshes it again with the real sheet count.
+  attachHeadingIds(root);
+  attachHeadingControls(root);
+  deriveToc(root);
+  refreshPagePosition();
+
   // DS-025's placement of the pagination pass — POST-present (after the
-  // swap) and POST-blocks-after (this line, the phase's last statement), and
-  // — paint-first, literally — two frames out: frame N's rAF callback runs
-  // BEFORE frame N paints the new content, frame N+1's runs AFTER it, so
-  // the first frame never waits on the pass (PERF-001's structural support).
+  // swap) and POST-blocks-after (the phase above ends with the O36
+  // attachments), and — paint-first, literally — two frames out: frame N's
+  // rAF callback runs BEFORE frame N paints the new content, frame N+1's
+  // runs AFTER it, so the first frame never waits on the pass (PERF-001's
+  // structural support).
   // A4-only inside `invalidate`: with no `data-layout` nothing is scheduled
   // (infinite: no pass, no container, no width), and any settle/mode/zoom
   // landing before the frames fire coalesces into this ONE pass.
   requestAnimationFrame(() => {
-    requestAnimationFrame(() => invalidate("present"));
+    requestAnimationFrame(() => {
+      // DS-029 (5)'s final-geometry point: in INFINITE the flat document IS
+      // the geometry, so the pending position restore lands right here; in
+      // A4 the split finalizes in the pass's `onPass` hook — the stored
+      // offset was measured in that split geometry — so the restore waits
+      // there. Both points call the same one-shot: whichever runs first
+      // clears the flag, so a re-split can never race it (and in A4 the
+      // pass then records its anchor from the restored position).
+      if (root.dataset.layout === undefined) applyPendingRestore();
+      invalidate("present");
+    });
   });
 }
 
@@ -812,6 +932,104 @@ function onDocumentKeyDown(event: KeyboardEvent): void {
     return;
   }
 
+  // DS-030 (1) SEAM 2 (O36 item 2, row 2 pin (b)): Esc priority — the find
+  // bar closes FIRST and only an UNCONSUMED press reaches the bridge as the
+  // `mv:escape` reflex (seam 3, the bridge's listener, where `isFullscreen()`
+  // gates the exit). Seam 1's `stopPropagation` above is what keeps this arm
+  // from reading a just-closed bar as "closed" on that first press: with the
+  // bar open, the FIRST Esc closes it (window STAYS fullscreen), the NEXT
+  // one exits — windowed Esc closes the find bar and nothing else. No window
+  // state lives in the page: it does not know and need not know.
+  if (event.key === "Escape") {
+    if (findState.open) {
+      closeFind();
+      event.preventDefault();
+    } else {
+      document.dispatchEvent(new CustomEvent("mv:escape"));
+    }
+    return;
+  }
+
+  // DS-030 (2) (O36 item 3, row 3 pin (a)): F3 (no modifier) or exactly one
+  // of Ctrl/Cmd + `g` ⇒ repeat the search through the bar's OWN functions —
+  // empty query ⇒ `openFind()` ("the reflex reaches the feature rather than
+  // dying silently"), else ⇒ `moveCurrent(1)`, the same function the Next
+  // button and Enter call, so the match set, count, document order and
+  // wrap-around are true by construction rather than by re-implementation.
+  // Document level: the arms fire with the query box focused too
+  // (bubbling), and `F3`/`g` are claimed by no other keydown handler (the
+  // bridge's own rule — row 3 pin (b)).
+  const findRepeat =
+    event.key === "F3"
+      ? !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
+      : (event.ctrlKey !== event.metaKey) &&
+        !event.shiftKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === "g";
+  if (findRepeat) {
+    event.preventDefault();
+    if (findState.query === "") openFind();
+    else moveCurrent(1);
+    return;
+  }
+
+  // DS-030 (3) (O36 item 8): the navigation keys, judged per mode — one arm
+  // set, one guard, one rule against the double scroll: every handled key
+  // is `preventDefault()`ed, so a key this design handles never ALSO runs
+  // its native default and the view moves exactly once. No Shift/Alt combo
+  // is claimed (Shift+PageUp / Shift+Home stay native selection-extension
+  // territory).
+  const navKey =
+    event.key === "Home" ||
+    event.key === "End" ||
+    event.key === "PageUp" ||
+    event.key === "PageDown";
+  if (navKey && !event.shiftKey && !event.altKey) {
+    // The input-focus guard (row 8 pin (b)): the find query, the TOC filter
+    // and the n/m input own their caret and selection semantics — the arm
+    // returns untouched and native editing runs.
+    if (isInputTarget(event.target)) return;
+    const navRoot = document.getElementById(ROOT_ID);
+    // FR-028 binds WHILE a document is displayed: the empty view claims
+    // nothing (native does nothing visible there either).
+    if (navRoot === null || navRoot.classList.contains("mv-empty")) return;
+    event.preventDefault();
+    // PROBE RECORD (row 8 pin (c) — owner-run at the last stage, recorded
+    // there, never assumed here): all four keys are claimed by THIS handler
+    // on both modes (the A4 sheet arm ships unconditionally — native cannot
+    // deliver "one sheet"), so unless the probe records a platform where
+    // another path delivered them, the delivering path on the reference
+    // machine is this one; requirements' "where native delivers the ruled
+    // outcome, nothing is built" is judged against that recording.
+    if (event.key === "Home") {
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (event.key === "End") {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      return;
+    }
+    if (document.body.dataset.mvA4 !== undefined) {
+      // A4: ONE SHEET — the next/previous `.mv-page` after the sheet at the
+      // viewport's leading edge (the same page model item 9 derives `n`
+      // from — DS-025's one page list), clamped at the edges. The clamp
+      // still consumes the key, so no native screenful runs behind it.
+      const sheets = pageSheets(navRoot);
+      const current = currentSheet(sheets);
+      const at = current === null ? -1 : sheets.indexOf(current);
+      const target = Math.min(
+        sheets.length - 1,
+        Math.max(0, at + (event.key === "PageDown" ? 1 : -1)),
+      );
+      if (sheets.length > 0) sheets[target].scrollIntoView({ block: "start" });
+      return;
+    }
+    // Infinite: ONE SCREENFUL — FR-028's browser habit (row 8's split; the
+    // probe records whether native fall-through already delivered it).
+    window.scrollBy(0, event.key === "PageDown" ? window.innerHeight : -window.innerHeight);
+    return;
+  }
+
   // W7 step 1's exclusivity, BOTH ways: exactly ONE modifier held —
   // (ctrlKey XOR metaKey) and no shift/alt — so this handler never opens the
   // bar on W10's fullscreen chord (Ctrl+Cmd+F holds both modifiers), just as
@@ -829,6 +1047,21 @@ function onDocumentKeyDown(event: KeyboardEvent): void {
 function openFind(): void {
   const chrome = findChrome;
   if (chrome === null) return;
+  // DS-030 (5) (O36 item 20): selection prefill — a NON-EMPTY selection
+  // becomes the query (set on the input and the state, then the existing
+  // `recomputeMatches()` — "as if it had been typed", every FR-012 rule
+  // unchanged); an empty or absent selection leaves the reader's query
+  // untouched ("prefill never clears a query the reader chose"). Read
+  // BEFORE `focus()` below — focusing an input can collapse the document's
+  // selection. Both triggers (Ctrl+F here, Edit → Find through
+  // `applyViewAction`) enter through this ONE function, so the convenience
+  // route behaves identically from either — one implementation, triggers.
+  const selection = window.getSelection();
+  const selected = selection === null ? "" : selection.toString();
+  if (selected !== "") {
+    chrome.query.value = selected;
+    findState.query = selected;
+  }
   findState.open = true;
   chrome.bar.hidden = false;
   currentFindIndex(); // mandate 1: the first invocation pays the walk
@@ -861,7 +1094,15 @@ function onQueryKeyDown(event: KeyboardEvent): void {
     return;
   }
   if (event.key === "Escape") {
+    // DS-030 (1) SEAM 1 (O36 item 2, row 2 pin (a)): the press is consumed
+    // WHERE THE FOCUS IS — `stopPropagation()` keeps it from reaching the
+    // document-level seam 2, which is the ordering guarantee itself:
+    // without it, seam 2 would read `findState.open === false` *after*
+    // seam 1 closed the bar and would exit fullscreen on the FIRST press —
+    // the priority rule's exact failure (find bar first, fullscreen
+    // second).
     event.preventDefault();
+    event.stopPropagation();
     closeFind();
   }
 }
@@ -873,16 +1114,29 @@ function scheduleOverlayRedraw(): void {
   overlayRedrawScheduled = true;
   window.requestAnimationFrame(() => {
     overlayRedrawScheduled = false;
-    drawOverlay();
+    if (findState.open) drawOverlay();
+    // DS-029 (3) (item 9): the SAME frame runs the page-position
+    // derivation — the scroll trigger of row 9's three triggers, sharing
+    // find's rAF dedupe flag exactly as the design prescribes, so the readout
+    // follows the position instead of lagging and never derives per event.
+    refreshPagePosition();
   });
 }
 
 /** Scrolling can reveal matches whose rectangles did not exist at the last
  *  draw (`content-visibility` lays out on demand) — redraw once per frame,
- *  and only while there is an indication to keep correct. */
+ *  and only while there is an indication to keep correct. Both scroll jobs
+ *  share ONE coalescing flag: the find redraw above and the n/m derivation
+ *  (scheduled while an A4 mode shows the control on a presented document),
+ *  plus the position write, which coalesces on its own dirty flag. */
 function onScrollRedraw(): void {
-  if (!findState.open || findState.matches.length === 0) return;
-  scheduleOverlayRedraw();
+  if ((findState.open && findState.matches.length > 0) || pagePositionActive()) {
+    scheduleOverlayRedraw();
+  }
+  // DS-029 (5): the position store's write rides the same scroll events,
+  // coalesced to at most ONE `localStorage` write per animation frame (the
+  // dirty-flag pattern this overlay already uses — no timer, no interval).
+  markPositionDirty();
 }
 
 // ---------------------------------------------------------------------------
@@ -903,6 +1157,22 @@ function attachCopyControl(slot: HTMLElement, kind: BlockKind): void {
   control.textContent = COPY_LABEL;
   control.setAttribute("aria-label", COPY_ARIA[kind === "mermaid" ? "diagram" : "math"]);
   slot.appendChild(control);
+  if (kind === "mermaid") {
+    // O36 item 26 (row 26's seam): the SECOND corner control on the diagram
+    // figure, DS-010's placement family exactly (hover-revealed,
+    // focus-persistent, plain `button`) — its payload is the fence line
+    // reconstructed below, while the image copy above keeps its own payload
+    // untouched (FR-013(ii): the "SHALL NOT" is superseded for the source
+    // affordance and KEPT for the image control). Both ride `.mv-copy-corner`
+    // into the print hide-list with the one existing selector.
+    const source = document.createElement("button");
+    source.type = "button";
+    source.className = "mv-copy mv-copy-corner";
+    source.dataset.mvCopy = "source";
+    source.textContent = SOURCE_LABEL;
+    source.setAttribute("aria-label", SOURCE_ARIA);
+    slot.appendChild(source);
+  }
 }
 
 /** W8 step 3 → step 4: assemble the payload from the presented DOM and
@@ -930,6 +1200,38 @@ async function copyFrom(control: HTMLElement): Promise<void> {
   const markup = slot.getAttribute("data-mv-source");
   if (markup === null) return;
   dispatchWriteClipboard({ text: markup });
+}
+
+/** O36 item 26's arm (row 26's seam, beside `copyFrom`): the diagram's
+ *  mermaid SOURCE with the fence line reconstructed from `data-mv-source`
+ *  (present's output — the placeholder attribute round-trips byte-faithfully)
+ *  plus the kind CONSTANT above — through the ONE pipe the image copy
+ *  already uses (FR-013(ii): "the clipboard route is the one copy already
+ *  uses, so this adds no message and no capability"). */
+function copyMermaidSource(control: HTMLElement): void {
+  const slot = control.closest<HTMLElement>("[data-mv-source]");
+  if (slot === null) return;
+  const source = slot.getAttribute("data-mv-source");
+  if (source === null) return;
+  dispatchWriteClipboard({
+    text: `${FENCE_LINE}${MERMAID_FENCE_TAG}\n${source}\n${FENCE_LINE}`,
+  });
+}
+
+/** O36 item 14 (row 14's seam): copy-heading-link — the payload is the
+ *  ANCHOR REFERENCE itself, `"#" + heading.id` (FR-036: "not a `file://`
+ *  URL, not a fabricated http URL"), through `mv:write-clipboard` — the
+ *  clipboard message that already exists (no new message, no capability). */
+function copyHeadingLink(control: HTMLElement): void {
+  const heading = control.closest<HTMLElement>(HEADING_SELECTOR);
+  if (heading === null) return; // not inside a heading: no payload, no message
+  if (heading.id === "") {
+    // Post-FR-036 every heading carries an id (the pass above guarantees it
+    // here); an absent one is a content edge, never an invented error.
+    console.log("render-surface: copy heading link - the heading carries no id");
+    return;
+  }
+  dispatchWriteClipboard({ text: `#${heading.id}` });
 }
 
 /** W8 step 3, diagram half: the block's resolved mermaid SVG → PNG bytes,
@@ -1083,6 +1385,16 @@ function applyViewZoom(step: ZoomCommand | undefined): void {
  *  owns it in `localStorage`). Persistence is [`persistZoom`]'s key write, not
  *  this line (W14 step 4). */
 function applyZoom(): void {
+  // DS-029 (4) (O36 item 19): the zoom READOUT is written HERE — the one
+  // function every zoom change passes (chords, wheel, menu relay, launch
+  // restore) — so it updates with every change and reads exactly `100 %`
+  // after Reset by construction. Page-side ONLY: the scale never crosses
+  // out of the page, so the standing no-scale-crosses ruling (DS-022) is
+  // honored, not reopened — no shell copy, no menu figure, no timer/fade
+  // (a timeout would be a new number — DS-021's ruling applied).
+  const readout = document.getElementById("mv-zoom");
+  if (readout !== null) readout.textContent = `${zoomPercent} %`;
+
   const root = document.getElementById(ROOT_ID);
   if (root === null) {
     console.error(`render-surface: #${ROOT_ID} missing from the document`);
@@ -1220,6 +1532,772 @@ function applyLayout(root: HTMLElement, mode: LayoutMode, keepDom: boolean): voi
 }
 
 // ---------------------------------------------------------------------------
+// O36 — DS-027's view consumers, DS-030's remaining input seams and the
+// DS-029 page chrome layer. Nothing below crosses anything new: the copy
+// helpers emit through the existing `mv:write-clipboard` pipe, the Esc reflex
+// is DS-007's DOM hop (the bridge listens), and every state read is this
+// page's own DOM — zero messages, zero capabilities, no dependency, no new
+// number (each row's own accounting).
+// ---------------------------------------------------------------------------
+
+/** DS-027's `view.action` consumers — THE ACTION-CONSUMPTION PIN, at the
+ *  type level: the Record is keyed by the MIRROR's `ViewAction` union
+ *  (`frontend/contract/messages.ts`), so a value added to the wire without a
+ *  consumer here fails `npx tsc --noEmit` (missing key), and a key the wire
+ *  does not declare fails it too (excess property): EVERY action value the
+ *  wire declares has exactly one consumer, and none is invented. The keys
+ *  are bare identifiers — no quoted wire string is constructed in this file.
+ *  Rows: `open_find` ⇒ row 5 (the bar, through `openFind` with item 20's
+ *  prefill); `select_all` / `copy` ⇒ row 22 (the copy half RETURNS through
+ *  the clipboard message that already exists). */
+const VIEW_ACTION_CONSUMERS: Record<ViewAction, () => void> = {
+  open_find: openFind,
+  select_all: selectAllInDocument,
+  copy: copySelectionFromAction,
+};
+
+/** DS-027's `view.fit_width` vocabulary — explicit `on`/`off`, NEVER a
+ *  toggle (row 18: "explicit on/off, not toggle" is what makes the menu
+ *  command idempotent); same Record pin shape, both wire values, no third. */
+const FIT_WIDTH_STATE: Record<FitCommand, boolean> = {
+  on: true,
+  off: false,
+};
+
+/** DS-027's `view.drag` vocabulary (row 24 branch A) — `enter`/`leave`,
+ *  where the shell's `Drop` arm emits `leave`; `Over` is deliberately NEVER
+ *  forwarded (a mouse-move-rate emission would re-arm the envelope
+ *  continuously for no observable gain — the guarantee is enter/leave, not
+ *  hover tracking). Same Record pin shape. */
+const DRAG_BODY_STATE: Record<DragCommand, boolean> = {
+  enter: true,
+  leave: false,
+};
+
+/** The page's session fit-width flag (DS-027: "the page keeps a session
+ *  module flag (`fitWidth`) it applies to `#mv-document[data-fit]`") —
+ *  starts OFF at every launch, never persisted (FR-035 (d): no store key
+ *  exists for it — the session-only pin), and read back for the idempotence
+ *  check below so an explicit repeat command changes nothing. */
+let fitWidth = false;
+
+function applyViewAction(action: ViewAction | undefined): void {
+  if (action === undefined) return; // one-shot: absent on every other message
+  VIEW_ACTION_CONSUMERS[action]();
+}
+
+function applyFitWidth(command: FitCommand | undefined): void {
+  if (command === undefined) return;
+  const next = FIT_WIDTH_STATE[command];
+  if (next === fitWidth) return; // idempotent explicit on/off (DS-027's note)
+  fitWidth = next;
+  const root = document.getElementById(ROOT_ID);
+  if (root === null) {
+    console.error(`render-surface: #${ROOT_ID} missing from the document`);
+    return;
+  }
+  // The attribute IS the applied state (row 18: `#mv-document[data-fit]`);
+  // index.html's rule is scoped `:not([data-layout])`, so the A4 modes keep
+  // FR-019's sheet geometry byte-for-byte and O26's window-width default
+  // (the flag off) is what every launch shows.
+  if (fitWidth) root.dataset.fit = "";
+  else delete root.dataset.fit;
+}
+
+function applyDrag(command: DragCommand | undefined): void {
+  if (command === undefined) return;
+  const over = DRAG_BODY_STATE[command];
+  // Either value applies IDEMPOTENTLY (row 24's note: the shell's change
+  // guard is an emission optimisation, not a correctness requirement).
+  if (over) document.body.dataset.mvDrag = "";
+  else delete document.body.dataset.mvDrag;
+  // Row 24 branch A's frontend contract: the acknowledgment rides
+  // `body[data-mv-drag]` (the ring on the view) plus a banner that lives in
+  // `#mv-chrome` — print-hidden with the chrome for free — and it works in
+  // `Empty` too, because view-only updates land in every state (DS-020's
+  // rule; the banner exists before any document does).
+  const banner = document.getElementById("mv-drag-banner");
+  if (banner !== null) banner.hidden = !over;
+}
+
+/** Row 22's Select All page half: `removeAllRanges` +
+ *  `selectAllChildren(#mv-document)` — the ONLY shell→selection route (row
+ *  22 (d): both menu actions run through `applyViewAction`, no second path
+ *  exists). The empty view is a NO-OP with a log line (there is no document
+ *  text to select), never an invented error. Branch B's menu button shares
+ *  this ONE implementation; Ctrl+A stays native and unintercepted (A7's
+ *  never-intercepted rule untouched). */
+function selectAllInDocument(): void {
+  const root = document.getElementById(ROOT_ID);
+  const selection = window.getSelection();
+  if (selection === null) return;
+  if (root === null || root.classList.contains("mv-empty")) {
+    console.log("render-surface: select all - no document is displayed");
+    return;
+  }
+  selection.removeAllRanges();
+  selection.selectAllChildren(root);
+}
+
+/** Row 22's Copy page half: a non-empty selection rides the clipboard
+ *  message that already exists (`dispatchWriteClipboard` ⇒ the bridge's
+ *  `WriteClipboard` — envelope-out / message-back with the count untouched);
+ *  an EMPTY selection is a no-op with a log line (nothing to copy; never an
+ *  invented error). Ctrl+C stays native and unintercepted — this is the
+ *  MENU route only (row 22). */
+function copySelectionFromAction(): void {
+  const selection = window.getSelection();
+  const text = selection === null ? "" : selection.toString();
+  if (text === "") {
+    console.log("render-surface: copy - the selection is empty");
+    return;
+  }
+  dispatchWriteClipboard({ text });
+}
+
+/** DS-030 (3)'s guard (row 8 pin (b)): the find query, the TOC filter and
+ *  the n/m input own their caret and selection semantics — the nav arms
+ *  return untouched when the event's target is one of them. */
+function isInputTarget(target: EventTarget | null): boolean {
+  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return true;
+  return target instanceof HTMLElement && target.isContentEditable;
+}
+
+// ---------------------------------------------------------------------------
+// O36 items 14 + 25 — heading ids and their two affordances (FR-036, the
+// Scope-fence lift): copy-heading-link speaks `"#" + id`, go-to-heading
+// resolves the id; both die without ids, so every heading carries one.
+// ---------------------------------------------------------------------------
+
+/** The heading set the O36 rows speak about (row 14's slugger scope, row
+ *  10's derivation scope, row 8's edge keys — ONE selector, one
+ *  vocabulary). */
+const HEADING_SELECTOR = "h1, h2, h3, h4, h5, h6";
+
+/** Row 14 (a)'s slug rule, verbatim: every run of characters that is NOT a
+ *  Unicode letter, mark, digit, `-` or `_` becomes one `-`; leading and
+ *  trailing `-` trimmed; empty ⇒ `heading`. */
+const SLUG_STRIP = /[^\p{L}\p{M}\p{N}_-]+/gu;
+const SLUG_FALLBACK = "heading";
+
+function slugifyHeading(text: string): string {
+  const slug = text
+    .toLowerCase()
+    .replace(SLUG_STRIP, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug === "" ? SLUG_FALLBACK : slug;
+}
+
+/**
+ * O36 item 14's id pass, run PAGE-SIDE in present's post-swap phase. SEAM
+ * NOTE, stated so nothing drifts silently: row 14 (a) places the slugger in
+ * **mdcore** (`mdcore/src/lib.rs` — "the ids travel inside the document it
+ * already produces"), while THIS ticket's fence is
+ * `frontend/render-surface/*` + `frontend/index.html` ONLY and its dispatch
+ * assigns "heading ids + slugger per the design's row" to the page lane —
+ * so the algorithm lands here, over the payload's own html, with row 14
+ * (a)'s words as the spec: lowercase; non [L,M,N,-,_] runs → one `-`; trim
+ * `-`; empty ⇒ `heading`; duplicates `-1`, `-2`, … in document order
+ * (deterministic — A-002's rule). The pass is IDEMPOTENT: an id the
+ * renderer already emitted (the design's mdcore seam, once a later lane
+ * lands it) is kept untouched and still counts as used, so the two sites
+ * coexist without a second model.
+ */
+function attachHeadingIds(root: HTMLElement): void {
+  const headings = root.querySelectorAll<HTMLElement>(HEADING_SELECTOR);
+  const used = new Set<string>();
+  for (const heading of headings) {
+    if (heading.id !== "") used.add(heading.id);
+  }
+  const counters = new Map<string, number>();
+  for (const heading of headings) {
+    if (heading.id !== "") continue; // the renderer's id wins (row 14 (a)'s seam)
+    const base = slugifyHeading(heading.textContent ?? "");
+    let count = counters.get(base) ?? 0;
+    let id = base;
+    while (used.has(id)) {
+      count += 1;
+      id = `${base}-${count}`;
+    }
+    counters.set(base, count);
+    heading.id = id;
+    used.add(id);
+  }
+}
+
+/** Row 14 (b): the `#` corner control per heading — DS-010's placement
+ *  family (hover-revealed, focus-persistent, plain `button`) but with EMPTY
+ *  text content and a CSS `::before` glyph, so `Selection.toString()` never
+ *  picks up a label (the reason this control departs from `.mv-copy`'s text
+ *  labels). Attached post-swap beside `highlightCodeBlocks`; it moves with
+ *  its heading through DS-025's move-only passes. */
+function attachHeadingControls(root: HTMLElement): void {
+  for (const heading of root.querySelectorAll<HTMLElement>(HEADING_SELECTOR)) {
+    if (heading.id === "") continue; // no id ⇒ no anchor (post-FR-036: every heading has one)
+    const control = document.createElement("button");
+    control.type = "button";
+    control.className = "mv-copy mv-copy-corner mv-copy-heading";
+    control.dataset.mvCopy = "heading";
+    control.setAttribute("aria-label", "Copy heading link");
+    // Deliberately NO textContent — the glyph lives in the `::before`
+    // (row 14 (b)'s selection-cleanliness pin).
+    heading.appendChild(control);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// O36 items 10 + 25 — the TOC pane (DS-029 (1)/(2)): a fixed left drawer,
+// closed by default, one body attribute; element-view selection (FR-029's
+// fixed variant — the Scope fence stays exactly shut for this consumer) and
+// the id-based jump behind item 25's filter.
+// ---------------------------------------------------------------------------
+
+interface TocEntry {
+  text: string;
+  level: number;
+  element: HTMLElement;
+}
+
+interface TocChrome {
+  toggle: HTMLElement;
+  filter: HTMLInputElement;
+  list: HTMLElement;
+}
+
+let tocChrome: TocChrome | null = null;
+
+/** The derived list — ELEMENT references, never ids: node references
+ *  survive DS-025's move-only passes, so pagination never invalidates the
+ *  pane. */
+let tocEntries: TocEntry[] = [];
+
+/** Row 10's derivation, run at present's post-swap phase: `h1..h6` →
+ *  `{text, level, element}` in DOCUMENT order. This function reads no id
+ *  and no slugger (row 10 pin (a): the ids that arrive for items 14/25 are
+ *  deliberately not a dependency here). An empty list renders an EMPTY
+ *  pane — never an error (FR-029) — and the empty view derives one too
+ *  (row 23: "the TOC re-derives to an empty pane"). */
+function deriveToc(root: HTMLElement): void {
+  const chrome = tocChrome;
+  if (chrome === null) return;
+  const entries: TocEntry[] = [];
+  if (!root.classList.contains("mv-empty")) {
+    for (const element of root.querySelectorAll<HTMLElement>(HEADING_SELECTOR)) {
+      entries.push({
+        text: element.textContent ?? "",
+        level: Number(element.tagName.slice(1)),
+        element,
+      });
+    }
+  }
+  tocEntries = entries;
+  renderTocList(chrome.filter.value);
+}
+
+/** Render the (filtered) list: one plain `button` per match, levels
+ *  distinguishable by indent (FR-029's floor), case-insensitive substring
+ *  filtering over the derived text (item 25's filter). The filter never
+ *  mutates `tocEntries` — it re-renders, so the index a button carries is
+ *  always the entry's document-order position. */
+function renderTocList(query: string): void {
+  const chrome = tocChrome;
+  if (chrome === null) return;
+  const needle = query.toLowerCase();
+  const fragment = document.createDocumentFragment();
+  for (let index = 0; index < tocEntries.length; index += 1) {
+    const entry = tocEntries[index];
+    if (needle !== "" && !entry.text.toLowerCase().includes(needle)) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mv-toc-entry";
+    button.dataset.mvTocIndex = String(index);
+    button.style.paddingLeft = `${0.25 + (entry.level - 1) * 0.75}rem`;
+    button.textContent = entry.text;
+    fragment.appendChild(button);
+  }
+  chrome.list.replaceChildren(fragment);
+}
+
+/** The toggle (row 10): ONE body attribute drives BOTH the drawer's
+ *  translate-in and `#mv-document`'s push (T-063's attribute-selector
+ *  precedent — never `:has()` at Q-001's floors), closed by default so the
+ *  default render and AC-024's static leg do not move. No menu entry exists
+ *  for it (FR-017's enumeration stays complete). */
+function toggleToc(): void {
+  const chrome = tocChrome;
+  if (chrome === null) return;
+  const open = !document.body.hasAttribute("data-mv-toc");
+  if (open) document.body.setAttribute("data-mv-toc", "");
+  else document.body.removeAttribute("data-mv-toc");
+  chrome.toggle.setAttribute("aria-expanded", String(open));
+}
+
+/** Choose a TOC entry — TWO paths to the same heading, each using the
+ *  mechanism its requirement fixed (DS-029 (2)): the plain list selection
+ *  stays ELEMENT-VIEW (FR-029's variant — never ids), while a choice made
+ *  through item 25's filter jumps BY ID. */
+function chooseTocEntry(button: HTMLElement, viaFilter: boolean): void {
+  const index = Number(button.dataset.mvTocIndex);
+  const entry: TocEntry | undefined = tocEntries[index];
+  if (entry === undefined) return; // a stale index (the list re-derives): no jump
+  if (viaFilter) {
+    jumpToHeadingById(entry);
+    return;
+  }
+  scrollToHeading(entry.element);
+}
+
+/** Row 25's jump: the id IS the mechanism (FR-036's consumer statement —
+ *  the id-consumption half of the fence lift is used, not decorative; row
+ *  25 pin (a)). A missing id (never, post-FR-036) falls back to the element
+ *  scroll with ONE log line — no invented UI (Q-006). */
+function jumpToHeadingById(entry: TocEntry): void {
+  const id = entry.element.id;
+  const target = id === "" ? null : document.getElementById(id);
+  if (target === null) {
+    console.log(
+      `render-surface: go-to-heading - no element for id ${JSON.stringify(id)}, scrolling by element`,
+    );
+    scrollToHeading(entry.element);
+    return;
+  }
+  scrollToHeading(target);
+}
+
+/** Element-view scrolling (FR-029's fixed variant) through find's own
+ *  sticky-clearance helper (row 10's seam: "reusing find's
+ *  `scrollByMargin(rect)` helper"), with DS-025's page-first rule riding
+ *  along: in A4 the frame's rect is exact even while culled, so the frame
+ *  scrolls in first (un-culling the heading's subtree) and — if the
+ *  heading's own rect still has no geometry — the next frame lands on the
+ *  real rectangle (find's in-between fallback, one frame, never a loop). */
+function scrollToHeading(element: HTMLElement): void {
+  const frame = element.closest<HTMLElement>(`#${ROOT_ID} > *`);
+  if (frame instanceof HTMLElement && frame.classList.contains(PAGE_CLASS)) {
+    scrollPageIntoView(frame);
+  }
+  const rect = element.getBoundingClientRect();
+  if (rect.height > 0) {
+    scrollByMargin(rect);
+    return;
+  }
+  requestAnimationFrame(() => {
+    const next = element.getBoundingClientRect();
+    if (next.height > 0) scrollByMargin(next);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// O36 item 9 — the A4 page-position control (DS-029 (3)): one
+// `sheetAtLeadingEdge()` derivation from rects at three triggers (scroll,
+// the paginator's pass, go-to), so the readout, the page keys and the
+// scroll are coherent BY CONSTRUCTION (FR-019's flagged interplay with
+// FR-028). Frontend-only: "the paginator already computes the sheets" —
+// zero messages, zero capabilities.
+// ---------------------------------------------------------------------------
+
+interface PagePositionChrome {
+  control: HTMLElement;
+  input: HTMLInputElement;
+  total: HTMLElement;
+}
+
+let pagePositionChrome: PagePositionChrome | null = null;
+
+/** The `.mv-page` list the paginator built — direct children of the
+ *  container, one layer (DS-025's page model; the sheets are runtime, so
+ *  this reads the DOM and pins nothing). */
+function pageSheets(root: HTMLElement): HTMLElement[] {
+  const sheets: HTMLElement[] = [];
+  for (const child of Array.from(root.children)) {
+    if (child instanceof HTMLElement && child.classList.contains(PAGE_CLASS)) {
+      sheets.push(child);
+    }
+  }
+  return sheets;
+}
+
+/** DS-029 (3)'s ONE derivation of `n`: the sheet whose rect CONTAINS the
+ *  viewport's leading edge — `top <= 0 < bottom`, correct under CSS `zoom`
+ *  because rects and scroll offsets share the scaled space. `null` when the
+ *  edge sits above the first sheet or inside the 10 px inter-sheet gap;
+ *  `currentSheet` resolves those. */
+function sheetAtLeadingEdge(sheets: HTMLElement[]): HTMLElement | null {
+  for (const sheet of sheets) {
+    const rect = sheet.getBoundingClientRect();
+    if (rect.top <= 0 && rect.bottom > 0) return sheet;
+  }
+  return null;
+}
+
+/** The sheet the readout and the page keys treat as CURRENT: the
+ *  leading-edge sheet, else the last sheet already passed (the gap case —
+ *  the reader is still on that sheet's tail, so PageDown must advance from
+ *  IT, not skip one), else the first sheet (top of document, where the
+ *  sticky chrome keeps the first rect below 0). */
+function currentSheet(sheets: HTMLElement[]): HTMLElement | null {
+  const at = sheetAtLeadingEdge(sheets);
+  if (at !== null) return at;
+  let passed: HTMLElement | null = null;
+  for (const sheet of sheets) {
+    if (sheet.getBoundingClientRect().top <= 0) passed = sheet;
+  }
+  if (passed !== null) return passed;
+  return sheets.length > 0 ? sheets[0] : null;
+}
+
+/** Row 9's visibility gate, both halves as the design spells them:
+ *  `body[data-mv-a4]` ∩ NOT `mv-empty` — an A4 mode is active (the
+ *  attribute `applyLayout` mirrors; the stylesheet's literal
+ *  `body[data-mv-a4]` selector owns the Infinite absence in source) and a
+ *  document is presented. This predicate drives the scroll scheduling; the
+ *  stylesheet + `refresh`'s inline empty-gate own the actual visibility. */
+function pagePositionActive(): boolean {
+  const root = document.getElementById(ROOT_ID);
+  return (
+    document.body.dataset.mvA4 !== undefined &&
+    root !== null &&
+    !root.classList.contains("mv-empty")
+  );
+}
+
+/** The ONE derivation function of row 9, called at row 9's three triggers:
+ *  the scroll listener (rAF-coalesced through find's dedupe flag, above),
+ *  the paginator's `onPass` hook, and go-to itself. `m` = the `.mv-page`
+ *  count (content-derived, never pinned), `n` = `currentSheet`'s 1-based
+ *  index — and while the input has FOCUS a scroll update never overwrites
+ *  the user's typing (the derived value is written back on blur, the
+ *  input's own listener), which is what keeps the oracle's "the readout
+ *  SHALL read that number" true. The EMPTY gate lives here because CSS's
+ *  attribute selector can only see `body[data-mv-a4]`, never `mv-empty` on
+ *  a following sibling (`:has()` does not hold at Q-001's floors): the
+ *  inline override hides the control without a document while the
+ *  stylesheet owns the Infinite absence. */
+function refreshPagePosition(): void {
+  const chrome = pagePositionChrome;
+  const root = document.getElementById(ROOT_ID);
+  if (chrome === null || root === null) return;
+  const empty = root.classList.contains("mv-empty");
+  chrome.control.style.display = empty ? "none" : "";
+  if (empty || document.body.dataset.mvA4 === undefined) return;
+  const sheets = pageSheets(root);
+  chrome.total.textContent = `/ ${sheets.length}`;
+  if (document.activeElement === chrome.input) return; // never clobber typing
+  const current = currentSheet(sheets);
+  chrome.input.value = current === null ? "" : String(sheets.indexOf(current) + 1);
+}
+
+/** Go-to (row 9): Enter/change on the input CLAMPS to `1..m` — the clamp
+ *  is this stage's pick over "visibly refused": one rule, no new error
+ *  surface (FR-019 allows either) — then `scrollIntoView({block:"start"})`
+ *  on that sheet; the scroll listener re-derives `n`, and the direct
+ *  refresh beside it is row 9's third trigger, so the readout is true on
+ *  the landing frame. */
+function goToPage(): void {
+  const chrome = pagePositionChrome;
+  const root = document.getElementById(ROOT_ID);
+  if (chrome === null || root === null) return;
+  const sheets = pageSheets(root);
+  if (sheets.length === 0) return;
+  const requested = Math.round(Number(chrome.input.value));
+  const page = Math.min(
+    sheets.length,
+    Math.max(1, Number.isFinite(requested) ? requested : 1),
+  );
+  sheets[page - 1].scrollIntoView({ block: "start" });
+  refreshPagePosition();
+}
+
+// ---------------------------------------------------------------------------
+// O36 item 15 — the content-hash position store (DS-029 (5)): the page's
+// SECOND and LAST `localStorage` key (beside `zoom` — FR-025's five kinds,
+// page half, and nothing else persists). The KEY is a digest of the
+// presented content, never a path (requirements' correction: "CONTENT-HASH
+// KEYED (not the path) or it becomes a flagged crossing"), the VALUE carries
+// only `offset`/`max`/`layout`, and the whole store is zero messages, zero
+// capabilities, no dependency, no new number.
+// ---------------------------------------------------------------------------
+
+const POSITIONS_STORAGE_KEY = "positions";
+
+/** DS-029's disclosed storage BOUND (not a budget): 20 entries, evicted
+ *  least-recently-written — the JSON object's string-key insertion order is
+ *  the LRU order (16-char hex keys are never array indices, so order is
+ *  preserved), and each write re-inserts its key at the recent end. */
+const POSITION_RECORD_CAP = 20;
+
+/** What the store holds — ONLY these three keys (row 15's store-shape pin:
+ *  no path, no file name, no content — the key is a digest). */
+interface StoredPosition {
+  offset: number;
+  max: number;
+  layout: LayoutMode;
+}
+
+/** The presented document's digest — the store's READ/WRITE target; `null`
+ *  while no document is presented (the empty and unreadable views write
+ *  nothing: there is no reader position to remember). */
+let positionHash: string | null = null;
+
+/** The one-shot restore: set by present's read, cleared by whichever
+ *  final-geometry point runs first (the post-present double-rAF in
+ *  infinite, the first completed pagination pass in A4). */
+let pendingRestore: StoredPosition | null = null;
+
+let positionWriteScheduled = false;
+
+/** FNV-1a 64-bit over the UTF-8 bytes → lowercase hex (16 chars).
+ *  Hand-rolled in ~15 lines, no dependency, and deliberately NOT
+ *  `crypto.subtle` (whose availability rides the origin-trust rules of the
+ *  webview's custom protocol — Web Crypto is secure-context-gated); the
+ *  algorithm is fixed by definition, so the key is stable across versions
+ *  and machines. ONE function serves the lookup and the write — the digest
+ *  "pair" row 15's pin names. */
+const FNV_OFFSET_BASIS = 0xcbf29ce484222325n;
+const FNV_PRIME = 0x100000001b3n;
+const UINT64_MASK = 0xffffffffffffffffn;
+
+function fnv1a64(bytes: Uint8Array): string {
+  let hash = FNV_OFFSET_BASIS;
+  for (let at = 0; at < bytes.length; at += 1) {
+    hash ^= BigInt(bytes[at]);
+    hash = (hash * FNV_PRIME) & UINT64_MASK;
+  }
+  return hash.toString(16).padStart(16, "0");
+}
+
+/** A record this app wrote: exactly `offset`/`max`/`layout`, finite
+ *  numbers, layout on the wire vocabulary — anything else is OFF THE SHAPE
+ *  and is DROPPED with one log line (the `restoreZoom` precedent: the
+ *  default with one log line, never a partial or guessed repair). */
+function isStoredPosition(value: unknown): value is StoredPosition {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record);
+  const shape =
+    keys.length === 3 &&
+    keys.every((key) => key === "offset" || key === "max" || key === "layout");
+  return (
+    shape &&
+    typeof record.offset === "number" &&
+    Number.isFinite(record.offset) &&
+    typeof record.max === "number" &&
+    Number.isFinite(record.max) &&
+    (record.layout === "infinite" ||
+      record.layout === "a4_portrait" ||
+      record.layout === "a4_landscape")
+  );
+}
+
+/** Read the store: parse the `positions` key, keep only records this app
+ *  wrote (one log line per dropped record), fail-soft on an unavailable or
+ *  unparseable store (the `restoreZoom` failure row). */
+function readPositions(): Record<string, StoredPosition> {
+  let raw: string | null;
+  try {
+    raw = window.localStorage.getItem(POSITIONS_STORAGE_KEY);
+  } catch (error) {
+    console.log("render-surface: positions not read (localStorage unavailable):", error);
+    return {};
+  }
+  if (raw === null) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    console.log("render-surface: stored positions are not JSON - reading none");
+    return {};
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    console.log("render-surface: stored positions are off the record shape - reading none");
+    return {};
+  }
+  const store: Record<string, StoredPosition> = {};
+  for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+    if (isStoredPosition(value)) {
+      store[key] = value;
+    } else {
+      console.log(
+        `render-surface: dropped a position record this app did not write (${JSON.stringify(key)})`,
+      );
+    }
+  }
+  return store;
+}
+
+/** The layout label the record carries — the wire vocabulary, the same
+ *  end-to-end strings `applyLayout` writes (infinite = attribute absent). */
+function currentLayout(root: HTMLElement): LayoutMode {
+  const layout = root.dataset.layout;
+  if (layout === "a4_portrait" || layout === "a4_landscape") return layout;
+  return "infinite";
+}
+
+/** Present-time READ (row 15): digest the presented html → look the record
+ *  up → miss ⇒ TOP ("a stale position from an older version of a file can
+ *  never misplace the reader"), hit ⇒ the one-shot pending restore. */
+function beginDocumentPosition(html: string): void {
+  positionHash = fnv1a64(new TextEncoder().encode(html));
+  const stored = readPositions()[positionHash];
+  if (stored === undefined) {
+    pendingRestore = null;
+    window.scrollTo(0, 0);
+    return;
+  }
+  pendingRestore = stored;
+}
+
+/** The final write for the document being LEFT (close and unreadable both
+ *  pass through here): it lands at the reader's REAL pre-swap position, and
+ *  clearing the target right after means the empty/error view's own clamped
+ *  scroll can never overwrite the record — row 15's "a normal quit, a
+ *  switch, a close and a mode flip all fire scroll/anchor events that land
+ *  the write", with the value the reader actually left behind. */
+function flushDocumentPosition(): void {
+  if (positionHash === null) return;
+  writeDocumentPosition();
+  positionHash = null;
+  pendingRestore = null;
+}
+
+/** The scroll write, coalesced to at most ONE `localStorage` write per
+ *  animation frame — the dirty-flag pattern the overlay redraw already
+ *  uses (no timer, no interval, no new number). The disclosed exposure is
+ *  design's own: a hard kill can lose the frame in flight. */
+function markPositionDirty(): void {
+  if (positionHash === null || positionWriteScheduled) return;
+  positionWriteScheduled = true;
+  window.requestAnimationFrame(() => {
+    positionWriteScheduled = false;
+    writeDocumentPosition();
+  });
+}
+
+function writeDocumentPosition(): void {
+  const hash = positionHash;
+  if (hash === null) return;
+  const root = document.getElementById(ROOT_ID);
+  if (root === null || root.classList.contains("mv-empty")) return;
+  const store = readPositions();
+  // Re-insertion moves this document to the most-recent end, so the
+  // eviction below removes the LEAST-recently-written key at the cap.
+  delete store[hash];
+  store[hash] = {
+    offset: window.scrollY,
+    max: document.documentElement.scrollHeight,
+    layout: currentLayout(root),
+  };
+  const keys = Object.keys(store);
+  while (keys.length > POSITION_RECORD_CAP) {
+    const evicted = keys.shift();
+    if (evicted === undefined) break;
+    delete store[evicted];
+  }
+  try {
+    window.localStorage.setItem(POSITIONS_STORAGE_KEY, JSON.stringify(store));
+  } catch (error) {
+    console.log("render-surface: position not stored (localStorage unavailable):", error);
+  }
+}
+
+/** The one-shot restore — armed at BOTH final-geometry points (the
+ *  post-present double-rAF in infinite, `onPass` in A4; whichever runs
+ *  first clears the flag, so a re-split can never race it). Same layout ⇒
+ *  the EXACT stored offset; a different layout ⇒ proportional
+ *  (`offset / max` × the new span — the record carries the span it was
+ *  measured against for exactly this reason). */
+function applyPendingRestore(): void {
+  const pending = pendingRestore;
+  if (pending === null) return;
+  pendingRestore = null;
+  const root = document.getElementById(ROOT_ID);
+  const layout = root === null ? "infinite" : currentLayout(root);
+  const span = document.documentElement.scrollHeight;
+  const target =
+    layout === pending.layout
+      ? pending.offset
+      : pending.max > 0
+        ? (pending.offset / pending.max) * span
+        : 0;
+  window.scrollTo(0, target);
+}
+
+// ---------------------------------------------------------------------------
+// O36 item 6, BRANCH B — the frontend context menu (FR-013(i)'s guarantee:
+// right-click reaches a menu from which Copy and Select All WORK, whichever
+// side carries it). Branch A (the ENGINE's default menu) is the shipped
+// default today and needs no code; the probe decides which ships.
+// ---------------------------------------------------------------------------
+
+/** Row 6's branch switch, the row's exact instruction honored: branch B is
+ *  code BEHIND the probe, INACTIVE until the probe's answer says the native
+ *  menu does not appear — then this one constant flips and B activates
+ *  cleanly (nothing else changes). With B off, the engine's menu shows
+ *  untouched, which is what lets the probe record the truth: activating B
+ *  first would hide the answer the probe exists to read. */
+const VIEWER_CONTEXT_MENU: boolean = false;
+
+let contextMenuElement: HTMLElement | null = null;
+
+function onDocumentContextMenu(event: MouseEvent): void {
+  if (!VIEWER_CONTEXT_MENU) return; // branch A: the engine's own menu shows
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  if (target.closest(`#${ROOT_ID}`) === null) return; // over the document only
+  // How every engine suppresses its own menu (DOM `contextmenu`
+  // cancelation), plus the page-side menu: a positioned `<div>` with plain
+  // `button`s Copy and Select All, closed by click-away and Escape, both
+  // actions page-side, no crossing (row 6 branch B).
+  event.preventDefault();
+  openContextMenu(event.clientX, event.clientY);
+}
+
+function openContextMenu(x: number, y: number): void {
+  const menu = contextMenuElement;
+  if (menu === null) return;
+  menu.hidden = false;
+  // Clamp inside the viewport so every entry stays reachable.
+  const left = Math.max(0, Math.min(x, window.innerWidth - menu.offsetWidth));
+  const top = Math.max(0, Math.min(y, window.innerHeight - menu.offsetHeight));
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+  menu.querySelector<HTMLButtonElement>("button")?.focus(); // keyboard-operable by construction
+}
+
+function closeContextMenu(): void {
+  const menu = contextMenuElement;
+  if (menu !== null) menu.hidden = true;
+}
+
+/** Branch B's Escape — its OWN capture-phase listener (row 6's wording, "so
+ *  it does not fight item 2's rule"): while the menu is open the press
+ *  belongs to the menu — close and consume, so the same keydown never also
+ *  closes the find bar (seam 2) or reaches the fullscreen reflex (seam 3). */
+function onContextMenuKeydown(event: KeyboardEvent): void {
+  const menu = contextMenuElement;
+  if (menu === null || menu.hidden) return;
+  if (event.key !== "Escape") return;
+  closeContextMenu();
+  event.stopPropagation();
+  event.preventDefault();
+}
+
+function runContextMenuAction(action: string): void {
+  // Both actions reuse the ONE implementations the menu actions use (row 6:
+  // "both page-side, no crossing") — they are page controls, so row 22 (d)'s
+  // "only through applyViewAction" claim stands for the SHELL route.
+  if (action === "copy-text") {
+    copySelectionFromAction();
+    return;
+  }
+  if (action === "select-all") {
+    selectAllInDocument();
+    return;
+  }
+  console.log(`render-surface: unknown context-menu action ${JSON.stringify(action)}`);
+}
+
+// ---------------------------------------------------------------------------
 // Mounting (design C5): the module registers its handlers at load — the
 // entry script's import of `present` is what loads this module, so the
 // chrome and the launch-default skin derivation exist before any document
@@ -1247,6 +2325,88 @@ function mountFindChrome(): void {
   query.addEventListener("keydown", onQueryKeyDown);
 }
 
+/** The O36 chrome, mounted beside `mountFindChrome` by the SAME rule (DS-029:
+ *  "static markup, wired at module load"): the TOC pane's toggle + filter,
+ *  the A4 n/m control's input, and branch B's context menu. The delegated
+ *  *clicks* (toggle, TOC entries, context buttons, the heading/diagram copy
+ *  controls) all ride `onDocumentClick`; only the input events that
+ *  delegation cannot see are attached here. Every missing element is a
+ *  shipped-mismatch: logged where it happens, that one affordance stays
+ *  unwired, everything else keeps working (the `mountFindChrome` precedent). */
+function mountPageChrome(): void {
+  const tocToggle = document.getElementById("mv-toc-toggle");
+  const tocFilter = document.getElementById("mv-toc-filter");
+  const tocList = document.getElementById("mv-toc-list");
+  if (
+    tocToggle instanceof HTMLElement &&
+    tocFilter instanceof HTMLInputElement &&
+    tocList instanceof HTMLElement
+  ) {
+    tocChrome = { toggle: tocToggle, filter: tocFilter, list: tocList };
+    tocFilter.addEventListener("input", () => renderTocList(tocFilter.value));
+    tocFilter.addEventListener("keydown", (event) => {
+      // Item 25: Enter takes the FIRST match of the active filter (the id
+      // path); with no filter it takes the first entry, which is the plain
+      // list's element-view path.
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      const first = tocList.querySelector<HTMLElement>(".mv-toc-entry");
+      if (first !== null) {
+        chooseTocEntry(first, tocFilter.value !== "");
+      }
+    });
+  } else {
+    console.error("render-surface: TOC chrome missing from index.html — TOC unwired");
+  }
+
+  const pagePos = document.getElementById("mv-pagepos");
+  const pageInput = document.getElementById("mv-pagepos-input");
+  const pageTotal = document.getElementById("mv-pagepos-total");
+  if (
+    pagePos instanceof HTMLElement &&
+    pageInput instanceof HTMLInputElement &&
+    pageTotal instanceof HTMLElement
+  ) {
+    pagePositionChrome = { control: pagePos, input: pageInput, total: pageTotal };
+    pageInput.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault(); // go-to on Enter (row 9), clamped inside
+      goToPage();
+    });
+    pageInput.addEventListener("change", goToPage);
+    // "the derived value is written back on blur" (row 9): the readout
+    // never overwrites typing, and blur restores the derived truth.
+    pageInput.addEventListener("blur", () => refreshPagePosition());
+  } else {
+    console.error("render-surface: page-position chrome missing from index.html — n/m unwired");
+  }
+
+  const menu = document.getElementById("mv-context");
+  if (menu instanceof HTMLElement) {
+    contextMenuElement = menu;
+    // Branch B's own CAPTURE-phase Escape (row 6's wording): while the menu
+    // is open the press is consumed here, before the document-level seam 2
+    // ever sees it.
+    document.addEventListener("keydown", onContextMenuKeydown, true);
+  } else {
+    console.error("render-surface: context menu missing from index.html — branch B unwired");
+  }
+}
+
+/** Row 23's module-load SNAPSHOT of the initial children — taken when the
+ *  module self-mounts (evaluating this module is what lets bridge import
+ *  `present`, so this provably runs before the bridge's first `present`
+ *  can), so the empty re-present re-CLONES it and index.html keeps its
+ *  launch-time empty state byte-for-byte — no markup literal ever
+ *  duplicates it (row 23 pin (d)). */
+let emptyStateSnapshot: Node[] = [];
+
+function captureEmptyState(): void {
+  const root = document.getElementById(ROOT_ID);
+  if (root === null) return; // present's own guard logs the mismatch
+  emptyStateSnapshot = Array.from(root.childNodes, (node) => node.cloneNode(true));
+}
+
 /** One delegated click handler for every control (design C5's mounting rule):
  *  the find bar's buttons and the per-block copy controls — the last are
  *  dynamic, so delegation is the only shape that sees them. The skin and the
@@ -1258,6 +2418,17 @@ function onDocumentClick(event: MouseEvent): void {
   const target = event.target;
   if (!(target instanceof Element)) return;
 
+  // Row 6 branch B's menu buttons act first; every other click is the
+  // click-away that closes an open menu (design: "closed by click-away and
+  // by Escape").
+  const contextControl = target.closest<HTMLElement>("[data-mv-context]");
+  if (contextControl !== null) {
+    runContextMenuAction(contextControl.dataset.mvContext ?? "");
+    closeContextMenu();
+    return;
+  }
+  closeContextMenu();
+
   const findControl = target.closest<HTMLElement>("[data-mv-find]");
   if (findControl !== null) {
     if (findControl.dataset.mvFind === "prev") moveCurrent(-1);
@@ -1266,25 +2437,57 @@ function onDocumentClick(event: MouseEvent): void {
     return;
   }
 
+  // The TOC toggle (row 10) and its entries (rows 10/25) — the delegated
+  // click handling joins this handler's family (row 9's seam wording).
+  const tocToggle = target.closest("[data-mv-toc-toggle]");
+  if (tocToggle !== null) {
+    toggleToc();
+    return;
+  }
+  const tocEntry = target.closest<HTMLElement>("[data-mv-toc-index]");
+  if (tocEntry !== null) {
+    const chrome = tocChrome;
+    // Item 25's split: a choice made while the FILTER is active jumps BY ID
+    // (the id is its mechanism); the plain list selection stays
+    // element-view (FR-029's fixed variant).
+    chooseTocEntry(tocEntry, chrome !== null && chrome.filter.value !== "");
+    return;
+  }
+
   const copyControl = target.closest<HTMLElement>("[data-mv-copy]");
-  if (copyControl !== null) void copyFrom(copyControl);
+  if (copyControl !== null) {
+    const copyKind = copyControl.dataset.mvCopy;
+    if (copyKind === "heading") {
+      copyHeadingLink(copyControl); // item 14
+      return;
+    }
+    if (copyKind === "source") {
+      copyMermaidSource(copyControl); // item 26
+      return;
+    }
+    void copyFrom(copyControl);
+  }
 }
 
 mountFindChrome();
+mountPageChrome();
+captureEmptyState();
 // DS-025's find integration, pushed into the paginator (it imports nothing,
 // so this module wires its half here): every COMPLETED pass either drops the
 // find state — the text-split case, W7 step 6 exactly as `present()` does it
 // (O(1), the next invocation rebuilds) — or, ordinary, redraws the overlay
 // against the moved content's NEW rectangles on the next frame
 // (`PaginatorState.epoch`'s discipline: a stale indication cannot outlive a
-// reflow).
+// reflow). The pass is ALSO row 9's second trigger (the n/m derivation
+// re-reads the new sheet list) and, in A4, DS-029 (5)'s second
+// final-geometry point (the pending position restore, exactly once).
 setPaginationHooks({
   onPass: (result) => {
     if (result.textSplit) {
       invalidateFind();
-      return;
-    }
-    if (findState.open) scheduleOverlayRedraw();
+    } else if (findState.open) scheduleOverlayRedraw();
+    applyPendingRestore();
+    refreshPagePosition();
   },
 });
 // W14 step 4 (FR-025): the stored zoom restores at module load — content can
@@ -1296,7 +2499,29 @@ zoomPercent = restoreZoom();
 applyZoom();
 document.addEventListener("keydown", onDocumentKeyDown);
 document.addEventListener("click", onDocumentClick);
+// O36 item 6, branch B: the delegated `contextmenu` listener (row 6's seam,
+// "beside `onDocumentClick`") — with `VIEWER_CONTEXT_MENU` false (the
+// shipped default) it is a pass-through and the ENGINE's menu shows.
+document.addEventListener("contextmenu", onDocumentContextMenu);
 window.addEventListener("scroll", onScrollRedraw, { passive: true });
+// DS-030 (4) (O36 item 7): Ctrl/Cmd+wheel through the ONE page-side zoom
+// system — `{passive: false}` so `preventDefault()` can run (row 7 pin (a)),
+// then the SAME clamped, persisted step the chords run (one event = one
+// step; the design's documented 100-unit accumulation fallback ships only if
+// a target's probe shows it bursts). Plain wheel never reaches here (the
+// guard returns untouched, so scrolling is untouched). Registered in
+// render-surface's module-load listener block exactly as row 7's seam says —
+// no shell involvement, and no `wheel` handler exists anywhere else in
+// `frontend/` (row 7 pin (b)).
+window.addEventListener(
+  "wheel",
+  (event) => {
+    if (!event.ctrlKey && !event.metaKey) return; // plain wheel scrolls, untouched
+    event.preventDefault();
+    stepZoom(event.deltaY < 0 ? 1 : -1);
+  },
+  { passive: false },
+);
 // W9 step 2's ordering rule — **ATTACH, THEN DERIVE**: the invariant
 // DS-020's first-paint proof turns on, quoted: "the ordering rule DS-020's
 // first-paint proof turns on requires attach, then derive (a pin landing

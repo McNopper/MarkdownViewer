@@ -126,6 +126,27 @@
       }
 
       /* ------------------------------------------------------------------
+         O36 item 18 / FR-035 — fit-width (DS-027's `view.fit_width`,
+         `render-surface`'s session flag applied as `data-fit`): the
+         ADDITIVE reading measure beside O26's window-width default — the
+         base `#mv-document` rule above stays uncapped (AC-024's no-cap pin
+         reads exactly that rule; the fit rule's own `max-width` never
+         touches it). Scoped to infinite BY CONSTRUCTION: infinite is
+         exactly "no `data-layout` attribute" (DS-023 (a)'s vocabulary, no
+         `:has()`, no body attribute), so the A4 modes keep FR-019's sheet
+         geometry byte-for-byte — the rule cannot match a sheet (row 18's
+         A4-absence pin: the selector carries `:not([data-layout])`).
+         Session-only: the flag starts off at every launch and no store key
+         exists for it (FR-035 (d)); the 70ch measure is design's figure
+         (the classic 66-75-character prose measure) and `margin-inline:
+         auto` centers the column.
+         ------------------------------------------------------------------ */
+      #mv-document[data-fit]:not([data-layout]) {
+        max-width: 70ch;
+        margin-inline: auto;
+      }
+
+      /* ------------------------------------------------------------------
          DS-016 / W15 (FR-019), as O26 redraws it (DS-023 (a)) and O29/O30
          re-frames it (DS-025): the A4 presentation is REAL PAGE CONTAINERS —
          content ENDS at the sheet's bottom edge and resumes on the next
@@ -513,6 +534,164 @@
       #mv-chrome button:hover {
         border-color: var(--mv-link);
       }
+
+      /* ------------------------------------------------------------------
+         O36 / DS-029 — the page chrome's new readouts and controls, all
+         static markup wired at module load (the `mountFindChrome`
+         pattern), all print-hidden with `#mv-chrome` as a whole (W16's
+         existing hide-list, one selector per new element where it sits
+         outside the header).
+
+         #mv-pagepos (item 9): DEFAULT `none` (the launch state: infinite,
+         no document — no flash of page furniture), shown ONLY by the
+         literal `body[data-mv-a4]` gate (row 9 pin (c) — the Infinite
+         absence in source; `applyLayout` mirrors the attribute), and
+         hidden again without a document by `render-surface`'s inline
+         empty-gate (the stylesheet can never see `mv-empty` on a
+         following sibling without `:has()`, which Q-001's floors do not
+         carry).
+         ------------------------------------------------------------------ */
+      #mv-pagepos {
+        display: none;
+        align-items: baseline;
+        gap: 0.3rem;
+      }
+      body[data-mv-a4] #mv-pagepos {
+        display: inline-flex;
+      }
+      #mv-pagepos input {
+        font: inherit;
+        width: 3.4rem;
+        padding: 0.15rem 0.3rem;
+        border: 1px solid var(--mv-border);
+        border-radius: 5px;
+        background: var(--mv-bg);
+        color: var(--mv-text);
+        font-variant-numeric: tabular-nums;
+      }
+      #mv-pagepos-total {
+        color: var(--mv-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      /* item 19 — the zoom readout: always visible, always page-side (the
+         scale never crosses out of the page — DS-022 honored, not
+         reopened). */
+      #mv-zoom {
+        color: var(--mv-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      /* item 24 branch A — the drop acknowledgment banner: rides the
+         chrome, so it is print-hidden with it for free. */
+      #mv-drag-banner {
+        color: var(--mv-link);
+        font-weight: 600;
+      }
+
+      /* ------------------------------------------------------------------
+         O36 item 10 / DS-029 (1) — the TOC pane: a fixed left drawer,
+         CLOSED by default (attribute absent ⇒ translated out + visibility
+         hidden, so the default render and AC-024's static leg do not move
+         and the off-screen buttons never take focus). ONE body attribute
+         drives both the translate-in and the document's push — T-063's
+         attribute-selector precedent, never `:has()` at Q-001's floors.
+         No menu entry exists for the toggle (FR-017's enumeration stays
+         complete).
+         ------------------------------------------------------------------ */
+      #mv-toc {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 16rem;
+        padding: 3rem 0.75rem 1rem;
+        overflow-y: auto;
+        background: var(--mv-code-bg);
+        border-right: 1px solid var(--mv-border);
+        color: var(--mv-text);
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform 0.15s ease-out;
+        z-index: 15;
+      }
+      body[data-mv-toc] #mv-toc {
+        transform: translateX(0);
+        visibility: visible;
+      }
+      body[data-mv-toc] #mv-document {
+        margin-left: 16rem;
+      }
+      #mv-toc-filter {
+        font: inherit;
+        width: 100%;
+        margin-bottom: 0.5rem;
+        padding: 0.2rem 0.4rem;
+        border: 1px solid var(--mv-border);
+        border-radius: 5px;
+        background: var(--mv-bg);
+        color: var(--mv-text);
+      }
+      .mv-toc-entry {
+        display: block;
+        width: 100%;
+        text-align: left;
+        font: inherit;
+        font-size: 0.92rem;
+        line-height: 1.4;
+        padding: 0.15rem 0.3rem;
+        border: none;
+        border-radius: 4px;
+        background: none;
+        color: var(--mv-text);
+        cursor: pointer;
+        overflow-wrap: anywhere;
+      }
+      .mv-toc-entry:hover {
+        background: var(--mv-bg);
+      }
+
+      /* O36 item 24 branch A — the drop acknowledgment ring over the view
+         (the body attribute `render-surface`'s `applyDrag` sets/clears;
+         idempotent on either wire value, and alive in the empty view —
+         view-only updates land in every state). */
+      body[data-mv-drag] #mv-document {
+        outline: 3px dashed var(--mv-link);
+        outline-offset: -4px;
+      }
+
+      /* O36 item 6 branch B — the viewer's context menu: static markup,
+         hidden by default, positioned at the pointer when the (probe-gated)
+         branch activates. */
+      #mv-context {
+        position: fixed;
+        z-index: 30;
+        min-width: 9.5rem;
+        padding: 0.2rem;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        background: var(--mv-bg);
+        border: 1px solid var(--mv-border);
+        border-radius: 6px;
+        box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+      }
+      /* `display: flex` above would otherwise defeat the UA's [hidden]. */
+      #mv-context[hidden] {
+        display: none;
+      }
+      #mv-context button {
+        font: inherit;
+        text-align: left;
+        padding: 0.2rem 0.6rem;
+        border: none;
+        border-radius: 4px;
+        background: none;
+        color: var(--mv-text);
+        cursor: pointer;
+      }
+      #mv-context button:hover {
+        background: var(--mv-code-bg);
+      }
+
       /* The `#mv-skins` button row and its rules left this sheet under
          FR-017 — the View menu is the skin selector now (W12/DS-014); the
          header keeps only the find bar. */
@@ -540,10 +719,25 @@
         box-shadow: 0 0 0 1px rgba(255, 145, 0, 0.9);
       }
 
+      /* O36 item 14 — headings anchor their `#` copy-link control: the
+         position every `.mv-copy-corner` absolute resolves against (a
+         heading is not `[data-mv-kind]`, so without this the control would
+         resolve against the document instead of its heading). */
+      #mv-document h1,
+      #mv-document h2,
+      #mv-document h3,
+      #mv-document h4,
+      #mv-document h5,
+      #mv-document h6 {
+        position: relative;
+      }
+
       /* W8's copy affordances (DS-010): plain `button`s, revealed on hover
          of their block, persistent on focus — so keyboard users always see
          the focused one. Corner placement sits on the fixed figure canvas;
-         the inline chip rides the text flow. */
+         the inline chip rides the text flow. The heading controls (O36
+         item 14) reveal on THEIR heading's hover — same family, same
+         rule. */
       .mv-copy {
         font: inherit;
         font-size: 0.8rem;
@@ -557,6 +751,12 @@
         transition: opacity 0.12s ease-in;
       }
       [data-mv-kind]:hover > .mv-copy,
+      #mv-document h1:hover > .mv-copy,
+      #mv-document h2:hover > .mv-copy,
+      #mv-document h3:hover > .mv-copy,
+      #mv-document h4:hover > .mv-copy,
+      #mv-document h5:hover > .mv-copy,
+      #mv-document h6:hover > .mv-copy,
       .mv-copy:focus {
         opacity: 1;
       }
@@ -568,6 +768,20 @@
       .mv-copy-chip {
         margin-left: 0.3rem;
         vertical-align: middle;
+      }
+      /* O36 item 14 (row 14 (b)): the control's text content is EMPTY and
+         the `#` glyph is THIS pseudo-element, where no selection can reach
+         it — a labelled button inside a heading would pollute
+         `Selection.toString()` with its own label (FR-013(i)'s payload). */
+      .mv-copy-heading::before {
+        content: "#";
+      }
+      /* O36 item 26 — the diagram's SECOND corner control (the `Source`
+         button, appended beside the image copy) stacks below it: the corner
+         group on the fixed canvas, both siblings keeping `.mv-copy-corner`
+         so the ONE existing print hide-list selector covers them. */
+      div[data-mv-kind="mermaid"] .mv-copy-corner + .mv-copy-corner {
+        top: 2.15rem;
       }
 
       /* ------------------------------------------------------------------
@@ -584,6 +798,10 @@
          its own rule below positively declares that.
          ------------------------------------------------------------------ */
       @media print {
+        /* FR-020's enumeration verbatim, with the O36 additions joining the
+           same one-selector rule: the TOC drawer (item 10's pane lives
+           OUTSIDE `#mv-chrome`, so it needs the selector of its own) and
+           branch B's context menu (it must never print, open or not). */
         #mv-chrome,
         #mv-find,
         #mv-find-query,
@@ -591,7 +809,9 @@
         #mv-skins,
         #mv-find-overlay,
         .mv-copy-corner,
-        .mv-copy-chip {
+        .mv-copy-chip,
+        #mv-toc,
+        #mv-context {
           display: none !important;
         }
 
@@ -703,6 +923,12 @@
         body[data-mv-a4] {
           background: var(--mv-bg);
         }
+        /* O36 item 24 — the drop ring is screen chrome: paper gets none
+           (the screen rule above is a screen rule; this keeps the printed
+           surface byte-clean whatever the drag state was at print time). */
+        body[data-mv-drag] #mv-document {
+          outline: none;
+        }
       }
     </style>
   </head>
@@ -713,6 +939,19 @@
          menu is the selector of record (W12), and render-surface derives the
          launch-default `data-skin` from `prefers-color-scheme` (W9 step 1). -->
     <header id="mv-chrome">
+      <!-- O36 item 10 (DS-029 (1)): the TOC pane's toggle — page-side chrome
+           (so FR-017's menu enumeration stays literally complete: no menu
+           entry is invented for it), closed by default (`aria-expanded`
+           starts false; `body[data-mv-toc]` is absent until the click). -->
+      <button
+        type="button"
+        id="mv-toc-toggle"
+        data-mv-toc-toggle
+        aria-controls="mv-toc"
+        aria-expanded="false"
+      >
+        Contents
+      </button>
       <div id="mv-find" hidden>
         <input
           id="mv-find-query"
@@ -725,6 +964,30 @@
         <button type="button" data-mv-find="next">Next</button>
         <button type="button" data-mv-find="close">Close</button>
       </div>
+      <!-- O36 item 9 (DS-029 (3)): the A4 page-position control — number
+           input + `/ m` total, visible ONLY while an A4 mode is active
+           (the stylesheet's `body[data-mv-a4]` gate) and a document is
+           presented (`render-surface`'s inline empty-gate); hidden by
+           default, so the launch state does not move. -->
+      <span id="mv-pagepos">
+        <input
+          id="mv-pagepos-input"
+          type="number"
+          min="1"
+          step="1"
+          aria-label="Page number"
+        />
+        <span id="mv-pagepos-total">/ 0</span>
+      </span>
+      <!-- O36 item 19 (DS-029 (4)): the zoom readout — always visible,
+           always page-side (the scale never crosses — DS-022 honored); the
+           launch value is written by render-surface's `restoreZoom() ->
+           applyZoom()` pair before any content exists. -->
+      <span id="mv-zoom">100 %</span>
+      <!-- O36 item 24 branch A: the drop acknowledgment banner (hidden until
+           the shell's Enter arm sends `drag: "enter"`), riding the chrome so
+           it is print-hidden with it for free. -->
+      <span id="mv-drag-banner" hidden>Drop a Markdown file to open it</span>
       <!-- The layout toggle that used to sit here left the header under
            FR-024 / O20 — "the control leaves the header and the menu
            becomes the layout selector of record": the native View menu's
@@ -734,6 +997,22 @@
            DS-020), and this markup carries no layout control at all
            (AC-029's headless source pin). -->
     </header>
+
+    <!-- O36 item 10 (DS-029 (1)): the TOC pane — a fixed left drawer,
+         CLOSED by default (no `body[data-mv-toc]` ⇒ translated out),
+         derived from the presented DOM's heading ELEMENTS (FR-029's
+         element-view variant — no id/slugger dependency for this consumer),
+         with item 25's filter at its head. Static markup, wired at module
+         load; print-hidden by the sheet's one added selector. -->
+    <aside id="mv-toc" aria-label="Table of contents">
+      <input
+        id="mv-toc-filter"
+        type="search"
+        placeholder="Filter headings"
+        aria-label="Filter headings"
+      />
+      <div id="mv-toc-list"></div>
+    </aside>
 
     <!-- The single DOM copy of the document lives in this element; its
          children are replaced wholesale on every present (FR-002). -->
@@ -748,6 +1027,19 @@
          outside the document element, so the find index never walks it and
          `present` never replaces it (DS-011). -->
     <div id="mv-find-overlay" aria-hidden="true"></div>
+
+    <!-- O36 item 6, BRANCH B (row 6): the VIEWER's context menu — plain
+         `button`s Copy and Select All, hidden by default. Branch A (the
+         engine's default menu) is the shipped default today and needs no
+         code; render-surface's `VIEWER_CONTEXT_MENU` constant is the one
+         switch the probe's answer flips, so the probe can pick between the
+         branches cleanly (with the constant false, the engine's menu shows
+         untouched — exactly what lets the probe record which menu carries
+         the guarantee). -->
+    <div id="mv-context" hidden>
+      <button type="button" data-mv-context="copy-text">Copy</button>
+      <button type="button" data-mv-context="select-all">Select All</button>
+    </div>
 
     <!-- The bundled render assets expose the globals render-surface resolves
          against (window.mermaid / window.katex from the vendored UMD builds,

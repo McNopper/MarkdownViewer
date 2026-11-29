@@ -34,6 +34,16 @@ tauri-plugin-single-instance = "2"
 # License: `Apache-2.0 OR MIT`, both on system.md's approved sixteen -
 # enforced by gate command 6 (`cargo deny check licenses bans sources`).
 tauri-plugin-clipboard-manager = "2"
+# O36 / DS-028's ONE new direct dependency (items 11 and 16): `chrono`
+# formats the Properties dialog's local modified time - "matching what the
+# filesystem reports" (FR-033/AC-041): a hand-rolled UTC formatter would
+# print a time that differs from every file manager by the machine's UTC
+# offset (DS-028's stated reason for taking the dependency). Already in
+# Cargo.lock transitively, so no package enters the lock that was not already
+# there: MIT / Apache-2.0 are deny.toml's ids 1-2 of the sixteen approved
+# (no license-id change), and gate 6 re-generates credits.txt after this
+# manifest edit (DS-024's freshness check).
+chrono = "0.4"
 # The `webview-to-shell` listener deserializes the contract message out of
 # Tauri's event payload — design's split table pins that dispatch as "shell
 # units over the deserialized message", so parsing JSON is part of using the

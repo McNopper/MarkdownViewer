@@ -1,14 +1,17 @@
-// ipc-contract — the TypeScript mirror of the five crossing messages
-// (architecture component C4; design DS-003 / DS-009 / DS-020 / AR-1; D5's
+// ipc-contract — the TypeScript mirror of the seven crossing messages
+// (architecture component C4; design DS-003 / DS-009 / DS-020 / DS-027 /
+// AR-1 / AR-3; D5's
 // bridge-side import).
 //
 // This mirrors the Rust crate `ipc-contract` **variant-for-variant over the
 // same wire JSON**: serde's externally tagged form with snake_case variant
-// names, `RenderPayload` internally tagged on `state`, the render message's
+// names, `RenderPayload` internally tagged on `state` (three arms since
+// DS-027: `document` / `unreadable` / `empty`), the render message's
 // DS-020 envelope (`{payload, view}` with `view.layout` in
 // `infinite`/`a4_portrait`/`a4_landscape` since O26 — DS-023 — and the
 // optional one-shot `view.zoom` step in `in`/`out`/`reset` since O23–O25
-// — DS-022)
+// — DS-022 — plus the optional one-shot `view.action` /
+// `view.fit_width` / `view.drag` fields since O36 — DS-027)
 // — the types below ARE the wire shapes (that is what makes this a mirror
 // and not a second model).
 // The parse functions are this side's serde: they accept exactly those shapes
@@ -48,10 +51,13 @@ export interface BlockError {
   position: BlockId;
 }
 
-/** serde `#[serde(tag = "state")]`: `{"state":"document", …}` / `{"state":"unreadable", …}`. */
+/** serde `#[serde(tag = "state")]`: `{"state":"document", …}` /
+ *  `{"state":"unreadable", …}` / `{"state":"empty"}` (DS-027's third arm —
+ *  O36 item 23's close-to-empty re-present, no fields). */
 export type RenderPayload =
   | ({ state: "document" } & DocumentPayload)
-  | ({ state: "unreadable" } & ReadError);
+  | ({ state: "unreadable" } & ReadError)
+  | { state: "empty" };
 
 /** serde's explicit per-variant `#[serde(rename)]` (DS-023 (a)): `"infinite"`
  *  / `"a4_portrait"` / `"a4_landscape"` (design C4 / DS-020, widened by O26 —
@@ -63,13 +69,34 @@ export type LayoutMode = "infinite" | "a4_portrait" | "a4_landscape";
  *  never a level — the shell never learns the scale. */
 export type ZoomCommand = "in" | "out" | "reset";
 
+/** DS-027's one-shot Edit-menu action (O36 items 5/22) — the menu's reach
+ *  into the page: open the find bar, select all, copy the selection. */
+export type ViewAction = "open_find" | "select_all" | "copy";
+
+/** DS-027's one-shot fit-width command (O36 item 18) — explicit on/off, never
+ *  a toggle, so the menu command is idempotent. */
+export type FitCommand = "on" | "off";
+
+/** DS-027's one-shot drag acknowledgment (O36 item 24, branch A) — the
+ *  shell's Enter/Leave arms (`Drop` emits `leave`). */
+export type DragCommand = "enter" | "leave";
+
 /** The `view` half of the render message — the shell-owned, menu-marked
  *  `layout` value the surface applies with every render, plus (since
  *  O23–O25) the optional one-shot `zoom` step the menu zoom entry emits
- *  (DS-022: still no scale crosses — only the direction). */
+ *  (DS-022: still no scale crosses — only the direction) and (since O36)
+ *  the three optional one-shot fields DS-027 adds — `action` (the Edit
+ *  menu's reach), `fit_width` (View → Fit Width) and `drag` (the drag
+ *  acknowledgment). Each is written only by its own emission and absent from
+ *  every state delivery (`skip_serializing_if` on the Rust side), so the
+ *  wire stays byte-identical to the pre-field shape whenever none was asked
+ *  for. */
 export interface ViewSettings {
   layout: LayoutMode;
   zoom?: ZoomCommand;
+  action?: ViewAction;
+  fit_width?: FitCommand;
+  drag?: DragCommand;
 }
 
 /** DS-020's render body: `payload` `Some` presents a document/error exactly
@@ -87,14 +114,18 @@ export type ClipboardWrite = { text: string } | { image_png: number[] };
  *  DS-020 (`RenderView`); the variant count did not move. */
 export type ShellToWebview = { render: RenderView };
 
-/** The `webview-to-shell` channel — four of the five messages, closed at
- *  five since AR-1's grant (DS-009 added the fourth, `open_dialog` is the
- *  field-less fifth: a bare string on the wire, like `refresh`). */
+/** The `webview-to-shell` channel — closed at seven since AR-3's grant
+ *  (T-079): `block_error` / `write_clipboard` are the object forms, and the
+ *  bare strings are `refresh` (F5/Ctrl+R/startup), `open_dialog` (AR-1's
+ *  field-less fifth), `back` (AR-3's sixth — the Alt+← chord) and
+ *  `close_document` (AR-3's seventh — the Ctrl+W chord). */
 export type WebviewToShell =
   | "refresh"
   | { block_error: BlockError }
   | { write_clipboard: ClipboardWrite }
-  | "open_dialog";
+  | "open_dialog"
+  | "back"
+  | "close_document";
 
 function fail(message: string): never {
   throw new Error(`ipc-contract: ${message}`);
@@ -175,21 +206,31 @@ function checkRenderPayload(value: unknown): RenderPayload {
     }
     return value as unknown as RenderPayload;
   }
+  if (value.state === "empty") {
+    // DS-027's third arm (O36 item 23): `{"state":"empty"}` — no fields.
+    if (!exactKeys(value, ["state"])) {
+      fail(`empty payload must be {state}, got ${describe(value)}`);
+    }
+    return value as unknown as RenderPayload;
+  }
   return fail(`render payload: unknown state ${describe(value.state)}`);
 }
 
-/** `ViewSettings` — `{layout}` (state delivery) or `{layout, zoom}` (the menu
- *  zoom entry's one-shot emission, DS-022); any other key set, layout string
- *  or step fails closed. The shell never writes `zoom: null` — an explicit
- *  `null` reaches the step vocabulary check below and is refused here while
- *  Rust's `Option` would accept it: samples are the contract. */
+/** `ViewSettings` — `layout` plus any subset of the ONE-SHOT fields (since
+ *  O23–O25 `zoom`, since O36 `action` / `fit_width` / `drag`); any other key
+ *  set, layout string or field vocabulary fails closed. The shell never
+ *  writes a one-shot field as `null` — an explicit `null` reaches the
+ *  vocabulary check below and is refused here while Rust's `Option` would
+ *  accept it: samples are the contract (the same documented asymmetry
+ *  `zoom` has always had). */
 function checkViewSettings(value: unknown): ViewSettings {
   if (!isRecord(value)) {
-    fail(`view settings must be {layout} or {layout, zoom}, got ${describe(value)}`);
+    fail(`view settings must be an object with {layout} plus one-shot fields, got ${describe(value)}`);
   }
-  const hasZoom = Object.prototype.hasOwnProperty.call(value, "zoom");
-  if (!exactKeys(value, hasZoom ? ["layout", "zoom"] : ["layout"])) {
-    fail(`view settings must be {layout} or {layout, zoom}, got ${describe(value)}`);
+  const knownKeys = ["layout", "zoom", "action", "fit_width", "drag"];
+  const keys = Object.keys(value);
+  if (!keys.includes("layout") || !keys.every((key) => knownKeys.includes(key))) {
+    fail(`view settings must be {layout} plus known one-shot fields, got ${describe(value)}`);
   }
   if (
     value.layout !== "infinite" &&
@@ -198,8 +239,35 @@ function checkViewSettings(value: unknown): ViewSettings {
   ) {
     fail(`view settings: unknown layout ${describe(value.layout)}`);
   }
-  if (hasZoom && value.zoom !== "in" && value.zoom !== "out" && value.zoom !== "reset") {
+  if (
+    Object.prototype.hasOwnProperty.call(value, "zoom") &&
+    value.zoom !== "in" &&
+    value.zoom !== "out" &&
+    value.zoom !== "reset"
+  ) {
     fail(`view settings: unknown zoom step ${describe(value.zoom)}`);
+  }
+  if (
+    Object.prototype.hasOwnProperty.call(value, "action") &&
+    value.action !== "open_find" &&
+    value.action !== "select_all" &&
+    value.action !== "copy"
+  ) {
+    fail(`view settings: unknown action ${describe(value.action)}`);
+  }
+  if (
+    Object.prototype.hasOwnProperty.call(value, "fit_width") &&
+    value.fit_width !== "on" &&
+    value.fit_width !== "off"
+  ) {
+    fail(`view settings: unknown fit_width ${describe(value.fit_width)}`);
+  }
+  if (
+    Object.prototype.hasOwnProperty.call(value, "drag") &&
+    value.drag !== "enter" &&
+    value.drag !== "leave"
+  ) {
+    fail(`view settings: unknown drag ${describe(value.drag)}`);
   }
   return value as unknown as ViewSettings;
 }
@@ -263,11 +331,13 @@ export function parseShellToWebview(value: unknown): ShellToWebview {
 }
 
 /** Parse one `webview-to-shell` payload; throws on anything off-contract.
- *  The two bare strings are `refresh` (F5/Ctrl+R/startup) and — since AR-1's
- *  grant — `open_dialog` (the field-less Ctrl+O request). */
+ *  The four bare strings are `refresh` (F5/Ctrl+R/startup), `open_dialog`
+ *  (AR-1's field-less Ctrl+O request) and — since AR-3's grant (T-079) —
+ *  `back` (the field-less Alt+← request) and `close_document` (the
+ *  field-less Ctrl+W request). */
 export function parseWebviewToShell(value: unknown): WebviewToShell {
   if (typeof value === "string") {
-    if (value === "refresh" || value === "open_dialog") {
+    if (value === "refresh" || value === "open_dialog" || value === "back" || value === "close_document") {
       return value;
     }
     return fail(`webview-to-shell: unknown message ${describe(value)}`);

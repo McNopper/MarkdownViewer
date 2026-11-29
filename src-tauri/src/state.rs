@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use ipc_contract::{BlockError, ReadError, RenderPayload};
+use ipc_contract::{BlockError, DragCommand, ReadError, RenderPayload};
 use watcher::WatchHandle;
 
 /// The shell's state machine (design C3): it governs **side effects**, not
@@ -105,11 +105,35 @@ pub enum Staged {
 /// The state one [`Mutex`] guards: the viewer state machine plus the
 /// presentation gate. Managed as `Mutex<ShellState>` so every transition and
 /// the gate move together atomically.
+///
+/// Since O36 (DS-028) it also carries the shell's **session memory that
+/// never crosses and never persists**: [`history`](ShellState::history)
+/// (Back's stack, FR-031 — full session depth, no cap, a relaunch starts
+/// empty), the [`drag_over`](ShellState::drag_over) change guard (item 24's
+/// emission optimisation) and the pending-recents-write flag the
+/// presentation seam consumes. None of it ever reaches a payload (C4's
+/// no-path rule: no history field in any message, by construction — the
+/// stack lives here, behind a `Mutex`).
 #[derive(Debug, Default)]
 pub struct ShellState {
     viewer: ViewerState,
     page_loaded: bool,
     pending: Option<RenderPayload>,
+    /// O36 item 12 / DS-028 (2) — Back's stack: the document being LEFT is
+    /// pushed by [`ShellState::note_departure`] at the intake seam, popped
+    /// by [`ShellState::pop_history`] for a Back step. Session only, never
+    /// persisted, never capped (FR-031's depth rule is the bound).
+    history: Vec<PathBuf>,
+    /// O36 item 24 / DS-027 `drag` — `true` while the shell has announced
+    /// `enter` and not yet `leave`: the change guard so repeated
+    /// Enter/Leave pairs emit only on a real change (`Drop` forces the
+    /// `leave`, row 24).
+    drag_over: bool,
+    /// Set by [`ShellState::open_succeeded`] when the recents session copy
+    /// actually changed (DS-028 (3)'s write-on-change); taken — and thereby
+    /// cleared — by the presentation seam (`pipeline::present`) so the
+    /// record is written once per real change, never per re-read.
+    recent_change: bool,
 }
 
 /// What a `Refresh` re-derives from the stored state alone — the state-
@@ -168,10 +192,115 @@ impl ShellState {
             _discarded => None,
         };
         self.viewer = ViewerState::Document {
-            path,
+            path: path.clone(),
             watch: carried.or(fresh_watch),
             block_errors: Vec::new(),
         };
+        // O36 item 11 / DS-028 (3) — the recents INSERT seam (row 11's
+        // seam list names this function): every successful open records the
+        // presented path in the settings module's session copy
+        // (retain → insert(0) → truncate), most-recent first. The flag is
+        // what the presentation seam keys its write-on-change off — the
+        // record write itself needs an `AppHandle` and happens there.
+        if crate::settings::note_recent(&path) {
+            self.recent_change = true;
+        }
+    }
+
+    /// O36 item 12 / DS-028 (2) — the ONE departure rule, at the intake
+    /// seam: push the document being LEFT when one is presented and the
+    /// incoming path is NOT that same document. `incoming: Some(path)` is
+    /// `run_open`'s call (every route: dialog, argv, drop, link, recents,
+    /// refresh, watcher — a same-path re-read therefore pushes **nothing**,
+    /// which is exactly the rule); `incoming: None` is the rejected-drop
+    /// path's call, where no document is incoming but the displayed one is
+    /// still being replaced by the error. Back (Keep mode) and
+    /// `close_document` never call this — "stepping back never grows the
+    /// stack" and "closing … the history survives" (FR-032).
+    pub fn note_departure(&mut self, incoming: Option<&Path>) {
+        let Some(current) = self.viewer.current_path() else {
+            return; // nothing displayed ⇒ nothing to leave behind
+        };
+        if incoming != Some(current) {
+            self.history.push(current.to_path_buf());
+        }
+    }
+
+    /// How many steps Back can take — the enable flag DS-028 (4) computes
+    /// for the menu entry ("Back with an empty history" ⇒ disabled).
+    pub fn history_depth(&self) -> usize {
+        self.history.len()
+    }
+
+    /// O36 item 12's pop: the most recently left document — LIFO, so a Back
+    /// step walks the session chain backwards (FR-031: one step per
+    /// choose, full session depth). Popping records nothing itself (the
+    /// Keep mode inside `pipeline::open_back` runs the open with no
+    /// departure note, so stepping back never grows the stack); an empty
+    /// history hands back `None`, which the callers treat as inert.
+    pub fn pop_history(&mut self) -> Option<PathBuf> {
+        self.history.pop()
+    }
+
+    /// O36 item 23 / DS-028 (4) — the close transition: the state moves to
+    /// `Empty`, which drops the `WatchHandle` with it (the closed file's
+    /// watch is RELEASED — FR-032's strongest observable: a disk edit to it
+    /// cannot resurrect the view) and takes the block-error record with it
+    /// (a presentation's record). **No departure note and no pop** — closing
+    /// is display state, "the history survives" (FR-032), so Back from the
+    /// empty view re-opens the last entry. Nothing else moves: `recent`
+    /// stays as it is and no store key is written (no `closed` flag exists).
+    pub fn close_document(&mut self) {
+        self.viewer = ViewerState::Empty;
+    }
+
+    /// O36 item 1 / DS-028 (1) — the window title, derived from state at the
+    /// presentation seam: `Document { path }` ⇒ `"{file_name} - APP_TITLE"`
+    /// (the file **name** only — never the full path: NAME out to the title
+    /// bar, never the path into the webview), `Empty` **and** `Unreadable` ⇒
+    /// `APP_TITLE` alone (FR-027: no document is displayed in either, and a
+    /// failed open must not title a document that never appeared).
+    pub fn title(&self) -> String {
+        match &self.viewer {
+            ViewerState::Document { path, .. } => match path.file_name() {
+                Some(name) => format!("{} - {}", name.to_string_lossy(), crate::APP_TITLE),
+                // A path with no final component (a root) has no NAME to
+                // show — fall back to the application title rather than
+                // title the window with a fabrication.
+                None => crate::APP_TITLE.to_string(),
+            },
+            ViewerState::Empty | ViewerState::Unreadable { .. } => crate::APP_TITLE.to_string(),
+        }
+    }
+
+    /// O36 item 24 (branch A) / DS-027 — the drag-over change guard: returns
+    /// whether this event must EMIT its `view.drag` value. `Enter`/`Leave`
+    /// emit only on a real change (repeated pairs ⇒ one emission), `Drop`
+    /// runs the `Leave` arm with `force` so the acknowledgment clears even
+    /// where the platform delivers no `Leave` ("clears … when the drag …
+    /// completes", row 24). The guard is an emission optimisation only —
+    /// the page applies either value idempotently, so a skipped no-op
+    /// cannot hide state.
+    pub fn note_drag(&mut self, command: DragCommand, force: bool) -> bool {
+        match command {
+            DragCommand::Enter => {
+                let changed = !self.drag_over;
+                self.drag_over = true;
+                changed
+            }
+            DragCommand::Leave => {
+                let changed = self.drag_over;
+                self.drag_over = false;
+                changed || force
+            }
+        }
+    }
+
+    /// Take (and clear) the pending recents write — the presentation seam's
+    /// write-on-change trigger (DS-028 (3): "writes the record through the
+    /// existing `store_view_settings` motion", never a quit hook).
+    pub fn take_recent_change(&mut self) -> bool {
+        std::mem::take(&mut self.recent_change)
     }
 
     /// Whether a fresh [`watcher::watch`] registration is needed for opening
@@ -794,6 +923,262 @@ mod tests {
             Staged::Held => panic!("after page load the gate must not hold"),
         }
         assert!(state.page_loaded().is_none(), "nothing to flush afterwards");
+    }
+
+    // ------------------------------------------------------------------
+    // O36's shell-side additions (DS-028 / row 23's state pins): the Back
+    // history with FR-031's depth rule, the close transition and its
+    // empty re-present through the SAME gate, the title's name-only rule
+    // (item 1) and item 24's drag change guard.
+    // ------------------------------------------------------------------
+
+    /// Row 12 pin (a) — the departure rule and the pop, walked as the design
+    /// names it (A → B → Back → Back): the push happens ONLY when a
+    /// document is being left for a DIFFERENT path (a same-path re-read —
+    /// the watcher's refresh — pushes nothing), `pop_history` hands back the
+    /// last left document LIFO and returns `None` at the end of the session
+    /// chain (the inert Back), and `close_document` runs NO note — FR-032:
+    /// "the history survives". The Keep-mode half (a Back step itself never
+    /// pushes) is what this walk proves: after the two Back steps the depth
+    /// is 0, not 1.
+    #[test]
+    fn history_pushes_only_on_a_changed_path_and_back_walks_it_backwards() {
+        let (_dir_a, file_a) = temp_doc("history-a");
+        let (_dir_b, file_b) = temp_doc("history-b");
+        let mut state = ShellState::default();
+
+        // Open A: nothing was displayed, so the intake note pushes nothing.
+        state.note_departure(Some(file_a.as_path()));
+        state.open_succeeded(file_a.clone(), None);
+        assert_eq!(state.history_depth(), 0, "the first open leaves no history");
+
+        // Open B: A is being left ⇒ A is pushed (FR-031: every document
+        // open pushes the document being left).
+        state.note_departure(Some(file_b.as_path()));
+        state.open_succeeded(file_b.clone(), None);
+        assert_eq!(state.history_depth(), 1, "leaving A for B pushes A");
+
+        // The watcher's same-path re-read (Back's pin companion): the SAME
+        // path arriving again pushes nothing — this is why `note_departure`
+        // compares instead of pushing unconditionally.
+        state.note_departure(Some(file_b.as_path()));
+        assert_eq!(
+            state.history_depth(),
+            1,
+            "a same-path refresh pushes nothing (the rule, not a special case)",
+        );
+
+        // Back #1: pop A, reopen A in Keep mode (no note) ⇒ depth 0.
+        let target = state.pop_history().expect("one step to take");
+        assert_eq!(target, file_a, "Back pops the most recently left document");
+        state.open_succeeded(file_a.clone(), None);
+        assert_eq!(
+            state.history_depth(),
+            0,
+            "a Back step never grows the stack (Keep mode: no departure note)",
+        );
+
+        // Back #2: nothing left ⇒ the inert end (FR-031: "no error, no
+        // blank view, nothing moves" — the callers no-op on `None`).
+        assert_eq!(
+            state.pop_history(),
+            None,
+            "the walked-out history is inert, never a wrong document",
+        );
+
+        // A rejected drop notes with NO incoming path: the displayed
+        // document is replaced by the error, so it is a departure too.
+        state.open_succeeded(file_b.clone(), None);
+        state.note_departure(None);
+        assert_eq!(
+            state.history_depth(),
+            1,
+            "the rejected-drop path records the document the error replaced",
+        );
+
+        // FR-032's aftermath: closing keeps the history — no note, no pop.
+        state.close_document();
+        assert_eq!(
+            state.history_depth(),
+            1,
+            "close runs no departure note: the history survives (FR-032)",
+        );
+        assert_eq!(
+            state.pop_history().as_deref(),
+            Some(file_b.as_path()),
+            "…so Back from the empty view re-opens the last entry",
+        );
+
+        let _ = std::fs::remove_dir_all(_dir_a);
+        let _ = std::fs::remove_dir_all(_dir_b);
+    }
+
+    /// Row 23 pin (b) — the close arm's state half, each observable mapped:
+    /// the watch is DROPPED (a disk edit after the close reaches no
+    /// listener — FR-032's strongest observable), the state is `Empty`
+    /// (refresh goes silent again, nothing is presented), the block-error
+    /// record went with the replaced presentation, the history and the
+    /// recents list are untouched — and the `Empty` payload routes through
+    /// the SAME presentation gate as every other payload: held first when
+    /// the page has not loaded (superseding the held document — the
+    /// held-first-payload case), emitted after.
+    #[test]
+    fn close_document_drops_the_watch_keeps_history_and_stages_the_empty_re_present() {
+        let (dir, file) = temp_doc("close");
+        let other = dir.join("other.md");
+        std::fs::write(&other, "# other\n").expect("sibling file");
+
+        let events = Arc::new(AtomicUsize::new(0));
+        let sink_events = Arc::clone(&events);
+        let armed = watcher::watch(&file, move |_| {
+            sink_events.fetch_add(1, Ordering::SeqCst);
+        })
+        .expect("register watch");
+
+        let mut state = ShellState::default();
+        // First document, no watch: it becomes the history entry when the
+        // watched one replaces it (so both halves below are live at close).
+        state.open_succeeded(other.clone(), None);
+        state.note_departure(Some(file.as_path()));
+        state.open_succeeded(file.clone(), Some(armed)); // watch armed HERE
+        state.record_block_error(ipc_contract::BlockError {
+            kind: ipc_contract::BlockKind::Mermaid,
+            position: 0,
+        });
+        assert_eq!(state.history_depth(), 1);
+        assert!(!state.block_errors().is_empty());
+
+        // The gate's held-first-payload case: a document payload is staged
+        // before the page loads, then the close supersedes it with Empty.
+        assert!(
+            matches!(state.stage(document_payload()), Staged::Held),
+            "the document parks in the held slot first",
+        );
+        state.close_document();
+        assert!(
+            matches!(state.stage(RenderPayload::Empty), Staged::Held),
+            "the empty re-present stages through the SAME gate",
+        );
+        assert_eq!(
+            state.page_loaded(),
+            Some(RenderPayload::Empty),
+            "the held slot holds exactly the empty payload at flush",
+        );
+
+        // State observables: Empty, no path, silent refresh, block-error
+        // record gone with the presentation, history intact.
+        assert!(state.current_path().is_none(), "state is Empty");
+        assert_eq!(state.refresh_answer(), RefreshAnswer::NoOp);
+        assert!(state.block_errors().is_empty());
+        assert_eq!(state.history_depth(), 1, "history survives the close");
+
+        // The watch really released: after the handle left the state, a disk
+        // edit delivers nothing (FR-032: "a change to the closed file must
+        // NOT resurrect it into the view").
+        thread::sleep(Duration::from_millis(300)); // let the dropped watch wind down
+        let seen_at_close = events.load(Ordering::SeqCst);
+        std::fs::write(&file, "# closed file changed\n").expect("write");
+        thread::sleep(Duration::from_millis(700));
+        assert_eq!(
+            events.load(Ordering::SeqCst),
+            seen_at_close,
+            "the closed document's watch was released with the state",
+        );
+
+        // After page load the same payload goes straight out (the gate's
+        // second half — the close after a loaded page).
+        state.close_document();
+        match state.stage(RenderPayload::Empty) {
+            Staged::Emit(payload) => assert_eq!(payload, RenderPayload::Empty),
+            Staged::Held => panic!("after page load the empty re-present must not hold"),
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Item 1 / row 1's state half (the seam carries the `set_title` call):
+    /// `title()` derives from state — `"{file_name} - APP_TITLE"` for a
+    /// document, `APP_TITLE` alone for `Empty` **and** `Unreadable` — and
+    /// the NAME rule is pinned by what the title can never contain: a path
+    /// separator (NAME out to the title bar, never the path).
+    #[test]
+    fn the_window_title_names_only_the_file_name_and_falls_back_to_the_app_name() {
+        let (_dir, file) = temp_doc("title");
+        let mut state = ShellState::default();
+        assert_eq!(
+            state.title(),
+            crate::APP_TITLE,
+            "Empty titles with the application name (FR-027)",
+        );
+
+        state.open_succeeded(file.clone(), None);
+        let titled = state.title();
+        assert_eq!(
+            titled,
+            format!("doc.md - {}", crate::APP_TITLE),
+            "a document titles with its FILE NAME and the application name",
+        );
+        assert!(
+            !titled.contains('/') && !titled.contains('\\'),
+            "never the full path (the name-only pin; got: {titled})",
+        );
+
+        state.open_failed(
+            ReadError {
+                kind: ipc_contract::ReadErrorKind::Missing,
+            },
+            Some(UnreadableRetry::Open(file)),
+        );
+        assert_eq!(
+            state.title(),
+            crate::APP_TITLE,
+            "a failed open must not title a document that never appeared",
+        );
+
+        let _ = std::fs::remove_dir_all(_dir);
+    }
+
+    /// Item 24's guard (row 24 / DS-027): `Enter` announces once, a
+    /// repeated `Enter` is a no-op emission, `Leave` clears once, and
+    /// `Drop`-flavoured `Leave` is FORCED — it always reports `leave` even
+    /// when the platform delivered no `Leave` first, which is what makes
+    /// "clears … when the drag … completes" hold.
+    #[test]
+    fn the_drag_guard_emits_only_on_a_real_change_and_drop_forces_the_leave() {
+        let mut state = ShellState::default();
+        assert!(
+            state.note_drag(DragCommand::Enter, false),
+            "the first Enter is a real change",
+        );
+        assert!(
+            !state.note_drag(DragCommand::Enter, false),
+            "a repeated Enter emits nothing (the optimisation)",
+        );
+        assert!(
+            state.note_drag(DragCommand::Leave, false),
+            "the first Leave is a real change",
+        );
+        assert!(
+            !state.note_drag(DragCommand::Leave, false),
+            "a repeated Leave emits nothing",
+        );
+        assert!(
+            !state.note_drag(DragCommand::Leave, false),
+            "with no drag announced, an unforced Leave stays a no-op",
+        );
+        assert!(
+            state.note_drag(DragCommand::Enter, false),
+            "a new gesture re-announces",
+        );
+        assert!(
+            state.note_drag(DragCommand::Leave, true),
+            "the gesture's Drop clears the acknowledgment",
+        );
+        assert!(
+            state.note_drag(DragCommand::Leave, true),
+            "the forced leave reports unconditionally — row 24: `Drop` always \
+             emits `leave`, whether or not a `Leave` arrived first",
+        );
     }
 
     fn wait_until<F: Fn() -> bool>(condition: F, within: Duration) -> Option<()> {

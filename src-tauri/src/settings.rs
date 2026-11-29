@@ -5,16 +5,24 @@
 //! cannot read it, the shell cannot read `localStorage` short of eval",
 //! DS-020).
 //!
-//! Location and shape, quoted from design C3: "The record is JSON under the
+//! Location and shape, quoted from design C3 (as the O36 round re-derives it
+//! — DS-028 (3) / item 11): "The record is JSON under the
 //! app config dir (`tauri path/desktop.rs:239`: "Returns the path to the
 //! suggested directory for your app's config files … `config_dir()/
-//! ${bundle_identifier}`" [measured]) and holds two enum strings — `skin`,
-//! `layout` — and nothing else: no path, no window geometry, no document
-//! content (C-003's fence; FR-025's 'beyond these three values, nothing
-//! persists')" — `app_config_dir` verified in the local registry at this
+//! ${bundle_identifier}`" [measured]) and holds **three keys** — `skin`,
+//! `layout`, and since item 11 the `recent` path list — and still nothing
+//! else: **no document content, no window geometry, no window state**
+//! (C-003's fence by FR-030's own words: recents store "paths and nothing
+//! else … no document content, no file bytes")" — `app_config_dir`
+//! verified in the local registry at this
 //! ticket (`tauri-2.12.7/src/path/desktop.rs`: "Resolves to
 //! [`config_dir`](Self::config_dir)`/${bundle_identifier}`"). The frontend
 //! holds no `fs:*` (DS-002) — the record is written shell-side only.
+//!
+//! The record's `recent` half is DS-028 (3)'s "session copy in `settings` +
+//! the record's … key": the session copy ([`recent`]) is memory only, the
+//! write happens write-on-change through the same
+//! [`store_view_settings`] motion the marks use — never a quit hook.
 //!
 //! The two functions are design's contract verbatim (C3's type-level block):
 //! [`view_settings`] reads ONCE at setup — absent/unreadable/malformed ⇒ the
@@ -43,28 +51,46 @@ use crate::Skin;
 
 /// The record file under the app config dir (design names the directory, not
 /// the file — this is the one small naming call within it; the file carries
-/// exactly the two enum strings and nothing else).
+/// the two enum strings and — since item 11 — the `recent` path list, and
+/// nothing else).
 const RECORD_FILE: &str = "view-settings.json";
 
-/// DS-020's shell-owned record — "the ONE source of truth for the two
-/// menu-marked values": two enum strings, never a path, never window
-/// geometry, never document content (C-003; FR-025's three-value fence —
-/// the third value, `zoom`, lives webview-side in `localStorage`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// DS-020's shell-owned record, widened by O36 (DS-028 (3) / item 11) —
+/// "the ONE source of truth for the … menu-marked values" plus the recent
+/// list: enum strings and PATHS, never document content, never window
+/// geometry (C-003; FR-025's five kinds — the `recent` list is one of them,
+/// the page-side `zoom`/`positions` keys are the others). `Vec<String>`
+/// makes the struct non-`Copy` (it holds a heap list now) — every producer
+/// composes a fresh record from the session copies instead.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoredSettings {
     pub skin: Skin,
     pub layout: LayoutMode,
+    /// Item 11's list — paths as **lossy strings** (DS-028 (3): serde's
+    /// `PathBuf` refuses non-UTF-8 on the wire and one such path must never
+    /// make the whole record unwritable), most-recent first, at most
+    /// [`RECENT_CAP`] entries, never content.
+    pub recent: Vec<String>,
 }
 
 impl StoredSettings {
     /// W17 step 1/6's launch defaults (FR-025): system skin, infinite
     /// layout — what an absent, unreadable or malformed record reads, and
-    /// what the marks are built from on a first launch.
+    /// what the marks are built from on a first launch. An empty recent
+    /// list is the first-launch case (nothing opened yet).
     pub const LAUNCH_DEFAULT: StoredSettings = StoredSettings {
         skin: Skin::System,
         layout: LayoutMode::Infinite,
+        recent: Vec::new(),
     };
 }
+
+/// Item 11's bound — **cap 10, this stage's figure** (FR-030 delegates it:
+/// "a fixed small bound is the requirement, and this document invents no
+/// number for it"). Applied on the record WRITE (and so on every read-back
+/// of a file this build wrote); the File menu's tail draws at most this
+/// many entries from the session copy.
+pub const RECENT_CAP: usize = 10;
 
 /// Why a record write can fail — design's failure row exists for exactly this
 /// path ("record write fails ⇒ log, the session keeps working with correct
@@ -110,17 +136,57 @@ impl std::error::Error for SettingsError {}
 /// discipline carried into the session state).
 static CURRENT_SKIN: Mutex<Skin> = Mutex::new(Skin::System);
 
-/// W17 step 2's session seed: the record read at setup becomes the session's
-/// current skin — no write happens here (setup writes nothing; only a menu
-/// SELECT writes, W17 step 4). The layout half seeds through
-/// `pipeline::seed_layout`.
-pub fn seed(record: StoredSettings) {
+/// Item 11's session copy of the record's `recent` list (DS-028 (3)) —
+/// memory only, seeded from the record at setup and written back
+/// write-on-change through [`store_view_settings`] (never a quit hook).
+/// Paths as lossy strings, exactly as the record stores them; the File
+/// menu's tail is rebuilt from THIS list at the same seam as the title.
+static RECENT: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// W17 step 2's session seed — the record read at setup becomes the
+/// session's current skin AND (since item 11) the session's recent list —
+/// no write happens here (setup writes nothing; only a menu SELECT or a new
+/// successful open writes, W17 step 4 / DS-028 (3)). The layout half seeds
+/// through `pipeline::seed_layout`.
+pub fn seed(record: &StoredSettings) {
     *CURRENT_SKIN.lock().expect("current skin lock poisoned") = record.skin;
+    *RECENT.lock().expect("recent list lock poisoned") = record.recent.clone();
 }
 
 /// The session's current skin — the key the layout arm's write composes.
 pub fn current_skin() -> Skin {
     *CURRENT_SKIN.lock().expect("current skin lock poisoned")
+}
+
+/// The session's recent list — the value the File menu's tail is rebuilt
+/// from and the value every record write carries (so a skin/layout selection
+/// can never drop the list back out of the record).
+pub fn recent() -> Vec<String> {
+    RECENT.lock().expect("recent list lock poisoned").clone()
+}
+
+/// DS-028 (3)'s insert seam — called by `ShellState::open_succeeded` for
+/// every successful open: `retain` (an entry exists at most once) →
+/// `insert(0, …)` (most recent first) → `truncate(RECENT_CAP)`. Returns
+/// whether the session list actually CHANGED, which is what the presentation
+/// seam's write-on-change keys off (`pipeline::present` →
+/// `store_view_settings`) — reopening the document already at the front
+/// changes nothing, so no record write happens for it.
+pub fn note_recent(path: &Path) -> bool {
+    let mut list = RECENT.lock().expect("recent list lock poisoned");
+    let before = list.clone();
+    insert_recent(&mut list, path.to_string_lossy().into_owned());
+    *list != before
+}
+
+/// [`note_recent`]'s list logic as one pure function (the unit's home —
+/// row 11's "retain → insert(0, …) → truncate(RECENT_CAP)" rule, order and
+/// dedup spelled out): a re-open MOVES the entry to the front and keeps it
+/// exactly once; the cap keeps the first [`RECENT_CAP`] entries.
+fn insert_recent(list: &mut Vec<String>, entry: String) {
+    list.retain(|known| known != &entry);
+    list.insert(0, entry);
+    list.truncate(RECENT_CAP);
 }
 
 /// W17 step 1 / C3's contract: `shell::view_settings(app: &AppHandle) ->
@@ -186,28 +252,58 @@ fn read_record(path: &Path) -> StoredSettings {
     }
 }
 
-/// Parse the record: both keys, both values in vocabulary — all-or-nothing,
-/// because design's row gives the DEFAULTS for a malformed record rather
-/// than a half-recovered one ("absent, unreadable or malformed ⇒ launch
-/// defaults (`skin = System`, `layout = Infinite`)"). The layout half reads
-/// the raw string on purpose (DS-023 (d)): the wire enum must keep refusing
-/// the legacy `"a4"` spelling, so the record — and only the record — carries
-/// that history.
+/// Parse the record: all three keys, all values in vocabulary — the two enum
+/// halves are all-or-nothing, because design's row gives the DEFAULTS for a
+/// malformed record rather than a half-recovered one ("absent, unreadable or
+/// malformed ⇒ launch defaults (`skin = System`, `layout = Infinite`)") —
+/// while the O36 `recent` key widens the READ side only: **an absent key is
+/// the empty list, not a malformed record** (DS-028 (3): "old records read
+/// fine"), and a present key that is not an array of strings fails the whole
+/// record like any other malformed shape (no half-recovery).
+/// The layout half reads the raw string on purpose (DS-023 (d)): the wire
+/// enum must keep refusing the legacy `"a4"` spelling, so the record — and
+/// only the record — carries that history.
 fn parse_record(text: &str) -> Option<StoredSettings> {
     let value: serde_json::Value = serde_json::from_str(text).ok()?;
     let skin = parse_skin(value.get("skin")?.as_str()?)?;
     let layout = parse_layout(value.get("layout")?.as_str()?)?;
-    Some(StoredSettings { skin, layout })
+    let recent = match value.get("recent") {
+        None => Vec::new(), // a pre-O36 record: reads as an empty list
+        Some(key) => {
+            let items = key.as_array()?;
+            let mut paths = Vec::with_capacity(items.len());
+            for item in items {
+                paths.push(item.as_str()?.to_string());
+            }
+            paths
+        }
+    };
+    Some(StoredSettings {
+        skin,
+        layout,
+        recent,
+    })
 }
 
 /// The write half over a path — creates the config dir when it does not
 /// exist yet (a first launch has never written the record), then writes the
-/// two enum strings and nothing else (C-003's fence is what the units pin).
+/// two enum strings and — since item 11 — the `recent` list **only when it
+/// is non-empty** (DS-028 (3): "the write side emits the key only when the
+/// list is non-empty", so a launch with no recents keeps the record's
+/// two-key shape byte-for-byte) and nothing else (C-003's fence is what the
+/// units pin). The list is capped here — the record never holds more than
+/// [`RECENT_CAP`] entries however it was composed.
 fn write_record(path: &Path, record: StoredSettings) -> Result<(), SettingsError> {
-    let value = serde_json::json!({
+    let mut value = serde_json::json!({
         "skin": record_skin_str(record.skin),
         "layout": record.layout,
     });
+    if !record.recent.is_empty() {
+        let mut recent = record.recent;
+        recent.truncate(RECENT_CAP);
+        value["recent"] =
+            serde_json::Value::Array(recent.into_iter().map(serde_json::Value::String).collect());
+    }
     let text = serde_json::to_string_pretty(&value).map_err(SettingsError::Encode)?;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(SettingsError::Io)?;
@@ -287,15 +383,17 @@ mod tests {
         }
     }
 
-    /// Design's `StoredSettings` read/write row (Verifiability, gate 4):
-    /// "write ⇒ only the two enum strings round-trip" — every one of the nine
-    /// combinations survives write → read unchanged, and the file itself
-    /// carries EXACTLY the two keys with enum-vocabulary values: no path, no
-    /// window geometry, no document bytes (C-003's fence; FR-025's
-    /// "beyond these three values, nothing persists"). The layout value is
-    /// pinned off O26's THREE spellings — the write side emits the wire
-    /// vocabulary verbatim, never the legacy `"a4"` (DS-023 (c)/(d): the
-    /// new spelling lands on every write, so the record upgrades itself).
+    /// Design's `StoredSettings` read/write row (Verifiability, gate 4),
+    /// as O36 re-derives it (DS-028 (3)): "write ⇒ only the enum strings
+    /// round-trip" — every one of the nine combinations survives write →
+    /// read unchanged, and with an EMPTY recent list the file itself carries
+    /// EXACTLY the two keys with enum-vocabulary values: no path, no window
+    /// geometry, no document bytes (C-003's fence; FR-025's five kinds —
+    /// the `recent` key is emitted only when the list is non-empty, pinned
+    /// by the dedicated recents unit below). The layout value is pinned off
+    /// O26's THREE spellings — the write side emits the wire vocabulary
+    /// verbatim, never the legacy `"a4"` (DS-023 (c)/(d): the new spelling
+    /// lands on every write, so the record upgrades itself).
     #[test]
     fn record_round_trips_every_combination_and_carries_only_two_enum_strings() {
         for skin in [Skin::Dark, Skin::Bright, Skin::System] {
@@ -305,9 +403,13 @@ mod tests {
                 LayoutMode::A4Landscape,
             ] {
                 let path = temp_record("roundtrip");
-                let record = StoredSettings { skin, layout };
+                let record = StoredSettings {
+                    skin,
+                    layout,
+                    recent: Vec::new(),
+                };
 
-                write_record(&path, record).expect("write succeeds on a fresh temp dir");
+                write_record(&path, record.clone()).expect("write succeeds on a fresh temp dir");
                 assert_eq!(
                     read_record(&path),
                     record,
@@ -323,7 +425,8 @@ mod tests {
                 assert_eq!(
                     keys,
                     ["layout", "skin"],
-                    "exactly two keys, nothing else (C-003: never a path, never content)",
+                    "an empty recent list keeps the record at its two enum keys \
+                     (C-003: never content, never geometry)",
                 );
                 assert!(
                     ["dark", "bright", "system"].contains(&object["skin"].as_str().unwrap_or("")),
@@ -421,6 +524,7 @@ mod tests {
             StoredSettings {
                 skin: Skin::Dark,
                 layout: LayoutMode::A4Portrait,
+                recent: Vec::new(), // a pre-O36 record carries no `recent` key at all
             },
             "a pre-O26 record restores its stored mode as A4Portrait (the one A4 that existed)",
         );
@@ -471,12 +575,186 @@ mod tests {
     /// both-arms-write source pin.
     #[test]
     fn session_skin_copy_is_seeded_from_the_record() {
-        seed(StoredSettings {
+        seed(&StoredSettings {
             skin: Skin::Bright,
             layout: LayoutMode::A4Portrait,
+            recent: Vec::new(),
         });
         assert_eq!(current_skin(), Skin::Bright);
-        seed(StoredSettings::LAUNCH_DEFAULT);
+        seed(&StoredSettings::LAUNCH_DEFAULT);
         assert_eq!(current_skin(), Skin::System);
+    }
+
+    // ------------------------------------------------------------------
+    // O36 item 11 — the recents units (DS-028 (3)): the record's `recent`
+    // round-trip (order preserved, cap applied on write, an OLD record
+    // without the key reads as empty) and the pure insert rule the session
+    // copy runs. Row 11's pins (a) — these own the store's own half; the
+    // menu half (the File tail) is main.rs's `menu_dispatch` pin, and the
+    // session wiring is the cross-file seam pin there too (a live
+    // `recent()` assertion would race every `open_succeeded` in the state
+    // units, so the STATIC is pinned by source, never by value).
+    // ------------------------------------------------------------------
+
+    /// Row 11 pin (a), first half: a record written WITH recents round-trips
+    /// the list byte-for-byte (order preserved — most recent first), the
+    /// `recent` key appears ONLY when the list is non-empty, and the write
+    /// side caps the list at [`RECENT_CAP`] however it was composed. The
+    /// values are PATHS and nothing else (FR-030: "paths and nothing else …
+    /// no document content, no file bytes" — C-003's half of the old pin,
+    /// re-derived to "paths only in `recent`, never content").
+    #[test]
+    fn record_round_trips_the_recent_list_and_caps_it_on_write() {
+        let path = temp_record("recents");
+        let record = StoredSettings {
+            skin: Skin::Dark,
+            layout: LayoutMode::Infinite,
+            recent: vec![
+                "C:/docs/c.md".to_string(),
+                "C:/docs/b.md".to_string(),
+                "C:/docs/a.md".to_string(),
+            ],
+        };
+        write_record(&path, record.clone()).expect("write succeeds on a fresh temp dir");
+        let read = read_record(&path);
+        assert_eq!(
+            read.recent, record.recent,
+            "order preserved: most recent first, write → read round-trips",
+        );
+        let text = std::fs::read_to_string(&path).expect("record readable");
+        let value: serde_json::Value = serde_json::from_str(&text).expect("record is JSON");
+        let object = value.as_object().expect("record is an object");
+        let mut keys: Vec<&str> = object.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            ["layout", "recent", "skin"],
+            "the three-key shape since item 11 (paths only — never content)",
+        );
+        assert_eq!(
+            object["recent"].as_array().map(Vec::len),
+            Some(3),
+            "the recent key holds the path list (got {:?})",
+            object["recent"],
+        );
+
+        // The cap is applied ON WRITE: twelve entries compose fine, the file
+        // holds the first ten (FR-030's bound — cap 10, this stage's figure).
+        let mut over = StoredSettings {
+            skin: Skin::System,
+            layout: LayoutMode::Infinite,
+            recent: Vec::new(),
+        };
+        for index in 0..12 {
+            over.recent.push(format!("doc-{index}.md"));
+        }
+        write_record(&path, over).expect("second write succeeds");
+        let capped = read_record(&path);
+        assert_eq!(
+            capped.recent.len(),
+            RECENT_CAP,
+            "the write side truncates at RECENT_CAP ({RECENT_CAP})",
+        );
+        assert_eq!(capped.recent.first().map(String::as_str), Some("doc-0.md"));
+        cleanup(&path);
+    }
+
+    /// Row 11 pin (a), second half: a record WITHOUT the `recent` key —
+    /// every record written before O36 — reads as an EMPTY list (never the
+    /// malformed arm: "old records read fine"), and a record whose `recent`
+    /// key is not an array of strings fails the whole record exactly like
+    /// any other malformed shape (no half-recovery, design's all-or-nothing
+    /// row). With an empty list the write side omits the key, so a healed
+    /// record is back to its two-key shape.
+    #[test]
+    fn an_old_record_without_the_recent_key_reads_it_as_empty() {
+        let path = temp_record("old-record");
+        let dir = path.parent().expect("temp record has a parent");
+        std::fs::create_dir_all(dir).expect("temp dir");
+        std::fs::write(&path, r#"{"skin":"dark","layout":"infinite"}"#)
+            .expect("write the old record");
+        let read = read_record(&path);
+        assert_eq!(
+            read.recent,
+            Vec::<String>::new(),
+            "an old record reads the recent list as empty",
+        );
+        assert_eq!(
+            read.skin,
+            Skin::Dark,
+            "…and keeps its two enum values intact"
+        );
+
+        // Empty ⇒ the key is not written back (DS-028 (3): "the write side
+        // emits the key only when the list is non-empty").
+        write_record(&path, read).expect("rewrite");
+        let text = std::fs::read_to_string(&path).expect("record readable");
+        assert!(
+            !text.contains("recent"),
+            "an empty list emits no `recent` key (got: {text})",
+        );
+        cleanup(&path);
+
+        for malformed in [
+            r#"{"skin":"dark","layout":"infinite","recent":"C:/docs/a.md"}"#,
+            r#"{"skin":"dark","layout":"infinite","recent":[1,2]}"#,
+        ] {
+            std::fs::create_dir_all(dir).expect("temp dir");
+            std::fs::write(&path, malformed).expect("write the malformed record");
+            assert_eq!(
+                read_record(&path),
+                StoredSettings::LAUNCH_DEFAULT,
+                "{malformed} fails the whole record (all-or-nothing), never a partial recovery",
+            );
+            cleanup(&path);
+        }
+    }
+
+    /// The insert rule itself (DS-028 (3): `retain` → `insert(0, …)` →
+    /// `truncate(RECENT_CAP)`), as one pure unit: a first open lands at the
+    /// front; a re-open MOVES the entry to the front and keeps it exactly
+    /// once; a new open pushes the previous front back; the cap keeps the
+    /// ten most recent. This is what makes the menu's MRU order right by
+    /// construction — and `note_recent`'s change flag falls out of it (a
+    /// re-open already at the front changes nothing ⇒ no record write).
+    #[test]
+    fn insert_recent_is_most_recent_first_deduplicated_and_capped() {
+        let mut list: Vec<String> = Vec::new();
+
+        insert_recent(&mut list, "a.md".into());
+        assert_eq!(
+            list,
+            vec!["a.md".to_string()],
+            "a first open lands at the front"
+        );
+
+        insert_recent(&mut list, "b.md".into());
+        insert_recent(&mut list, "c.md".into());
+        assert_eq!(
+            list,
+            vec!["c.md".to_string(), "b.md".to_string(), "a.md".to_string()],
+            "MRU: newest first",
+        );
+
+        insert_recent(&mut list, "a.md".into());
+        assert_eq!(
+            list,
+            vec!["a.md".to_string(), "c.md".to_string(), "b.md".to_string()],
+            "a re-open MOVES the entry to the front and keeps it exactly once",
+        );
+
+        for index in 0..(RECENT_CAP + 3) {
+            insert_recent(&mut list, format!("doc-{index}.md"));
+        }
+        assert_eq!(list.len(), RECENT_CAP, "capped at RECENT_CAP");
+        assert_eq!(
+            list.first().map(String::as_str),
+            Some(format!("doc-{}.md", RECENT_CAP + 2).as_str()),
+            "the newest entry is still the front after the cap",
+        );
+        assert!(
+            !list.iter().any(|entry| entry == "doc-0.md"),
+            "the oldest entries fell off the capped tail",
+        );
     }
 }

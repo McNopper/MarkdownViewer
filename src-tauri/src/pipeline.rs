@@ -15,8 +15,8 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
 use ipc_contract::{
-    LayoutMode, ReadError, RenderPayload, RenderView, ShellToWebview, ViewSettings, WebviewToShell,
-    ZoomCommand,
+    DragCommand, FitCommand, LayoutMode, ReadError, RenderPayload, RenderView, ShellToWebview,
+    ViewAction, ViewSettings, WebviewToShell, ZoomCommand,
 };
 use tauri::{AppHandle, DragDropEvent, Emitter, Manager};
 
@@ -38,6 +38,31 @@ pub const WEBVIEW_TO_SHELL: &str = "webview-to-shell";
 /// the accepted drag-drop (W11 step 5) — there is exactly one place a document
 /// enters the app (architecture).
 pub fn run_open(app: &AppHandle, path: &Path) {
+    run_open_with(app, path, HistoryMode::Note);
+}
+
+/// History's intake mode (O36 item 12 / DS-028 (2)) — the ONE difference
+/// between an ordinary open and a Back step:
+///
+/// * [`HistoryMode::Note`] — every ordinary route (dialog, argv, drop, link,
+///   recents, refresh, watcher, the chords' re-runs) notes the departure at
+///   the intake seam: the document being left is pushed, unless the incoming
+///   path is that same document (a same-path re-read pushes nothing).
+/// * [`HistoryMode::Keep`] — the Back step runs the SAME pipeline with the
+///   note switched off, so "stepping back never grows the stack" literally:
+///   `pipeline::open_back` already popped the target, and re-pushing the
+///   document it replaced would grow the chain on every step (row 12's
+///   depth rule).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum HistoryMode {
+    Note,
+    Keep,
+}
+
+/// [`run_open`] over the history mode — the one open pipeline, two intake
+/// policies (design: "the one open pipeline … with a **Keep** history
+/// mode").
+fn run_open_with(app: &AppHandle, path: &Path, history: HistoryMode) {
     trace(&format!("run_open: entry {}", path.display()));
     let result = open_path(path);
     match result.as_ref() {
@@ -77,17 +102,31 @@ pub fn run_open(app: &AppHandle, path: &Path) {
     let unreadable = match &payload {
         RenderPayload::Unreadable(error) => Some(*error),
         RenderPayload::Document(_) => None,
+        // DS-027's third arm: `to_payload` never builds `Empty` from a read
+        // (it is the close re-present's payload, built only by
+        // [`close_document`]) — matched for exhaustiveness, not reached.
+        RenderPayload::Empty => None,
     };
     present(
         app,
-        |shell| match unreadable {
-            None => shell.open_succeeded(path.to_path_buf(), watch),
-            // W6(a) step 2 / DS-019: an open-path failure records WHAT a
-            // reload retries — the `Open` entry — so FR-021's matrix can try
-            // this exact document again and the kind never flips across
-            // retries (the entry, not just the reason, is retained).
-            Some(error) => {
-                shell.open_failed(error, Some(UnreadableRetry::Open(path.to_path_buf())))
+        |shell| {
+            // The departure rule at the intake seam (DS-028 (2)): noted
+            // BEFORE the transition, because the transition is what replaces
+            // `current_path`. `Keep` skips it entirely — see
+            // [`HistoryMode`]. It runs for a FAILED open too: the error
+            // replaces the displayed document, so that document was left.
+            if let HistoryMode::Note = history {
+                shell.note_departure(Some(path));
+            }
+            match unreadable {
+                None => shell.open_succeeded(path.to_path_buf(), watch),
+                // W6(a) step 2 / DS-019: an open-path failure records WHAT a
+                // reload retries — the `Open` entry — so FR-021's matrix can try
+                // this exact document again and the kind never flips across
+                // retries (the entry, not just the reason, is retained).
+                Some(error) => {
+                    shell.open_failed(error, Some(UnreadableRetry::Open(path.to_path_buf())))
+                }
             }
         },
         payload,
@@ -137,23 +176,117 @@ pub fn run_drop(app: &AppHandle, paths: Vec<PathBuf>) {
 fn run_rejected_drop(app: &AppHandle, error: ReadError, retry: Option<UnreadableRetry>) {
     present(
         app,
-        |shell| shell.open_failed(error, retry),
+        |shell| {
+            // DS-028 (2): the rejected-drop path is the departure rule's
+            // SECOND caller — the error replaces whatever is displayed, so
+            // the displayed document was left with nothing incoming (`None`
+            // ⇒ push, unlike `run_open`'s same-path comparison).
+            shell.note_departure(None);
+            shell.open_failed(error, retry);
+        },
         to_payload(Err(error)),
     );
 }
 
-/// The state-transition + presentation tail [`run_open`] and the rejected
-/// drop share: apply the transition, stage the payload, hand it to the
-/// presentation gate (emit now or hold until page load — design C3). One
-/// tail for both routes is what keeps FR-015's "one operation, one failure
-/// rule" literal: accepted and refused differ only in the transition.
+/// O36 item 12 / DS-028 (2) — the ONE Back implementation behind both
+/// triggers (File→Back and the granted `WebviewToShell::Back` arm: "one
+/// implementation, two triggers"). Pop the history shell-side, then run the
+/// SAME one open pipeline in [`HistoryMode::Keep`] — the read, the parse,
+/// the render, the state replacement and the watch re-arm are exactly what
+/// any open does (every Back step IS an FR-002 switch), while the Keep mode
+/// is what makes "stepping back never grows the stack" hold. A stale entry
+/// re-enters FR-006's visible error like any open ("the pipeline does not
+/// know `history`"), and an EMPTY history is the inert end — logged here,
+/// never an error surface (DS-028 (4)'s defensive row: the disabled menu
+/// entry prevents the call; the field-less chord is the one that can reach
+/// it without the menu).
+pub fn open_back(app: &AppHandle) {
+    let target = shell_state(app)
+        .lock()
+        .expect("shell state lock poisoned")
+        .pop_history();
+    match target {
+        Some(target) => {
+            trace(&format!("open_back: stepping to {}", target.display()));
+            run_open_with(app, &target, HistoryMode::Keep);
+        }
+        None => {
+            trace("open_back: no history to step back to - inert");
+            eprintln!("shell: Back requested with an empty history - inert");
+        }
+    }
+}
+
+/// O36 item 23 / DS-028 (4) + DS-027's `empty` arm — the ONE close
+/// implementation behind both triggers (File→Close and the granted
+/// `WebviewToShell::CloseDocument` arm: "TWO routes, ONE ruling", FR-032 —
+/// the DOCUMENT closes, the window stays). The transition is
+/// [`ShellState::close_document`] (watch released, state → `Empty`, no
+/// departure note so the history survives), then `present` stages
+/// [`RenderPayload::Empty`] — the settled `{"state":"empty"}` re-present —
+/// and runs the seam's other two side-effects: the title falls back to
+/// [`crate::APP_TITLE`] and `sync_file_menu` disables Close/Properties.
+/// With nothing presented the call is the same defensive no-op as the menu's
+/// disabled entry (DS-028 (4): no state change, no error surface).
+pub fn close_document(app: &AppHandle) {
+    let presented = shell_state(app)
+        .lock()
+        .expect("shell state lock poisoned")
+        .current_path()
+        .is_some();
+    if !presented {
+        eprintln!("shell: Close requested with no document presented - inert");
+        return;
+    }
+    present(app, |shell| shell.close_document(), RenderPayload::Empty);
+}
+
+/// The state-transition + presentation tail every route shares: apply the
+/// transition, hang DS-028's **seam side-effects on it** (item 1's window
+/// title and the items 11/12/16/23 menu sync — both derived from the state
+/// the transition just produced, so they cannot describe a state the seam
+/// has not seen), take the pending recents write (DS-028 (3)'s
+/// write-on-change), then stage the payload for the presentation gate (emit
+/// now or hold until page load — design C3). One tail for every route is
+/// what keeps FR-015's "one operation, one failure rule" literal: accepted
+/// and refused differ only in the transition.
+///
+/// The title call sits INSIDE the locked transition section, before
+/// `stage`, so a HELD first payload still titles the window (row 1's pin
+/// (a)); it is a Rust-side `Window::set_title`, so no message and no
+/// capability (FR-027 — DS-028 (1)).
 fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: RenderPayload) {
     let label = payload_label(&payload);
-    let staged = {
+    let (staged, recent_changed) = {
         let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
         transition(&mut shell);
-        shell.stage(payload)
+        // Item 1 — `shell.title()` ⇒ `Window::set_title`: NAME out to the
+        // title bar, derived from state (row 1). An `Err` is logged where it
+        // happens and ends the write — the presentation itself is untouched
+        // (the payload is staged below regardless).
+        let title = shell.title();
+        match app.get_webview_window("main") {
+            Some(window) => {
+                if let Err(error) = window.as_ref().window().set_title(&title) {
+                    eprintln!("shell: set_title({title:?}) failed: {error}");
+                }
+            }
+            // Logged where it happens; no window ⇒ no title to set.
+            None => eprintln!("shell: set_title({title:?}) skipped: no main window"),
+        }
+        // Items 11/12/16/23 — the File menu's enable flags and recent tail,
+        // rebuilt from the SAME state at the SAME seam as the title
+        // (DS-028 (4): "the menu is rebuilt from the state it describes").
+        crate::sync_file_menu(app, &shell);
+        // DS-028 (3): the insert inside the transition may have changed the
+        // recents session copy — take the flag (clearing it) so the record
+        // write below happens once per real change.
+        let recent_changed = shell.take_recent_change();
+        (shell.stage(payload), recent_changed)
     };
+    if recent_changed {
+        crate::persist_recent(app);
+    }
     match staged {
         Staged::Emit(payload) => {
             trace(&format!("present: emit now ({label})"));
@@ -177,8 +310,10 @@ fn watcher_sink(app: AppHandle, path: PathBuf) -> impl Fn(watcher::WatchEvent) +
 }
 
 /// Deliver one `webview-to-shell` message (the bridge's fire-and-forget
-/// signals; five messages since AR-1's grant — DS-009's fourth, T-039's
-/// fifth). Matching on the borrowed
+/// signals; **seven** messages since AR-3's grant — DS-009's fourth, T-039's
+/// fifth `OpenDialog`, and AR-3's field-less sixth/seventh `Back` /
+/// `CloseDocument`, T-079, `26bbdc2` — the count T-079's pin table flips
+/// here). Matching on the borrowed
 /// message keeps `message` itself available to the clipboard arm, which
 /// hands the whole message to [`clipboard::deliver`] — the same function
 /// gate command 4 drives with a recording fake.
@@ -273,6 +408,21 @@ pub fn handle_webview_message(app: &AppHandle, message: WebviewToShell) {
             // cancelled dialog changes nothing (W3 step 2).
             crate::open_file_dialog(app);
         }
+        // AR-3's granted SIXTH message (T-079, `26bbdc2`) — O36 rows 12/13:
+        // the bridge's `Alt+←` chord and File→Back are ONE implementation,
+        // two triggers. The message is field-less, so the pop happens HERE,
+        // shell-side: [`open_back`] takes the history's last entry and runs
+        // the one open pipeline in Keep mode (no departure note — stepping
+        // back never grows the stack, row 12's depth rule). An empty
+        // history is the inert end (no-op, never an error — DS-028 (4)'s
+        // defensive row), which the disabled menu entry normally prevents.
+        WebviewToShell::Back => open_back(app),
+        // AR-3's granted SEVENTH message (T-079) — O36 rows 21/23: the
+        // bridge's `Ctrl+W` chord and File→Close route into the SAME
+        // `pipeline::close_document` ("TWO routes, ONE ruling" — FR-032:
+        // the DOCUMENT closes, the window stays; nothing about the window
+        // crosses, so the field-less variant cannot mean quit).
+        WebviewToShell::CloseDocument => close_document(app),
     }
 }
 
@@ -394,6 +544,8 @@ fn payload_label(payload: &RenderPayload) -> String {
             format!("document, {} html bytes", document.html.len())
         }
         RenderPayload::Unreadable(error) => format!("unreadable {:?}", error.kind),
+        // DS-027's third arm (O36 item 23): the close-to-empty re-present.
+        RenderPayload::Empty => "empty".to_string(),
     }
 }
 
@@ -432,15 +584,22 @@ pub fn seed_layout(layout: LayoutMode) {
 
 /// One document/error presentation, wrapped the way DS-020's shape carries
 /// it: `payload: Some` plus the current `view` (the layout the surface
-/// applies with the swap). The `zoom` half of [`ViewSettings`] is `None`
-/// here by construction (DS-022 invariant (i)): a document render replays
-/// settled state only — a stale step can never ride one.
+/// applies with the swap). The one-shot fields are `None` here **by
+/// construction**: `zoom` per DS-022 invariant (i) — a document render
+/// replays settled state only, a stale step can never ride one — and
+/// `action` / `fit_width` / `drag` per DS-027, whose three O36 fields
+/// apply `zoom`'s invariants verbatim ("written only by the emission that
+/// asks for it, absent from every state delivery and from every document
+/// render, never replayed").
 fn document_view(payload: RenderPayload) -> RenderView {
     RenderView {
         payload: Some(payload),
         view: ViewSettings {
             layout: current_layout(),
             zoom: None,
+            action: None,
+            fit_width: None,
+            drag: None,
         },
     }
 }
@@ -452,11 +611,12 @@ fn document_view(payload: RenderPayload) -> RenderView {
 /// bridge routes it to `present`, which flips `data-layout` with W15 step 4's
 /// anchor rule and swaps nothing — and in `Empty`/`Unreadable` the flip still
 /// lands, so the surface can never drift from what the menu marks. The set's
-/// count stays five (still one shell→webview message), the capability floor
-/// stays two, no eval. The `zoom` field is written `None` here (DS-022
-/// invariant (i)): only a menu ZOOM click carries a step, and this layout arm
-/// is not it — every other emission replays settled state, byte-identical to
-/// the pre-field wire.
+/// count stays at **seven** (still one shell→webview message — the O36 round
+/// widened the `view` envelope, never the variant set), the capability floor
+/// stays two, no eval. The one-shot fields are written `None` here (DS-022
+/// invariant (i) + DS-027): only their own menu/drag clicks carry a value,
+/// and this layout arm is not one — every other emission replays settled
+/// state, byte-identical to the pre-field wire.
 ///
 /// It deliberately bypasses the presentation gate (`ShellState::stage`): that
 /// gate holds a PAYLOAD waiting for the page to load, while this message
@@ -469,7 +629,13 @@ pub fn select_layout(app: &AppHandle, layout: LayoutMode) {
         app,
         RenderView {
             payload: None,
-            view: ViewSettings { layout, zoom: None },
+            view: ViewSettings {
+                layout,
+                zoom: None,
+                action: None,
+                fit_width: None,
+                drag: None,
+            },
         },
     );
 }
@@ -480,8 +646,8 @@ pub fn select_layout(app: &AppHandle, layout: LayoutMode) {
 /// `RenderView { payload: None, view: { layout: <record>, zoom: In|Out|Reset } }`
 /// on the existing `shell-to-webview` channel. Nothing is written — no mark
 /// (the scale is never reported shell-side), no `store_view_settings` (the
-/// shell owns no zoom), no `set_theme` — and the set's count stays five
-/// (one field on one variant), the capability floor stays two, no eval.
+/// shell owns no zoom), no `set_theme` — and the set's count stays at
+/// **seven** (one field on one variant), the capability floor stays two, no eval.
 /// `layout` goes along unchanged (the session copy — single writer, so
 /// nothing can drift); `zoom` is present ONLY on this click's emission
 /// (`Some` here, `None` on every other emission — DS-022 invariant (i)), so
@@ -494,9 +660,107 @@ pub fn menu_zoom(app: &AppHandle, zoom: ZoomCommand) {
             view: ViewSettings {
                 layout: current_layout(),
                 zoom: Some(zoom),
+                action: None,
+                fit_width: None,
+                drag: None,
             },
         },
     );
+}
+
+/// DS-027's three one-shot `view` fields, as ONE menu/drag seam: which of
+/// them this emission carries. The design routes `find`/`select-all`/`copy`
+/// (items 5/22), `fit-width` (item 18) and the drag acknowledgment (item 24)
+/// through the same `pipeline::menu_view_action` emit path the zoom step
+/// rides — so the variant count, the capability floor and the eval ban stay
+/// untouched, and each value crosses exactly once, written only by the
+/// emission that asks for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ViewField {
+    /// The Edit menu's reach (items 5/22): `open_find` / `select_all` /
+    /// `copy` — wire values exactly as `frontend/contract/messages.ts`
+    /// spells the `ViewAction` union.
+    Action(ViewAction),
+    /// View → Fit Width (item 18): explicit `on` / `off`, never a toggle.
+    FitWidth(FitCommand),
+    /// The drag acknowledgment (item 24, branch A): `enter` / `leave`.
+    Drag(DragCommand),
+}
+
+/// W12 step 3f / items 5/18/22/24 — the ONE view-only emission for DS-027's
+/// fields: `RenderView { payload: None, view: { layout: <current>, <field> } }`
+/// on the existing `shell-to-webview` channel, through [`emit_render`] — the
+/// same path `select_layout` and [`menu_zoom`] take. Exactly one of the three
+/// one-shot fields is `Some` (here), every other field `None` on every other
+/// emission (`skip_serializing_if` ⇒ byte-identical to the pre-field wire
+/// whenever nothing asks for a value). Deliberately bypasses the
+/// presentation gate for the same reason [`select_layout`] does: this
+/// message carries no PAYLOAD, so there is nothing to hold for page load —
+/// and a document render stamps the settled state afterwards regardless.
+pub fn menu_view_action(app: &AppHandle, field: ViewField) {
+    let (action, fit_width, drag) = match field {
+        ViewField::Action(action) => (Some(action), None, None),
+        ViewField::FitWidth(fit) => (None, Some(fit), None),
+        ViewField::Drag(drag) => (None, None, Some(drag)),
+    };
+    emit_render(
+        app,
+        RenderView {
+            payload: None,
+            view: ViewSettings {
+                layout: current_layout(),
+                zoom: None,
+                action,
+                fit_width,
+                drag,
+            },
+        },
+    );
+}
+
+/// Item 18's shell-side session flag (DS-027: "the shell keeps a session
+/// copy — memory only — so the View entry can carry a check mark that reads
+/// true"). One writer: the Fit Width menu click (single commander — no chord,
+/// no page control can move it, so the mark cannot go stale), never
+/// persisted (FR-035(d): a relaunch starts off on both sides), and the flip
+/// hands back the EXPLICIT command the emission carries — `On` when the flag
+/// just turned on, `Off` when it turned off (`on`/`off` on the wire, never a
+/// toggle: an idempotent command whose value crosses exactly once).
+static FIT_WIDTH: Mutex<bool> = Mutex::new(false);
+
+/// [`FIT_WIDTH`]'s flip — the menu click's read-modify-write, returning the
+/// command to emit alongside the mark it just earned.
+pub fn toggle_fit_width() -> FitCommand {
+    let mut flag = FIT_WIDTH.lock().expect("fit-width lock poisoned");
+    *flag = !*flag;
+    if *flag {
+        FitCommand::On
+    } else {
+        FitCommand::Off
+    }
+}
+
+/// O36 item 24 (branch A) — the drag acknowledgment's shell half: consult
+/// [`ShellState::note_drag`] (the change guard, so repeated Enter/Leave
+/// pairs emit only on a real change) and, when the event is a real change —
+/// or a FORCED Drop-leave — emit the view-only `Render` carrying
+/// `view.drag`. `force` is what `main.rs`'s `Drop` arm passes: "Drop always
+/// emits `leave`, so 'clears … when the drag … completes' holds even where
+/// no `Leave` follows" (row 24). `Over` never reaches this function — the
+/// mouse-move-rate emission the design deliberately never forwards (row 24's
+/// no-`Over`-emit negative).
+pub fn drag_ack(app: &AppHandle, command: DragCommand, force: bool) {
+    let emit = shell_state(app)
+        .lock()
+        .expect("shell state lock poisoned")
+        .note_drag(command, force);
+    if emit {
+        menu_view_action(app, ViewField::Drag(command));
+    } else {
+        trace(&format!(
+            "drag ack: no change ({command:?}), emission skipped"
+        ));
+    }
 }
 
 /// Emit one `RenderView` on the `shell-to-webview` channel — the widened shape
@@ -610,5 +874,64 @@ mod trace_destination {
                 "trace_file must not carry `{banned}` (machine-specific preference): {region}"
             );
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// T-082 (AC1) — the O36 compile-close arms, unit side. The three errors
+// T-081 measured were non-exhaustive matches over DS-027's additions; these
+// two units pin what the NEW arms do at the pure seams: the `Empty` payload
+// reaches `payload_label`, and a document render still replays SETTLED state
+// only (every one-shot field `None` — DS-022 invariant (i) with DS-027's
+// three fields joining it verbatim). The history pop's depth rule and the
+// empty re-present's gate behaviour are `state.rs`'s units (row 12 pin (a) /
+// row 23 pin (b)); the Back/Close message arms are pinned at their dispatch
+// home in `main.rs`.
+// ---------------------------------------------------------------------------
+#[cfg(test)]
+mod o36_payload_arms {
+    use super::{document_view, payload_label};
+    use ipc_contract::{DocumentPayload, ReadErrorKind, RenderPayload};
+
+    /// `payload_label` covers all THREE payload arms — the trace line a held
+    /// or emitted close re-present writes is "empty", never a panic on the
+    /// new arm (the error the compile break was).
+    #[test]
+    fn payload_label_names_all_three_payload_arms() {
+        assert_eq!(
+            payload_label(&RenderPayload::Document(DocumentPayload {
+                html: "<p>hi</p>\n".to_string(),
+                diagnostics: Vec::new(),
+            })),
+            "document, 10 html bytes",
+        );
+        assert_eq!(
+            payload_label(&RenderPayload::Unreadable(ipc_contract::ReadError {
+                kind: ReadErrorKind::Missing,
+            })),
+            "unreadable Missing",
+        );
+        assert_eq!(payload_label(&RenderPayload::Empty), "empty");
+    }
+
+    /// The E0063 closures closed with the design's semantics: every
+    /// `ViewSettings` built for a DOCUMENT carries the three O36 one-shot
+    /// fields as `None` — a re-render or file-watch refresh can never replay
+    /// an Edit action, a fit-width command or a drag acknowledgment (DS-027:
+    /// "absent from every state delivery and from every document render …
+    /// never replayed").
+    #[test]
+    fn a_document_render_carries_no_one_shot_field() {
+        let view = document_view(RenderPayload::Empty).view;
+        assert_eq!(view.zoom, None, "DS-022 invariant (i) unchanged");
+        assert_eq!(
+            view.action, None,
+            "DS-027: the Edit action never rides a render"
+        );
+        assert_eq!(
+            view.fit_width, None,
+            "DS-027: fit width never rides a render"
+        );
+        assert_eq!(view.drag, None, "DS-027: the drag ack never rides a render");
     }
 }
