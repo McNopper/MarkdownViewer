@@ -12,7 +12,7 @@ asked for, and the **contributors** who will take the project through the
 subsequent design, implementation and testing steps. Every requirement below
 traces back to a sentence of the owner's rough requirements (quoted verbatim in
 the *Owner's rough requirements* section and cited per requirement as
-"Source: O1…O32"). Anything the owner's text does not support is either absent or
+"Source: O1…O36"). Anything the owner's text does not support is either absent or
 listed under *Open questions* — never smuggled in as a requirement.
 
 This document says **what** the software must do and **why**. How it is built —
@@ -50,6 +50,11 @@ turn the acceptance criteria here into executable tests.
 12. The application identifies itself and what it ships: an About entry shows
     the software's credits — the third-party components and their licenses.
     (Source: O27)
+13. The viewer behaves the way viewers already behave: the open file's name in
+    the title bar, the habit keys and menu homes where a reader reaching for
+    them expects them, and the navigation aids (table of contents, recent
+    files, back, page position) that long-document reading runs on.
+    (Source: O36)
 
 ## Users
 
@@ -157,6 +162,50 @@ there).
   bundler — pin and its guard removed in the same motion; O9's gate itself
   is unchanged (still the sixteen-id list over the locked tree).
 
+- **O33** (owner input, 2026-11-29) — "also, as we want colored syntax
+  highlighting, check, if we can do content from: https://lean-lang.org/"
+  — Lean 4 support for the syntax highlighting FR-023 already requires.
+  It changed no requirement text: FR-023's language set was never closed
+  ("a language tag the highlighting engine knows"), so a new grammar rides
+  that open requirement (landed as the T-070 implementation round).
+- **O34** (owner input, 2026-11-29) — "review and rubberduck our markdown
+  viewer. compare e.g. with the pdf viewer from acrobat. what could we or
+  do we have to improve in regards of the user interface like menu,
+  shortcuts and features." — a review request, not a feature ask: it was
+  executed as the source-only rubberduck critique (spike T-071, its
+  evidence document `Trash\evidence\T-071-ui-rubberduck.md`), whose
+  numbered pick list — the HAVE-TOs, the COULDs and the NICE-NOT-FIT set —
+  is exactly what O36 below adopts. Recorded here so the trail carries the
+  review's own number.
+- **O35** (owner input, 2026-11-29) — "also, in about, I want my credits:
+  Norbert Nopper" — the About credits carry the author credit **Norbert
+  Nopper** (landed through the credits generator's output at T-072);
+  FR-026's floor below now states it as part of what the credits show.
+- **O36** (owner amendment 25, 2026-11-29) — "Implement ✅ HAVE-TO — habit
+  breaks today (fix these) and also 💡 COULD — value-adds (pick any)" —
+  referencing the rubberduck T-071 report's numbered pick list: HAVE-TO =
+  items 1–9 (1 title bar, 2 Esc-exits-fullscreen, 3 F3/Ctrl+G find-repeat,
+  4 Alt+letter mnemonics, 5 Find-in-menu + Edit home, 6 right-click
+  context menu, 7 Ctrl+wheel zoom, 8 Home/End/PgUp/PgDn, 9 A4 page
+  position n/m + go-to) and COULD = items 10–26 (10 TOC, 11 recent files,
+  12 back menu route, 13 back chord, 14 copy-heading-link, 15
+  reading-position memory, 16 document properties, 17 keyboard-shortcuts
+  help, 18 fit-width, 19 zoom % readout, 20 find-from-selection, 21 Ctrl+W
+  close, 22 Edit Select-All/Copy, 23 File→Close, 24 drag-over feedback,
+  25 go-to-heading, 26 mermaid source copy); the NICE-NOT-FIT set 27–39
+  stays **OUT** by the owner's category choice (the pick covers the
+  HAVE-TO and COULD categories only). The owner's blanket word IS the
+  authorization the review demanded for every "owner round" fence — the
+  Q-006 lifts for 10/11, the FR-025 widening for 11/15, the FR-013(ii)
+  flip for 26, the Scope-fence lift for 14/25, the FR-017 set widening
+  for 5/22, and the five→six contract for 13 via a proper architecture
+  round — each still gets its written requirement/amendment in this
+  specification (T-036 discipline: the word registers, the requirement
+  states). Item 13's chord is recorded PENDING that architecture grant,
+  never granted here; item 18 keeps O26's window-width as the DEFAULT
+  (fit-width is an additional toggle); and the three native-behavior
+  verify items — 6, 7 and 8 — keep owner-run legs in their oracles.
+
 **Scope.** MarkdownViewer is a *viewer*: open a file, render it. It is not an
 editor and not a synchronization/collaboration service — see constraint C-003.
 The amendment-round features are reading affordances and change nothing here:
@@ -209,13 +258,17 @@ separation" oracles are superseded where they live (FR-019, AC-024), and
 T-049's strengthened separator CSS (with T-050's strike-through fix in
 flight) remains the interim A4 presentation until pagination ships. The owner's accompanying scope decision keeps the rest of the shortlist
 deferred — raw-HTML sanitization, document-relative images, the extra bundled
-mermaid families, diff fences, admonitions, a table of contents with heading
-anchors, KaTeX mhchem, and the rejected set (remote embeds among them —
-offline stays decided) — none of it is a requirement here. One line keeps
-that boundary honest: what O18 puts in scope from that list is only anchor
-**routing** (FR-022's rule for a `#` href — neither an open nor a browser
-navigation); the anchor feature itself — heading-id emission, the slugger —
-stays deferred with (vi). O31–O32 add no feature: O31 is a store-placement
+mermaid families, diff fences, admonitions, KaTeX mhchem, and the rejected
+set (remote embeds among them — offline stays decided) — none of it is a
+requirement here. Two entries of that list have since come in through their
+own owner rounds: O18 put anchor **routing** in scope (FR-022's rule for a
+`#` href — neither an open nor a browser navigation), and O36's pick
+consumes the rest of that line — item 10 brings the table of contents in as
+FR-029, built on **element-view scrolling** so it needs no heading ids at
+all, while items 14/25 lift the anchor *feature* itself — heading-id
+emission and the slugger — as FR-036, for exactly those two consumers (the
+fence-lift's one consumer statement lives there). Everything else on the
+list stays deferred behind that same fence. O31–O32 add no feature: O31 is a store-placement
 decision (the ticket store stays in the harness repository — recorded for
 the trail, nothing in this specification changes), and O32 removes a
 delivery mechanism — the installer and its packaging story leave the
@@ -223,7 +276,38 @@ project, the portable executables of FR-009 are the deliverable, and the
 `.md` association O7 asks for survives via the standalone owner-run
 registration scripts (FR-010 rewritten to that truth, Q-005 closed by the
 owner's word); nothing displayed changes and nothing on disk is written by
-the running application — C-003 stands.
+the running application — C-003 stands. O36 — the owner's blanket pick of
+the rubberduck review's HAVE-TO items 1–9 and COULD items 10–26 (O34's
+review, O36's authorization) — adds the habit-parity family in place: the
+window title names the open file (FR-027); Esc leaves fullscreen with the
+find-bar-first rule (FR-016); find repeats after the bar closes and
+prefills from the selection (FR-012); the right-click context menu's
+Copy/Select All guarantee is stated for FR-013(i); the menu bar gains
+mnemonics and an Edit home carrying Find, Select All and Copy (FR-017);
+the document navigation keys act on the view (FR-028); Ctrl+wheel zooms
+through FR-018's one zoom system, whose page-side readout shows the scale
+(FR-018); the A4 modes gain the n/m page position and go-to-page
+(FR-019); drag-over acknowledges the gesture (FR-015); the Q-006 lifts
+land as the table of contents (FR-029) and the recent-files list
+(FR-030), and FR-025's remembered set widens by exactly those two plus the
+content-hash-keyed reading position (items 11 and 15); File gains Back
+(FR-031 — with item 13's Alt+left chord recorded PENDING architecture's
+five→six grant, never granted here), Close (FR-032, one ruling for both
+rows — its Ctrl+W chord shares that same pending architecture ask,
+recorded there and granted nowhere here), Properties (FR-033), Help gains the keyboard-shortcuts dialog
+(FR-034); fit-width joins as an ADDITIONAL toggle beside O26's
+window-width default, which stays the default (FR-035); heading ids
+arrive for exactly two consumers, copy-heading-link and go-to-heading
+(FR-036 — the Scope-fence lift, bundled per the review's §4.4); and
+mermaid source copy flips to allowed-on-request (FR-013(ii)'s
+supersession, Q-007 dispositioned). All of it is reading affordances:
+no file is written, moved or edited — C-003 stands; the message set stays
+at five, the capability floor stays at two entries, offline stays decided
+— and the NICE-NOT-FIT set 27–39 (editing/annotations/forms, PDF export,
+cloud and sync, tabs and windows, tool rows, preferences, ruler tools,
+tab-switching, multi-window split, marquee zoom, and find options) stays
+**OUT** by the owner's category choice — the pick covers the HAVE-TO and
+COULD categories only, recorded here once.
 
 ## User Stories
 
@@ -272,6 +356,12 @@ the running application — C-003 stands.
   About entry that shows the viewer's credits — the third-party components
   and their licenses — so that I can see exactly what I have installed.
   (Source: O27)
+- **US-013:** As a reader who already has viewing habits from other
+  viewers, I want the window to say which file is open, the usual keys
+  and menu entries to do the usual things (find, copy, close, go back,
+  escape fullscreen), and the navigation aids — a table of contents, my
+  recent files, my place in the document — so that nothing in this viewer
+  fights what my hands already know. (Source: O36)
 
 ## Functional Requirements
 
@@ -286,9 +376,11 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   the file's content rendered as a formatted document (headings, lists, links,
   emphasis, tables and code blocks styled) rather than as raw source text.
   The dialog is the *in-app* open mechanism and nothing more: O10 asks for a
-  simple dialog, not a custom file browser — no preview pane, no recent-files
-  list, no file-management actions (any of those would exceed the owner's
-  words). The other two routes into this same rendered state are unaffected:
+  simple dialog, not a custom file browser — no preview pane, no
+  file-management actions (any of those would exceed the owner's
+  words). One clarifier since O36: the recent-files list (item 11) lives
+  in the File MENU (FR-030), never inside this dialog — the dialog
+  itself stays the simple native single-file picker O10 named. The other two routes into this same rendered state are unaffected:
   the association launch (FR-011) opens with **no** dialog at all, and
   drag-and-drop (FR-015) is the gesture route.
 
@@ -325,7 +417,11 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
 
 - **FR-002 (switch documents).** WHEN the user opens a different file while a
   document is displayed, the MarkdownViewer SHALL replace the current view with
-  the newly opened document.
+  the newly opened document. Two further view changes join this same
+  replace family under O36: File → Back (FR-031) steps to the previously
+  displayed document as a switch of exactly this kind, and closing
+  (FR-032) leaves the empty view — in every case documents never stack,
+  so exactly one document (or the empty view) is on screen at a time.
   - Source: O1 — a viewer lets the user open a file.
   - Oracle: open file A, then file B; the view shows B's content and none of A's.
 
@@ -477,20 +573,50 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   replace function (replace would be editing — C-003; the rest exceeds what
   O8 asks for). What is searched is the text as displayed — a rendered
   mermaid diagram is an image and contributes no searchable text, which
-  stays consistent with FR-003 keeping its source out of view. Search
-  introduces no new time budget: with the find feature present,
+  stays consistent with FR-003 keeping its source out of view. Two routes
+  into this same search join it under O36 (items 3 and 20 of the pick):
+  - **Repeat — F3 and Ctrl+G (the find-repeat reflex).** WHEN the user
+    presses **F3** or **Ctrl+G** — with the find bar open or closed, after
+    a query has run — the MarkdownViewer SHALL step to the next match of
+    that query: the SAME match set, count, document order and wrap-around
+    the query produced, with the indication moving exactly as next/previous
+    does (and where the document or mode has changed since, the indication
+    re-derives rather than going stale — the invariant FR-019 states for
+    find, applied here too). IF no query has been entered yet, THEN the
+    chord opens the find bar instead of doing nothing — the reflex reaches
+    the feature rather than dying silently. The window's only Escape rule
+    is unchanged by this: Escape still closes the find bar when it has
+    focus (FR-016 states Esc's second meaning, fullscreen).
+  - **Selection prefill — find-from-selection.** WHEN the user has a
+    text selection in the rendered document and invokes find (Ctrl+F /
+    Cmd+F), the MarkdownViewer SHALL open the find bar with the query
+    input **prefilled with the selected text**, and that query behaves
+    exactly as if it had been typed — same plain, case-insensitive literal
+    matching, same indication, count and stepping (an empty or no
+    selection leaves the bar's query untouched: prefill never clears a
+    query the reader chose). The prefill is a convenience route into this
+    requirement's own search, not a second search mode.
+  Search introduces no new time budget: with the find feature present,
   NFR-PERF-001 (first fully rendered frame of the 1 MB document ≤ 2.0 s) and
   NFR-PERF-002 (re-render ≤ 300 ms) SHALL still hold as stated — the feature
   must not push these existing envelopes out of range.
   - Source: O8 — "text search" (the envelope non-regression: O4 — "Load and
-    rendering speed is key").
+    rendering speed is key"); the repeat chord and the selection prefill —
+    O36 (items 3 and 20 of the pick).
   - Oracle: open a fixture containing a planted term with a known match
     count N; invoke find and enter the term — all N occurrences are
     indicated, the count reads N, and repeated next (then previous) visits
     every occurrence in document order with wrap-around; enter an absent
-    term — the count reads zero with a no-match indication. Then run the
-    NFR-PERF-001 and NFR-PERF-002 tests unchanged: both pass with the find
-    feature present (no new numbers introduced).
+    term — the count reads zero with a no-match indication. Then the two
+    O36 routes: with that search run, **close the find bar** and press F3
+    (then Ctrl+G) — stepping continues through the same N matches with the
+    indication moving and wrap-around intact (reopen the bar: the count
+    still reads N); with no query ever entered, press F3 — the find bar
+    OPENS (nothing-silent is a failure); select a known word in the
+    document and invoke find — the query input carries that word and its
+    matches show (count as if typed, plain literal rules unchanged). Then
+    run the NFR-PERF-001 and NFR-PERF-002 tests unchanged: both pass with
+    the find feature present (no new numbers introduced).
   One interaction with FR-019 stated since O29: search runs over the
   document's text in **every layout mode** — pagination changes framing,
   not text, so the match set and the count are mode-independent — and in
@@ -508,16 +634,54 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   text, as displayed, on the clipboard as plain text. No new control is
   needed: the rendered document is already selectable text, so the
   requirement is that selection-copy works and reaches the clipboard.
-  (ii) **the rendered mermaid content** — WHEN the user activates the copy
-  control on a rendered diagram, the MarkdownViewer SHALL place image data of
-  that rendered diagram on the clipboard, and SHALL NOT place the mermaid
-  source there. Reasoning, because FR-003's oracle says the mermaid source
-  text is not shown after rendering: selection-copy cannot reach the source
-  (there is no source text in the view to select), and the owner asked for
-  "the rendered mermaid" — what is rendered is the diagram, so the payload is
-  the diagram as an image. A source-copy affordance is deliberately not
-  provided: it would go beyond O8's wording; if the owner later wants mermaid
-  source on request, that is a new requirement (parked as Q-007).
+
+  **The right-click route, stated as a guarantee (O36 item 6).** A right
+  click over the rendered document with a selection SHALL reach a context
+  menu from which **Copy and Select All work** — the platform-standard
+  habit this requirement already leans on ("the context menu's Copy").
+  Two truths held apart, so the guarantee cannot be read as more than it
+  is: (a) WHAT BINDS is the user-observable outcome — right-click, Copy,
+  selection on the clipboard — and it binds whether the platform's
+  webview supplies its native menu (today's relied-on default: this
+  round verified against source that our tree builds no context menu and
+  suppresses none, so the engine's default is what shows) or the viewer
+  itself has to present one; (b) WHAT IS UNKNOWN HEADLESS is whether the
+  native menu actually appears on every target webview — native behavior
+  no source read can settle — so the oracle carries an owner-run probe
+  leg for exactly that (the review's probe 1): IF the native menu does
+  not appear on a target, the guarantee does not weaken — the viewer
+  SHALL provide the context menu there (a frontend-built menu carries it
+  with no crossing and no capability). Viewer-specific entries MAY join
+  that menu — find-from-selection is the example the review names, and
+  find state lives page-side so it crosses nothing — permitted, not
+  required; the floor is Copy and Select All reachable by right-click.
+  (ii) **the rendered mermaid content — image first, and since O36 its
+  source on request.** WHEN the user activates the copy control on a
+  rendered diagram, the MarkdownViewer SHALL place image data of that
+  rendered diagram on the clipboard. Reasoning, because FR-003's oracle
+  says the mermaid source text is not shown after rendering:
+  selection-copy cannot reach the source (there is no source text in the
+  view to select), and the owner asked for "the rendered mermaid" — what
+  is rendered is the diagram, so that control's payload is the diagram as
+  an image. WHAT CHANGED under O36's item 26 — the Q-007 flip, old →
+  new. *Old (this text until O36):* "the MarkdownViewer SHALL place image
+  data of that rendered diagram on the clipboard, **and SHALL NOT place
+  the mermaid source there** … A source-copy affordance is deliberately
+  not provided: it would go beyond O8's wording; if the owner later wants
+  mermaid source on request, that is a new requirement (parked as
+  Q-007)." *New (from here on):* the owner made exactly that request —
+  O36's item 26 picks the review's D9 row and dispositions Q-007 — so
+  MarkdownViewer SHALL ALSO offer a **mermaid source-copy affordance**:
+  WHEN the user invokes it on a rendered diagram, the MarkdownViewer
+  SHALL place that diagram's mermaid **source** on the clipboard as text
+  (the fence line included — the payload a diagram author wants back).
+  The "SHALL NOT" above is superseded for the source affordance and kept
+  for the image control: the image copy still yields image data with no
+  source text in it (the oracle below still pins that), so both payloads
+  now exist side by side, neither replacing the other. The affordance's
+  shape — a second control on the figure, a context-menu entry — is
+  design's choice; the clipboard route is the one copy already uses, so
+  this adds no message and no capability.
   (iii) **math content** — WHEN the user activates the copy control on a
   rendered formula, the MarkdownViewer SHALL place that formula's original
   markup exactly as written in the document, `$…$` / `$$…$$` delimiters
@@ -527,26 +691,38 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   markup is reachable from the original file — it exists there even though
   FR-004/FR-005 keep it out of view — and pastes back into any Markdown
   document unchanged. That asymmetry with (ii) is deliberate: mermaid's
-  source is unreachable after rendering (FR-003), so the diagram travels as
-  an image, while a formula's original markup is itself the reusable payload
-  — it pastes back into any Markdown document unchanged — and an image of
-  the rendered expression would be neither searchable nor reusable, so image
-  copy is deliberately not offered for formulas.
+  source is unreachable after rendering (FR-003) — no selection can reach
+  it, and since O36 it moves only through the explicit source-copy
+  affordance (ii) requires, never through a selection — so the diagram
+  travels as an image, while a formula's original markup is itself the
+  reusable payload — it pastes back into any Markdown document unchanged —
+  and an image of the rendered expression would be neither searchable nor
+  reusable, so image copy is deliberately not offered for formulas.
   The block-level copy control (one per rendered diagram and one per rendered
   formula) is the minimal affordance for (ii) and (iii); its placement and
   appearance belong to the design stage. In every case copying writes only to
   the system clipboard — no document or file is modified — so copy is not
   editing and C-003 stands untouched.
   - Source: O8 — "copy function e.g. text or the rendered mermaid or math
-    content."
+    content."; the right-click context-menu guarantee and the source-copy
+    flip — O36 (items 6 and 26 of the pick).
   - Oracle: (i) select a known phrase in a rendered paragraph, copy, and read
-    the clipboard — it holds exactly that phrase as plain text; (ii)
-    activate the copy control on the fixture's rendered flowchart — the
-    clipboard contains image data depicting that diagram and contains no
-    mermaid source text; (iii) activate the copy control on the fixture's
-    `$$\int_0^1 x\,dx$$` block — the clipboard text is exactly
-    `$$\int_0^1 x\,dx$$`. In all three cases no file on disk changes
-    (checksum before/after identical), so C-003 holds.
+    the clipboard — it holds exactly that phrase as plain text; right-click
+    that selection (the context-menu probe, owner-run — honest about the
+    native unknown: what the probe decides is WHICH implementation carries
+    the guarantee, never WHETHER it binds) — a context menu appears carrying Copy (and
+    Select All), and choosing Copy puts the selection on the clipboard; IF
+    no native menu appears on this platform, the viewer's own context menu
+    must appear instead — the leg passes either way, and the "which"
+    answer is recorded; (ii) activate the copy control on the fixture's
+    rendered flowchart — the clipboard contains image data depicting that
+    diagram and contains no mermaid source text; THEN invoke the
+    source-copy affordance on the same diagram — the clipboard text IS
+    that diagram's mermaid source, fence line included (the image copy and
+    the source copy both working, side by side); (iii) activate the copy
+    control on the fixture's `$$\int_0^1 x\,dx$$` block — the clipboard
+    text is exactly `$$\int_0^1 x\,dx$$`. In all cases no file on disk
+    changes (checksum before/after identical), so C-003 holds.
 
 - **FR-014 (display skins).** The MarkdownViewer SHALL provide exactly three
   skins — **dark**, **bright** (the light skin), and **system** — and SHALL
@@ -626,6 +802,22 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     dropping one document file. A folder or multi-item drop is not a required
     open — it falls under the rejected-drop rule above rather than gaining a
     bulk-import behavior the owner did not ask for.
+  - **Drag-over feedback (O36 item 24) — the guarantee, and nothing about
+    the mechanism.** WHILE a Markdown document is being dragged over the
+    view, the MarkdownViewer SHALL show a visible indication that the
+    gesture is recognized — a drop-target acknowledgment — and the
+    indication SHALL clear when the drag leaves the view or completes. The
+    drop's rules above are untouched: this changes no acceptance rule, no
+    failure rule, no outcome (a rejected drop still shows FR-006's visible
+    error; an accepted drop still opens and renders). HOW the indication is
+    shown is design's decision, cited not solved: the shell already
+    receives the drag's Enter/Over/Leave events, so showing the
+    acknowledgment in the webview means carrying that state through the
+    existing render envelope (a contract widening, explicitly NOT a sixth
+    message) while a shell-drawn overlay crosses nothing at all — design
+    picks, states the choice, and never a hack. Whether the indication
+    distinguishes an item that would be rejected is design's detail under
+    FR-006's rule, not a second floor.
   - **The condition "if the markdown is open" is the case O10 names, not a
     restriction.** With a document displayed is the case that must work; the
     same drop into the empty view is the same open route with nothing to
@@ -643,11 +835,14 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     requirement and this oracle stand unchanged either way.
   - Source: O10 — "if the markdown is open, that one can drag and drop a
     document into the view…" (a second, gesture-based open route for the
-    already-running viewer).
+    already-running viewer); the drag-over acknowledgment — O36 (item 24).
   - Oracle: with file A displayed, drag fixture file B (a `.md`) onto the view
     and drop it — B's content is rendered and none of A's remains, and a
     change to B on disk then refreshes into the view (the watch follows the
-    dropped path); drag a non-Markdown file (a `.png`) or a folder onto the
+    dropped path); BEFORE that drop, drag B over the view without releasing —
+    a visible acknowledgment appears while the drag hovers and clears when
+    the drag leaves (the item-24 guarantee; owner-run live leg, same
+    run as the drop itself); drag a non-Markdown file (a `.png`) or a folder onto the
     view — a visible error appears per FR-006, the window stays responsive,
     nothing crashes and nothing is silently swallowed, and dropping a valid
     document afterwards opens it; checksums of all involved files before and
@@ -675,6 +870,24 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   return path SHALL be reachable with no title bar or window-chrome button
   visible, so chrome buttons are never the only exit route — they may exist as
   platform chrome, they are simply never required to leave fullscreen.
+
+  **Esc exits fullscreen — O36 item 2, with the priority rule stated.**
+  WHEN the user presses **Esc** while the window is fullscreen, the
+  MarkdownViewer SHALL leave fullscreen and restore the windowed state —
+  the reflex key that entered is matched by the reflex key that leaves,
+  the browser/media-viewer habit this round is about. ONE priority rule,
+  stated because two features now share the key: **Esc closes the find
+  bar first, fullscreen second** — WHILE the find bar is open while
+  fullscreen, Esc SHALL close the find bar and the window SHALL STAY
+  fullscreen (first press); WHEN no find bar is open, Esc SHALL exit
+  fullscreen (next press). In the windowed view nothing changes: Esc
+  there still closes the find bar and nothing else (FR-012's binding,
+  untouched). The exit is a frontend arm reaching the window through the
+  same already-granted fullscreen permission the chord uses
+  (`core:window:allow-set-fullscreen` in the two-entry capability floor)
+  — no new message, no new capability — and with Esc in hand the return
+  path needs no chrome whatsoever, which strengthens the floor paragraph
+  above rather than replacing it.
 
   **The menu route — O24's new facet of this same O11 ask.** Fullscreen itself
   is O11's requirement exactly as it was: the chord above implements it and
@@ -722,7 +935,8 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   - **Skins — FR-014 untouched; the window state still not remembered.** The
     selected skin applies in fullscreen and a skin switch works there
     exactly as in the windowed view. What is remembered is FR-025's set —
-    skin, zoom, layout — and what is not is the window state: a fresh launch
+    skin, zoom, layout (and, since O36's widening, the recent list and the
+    reading position) — and what is not is the window state: a fresh launch
     starts **windowed**, with the remembered skin applied (fullscreen is a
     transient window state, not a view setting — FR-025's fence, below).
     This replaces the sentence this bullet used to carry ("neither the skin
@@ -738,7 +952,8 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     the stated envelopes SHALL still hold as stated.
   - Source: O11 — "also, feature: full screen"; the menu route — O24 —
     "fullscreen / window toggle is missing." (a second route into this same
-    requirement, not a duplicate of it).
+    requirement, not a duplicate of it); the Esc exit and its find-bar-first
+    priority — O36 (item 2 of the pick).
   - Oracle: with a document displayed in the windowed viewer, invoke the
     chord — the view fills the screen with that document still displayed (no
     reload, no re-open) and the skin selected beforehand still applied;
@@ -753,7 +968,14 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     fullscreen toggle, the view fills the screen with the document still
     displayed and nothing reloaded, and choosing the toggle again (or
     pressing the chord) returns to windowed — with alternating chord and menu
-    across the cycle driving one and the same toggle.
+    across the cycle driving one and the same toggle. Then the Esc legs
+    (owner-run, live keys): with the window fullscreen and NO find bar open,
+    press **Esc** — the window returns to windowed with the previous size and
+    position restored; open the find bar while fullscreen and press Esc once —
+    the find bar closes and the window STAYS fullscreen; press Esc a second
+    time — now the window exits fullscreen (the priority rule, observed);
+    and windowed with the find bar open, Esc closes only the find bar
+    (FR-012 unchanged).
     NFR-PERF-001 and NFR-PERF-002 run unchanged with the feature present (no
     new numbers introduced).
 
@@ -765,16 +987,57 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   exactly those three) — and a second submenu carrying **the rest**: FR-024's
   three layout entries (Infinite, DIN A4 Portrait, DIN A4 Landscape — O26's
   mode set, one entry per mode of FR-019), FR-016's fullscreen toggle, and
-  FR-018's three zoom entries (Zoom In, Zoom Out, Reset). That is the full
-  enumeration of what the View menu SHALL reach — skins ×3, Infinite, DIN A4
-  Portrait, DIN A4 Landscape, the fullscreen toggle, zoom in / zoom out /
-  reset — the complete set of
-  menu-driven items this document requires, and the grouping replaces both
+  FR-018's three zoom entries (Zoom In, Zoom Out, Reset), and — since O36
+  — the Fit Width toggle (FR-035). That is the View menu's own
+  enumeration — skins ×3, Infinite, DIN A4 Portrait, DIN A4 Landscape, the
+  fullscreen toggle, zoom in / zoom out / reset, Fit Width — while the
+  bar's COMPLETE set of menu-driven items (File's and Edit's entries
+  included) is stated old → new in the widening paragraph below; this
+  grouping replaces both
   the flat menu as built (the five check items T-037 put in one row) and this
   document's own earlier text — "FR-024's two layout entries join the same
   submenu" — which the owner's word supersedes (and O26 then widened the
   layout pair to FR-019's three modes): the skins now live alone in
-  their subelement, the rest in another. WHEN the user chooses one of the three skins (with the
+  their subelement, the rest in another.
+
+  **The bar's set widens under O36 — old → new, quoted (items 5 and 22,
+  with the rest of the pick's menu entries).** *Old (this text until
+  O36):* "That is the full enumeration of what the View menu SHALL reach
+  — skins ×3, Infinite, DIN A4 Portrait, DIN A4 Landscape, the fullscreen
+  toggle, zoom in / zoom out / reset — the complete set of menu-driven
+  items this document requires." *New (from here on):* the menu bar
+  carries **File, Edit, View, Help**, and the complete set of
+  menu-driven items this document requires is:
+  - **File** — Open… (Ctrl+O), Print… (Ctrl+P), Reload (Ctrl+R) — the
+    three entries that already exist — plus **Back** (FR-031), **Close**
+    (FR-032), **Properties** (FR-033), and the **recent-files list**
+    (FR-030, its entries growing from the store);
+  - **Edit** — **Find** (Ctrl+F), **Select All**, **Copy**: the Edit
+    home items 5 and 22 ask for, beside which the standard bar keeps
+    them in every common viewer;
+  - **View** — the skin submenu exactly as grouped above, and in the
+    second submenu: Infinite, DIN A4 Portrait, DIN A4 Landscape, the
+    fullscreen toggle, zoom in / zoom out / reset, and — new here — the
+    **Fit Width** toggle (FR-035's required route; O26's window-width
+    stays the default, so this entry toggles an additional option);
+  - **Help** — About (FR-026) and **Keyboard Shortcuts** (FR-034).
+  Items 5 and 22 are the widening this paragraph exists for: Find gains
+  its menu entry (a chord-only feature is undiscoverable to
+  non-keyboard users — the review's reason, adopted here), and Select
+  All / Copy gain their Edit-menu home, mouse-reachable beside it. Each
+  entry's route to the view is cited, not solved: the Find entry's shell
+  click must ask the page to open the find bar, which can only ride the
+  existing `render` envelope (a `view.find`-style field — an ENVELOPE
+  widening carrying the contract's mirrors and round-trip with it,
+  explicitly **not a sixth message and not a capability**), and Select
+  All / Copy ride that same envelope-widening class (the shell cannot
+  act on the page's own selection any other way; the copy half then
+  returns through the clipboard message that already exists). Design
+  picks and states its choice — no eval, no silent reuse of another
+  message, no message added. The chords themselves (Ctrl+F, Ctrl+C,
+  Ctrl+A) stay frontend and unchanged.
+
+  WHEN the user chooses one of the three skins (with the
   mouse, from its submenu, the way menu items are used), the MarkdownViewer SHALL apply that
   skin exactly as FR-014 defines it — the appearance switches immediately,
   the current document stays displayed, system keeps following the operating
@@ -859,15 +1122,43 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   print/reload chords' aliveness (implementation); requirements fixes only
   the need those chords and labels serve.
 
+  **Mnemonics — Alt+letter reaches the bar (O36 item 4).** Every
+  top-level menu label SHALL carry the platform mnemonic marker so the
+  Alt+letter convention binds: File → **Alt+F**, View → **Alt+V**, Help
+  → **Alt+H** — the three the pick names — and Edit → **Alt+E** once the
+  Edit home above lands, the rule applying to every top-level label
+  alike. What requirements fixes is the CONSTRUCTION: the labels are
+  built with their mnemonic markers (`&F`, `&V`, `&H`, `&E`) so the menu
+  library has something to bind to — this closes the verified gap that
+  our construction today carries the plain literals "File", "View",
+  "Help" with no `&` anywhere. Whether the underline then SHOWS and
+  whether Alt+letter reacts while the page holds focus are NATIVE
+  menu-behavior facts no source read can settle, so the oracle splits
+  honestly: the headless leg asserts the `&` markers are present in the
+  construction (the gap that is verifiable from source), and the
+  owner-run leg performs Alt+F / Alt+V / Alt+H live and RECORDS what the
+  platform does — the construction requirement binds either way, and
+  what the native half does is the probe's datum, written down, never
+  assumed. (Where the menu library passes markers through as visible
+  underlines, they show; where it does not, the markers still bind —
+  that half is the same probe's answer.)
+
+  This label rule is the menu's own visibility surface; the chord list
+  in full lives one door along, in Help → **Keyboard Shortcuts**
+  (FR-034 — this rule's companion, carrying every keyboard route this
+  document requires, including the ones no label can hold).
+
   - Source: O13 — "this dark, bright systme, shoudl go into a menu: View -
     Dark and so on"; the grouping — O23 — "in the view menu, we need another
-    subelement. dark bright and system in one. the rest in another submenu."
+    subelement. dark bright and system in one. the rest in another submenu.";
+    the bar's widened set, the Edit home and the mnemonics — O36 (items 4, 5
+    and 22 of the pick).
   - Oracle: open the View menu — it opens onto the two submenus this
     requirement groups: the skin submenu lists exactly dark, bright and
     system with the active skin marked (and exactly those three), and the
     second submenu carries the rest — Infinite, DIN A4 Portrait and DIN A4
     Landscape with the current mode marked (FR-024), the fullscreen toggle
-    (FR-016), and Zoom In, Zoom Out and Reset (FR-018); choose **bright** — the surface switches to
+    (FR-016), Zoom In, Zoom Out and Reset (FR-018), and Fit Width (FR-035); choose **bright** — the surface switches to
     the bright skin's colors while the document stays displayed (the
     observed-color method AC-019 uses) and the menu's mark now reads bright;
     flip the OS preference and choose **system** — the surface follows the
@@ -875,7 +1166,21 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     **dark** with the View mark on dark (remembered, per FR-025; a launch
     with no stored selection starts in **system**); the window header shows
     no skin button row; the selection is made by clicking the menu item (owner-run
-    step, last stage).
+    step, last stage). Then the O36 legs: the bar carries exactly File,
+    Edit, View, Help; the View menu's second submenu additionally lists the
+    Fit Width entry (FR-035's route — its behavior is that requirement's
+    oracle); the Edit menu opens listing Find, Select All and Copy, and
+    clicking Find opens the find bar with FR-012's four elements live
+    (owner-run — the shell-click-to-page reach being FR-017's cited
+    envelope question, observed end-to-end); clicking Select All selects
+    the document's text and Copy puts the selection on the clipboard
+    (owner-run); and the mnemonic legs — headless: the menu-building source
+    carries the `&` markers on all four top-level labels (`&F` `&E` `&V`
+    `&H`, no plain-literal-only top level left); owner-run (the Alt probe,
+    recorded as the probe's datum): press Alt+F, Alt+V, Alt+H (and Alt+E)
+    with the page focused and write down exactly what the platform does —
+    menu focus, underline, or nothing — while the construction leg above
+    has already passed either way.
 
 - **FR-018 (zoom the rendered content).** WHEN the user invokes the zoom
   controls — the browser-typical chords **Ctrl++** (zoom in), **Ctrl+-**
@@ -889,6 +1194,46 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   - **Scope: the content, not the chrome.** Zoom scales the rendered
     document — headings, text, tables, diagrams and formulas as displayed —
     while the window chrome and the application menu stay at their own size.
+  - **Ctrl+wheel zooms through this one system — the dual-zoom hazard
+    resolved (O36 item 7).** WHEN the user rolls the mouse wheel over the
+    document with Ctrl (Cmd) held, the MarkdownViewer SHALL zoom the
+    rendered content through FR-018's own steps — one notch is one zoom
+    step inside the same bounded range, with the same clamp and the same
+    exact reset — so the mouse reflex and the key chords drive ONE scale.
+    THE RULING, stated because the review named a second candidate:
+    **there is exactly one zoom system in this product — this one, the
+    page-side scale — and a webview-native zoom control SHALL NOT act on
+    the document beside it.** The hazard concretely: a WebView2-class
+    webview may carry its own Ctrl+wheel zoom (addressed nowhere in our
+    source), and a second, independent scale would break the clamp, the
+    exact reset and the remembered level all at once — that is why this
+    requirement rules rather than lists options. Mechanism — cited, not
+    solved: the wheel listener is page-side and crosses nothing (frontend
+    `wheel` handling stepping the same value the chords step — no
+    message, no capability), and neutralizing any native control the
+    platform exposes is a platform-side setting the shell may hold —
+    design VERIFIES the surface in the local registry and quotes it, the
+    way FR-022's navigation-handler note does; IF a platform exposes no
+    way to disable its native control, design states that fact with its
+    quote and still lands wheel input on FR-018's steps — the observable
+    below is the same either way, never two live scales. The one
+    observable that proves the ruling: after any wheel activity, Ctrl+0 /
+    Reset restores EXACTLY the default rendering — an exact single-value
+    reset cannot follow if a second zoom system had also acted.
+  - **The scale reads out — page-side only (O36 item 19).** The
+    MarkdownViewer SHALL display the current zoom level as a percentage
+    on the page's own surface, updating with every zoom change (chord,
+    wheel or menu alike) and reading exactly 100 % after Reset. The route
+    is ruling, not detail: the readout lives PAGE-SIDE — webview chrome
+    or a transient indicator inside the page — and SHALL NOT appear in
+    the shell's menu or any other shell-side display, because the scale
+    never crosses out of the page: a shell-side copy of the scale would
+    cost a webview→shell report beyond the closed five (the standing
+    no-scale-crosses ruling — DS-022 — is honored by this item, not
+    reopened by it). What the readout looks like and where in the page it
+    sits is design's — an always-visible field or a change-timeout
+    indicator both satisfy the floor, as long as the percentage is
+    readable when the reader looks for it.
   - **Bounded, and the bound clamps.** Design picks the range's numbers
     (this requirement fixes no new scale figures). Attempts beyond the range
     **clamp**: pressing zoom-in at the maximum, or zoom-out at the minimum,
@@ -960,7 +1305,9 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     set is exactly the question (a)–(c) put to design.
   - Source: O14 — "feature: zoom in and out for the markdown"; the chords
     come from O18's directive — "use typical shortcuts like in a web
-    browser."; the menu entries — O25 — "also, where is the zoom?".
+    browser."; the menu entries — O25 — "also, where is the zoom?"; the
+    Ctrl+wheel route with its one-system ruling, and the page-side scale
+    readout — O36 (items 7 and 19 of the pick).
   - Oracle: with a document at default scale, press Ctrl++ — the content
     measurably scales up, and a second press yields a second, larger
     measured scale; press Ctrl+- — the scale steps back down; press Ctrl+0 —
@@ -977,7 +1324,18 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     menu (remembered per FR-025), while a launch with no stored zoom starts
     at the default scale. Owner-run step, last stage: perform the three
     chords and the three menu entries in the
-    live application and read the scale before, between and after.
+    live application and read the scale before, between and after. Then
+    the two O36 legs (owner-run — wheel behavior is live webview
+    behavior, the probe decides): **Ctrl+wheel up over the document** —
+    the content scales in this requirement's steps (measured like the
+    chord's), the clamp holds at the top, and **Ctrl+0 after wheel
+    activity restores EXACTLY the pre-wheel default** — the one-system
+    proof; rolling the wheel WITHOUT Ctrl scrolls the document and does
+    not zoom it (wheel alone is not a zoom gesture); and **the readout**
+    — the percentage updates with each chord, wheel notch and menu choice
+    alike, reads 100 % after Reset, and is observed page-side while no
+    scale value appears anywhere in the menu labels or shell chrome
+    (headless: no zoom figure in the menu construction).
 
 - **FR-019 (layout modes: infinite or DIN A4 sheets, portrait and
   landscape — the A4 modes paginate for real).** The MarkdownViewer SHALL
@@ -1094,6 +1452,31 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     never left behind asserting a mechanism this requirement no longer
     describes (implementation's round; the re-derivation is cited here,
     not performed).
+  - **Page position and go-to-page — A4 modes only (O36 item 9).** WHILE
+    an A4 mode is active, the MarkdownViewer SHALL show a **page-position
+    readout** — the current sheet n over the total sheets m — and SHALL
+    accept a **go-to-page** entry: WHEN the user enters a sheet number
+    within 1…m, the view SHALL move so that sheet's content is displayed
+    and the readout SHALL read that number (an entry outside 1…m does
+    nothing harmful — clamped or visibly refused, design's pick, never a
+    crash and never a blank view). Definitions pinned for testability:
+    **m** is the sheet count this requirement's empty-tail rule produces
+    (content-derived, never pinned to a number); **n** is the sheet the
+    viewport's leading edge sits on — so scrolling onto a new sheet moves
+    n, and the readout follows the reading position instead of lagging
+    behind it. Infinite mode gains NOTHING here: it has no pages by
+    design, so neither the readout nor the go-to control appears there —
+    the absence is part of the requirement (the habit gap the review
+    found is A4-only), and infinite's zero-regression leg keeps
+    excluding page furniture. Frontend-only: the paginator already
+    computes the sheets, so the display and the jump cross nothing — no
+    message, no capability; the control's placement and input shape are
+    design's. One interplay named for design, not solved: FR-028's
+    navigation keys step through content in these modes — PageDown
+    advances the reading position — so keeping n true while keys, scroll
+    and go-to all move the view is design's coherence question; this
+    requirement pins only the observable (readout true to the position;
+    go-to lands on the named sheet).
   - **Runtime switch: no loss, position kept.** Switching modes at any time
     — between any two of the three, an orientation change included — SHALL
     keep the same document fully rendered in every mode and SHALL keep
@@ -1324,7 +1707,8 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     feature)" (the A4 modes paginate for real — this bullet set and the
     guarantees above); O30 — "the goal is, when it is dina4, that i can
     properly print it!" (the mode's print purpose — the print-faithful
-    clause above).
+    clause above); the A4 page position (n/m) and go-to-page — O36 (item
+    9 of the pick).
   - Oracle: (window-width default, under the restated basis) open the
     existing fixture in default mode in a window wider than the old fixed
     column — the document's width follows the window (no fixed column, no
@@ -1354,7 +1738,18 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     census delta recorded, never left contradicting this text — and
     FR-020's print pins; the measured geometry, the page-break
     observations and the round trip are owner-run in the live application,
-    last stage.
+    last stage. Then the item-9 legs: in DIN A4 portrait of a multi-sheet
+    fixture, the position readout shows n/m with m equal to the sheets
+    counted on screen (the empty-tail sheet set); scroll the last sheet
+    under the viewport's leading edge — n reads m; invoke go-to-page with
+    a mid-range j — sheet j's content is displayed and n reads j; an
+    out-of-range entry neither crashes nor blanks the view (the handling
+    design chose, observed); (the A4-only half) switch to Infinite — no
+    position readout and no go-to control exist anywhere in the chrome
+    (absence observed — page furniture never enters the default view);
+    the readout's truth-while-scrolling is also spot-checked against
+    FR-028's PageDown step (n follows the key the same way it follows the
+    scroll) — these legs owner-run in the live application, last stage.
 
 - **FR-020 (print the rendered document).** WHEN the user invokes print —
   by the browser-typical chord **Ctrl+P**, a frontend keydown chord calling
@@ -1530,16 +1925,28 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   - **An in-page anchor** (`#heading`): a routing rule, and nothing more.
     An anchor href is neither a local-document open nor a browser open:
     activating it SHALL cause **no navigation, no re-read and no
-    re-render** — the current document stays displayed and the view stays
-    unchanged. The view SHALL scroll to the target **only where the
-    document itself provides that target** (a heading carrying the
-    matching id); today no document provides one — the renderer emits no
-    heading ids, and producing them is the anchor *feature* that Scope's
-    fence keeps deferred — so with the product as it stands an anchor
-    click ends in exactly the no-navigation rule above. Stated plainly as
-    a prospective rule, not a regression guard: there is no anchor
-    scrolling today, so nothing here could regress; if heading ids ever
-    arrive, the scroll falls out of this same rule.
+    re-render** — the current document stays displayed. The view SHALL
+    scroll to the target **only where the document provides that target**
+    (a heading carrying the matching id). WHAT CHANGED under O36 — old →
+    new. *Old (this text until O36):* "… today no document provides one —
+    the renderer emits no heading ids, and producing them is the anchor
+    *feature* that Scope's fence keeps deferred — so with the product as
+    it stands an anchor click ends in exactly the no-navigation rule
+    above. Stated plainly as a prospective rule, not a regression guard:
+    there is no anchor scrolling today, so nothing here could regress;
+    if heading ids ever arrive, the scroll falls out of this same rule."
+    *New (from here on):* heading ids HAVE arrived — O36's items 14/25
+    lift that fence and the renderer emits heading ids now (FR-036), so
+    the second half of this rule activates by its own terms:
+    activating an anchor whose matching heading id exists SHALL scroll
+    the view to that heading — same document, no navigation, no re-read,
+    no re-render — while an anchor whose target does not exist still
+    ends in exactly the no-navigation, no-scroll behavior above. The
+    rule itself never changed; the condition it always carried is now
+    sometimes true, which is precisely what the prospective sentence
+    predicted. Nothing else moves: this rule still never opens a
+    document or a browser (those are the two kinds above), and no scroll
+    ever happens without a matching target.
   - **Any other scheme** (`mailto:` and the like): handled as external,
     exactly like http/https — the default reading recorded here. Design
     judges and states its handling (a shell-side open through the system
@@ -1581,18 +1988,22 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     http/https href is untouched by resolution, an in-page anchor href is
     untouched — plus a shell unit for whichever mechanism design picks (its
     navigation handler deciding local-open, browser-open, or the anchor
-    cancellation the routing rule asks for — scroll only where a document
-    provides a target, which today it never does — if (a) exists); if a new
+    cancellation the routing rule asks for — scroll only where the document
+    provides a target, which since FR-036 a document with headings and
+    authored anchor links now does — if (a) exists); if a new
     dependency enters for the mechanism, its license
     row lands in `deny.toml`, `system.md` and `tools/verify.mjs` in one
     motion and the gate still runs counted zero. **Owner-run, last stage:**
     click a local link — the related document renders in the viewer, and an
     edit to that file afterwards refreshes into the view (the watch
     followed); click an http link — the system default browser opens
-    carrying that URL; click an in-page anchor — no navigation, no
-    re-read, no re-render: the view stays unchanged (routing-only per the
-    rule above; heading-id emission is deferred with Scope's fence, so the
-    document provides no scroll target and none is claimed here).
+    carrying that URL; click an in-page anchor whose matching heading id
+    exists (a document carrying `[setup](#setup)` against the emitted id
+    of its "Setup" heading) — no navigation, no re-read, no re-render, and
+    the view scrolls to that heading (the half O36 activated — FR-036's
+    ids make the target exist); click an anchor with no matching target —
+    no navigation, no re-read, no re-render and no scroll (the unchanged
+    half of the rule).
 
 - **FR-023 (syntax-highlighted code).** WHEN a fenced code block in the
   opened document carries a language tag the highlighting engine knows
@@ -1766,10 +2177,12 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   skin invariant "the launch value is always System — nothing is read at
   startup (SW-007; FR-014's not-remembered rule)" and its view-scalars
   note "both session-only (SW-007 …)" — both now read "read at launch for
-  these three values". The system stage's SW-007 (no persisted application
-  state) is narrowed, not deleted: these three values persist and nothing
+  these values". The system stage's SW-007 (no persisted application
+  state) is narrowed, not deleted: exactly FR-025's remembered records persist and nothing
   else does — the window state (FR-016 still starts windowed), the find
-  bar, and every other piece of session state stay unremembered.
+  bar, and every other piece of session state stay unremembered (the
+  remembered set grew from three to five below — the O36 widening block
+  carries what changed).
 
   Scope of "settings for view", judged and stated: the skin and the zoom
   level are view settings the reader sets deliberately at runtime, so zoom
@@ -1778,36 +2191,95 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   consequence). Fullscreen is a transient window state, not a setting, so
   FR-016's fresh-launch-windowed rule stands untouched. Layout is named by
   O21 in as many words ("settings for view and layout"), so FR-019 needs no
-  judgment. Beyond these three values, nothing persists.
+  judgment.
+
+  **The remembered set widens under O36 — old → new, items 11 and 15.**
+  *Old (this text until O36):* "Beyond these three values, nothing
+  persists." *New (from here on):* beyond exactly FIVE kinds of
+  remembered record — skin, zoom, layout, the recent-files list and the
+  per-document reading position — nothing persists: the window state
+  (FR-016 still starts windowed), the find bar, FR-035's fit-width
+  toggle, and every other piece of session state stay unremembered,
+  exactly as the sentence this replaced already said for them. Two
+  widenings, each with its cost stated:
+  - **The recent-files list (item 11).** The File menu's recent list
+    persists across relaunch: the shell rebuilds the menu from its own
+    store at startup, the same rebuild rule the menu marks already
+    follow. It stores **paths and nothing else** — no document content,
+    no file bytes (the review's own condition, carried: "it stores
+    paths, never content", so C-003 stands and this is not a document
+    cache). The store is the shell's: paths live where paths already
+    live (the shell owns them end to end), so this widening crosses
+    nothing and adds no capability. The list's behavior itself is
+    FR-030's requirement; this entry is only its persistence half.
+  - **The reading position (item 15) — content-hash keyed, the path
+    never crossing.** WHERE the reader left off in a document SHALL be
+    restored the next time that document opens. THE CORRECTED COST,
+    quoted from the round's own review because it corrected this very
+    cell: "the fenceless variant is CONTENT-HASH KEYED (not the path) or
+    it becomes a flagged crossing" — the payload's no-path rule means
+    the page never learns which path is open, so a page-side store (the
+    webview's own `localStorage`, where the zoom level already lives)
+    keys the position by a hash of the presented content, never by a
+    path. What that buys, stated honestly: a hash HIT restores the
+    position; a hash MISS — the document changed since — opens at the
+    top, so a stale position from an older version of a file can never
+    misplace the reader. Two roads not taken, named so they stay
+    refused: a path-keyed page store is exactly the crossing the review
+    corrected away, and a content-adjacent shell store would put
+    document-derived state on the wrong side of the no-path boundary.
+    Computing a hash rides the open pipeline and introduces no new
+    number (the NFR preamble says which envelopes re-measure).
 
   Mechanism — cited, not solved: WHERE the values live is design's decision
   — a frontend-side store (browser `localStorage`, which lives with the
   webview state and suits values the page applies) versus a shell-side
   store (the shell owns the menu marks; today the mark is the only record
   and nothing is written — design's DS-014/W9 note). Whichever side stores
-  a value must be the side that applies it at launch, and the menu's marks
-  must be rebuilt from that store on startup — a mark that disagreed with
-  the restored state would make the menu lie. Storing three values grows no
-  capability (the two-entry floor stands); if the chosen store crosses a
-  boundary, that crossing is architecture's question, asked openly — never
-  a hack. Reading one small stored record at launch re-arms no envelope:
-  NFR-PERF-003 and NFR-PERF-001 hold as stated, no new numbers.
+  a record must be the side that applies it (at launch for the four
+  launch-restored records, at the document's open for the reading
+  position), and the menu's marks must be rebuilt from that store on
+  startup — a mark that disagreed with the restored state would make the
+  menu lie; the widening above already fixes each new record's side
+  (recent list = shell, reading position = page), so those two are
+  placement facts, not open questions. Storing these records grows no
+  capability (the two-entry floor stands); if a chosen store crosses a
+  boundary, that crossing is architecture's question, asked openly —
+  never a hack. Reading the small stored records at launch re-arms no
+  envelope: NFR-PERF-003 and NFR-PERF-001 hold as stated, no new numbers
+  (the reading position's hash rides the open pipeline — the NFR
+  preamble states its re-measure clause).
 
   - Source: O21 — "the editor should remember the settings for view and
     layout." (The owner says "editor"; this is the viewer — the words ask
     for the viewer's own settings to be remembered, and C-003 stands: no
-    document content is ever stored, only these three values.)
+    document content is ever stored — only these five records, the recent
+    list carrying paths and the reading position a content digest plus an
+    offset, never the document's text); the two widenings — O36 (items 11
+    and 15 of the pick).
   - Oracle, split. **Headless:** source-level checks behind the gate assert
     a stored record is read at launch and the launch-default paths exist
     (store keys for skin, zoom and layout; defaults applied when the store
-    is empty) — there is no JS unit runner, so the restore legs are the
-    owner-run step, last stage: set skin **dark**, a non-default zoom and
+    is empty) — plus the O36 widening's own pins: the shell store's recent
+    list is read and rebuilt into the File menu at startup (path records,
+    no content), and the reading position is stored and looked up by a
+    content HASH (the store key is a digest, and no store key or record
+    carries a path — the no-path pin). There is no JS unit runner, so the
+    restore legs are the owner-run step, last stage: set skin **dark**, a
+    non-default zoom and
     layout **DIN A4 Portrait** in a running session; quit; relaunch — the
     surface is dark, the zoom level is the one set, the sheets are portrait
     DIN A4 (210 mm wide at default zoom), and the View menu's marks read
     dark and DIN A4 Portrait, agreeing with all three; then
     clear the store (or launch from a fresh profile) — system skin,
-    default zoom, infinite layout. NFR-PERF-003 and NFR-PERF-001 re-run
+    default zoom, infinite layout. Then the two new legs: open two
+    documents in sequence, quit, relaunch — the File menu's recent list
+    still carries both, most recent first, and choosing one opens it
+    (FR-030's behavior, C-003's read-only promise intact); scroll a long
+    document past its start, quit, relaunch, reopen that document — the
+    view restores the position (hash hit); edit the document, reopen —
+    the view opens at the top (hash miss — the stale-position refusal,
+    observed). NFR-PERF-003 and NFR-PERF-001 re-run
     unchanged with persistence present (no new numbers).
 
 - **FR-026 (About: the software's credits with licenses).** WHEN the user
@@ -1835,7 +2307,14 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     are generated or handwritten is design's call; that consistency is
     not optional. Showing *more* than the floor is allowed (the gate's
     full approved-license inventory, dev-side tooling included), never
-    less. This is C-005's posture made visible — the gate keeps the tree
+    less. **The author credit (O35), stated because it ships:** the
+    credits SHALL also carry the product's own author line — **Author:
+    Norbert Nopper** (O35 verbatim: "also, in about, I want my credits:
+    Norbert Nopper") — held in whatever structure generates the credits
+    so every regeneration keeps it (the generator is deterministic by
+    design); the LICENSE file's copyright line was named in that same
+    round, its judgment recorded on that ticket and not doubled into a
+    second requirement here. This is C-005's posture made visible — the gate keeps the tree
     true, the About shows it: no new constraint, C-005 and its oracle
     stand untouched.
   - **Route — cited, not solved (the established zero-crossing pattern).**
@@ -1854,17 +2333,466 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     displays, it never writes (C-003 stands), and the entry is available
     whenever the menu is — with a document open and with none.
   - Source: O27 — "feasture: about, which is giving credits to the
-    licenses".
+    licenses"; the author credit — O35 — "also, in about, I want my
+    credits: Norbert Nopper".
   - Oracle, split. **Headless:** a credits source exists in the
     repository and covers every direct third-party dependency of both
     manifests with its license — asserted against `package.json` and the
     Cargo manifests and cross-read against the locked trees
     (`package-lock.json` / `Cargo.lock`), every stated license matching
     what the tree records (C-005's gate already keeps those licenses on
-    the approved list) — and the menu source declares the Help submenu
+    the approved list) — plus the author credit present as "Author:
+    Norbert Nopper" — and the menu source declares the Help submenu
     with its About entry. **Owner-run, last stage:** open Help → About in
     the live application — the credits are visible, listing components
-    and their licenses; the same holds with no document open.
+    and their licenses, the author credit among them; the same holds
+    with no document open.
+
+- **FR-027 (the window title names the open file).** WHILE a document is
+  displayed, the MarkdownViewer's window title SHALL carry that
+  document's file name — the reader can always see WHICH file is on
+  screen, in the window's own title bar (the identity habit every
+  common viewer has). WHEN a different document is displayed (FR-001's
+  dialog, FR-002's switch, FR-011's association launch, FR-015's drop,
+  FR-022's link, FR-030's recent pick, FR-031's Back), the title SHALL
+  follow to the new file's name; WHEN no document is displayed (the
+  empty view, and after FR-032's close), the title SHALL be the
+  application name — the static "MarkdownViewer" the application shows
+  today is exactly what the empty view carries. The exact title FORMAT
+  (which name first, what separator) is design's; the floor is the file
+  name being present and correct. THE BOUNDARY KEPT: the title is set
+  SHELL-side — the shell owns the path and the window, so it applies the
+  name from the path it already holds — and nothing crosses to the page
+  (the payload's no-path rule stands: this feature carries the NAME out
+  to the title bar, never the path into the webview). No message and no
+  capability: a shell-side window call, the same class as the
+  fullscreen toggle's.
+  - Source: O36 (item 1 of the pick — the top HAVE-TO: the open file's
+    name shown somewhere).
+  - Oracle: open fixture `basic.md` — the window title carries
+    `basic.md`; open (or drop, or follow a link to) fixture B — the
+    title follows to B's name and no longer names A; launch through the
+    association route (FR-011) — the title names the launched file;
+    close the document (FR-032) — the title returns to the application
+    name. Headless leg: the name travels shell-side only — a source pin
+    on the shell's title call, and on the page receiving no path for it
+    (no `document.title` write carrying the file name). The live title
+    readings are the owner-run step, last stage.
+
+- **FR-028 (document navigation keys).** WHILE a document is displayed,
+  the standard navigation keys SHALL act on the document — **Home**,
+  **End**, **PageUp**, **PageDown**, and the direct-to-edge pair
+  **Ctrl+Home / Ctrl+End** — so the paging reflex reaches content
+  instead of falling into whatever the webview happens to do:
+  - **Edge keys:** Home (Ctrl+Home) SHALL move the view to the
+    document's beginning and End (Ctrl+End) to its end, in every layout
+    mode — the top/bottom of the infinite flow, the first/last sheet's
+    content in the A4 modes.
+  - **Page keys, judged per mode:** in Infinite, PageDown / PageUp
+    SHALL move the view one screenful forward / back — the browser
+    habit; in the A4 modes, PageDown / PageUp SHALL move one SHEET
+    forward / back — the sheets the modes create put the reader in the
+    paged mental model, where PageDown turns the page (Acrobat's
+    habit), and a paged view whose Page key does not turn the page is
+    exactly the break this fixes. FR-019's n/m readout follows those
+    moves; keeping readout, keys and scroll coherent is FR-019's
+    flagged interplay for design.
+  - Mechanism — cited, not solved: whether a platform's native
+    scrolling already delivers each of these is NATIVE behavior no
+    source read decides (this round verified only that our own source
+    handles none of these keys — today's behavior is fall-through).
+    Where native delivers the ruled outcome, nothing is built; where a
+    mode swallows the keys, a frontend keydown handler supplies the
+    move (page-side — no crossing, no capability). The guarantee binds
+    either way; which path delivered it is recorded, never assumed.
+  - Source: O36 (item 8 of the pick — Home/End/PgUp/PgDn, the paging
+    reflex; marked (verify) in the review for the native half).
+  - Oracle (the probe decides WHETHER code is needed, never WHETHER the
+    keys work — owner-run, both layout families): in Infinite, End
+    jumps to the document's end and Home back to its start (Ctrl+End /
+    Ctrl+Home likewise), PageDown moves one screenful and PageUp
+    returns it; switch to DIN A4 portrait — Home lands on the first
+    sheet, End on the last, PageDown advances exactly one sheet, PageUp
+    retreats one, and FR-019's readout agrees on each landing (n/m
+    true to the position); repeat the spot-check in DIN A4 landscape.
+    Native fall-through or frontend handler — the observations read the
+    same either way, and which one produced them is written down as the
+    probe's answer.
+
+- **FR-029 (table of contents).** The MarkdownViewer SHALL provide a
+  table-of-contents pane: the open document's headings, in document
+  order, with their levels distinguishable, derived from the DISPLAYED
+  document; WHEN the user chooses an entry, the view SHALL move to show
+  that heading. Three things this requirement fixes:
+  - **The variant, stated because the fence hangs on it (item 10):** the
+    pane scrolls by **element-view scrolling** — it picks the heading
+    ELEMENT out of the presented DOM and moves the view to it — so this
+    feature needs **no heading ids and no slugger**: for THIS consumer
+    the Scope fence stays exactly shut (the ids that arrive for items
+    14/25 do their own work in FR-036 and are deliberately not a
+    dependency here — the review's alternative, anchor/id-based
+    scrolling, is precisely the variant requirements does NOT adopt for
+    the TOC).
+  - **Frontend-only:** the pane derives from what is already displayed,
+    so it crosses nothing — no message, no capability (the review's
+    accounting: the cheapest of the lifts). Where the pane lives (a
+    sidebar, a collapsible strip), whether it starts open, and extras
+    beyond the floor (an active-entry highlight, say) are design's; the
+    floor is headings listed in order, levels visible, choosing one
+    moves the view there.
+  - **Lifecycle:** the pane follows the displayed document — open or
+    switch (FR-001/FR-002) and it re-derives for the new content; a
+    document with no headings shows an empty pane, never an error; it
+    reads only the displayed document (nothing written — C-003
+    stands).
+  - Source: O36 (item 10 — the Q-006 lift, authorized by the owner's
+    pick; the review's §4 disposition 1 carried: "TOC sidebar → LIFT
+    (recommended; COULD, strong)", with its condition met — the
+    element-view variant keeps the Scope fence untouched, exactly as
+    that disposition required).
+  - Oracle: open a fixture with `#`, `##` and `###` headings — the pane
+    lists them in document order with levels distinguishable; choose
+    the third entry — the view moves so that heading is displayed;
+    switch to a second document — the pane re-derives to its headings;
+    a heading-less fixture shows an empty pane without error. Headless:
+    the pane's derivation reads the presented DOM (source pin: no
+    heading-id or slugger dependency for this feature — it selects
+    elements, not ids); the live open/choose legs are owner-run, last
+    stage.
+
+- **FR-030 (recently opened documents).** The File menu SHALL carry the
+  recently opened documents, and choosing an entry SHALL open that
+  document again. The floor:
+  - **Order and shape:** most-recent-first; one entry per path — a
+    re-open moves that path to the front, and no path appears twice;
+    the list is BOUNDED (design picks the cap — a fixed small bound is
+    the requirement, and this document invents no number for it); with
+    no documents opened yet the list is empty (shown as empty or
+    omitted, design's choice — never an error).
+  - **Opening:** an entry opens its document through FR-001's own
+    pipeline — same rendering, same watch, same envelopes (no second
+    open path, no new budget); IF an entry's file has since become
+    unavailable, THEN FR-006 applies unchanged — visible error, app
+    responsive, never a crash, never a silent nothing (the entry's
+    subsequent fate — dropped or kept — is design's, stated there).
+  - **Where it lives:** shell-side end to end — the File menu is the
+    shell's and the paths are the shell's — no crossing, no capability,
+    zero messages; persistence across relaunch is FR-025's widening
+    (paths only, never content), cited there, not restated here.
+  - Source: O36 (item 11 — the Q-006 lift, authorized by the owner's
+    pick; the review's §4 disposition 3 carried: "Recent-files list →
+    LIFT (recommended; COULD, medium)").
+  - Oracle: open three documents in sequence — the File menu's recent
+    list reads, front to back, the last, the second-then-last, the
+    first; re-open the oldest — it moves to the front and still appears
+    once; choose an entry in a RELAUNCHED application — that document
+    opens rendered and watched (FR-025's persistence leg); point an
+    entry at a file renamed away — FR-006's visible error, the window
+    responsive, nothing crashes. Headless: the store records paths only
+    (a source pin: no content field) and the menu construction builds
+    the list; the live click-through legs are owner-run, last stage.
+
+- **FR-031 (back to the previously displayed document).** The File menu
+  SHALL carry a **Back** entry: WHEN the user chooses it after this
+  session has displayed more than one document, the MarkdownViewer
+  SHALL display the previously displayed document — one step per
+  choose, walking the session's document history backwards. Judged
+  here, each rule stated:
+  - **History depth:** the SESSION's navigation chain, in memory —
+    every document open (FR-001's routes and FR-022's link-follows)
+    pushes the document being left onto the history; Back pops one
+    step. Full session depth, not one level (the reading loop the
+    review names — follow a link, come back — may repeat); the history
+    is session state and does NOT join FR-025's remembered set (a
+    relaunch starts with no history — nothing in the pick asks for a
+    persisted history). WHEN nothing is left to step back to, Back
+    SHALL be inert — no error, no blank view, nothing moves (disabled
+    or no-op, design's choice).
+  - **Replaces, never stacks (judged against FR-002):** every Back step
+    IS an FR-002 switch — the current document is replaced wholesale
+    and the watch re-arms on the step's path (the same rule any open
+    follows); exactly one document stays on screen; no tabs, no second
+    view, nothing multi-document enters — Back is temporal memory, not
+    a second document, and FR-002's replace-never-merge stays
+    untouched.
+  - **Shell-side, zero crossing:** the history lives where the paths
+    live (the shell), and a Back step re-runs the open path shell-side
+    — the same class as File → Reload's shell-side re-read (the
+    review's fenceless menu route, adopted): no message, no capability.
+  - **Interactions:** a stepped-back-to document that no longer reads
+    shows FR-006's visible error (a stale entry never fails
+    silently); Back and the recent list (FR-030) are distinct
+    affordances — back is "where was I", recent is "where have I
+    been" — and either may follow the other; closing (FR-032) does not
+    clear the history (that rule lives in FR-032).
+  - **The chord — item 13 — PENDING ARCHITECTURE, NOT granted here.**
+    The pick also asks for the habit chord **Alt+←** performing exactly
+    what File → Back performs. That chord is a frontend keydown that
+    must reach the shell with a request the closed set of five
+    messages does not carry — a bare frontend→shell "back" request
+    would be a SIXTH message, and five→six is architecture's grant to
+    make, not requirements'. Recorded therefore as **PENDING**: the
+    need is registered by this very paragraph (the owner asked; the
+    requirement's home is here), the grant must be REAL — an
+    architecture round that grants it, recorded on the record — and
+    until that grant no chord ships by slip: no message is added here,
+    none is silently reused, no hack stands in. The menu route above
+    ships regardless — it is fenceless and complete on its own. The
+    same honesty reaches the label: Back's menu entry carries NO chord
+    text while no chord exists (FR-017's label rule shows routes that
+    are, never routes that are pending).
+  - Source: O36 (items 12 and 13 of the pick — the back menu route, and
+    the back chord whose grant this requirement records as pending).
+  - Oracle: open A, then B (or follow a local link from A to B) — File
+    → Back — A is displayed again, and a disk edit to A afterwards
+    refreshes into the view (the watch re-armed by the step); Back
+    again — inert (A stays, no error, nothing moves); with only one
+    document ever opened — Back inert from the start. Headless: the
+    history record lives shell-side (source pin: no history field in
+    any message payload — no crossing) and the menu construction
+    declares Back; plus the PENDING state asserted as a negative — no
+    frontend key arm claims Alt+←, and the contract still carries
+    exactly five messages (a slip toward the sixth would fail this
+    pin). The live menu legs are owner-run, last stage.
+
+- **FR-032 (close the document).** TWO routes, ONE ruling: **Ctrl+W**
+  and **File → Close** SHALL both do exactly the same thing — WHEN
+  either is invoked while a document is displayed, the MarkdownViewer
+  SHALL close the DOCUMENT and return the view to the empty state,
+  with the WINDOW staying open. The ruling (the review left it open —
+  "window vs back-to-empty-view"; requirements decides once, and both
+  rows follow this one ruling):
+  - **Close = the document closes, the window stays.** This is the
+    common-viewer reading of the habit the pick names (Ctrl+W closes
+    the DOCUMENT), it reuses a state the application already has (the
+    empty view is what every no-file launch already shows — no new
+    state invented), and it makes File → Close a real affordance:
+    quitting is already served universally by the OS chrome (the
+    title-bar X / Alt+F4 — the review's own tiering: Exit needs
+    nothing from us), while dismissing the current document is the
+    reflex with no route today. The window-close reading is the
+    alternative, refused ON THE RECORD: under it, Ctrl+W would only
+    duplicate the OS's quit and File → Close would become a redundant
+    second Exit entry — building the redundant route and losing the
+    missing one.
+  - **The aftermath, stated:** the view shows the empty state; the
+    file watch on the closed path is RELEASED — a change to the closed
+    file must NOT resurrect it into the view (the strongest observable
+    of "closed"); the title returns to the application name (FR-027);
+    nothing is written (C-003 stands); the history (FR-031) survives —
+    closing is display state, not memory, so Back from the empty view
+    re-opens the most recent history entry; relaunch after closing is
+    an ordinary no-file launch (no "closed" flag persists — FR-025's
+    set does not grow).
+  - **Mechanisms — cited, not solved, with the fence price stated
+    honestly.** File → Close is shell-side: the shell clears the
+    document state and returns the view to empty through the existing
+    shell→webview message class (an empty re-present — zero new
+    messages, zero capabilities; how the empty payload is spelled is
+    design's shape question inside the contract). Ctrl+W is a frontend
+    keydown chord (the proven class), and reaching the shell to close
+    is a request the closed five do not carry: exactly as with item
+    13's chord, that is an architecture-shaped ask — a frontend→shell
+    close request beyond the five — RECORDED HERE, NOT GRANTED, asked
+    in the same architecture round item 13's chord asks for. What
+    ships fenceless first is the menu route; what may not ship by slip
+    is the chord. Disclosed as a consequence of this ruling: the pick's
+    close chord makes TWO architecture asks in this round (items 13
+    and 21), not one — both pending, neither assumed. If architecture
+    instead routes the chord through the window's own close API, that
+    changes the SEMANTICS ruled above and comes back to requirements
+    first — this ruling stands until an owner round or an accepted
+    review changes it, never a silent implementation choice.
+  - Source: O36 (items 21 and 23 of the pick — Ctrl+W and File →
+    Close, one ruling for both).
+  - Oracle: with a document displayed, open the File menu and choose
+    Close — the view returns to the empty state, the window stays
+    open, the title shows the application name (FR-027); edit the
+    just-closed file on disk — the view does NOT resurrect it (the
+    watch was released — no refresh into a closed document); with the
+    empty view afterwards — Back (FR-031) re-opens the last history
+    entry if there was one, and File → Open works as always; close with
+    no document open — inert (nothing to close, no error). Headless:
+    the menu construction declares Close, the shell's close arm
+    re-presents empty inside the existing message class (no sixth
+    message — the five-message pin still holds), and Ctrl+W's chord
+    arm is ABSENT until its grant (the same negative pin FR-031
+    carries). The live legs are owner-run, last stage.
+
+- **FR-033 (document properties).** The File menu SHALL carry a
+  **Properties** entry: WHEN the user chooses it while a document is
+  displayed, the MarkdownViewer SHALL show a dialog with that
+  document's identifying facts — **file name, file size, and
+  last-modified time** — read from the file on disk. Judged here:
+  placement is File, the conventional home for document properties; the
+  dialog is SHELL-side, exactly like About (the established
+  zero-crossing pattern — a native message dialog handled shell-side,
+  crossing nothing: the shell already holds the path and reads the
+  file's metadata itself); and THE PATH BOUNDARY HOLDS — whatever of
+  the path appears (at minimum the file name) is shown BY THE SHELL
+  and never crosses to the page (the payload's no-path rule keeps paths
+  in the shell; requirements requires name, size and modified, and
+  does not require the full path to be displayed). Formatting —
+  human-readable size, timestamp format — is design's; accuracy against
+  the file on disk is the requirement. WITH NO DOCUMENT displayed there
+  are no properties to show: the entry is inert there (disabled or
+  no-op, design's choice — never an error dialog about a file that
+  is not open). The dialog reads only (C-003 stands).
+  - Source: O36 (item 16 of the pick).
+  - Oracle: with fixture B displayed, open File → Properties — the
+    dialog shows B's exact file name, a size equal to the file's byte
+    size, and a modified time matching what the filesystem reports
+    (headless leg: the dialog's source reads file metadata shell-side
+    with no path or metadata written into any message payload; the
+    dialog reading itself is owner-run); with no document open — no
+    dialog appears, no error. Owner-run legs, last stage.
+
+- **FR-034 (the keyboard-shortcuts help).** The Help menu SHALL carry a
+  **Keyboard Shortcuts** entry beside About: WHEN the user chooses it,
+  the MarkdownViewer SHALL display a static dialog listing the
+  keyboard routes this document requires — at least: Ctrl+O (open),
+  Ctrl+F (find), F3 / Ctrl+G (find repeat), F11 / Ctrl+Cmd+F and Esc
+  (fullscreen and its find-first rule), Ctrl++ / Ctrl+- / Ctrl+0 and
+  Ctrl+wheel (zoom), Ctrl+P (print), Ctrl+R / F5 (reload), and the
+  navigation keys (Home / End / PageUp / PageDown / Ctrl+Home /
+  Ctrl+End). Two floors, both binding — completeness and truth:
+  **completeness** — every working keyboard route this document
+  requires is listed (this dialog is the discoverability home FR-017's
+  label rule points to: the labels show what menus carry, this carries
+  the rest, including the rules no label can hold); **truth** — the
+  dialog lists only routes that ACT in this build: a chord whose
+  architecture grant is still pending (Ctrl+W, Alt+←) is NOT
+  advertised until it exists — a shortcuts list that lies is worse
+  than a short one, and the entry grows when the grants land (the
+  completeness floor's list above contains no pending chord for exactly
+  this reason). This is FR-017's companion requirement, stated as
+  such: same menu-structure class, same zero-crossing route — a
+  shell-side static dialog of the About pattern ("an arm that crosses
+  nothing at all"), static text, no page involvement. Whether the
+  dialog also names the mouse routes (TOC, context menu, drag) is
+  design's option above the floor; wording and layout are design's.
+  - Source: O36 (item 17 of the pick — the review's Help-row COULD:
+    the chord set "is otherwise undiscoverable").
+  - Oracle: headless — the menu source declares Help → Keyboard
+    Shortcuts, and the dialog's static content covers every chord
+    named in the floor list (a source check enumerating listed chords
+    against this list; a listed chord with no shipping arm — the
+    pending pair above — is a FAILURE, the truth floor pinned);
+    owner-run — open Help → Keyboard Shortcuts in the live
+    application: the dialog appears with the routes listed, spot-check
+    two listed chords (Ctrl+F, F11) and confirm each does what the
+    listing claims; the entry works with no document open as well.
+
+- **FR-035 (fit-width — an additional reading-measure toggle).** WHEN
+  the user invokes the fit-width toggle (a View-menu entry — FR-017's
+  required route, the only route this pick asks for), the MarkdownViewer
+  SHALL switch the INFINITE mode's content width between the
+  window-width default and a fit-width reading measure; invoking it
+  again SHALL restore the default. Judged against O26, each judgment
+  stated:
+  - **(a) O26's rule stays the DEFAULT, untouched.** "Infinite uses the
+    size of the window" remains what every launch shows; fit-width is
+    an additional option the reader opts INTO — never a replacement.
+    The no-cap width was the owner's own decision, so this toggle adds
+    BESIDE it rather than silently overturning it (the review's
+    condition, adopted: an owner-preferenceable default is not changed
+    by a new feature).
+  - **(b) The observable.** With the toggle ON, infinite-mode content
+    lays out at a bounded reading measure — long prose lines stop
+    running the full width of a wide monitor (the readability need
+    this row names); with it OFF (the default, and after every
+    relaunch) the width follows the window exactly as O26 ruled. The
+    two states are distinguishable and round-trip cleanly.
+  - **(c) Scope: infinite only.** The A4 modes keep FR-019's sheet
+    geometry byte-for-byte — a sheet is A4 (210 × 297 mm), no reading
+    measure enters it, and this toggle changes nothing there.
+  - **(d) Session-only.** FR-025's remembered set does not grow for
+    this (the pick asks no persistence): a relaunch starts at O26's
+    default.
+  - **(e) Frontend-only.** A width treatment in the page — no message,
+    no capability. The exact measure (a value, a proportion) and any
+    mark on the entry are design's.
+  - Source: O36 (item 18 — judged vs O26 per the pick's note: the
+    window-width default stays, the toggle is additive).
+  - Oracle: in a wide window with infinite mode, the content's width
+    follows the window (O26's default leg — unchanged); choose View →
+    Fit Width — the content re-lays out at a bounded measure (line
+    length observably under the window width, no content lost or
+    clipped); choose it again — the window-width default returns (the
+    round trip is clean); switch to DIN A4 — the sheets still measure
+    210 mm / 297 mm at default zoom as FR-019 pins (no fit-width in
+    the A4 modes — absence observed); relaunch — the default is active
+    (session-only). Headless: the toggle's handler exists in the page
+    source and no store key exists for it (the session-only pin); the
+    live legs are owner-run, last stage.
+
+- **FR-036 (heading ids, and the two affordances that need them).**
+  THE SCOPE-FENCE LIFT, recorded the way the fence demands: the
+  renderer SHALL emit a **stable, unique id on every heading** — the
+  slugger-derived anchor id markdown platforms use (kebab-case of the
+  heading text, duplicates disambiguated rather than overwritten; the
+  exact slug function design's, per the common idiom) — lifting the
+  deferred line exactly where O36's pick needs it. THE ONE CONSUMER
+  STATEMENT (the review's §4 disposition 4, quoted in full: "Scope
+  fence (heading ids / slugger) → lift ONLY bundled with C2 (TOC-scroll)
+  or D8 (copy-heading-link) — both rows die without it; either alone is
+  an M-effort round. State in the O-entry which consumer justifies
+  it"): **the consumers that justify this lift are exactly two — item
+  14, copy-heading-link, and item 25, go-to-heading** — both die
+  without ids, and both are picked; the table of contents (item 10) is
+  deliberately NOT among them — FR-029 adopts element-view scrolling
+  precisely so the fence need not open for it. Nothing else on the
+  deferred list moves: the fence lifts for heading ids and the slugger,
+  for these two consumers only; every other deferred entry stays
+  behind it (the Scope paragraph says so). Two affordances ride the
+  ids:
+  - **Copy heading link (item 14).** WHEN the user invokes the
+    copy-heading-link affordance on a heading, the MarkdownViewer SHALL
+    place that heading's permalink fragment on the clipboard — the
+    `#…` anchor reference that pastes back into a Markdown document as
+    an in-page link to the heading (the markdown-platform sharing
+    habit). Payload judged: the ANCHOR REFERENCE itself — not a
+    `file://` URL, not a fabricated http URL (this viewer is offline
+    and single-document; the reference is the reusable payload for a
+    markdown author — the same reuse reasoning FR-013(iii) applies to
+    formulas). The affordance's shape — a corner control beside the
+    diagram/formula copy buttons, or the context-menu entry — is
+    design's; the copy rides the clipboard message that already
+    exists: no new message, no capability.
+  - **Go-to-heading (item 25).** WHEN the user invokes go-to-heading
+    and chooses a heading from the document's heading set, the view
+    SHALL move to display that heading — the direct jump for long
+    documents (the outline-jump habit). The surface is design's,
+    flagged honestly so FR-017's completeness claim stays true: it may
+    live inside FR-029's pane (a picker/filter over its entries — the
+    review's "prefer solving via the TOC" route), as its own
+    page-side control, or as a menu entry — in the last case that
+    entry joins FR-017's enumerated set (flagged here, not slipped in).
+    The jump itself is page-side: scroll to the id's target in the
+    displayed document — no crossing.
+  - **The consequences OF the ids, stated where they land:** FR-022's
+    anchor rule activates its scroll half by its own terms (updated
+    there, old → new); the zero-regression bases are unaffected (ids
+    are neither A4 furniture nor a width change); and every stale
+    claim this lift touches is re-derived IN THIS SAME ROUND —
+    FR-022's "the renderer emits no heading ids" text and AC-027's
+    deferred leg are already rewritten above, never left contradicting
+    this requirement.
+  - Source: O36 (items 14 and 25 — the Scope-fence lift, bundled per
+    the review's §4 disposition 4 quoted above).
+  - Oracle: a fixture whose headings include a duplicate title (two
+    "Setup" headings) — every heading carries a unique id (the second
+    slug disambiguated, not overwritten); invoke copy-heading-link on
+    the first "Setup" heading — the clipboard holds the exact `#…`
+    fragment matching the id the renderer emitted for it (compared
+    headlessly against the emitted id); invoke go-to-heading and
+    choose a deeply placed heading — the view moves to display it
+    (owner-run); and FR-022's activated half — a document carrying
+    `[x](#setup)` clicked: the view scrolls to the Setup heading with
+    no navigation, no re-read, no re-render (AC-027's updated leg).
+    Headless: slugger/id emission present in the render path (source
+    pin) and the clipboard write riding the existing message (the
+    contract still carries exactly five — the pin holds).
 
 ## Non-Functional Requirements
 
@@ -1923,7 +2851,18 @@ NFR-MEM-001's bound applies with pagination present (re-measured,
 unchanged — a breach escalates to requirements, never a silent adjust);
 and no time budget is invented for paginating the 10 MB fixture, which
 binds through NFR-MEM-001's responsiveness clause as written (FR-019
-frames this in full). With these features present, the stated envelopes SHALL hold as stated. Thresholds marked
+frames this in full). The O36 round (the habit-parity family: FR-027's
+title, the Esc/find/menu/key amendments to FR-012…FR-019, and FR-028…FR-036)
+is in that position once more: it introduces no new numbers — the title,
+menu entries, mnemonics, navigation keys, context menu, page readout,
+properties and shortcuts dialogs read no file and launch nothing, so no
+envelope is re-armed; Ctrl+wheel and the scale readout ride the zoom
+feature already covered here; the recent-files list and Back re-open
+documents through the shared open pipeline with no separate budget (like
+FR-022's link opens before them); and the reading position's content hash
+rides the open path, so its binding non-regression is NFR-PERF-001
+re-measured with the feature ON and coming back unchanged — no new number
+anywhere in the round. With these features present, the stated envelopes SHALL hold as stated. Thresholds marked
 *to be confirmed at system stage* depend on the technology stack, which is
 deliberately not chosen yet (C-002); the numbers below are the requirements-stage
 proposals, each defensible from the constraints stated alongside it.
@@ -2171,11 +3110,11 @@ Assumptions (reasonable defaults taken from the owner's text; challenged in
 ## Acceptance Criteria
 
 Given/When/Then scenarios for every functional and non-functional
-requirement (AC-001…AC-034 below, mapping onto FR-001…FR-026 and the five
+requirement (AC-001…AC-044 below, mapping onto FR-001…FR-036 and the five
 NFRs — one scenario per requirement, except three that carry a *second*
 scenario on their owning requirement: AC-031 for FR-016's fullscreen
 toggle, AC-032 for FR-018's zoom entries, AC-034 for FR-019's true
-pagination — 34 scenarios over 31 requirements, counted honestly rather
+pagination — 44 scenarios over 41 requirements, counted honestly rather
 than stretched to a 1:1 claim).
 Constraints and assumptions are checked via the Oracles stated alongside
 them rather than by separate scenarios; together, those scenarios and
@@ -2269,17 +3208,32 @@ execute earlier.
   enters the term, Then every occurrence is indicated in the view, the count
   reads N, and next/previous walks all N matches in document order with
   wrap-around; When the user enters a term absent from the document, Then the
-  count reads zero with a no-match indication; And the NFR-PERF-001 and
+  count reads zero with a no-match indication; And Given that search run,
+  When the find bar is closed and the user presses F3 (then Ctrl+G), Then
+  stepping continues through the same N matches with the indication moving
+  and wrap-around intact, and reopening the bar still reads N (the
+  item-3 repeat leg); Given no query ever entered, When F3 is pressed, Then
+  the find bar opens — nothing-silent fails; Given a word selected in the
+  document, When find is invoked, Then the query input carries that
+  selection and its matches show with the count as if typed (the item-20
+  prefill leg); And the NFR-PERF-001 and
   NFR-PERF-002 tests still pass with search present (AC-010, AC-011 — no new
   numbers).
 - **AC-018 (FR-013):** Given the rendered fixture document, When the user
   selects a known phrase and copies it (Ctrl/Cmd+C), Then the clipboard holds
-  exactly that phrase as plain text; When the user activates the copy control
+  exactly that phrase as plain text; When the user right-clicks a selection,
+  Then a context menu offers Copy and Select All, and choosing Copy puts the
+  selection on the clipboard — the owner-run probe records WHICH menu
+  carried it (the native one, or the viewer's own where none appears); the
+  guarantee passes either way (the item-6 leg); When the user activates the copy control
   on the rendered mermaid diagram, Then the clipboard holds image data of the
-  diagram and no mermaid source text; When the user activates the copy control
+  diagram and no mermaid source text; When the user invokes the source-copy
+  affordance on the same diagram, Then the clipboard holds that diagram's
+  mermaid source text, fence line included — image and source side by side
+  (the item-26 flip leg); When the user activates the copy control
   on the `$$\int_0^1 x\,dx$$` block, Then the clipboard holds exactly
   `$$\int_0^1 x\,dx$$`; And a checksum of the file on disk is unchanged
-  before and after all three copies.
+  before and after all copies.
 - **AC-019 (FR-014):** Given the OS color preference set to dark, When
   MarkdownViewer launches, Then the document surface is dark with light text;
   When the user selects bright at runtime, Then it becomes light with dark
@@ -2301,7 +3255,10 @@ execute earlier.
   or imports. The live drag legs ride bug T-032's re-diagnosis (FR-015's route
   note cites it): once its outcome lands — drop events arriving on this
   machine, or the upstream race reaffirmed with that datum — this scenario is
-  the live proof path, run by the owner at the last stage.
+  the live proof path, run by the owner at the last stage; And When a
+  `.md` file is dragged over the view without releasing, Then a visible
+  acknowledgment appears while the drag hovers and clears when it leaves or
+  completes (the item-24 guarantee — owner-run, in that same live leg).
 - **AC-021 (FR-016):** Given a document displayed in the windowed viewer, When
   the user presses F11 (Windows/Linux; Ctrl+Cmd+F on macOS), Then the view
   fills the screen with that document still displayed — no reload, no re-open,
@@ -2311,14 +3268,22 @@ execute earlier.
   least twice keeps the document displayed throughout, the exit is performed
   with the chord alone (no title-bar or window-chrome button used or needed),
   and relaunching starts windowed (fullscreen is not remembered — a transient
-  window state, not one of FR-025's three values, so fresh-launch-windowed
-  stands and the remembered skin applies).
+  window state, not one of FR-025's remembered records, so
+  fresh-launch-windowed
+  stands and the remembered skin applies); And Given the window fullscreen
+  with NO find bar open, When Esc is pressed, Then the window returns to
+  windowed with size and position restored (the item-2 exit leg);
+  Given fullscreen WITH the find bar open, When Esc is pressed once, Then the
+  find bar closes and the window STAYS fullscreen, and a second Esc then
+  exits fullscreen — the find-bar-first priority observed; Given windowed
+  with the find bar open, When Esc is pressed, Then only the find bar closes
+  (FR-012 unchanged) — all three legs owner-run with live keys, last stage.
 - **AC-022 (FR-017):** Given the application running with a document open,
   When the user opens the View menu with the mouse, Then it opens onto the
   two grouped submenus FR-017 states — the skin submenu listing exactly
   dark, bright and system with the active skin marked, and the second
   submenu carrying the rest (Infinite, DIN A4 Portrait, DIN A4 Landscape,
-  the fullscreen toggle, Zoom In / Zoom Out / Reset); When the user opens that skin submenu and
+  the fullscreen toggle, Zoom In / Zoom Out / Reset, Fit Width); When the user opens that skin submenu and
   chooses
   bright, Then the surface switches to bright's colors while the document
   stays displayed (AC-019's observed-color method) and the View menu's mark
@@ -2327,7 +3292,19 @@ execute earlier.
   chosen, When the application is quit and relaunched, Then it starts in
   dark with the View mark on dark — the choice was remembered (FR-014 and
   FR-025; a launch with no stored selection still starts in system); And the
-  window header shows no skin button row — the row moved into the menu.
+  window header shows no skin button row — the row moved into the menu;
+  And the O36 legs: the bar carries exactly **File, Edit, View, Help**;
+  the Edit menu opens listing **Find, Select All, Copy** — clicking Find
+  opens the find bar with FR-012's elements live (the shell-click-to-page
+  reach observed end-to-end), clicking Select All selects the document's
+  text, and Copy puts the selection on the clipboard (all owner-run);
+  and the mnemonic legs — headless: the menu-building source declares the
+  Edit menu's three entries and all four top-level labels carry their
+  `&` markers (`&F` `&E` `&V` `&H`, no plain-literal top level left);
+  owner-run (the Alt probe): press Alt+F, Alt+V, Alt+H (and Alt+E) with
+  the page focused and record exactly what the platform does — menu
+  focus, underline, or nothing — while the construction leg has already
+  passed either way.
   Headless legs, named: source-level checks behind the gate (lint and
   TypeScript checks counted zero) assert the header markup no longer
   carries the `#mv-skins` row and the menu-building source declares the
@@ -2355,7 +3332,16 @@ execute earlier.
   JS unit runner exists), so they are the owner-run step, last stage:
   press each chord in the live application, reading the scale before,
   between and after, and confirming the reset restores the original
-  rendering.
+  rendering. Then the O36 legs (owner-run with live input): When
+  Ctrl+wheel is rolled up over the document, Then the content scales in
+  FR-018's steps with the clamp holding at the top, and Ctrl+0
+  afterwards restores EXACTLY the pre-wheel default — the one-system
+  proof (the item-7 probe) — while a plain wheel roll scrolls the
+  document without zooming it; When the zoom changes by any route
+  (chord, wheel or menu), Then the page-side readout shows the new
+  percentage, reading 100 % after Reset, and no scale value appears in
+  the menu labels or any shell-side surface (the item-19 leg — headless
+  half: no zoom figure in the menu construction).
 - **AC-024 (FR-019):** Given the existing fixture opened in the default
   mode in a window wider than the old fixed column, When it is viewed
   against the window-width default, Then the content blocks, their order,
@@ -2387,7 +3373,16 @@ execute earlier.
   fixed or capped width — the base rule follows the window (source
   inspection) — and the gate runs counted zero;
   the measured geometry (both orientations), the round-trip and the zoom
-  legs are the owner-run steps, last stage.
+  legs are the owner-run steps, last stage. Then the item-9 legs
+  (owner-run): Given DIN A4 portrait on a multi-sheet fixture, When read,
+  Then the position readout shows n/m with m equal to the sheets counted
+  on screen; When scrolled so the last sheet sits at the viewport's
+  leading edge, Then n reads m; When go-to-page is given a mid-range j,
+  Then sheet j's content is displayed and n reads j, and an out-of-range
+  entry neither crashes nor blanks the view; Given infinite mode, When
+  looked for, Then no position readout and no go-to control exists
+  anywhere (the A4-only absence), and PageDown's move agrees with n (the
+  FR-028 interplay, spot-checked).
 - **AC-025 (FR-020):** Given a document open, When the stylesheet is
   inspected, Then `@media print` rules exist that hide every chrome element
   on FR-020's list — the check quotes them: a rule hiding `#mv-chrome`
@@ -2435,10 +3430,16 @@ execute earlier.
   local link — the related document renders in the viewer, and a
   subsequent edit of that file refreshes into the view (the watch
   followed); click an http link — the system default browser opens
-  carrying that URL; click an in-page anchor (`#…`) — no navigation, no
-  re-read, no re-render: the view stays unchanged — routing-only per
-  FR-022, and heading-id emission is explicitly deferred under Scope's
-  fence (vi), so no target exists to scroll to and no scroll is claimed.
+  carrying that URL; click an in-page anchor whose matching heading id
+  exists (a document carrying `[setup](#setup)` against the id the
+  renderer emitted for its "Setup" heading) — no navigation, no re-read
+  and no re-render, and the view scrolls to that heading (the half O36
+  activated — heading ids arrived as FR-036, so a target now exists to
+  scroll to); click an anchor with no matching target — no navigation,
+  no re-read, no re-render and no scroll (the unchanged routing-only
+  half of FR-022's rule; the claim this leg used to carry — "heading-id
+  emission is explicitly deferred under Scope's fence (vi), so no target
+  exists" — is superseded by this round, old text quoted here).
 - **AC-028 (FR-023):** Given a fixture with `rust`- and `ts`-tagged fenced
   code blocks, When checked headless, Then the tagged fences render
   token-colored output (engine-appropriate unit), a fence tagged with an
@@ -2453,8 +3454,8 @@ execute earlier.
   and copy — the exact code text is on the clipboard.
 - **AC-029 (FR-024):** Given the application running with a document open,
   When the user opens the View menu, Then its second submenu lists exactly
-  Infinite, DIN A4 Portrait and DIN A4 Landscape — beside the fullscreen
-  toggle and the zoom entries,
+  the three layout entries Infinite, DIN A4 Portrait and DIN A4 Landscape
+  — beside the fullscreen toggle, the zoom entries and Fit Width (FR-035),
   the skins living in their own submenu (FR-017's O23 grouping) — with the
   current mode marked (Infinite on a
   fresh launch); When the user chooses DIN A4 Portrait, Then the sheets
@@ -2477,8 +3478,9 @@ execute earlier.
   non-default zoom and layout **DIN A4 Portrait** set, When the application
   is quit and relaunched, Then the surface is dark, the zoom level is the
   one set, the sheets are portrait DIN A4, and the View menu's marks read
-  dark and DIN A4 Portrait — all three values restored and the menu
-  agreeing; Given no stored values
+  dark and DIN A4 Portrait — all three view values restored and the menu
+  agreeing (the other two records — recent list, reading position — ride
+  the legs below); Given no stored values
   (a first run or an empty store), When the application launches, Then the
   launch defaults apply — system skin, default zoom, infinite layout — and
   the marks say so; And the NFR-PERF-003 and NFR-PERF-001 tests still pass
@@ -2487,13 +3489,22 @@ execute earlier.
   is read at launch and the launch-default paths exist (skin, zoom and
   layout keys; defaults applied on an empty store) — there is no JS unit
   runner, so the restore legs are the owner-run step, last stage: set the
-  three values, quit, relaunch, read them back with the marks, then clear
-  the store (or use a fresh profile) and launch again for the defaults.
+  three view values, quit, relaunch, read them back with the marks, then clear
+  the store (or use a fresh profile) and launch again for the defaults;
+  And Given two documents opened in sequence, When the app is quit and
+  relaunched, Then the File menu's recent list still carries both,
+  most-recent-first, and choosing one opens that document (headless pin:
+  the store holds paths, never content); Given a long document scrolled
+  past its start, When the app is quit, relaunched and that document
+  reopened, Then the view restores the position (content-hash hit), and
+  Given the same document edited on disk, When it is reopened, Then it
+  opens at the top (hash miss — no stale position) — the item-11 and
+  item-15 legs, owner-run at the last stage.
 - **AC-031 (FR-016):** Given a document displayed in the windowed viewer,
   When the user opens the View menu and chooses the fullscreen toggle, Then
   the view fills the screen with that document still displayed — no reload,
   no re-open, the previously selected skin still applied — **with the menu
-  bar GONE (File/View/Help absent)** — and When that toggle is chosen again,
+  bar GONE (File/Edit/View/Help absent)** — and When that toggle is chosen again,
   Then the previous windowed size and position are restored with the
   document still displayed **and the menu bar RESTORED**; And when
   enter→exit cycles alternate the two routes (menu in, chord out, chord in,
@@ -2518,7 +3529,8 @@ execute earlier.
   whether design gave the entry a mark or made it a plain action (FR-016's
   flagged question) and whether the mark — if any — stayed true after a
   chord-driven change. This is FR-016's second scenario: AC-021 covers the
-  chord route and stays as written.
+  chord route (O36's Esc legs were added THERE, in this round — this
+  scenario's own scope unchanged).
 - **AC-032 (FR-018):** Given a document at default zoom, When the user opens
   the View menu and chooses Zoom In, Then the content scales up by the same
   measured step the Ctrl++ chord produces (the two routes drive one
@@ -2538,7 +3550,8 @@ execute earlier.
   clamp, reset and relaunch observations are the owner-run step, last stage:
   perform the three entries in the live application, reading the scale
   before, between and after. This is FR-018's second scenario: AC-023
-  covers the chord route and stays as written.
+  covers the chord route (O36's Ctrl+wheel and readout legs were added
+  THERE, in this round — this scenario's own scope unchanged).
 - **AC-033 (FR-026):** Given the application running (with a document open
   and, separately, with none), When checked headless, Then a credits source
   exists in the repository and names every direct third-party dependency of
@@ -2546,10 +3559,12 @@ execute earlier.
   project's own workspace crates excepted) with its license, each license
   matching what the locked tree (`package-lock.json` / `Cargo.lock`)
   records — the credits consistent with the locked tree, under C-005's
-  gate — and the menu source declares the Help submenu with its About
+  gate — plus the author credit "Author: Norbert Nopper" present — and
+  the menu source declares the Help submenu with its About
   entry; Owner-run step, last stage: open Help → About in the live
   application — the credits are visible, listing the components and their
-  licenses, with no document open as well as with one.
+  licenses with the author credit among them, with no document open as
+  well as with one.
 - **AC-034 (FR-019 — true pagination; FR-019's second scenario):** Given a
   document open in DIN A4 portrait at default zoom, When it is viewed,
   Then no rendered content crosses a sheet's bottom edge — content ends at
@@ -2588,7 +3603,113 @@ execute earlier.
   compare the preview's sheets with the screen's — same N, same breaks —
   in both orientations and both skins (page ends staying clearly
   readable). AC-024 covers the mode set, geometry, round trip and
-  relaunch, and stays as written.
+  relaunch (its O36 page-position legs were added there, in this round).
+- **AC-035 (FR-027):** Given fixture `basic.md` open in the viewer, When
+  the window is looked at, Then the title carries `basic.md`; When fixture
+  B is opened (dialog, drop or link — any route), Then the title follows to
+  B's name and no longer names A; Given no document displayed (fresh
+  launch, or after Close), Then the title reads the application name;
+  Headless leg: the title is set shell-side (source pin on the shell's
+  title call) and the page receives no path for it. Owner-run step, last
+  stage: read the title across those three states in the live
+  application.
+- **AC-036 (FR-028):** Given the fixture in infinite mode, When End /
+  Ctrl+End is pressed, Then the view jumps to the document's end, and
+  Home / Ctrl+Home back to its beginning; When PageDown / PageUp is
+  pressed, Then the view moves one screenful forward / back; Given the
+  same fixture in DIN A4 portrait (and landscape), When the keys are
+  pressed, Then Home lands on the first sheet, End on the last, PageDown
+  advances exactly one sheet, PageUp retreats one — and FR-019's readout
+  agrees at each landing (n/m true to the position). Native fall-through
+  or frontend handler delivers the same observations; which one did is
+  recorded as the probe's answer. Owner-run probe, last stage (both
+  layout families — the live key behavior is native).
+- **AC-037 (FR-029):** Given a fixture with `#`, `##`, `###` headings,
+  When the TOC pane is viewed, Then the headings are listed in document
+  order with levels distinguishable; When the third entry is chosen, Then
+  the view moves so that heading is displayed; Given a second document
+  opened, Then the pane re-derives to its headings; Given a fixture with
+  no headings, Then the pane shows empty, with no error; Headless leg:
+  the pane derives from the presented DOM with no heading-id or slugger
+  dependency (source pin — element-view scrolling, the fence stays shut).
+  Owner-run legs, last stage: the open, choose and re-derive observations
+  in the live application.
+- **AC-038 (FR-030):** Given three documents opened in sequence (A, B,
+  C), When the File menu's recent list is read, Then it shows C, B, A —
+  most-recent-first, each path once; When A is re-opened, Then A moves to
+  the front and still appears once; Given the app quit and relaunched,
+  When the list is read, Then the entries survive (FR-025's leg) and
+  choosing one opens that document rendered and watched; Given an entry
+  whose file was renamed away, When chosen, Then FR-006's visible error
+  appears, the window stays responsive, nothing crashes; Headless leg:
+  the store holds paths only (no content field) and the menu construction
+  builds the list. Owner-run click-through, last stage.
+- **AC-039 (FR-031):** Given documents A then B displayed (or A → B via a
+  local link), When File → Back is chosen, Then A is displayed again and a
+  disk edit to A afterwards refreshes into the view (the watch re-armed by
+  the step); When Back is chosen again, Then nothing moves — no error, no
+  blank view (history empty); Given only one document ever opened, When
+  Back is chosen, Then it is inert from the start; Headless legs: no
+  history field in any message payload (shell-side pin — no crossing),
+  the menu construction declares Back with NO chord text, and the
+  PENDING chord is pinned as a negative — no frontend key arm claims
+  Alt+←, the contract still carries exactly five messages. Owner-run menu
+  legs, last stage.
+- **AC-040 (FR-032):** Given a document displayed, When File → Close is
+  chosen, Then the view returns to the empty state, the window stays
+  open, and the title shows the application name (FR-027); Given that
+  just-closed file edited on disk, When watched, Then the view does NOT
+  resurrect it (the watch was released — closed stays closed); Given the
+  empty view with history, When Back is chosen, Then the last history
+  entry re-opens (FR-031's rule held); Given the empty view, When Close
+  is chosen again, Then nothing happens — no error; Headless legs: the
+  menu declares Close, the shell's close arm re-presents empty inside the
+  existing message class (the five-message pin holds), and Ctrl+W's chord
+  arm is ABSENT until its architecture grant (negative pin, like
+  AC-039's). Owner-run: the close legs live, last stage; the Ctrl+W
+  chord itself stays a pending ask — this scenario does not advertise it
+  (FR-034's truth floor).
+- **AC-041 (FR-033):** Given fixture B displayed, When File → Properties
+  is chosen, Then a dialog shows B's exact file name, a size equal to the
+  file's byte size, and a modified time matching the filesystem's;
+  Given no document open, When Properties is chosen, Then no dialog
+  appears and no error fires; Headless leg: the dialog's source reads
+  file metadata shell-side, with no path or metadata in any message
+  payload (the no-path pin). Owner-run dialog reading, last stage.
+- **AC-042 (FR-034):** Given the application running (with and without a
+  document), When Help → Keyboard Shortcuts is chosen, Then a static
+  dialog appears listing the floor's routes (Ctrl+O, Ctrl+F, F3/Ctrl+G,
+  F11/Ctrl+Cmd+F, Esc, the zoom keys and Ctrl+wheel, Ctrl+P, Ctrl+R/F5,
+  the navigation keys); When two listed chords (Ctrl+F, F11) are pressed,
+  Then each performs what its listing claims (the truth floor); Headless
+  legs: the menu declares the entry, the static content covers every
+  floor chord, and NO pending chord (Ctrl+W, Alt+←) appears in the list
+  (a listed chord with no shipping arm fails the check). Owner-run open
+  and spot-check, last stage.
+- **AC-043 (FR-035):** Given infinite mode in a wide window, When read,
+  Then the content's width follows the window (O26's default leg —
+  unchanged); When View → Fit Width is chosen, Then the content re-lays
+  out at a bounded reading measure (line length observably under the
+  window width, nothing lost or clipped); When chosen again, Then the
+  window-width default returns (clean round trip); Given DIN A4 active,
+  When checked, Then the sheets still measure 210 mm / 297 mm at default
+  zoom and no fit-width state exists there; Given a relaunch, Then the
+  default is active (session-only); Headless legs: the toggle's handler
+  exists in the page source and no store key exists for it. Owner-run
+  legs, last stage.
+- **AC-044 (FR-036):** Given a fixture whose headings include two
+  "Setup" titles, When checked headless, Then every heading carries a
+  unique id (the second slug disambiguated, not overwritten); When
+  copy-heading-link is invoked on the first "Setup" heading, Then the
+  clipboard holds the exact `#…` fragment matching the id the renderer
+  emitted (compared against it headlessly); When go-to-heading is invoked
+  and a deep heading is chosen, Then the view moves to display it
+  (owner-run); Given a document carrying `[x](#setup)`, When that link is
+  clicked, Then the view scrolls to the Setup heading with no navigation,
+  no re-read and no re-render (FR-022's activated half — AC-027's
+  updated leg); Headless legs: slugger/id emission present in the render
+  path, the clipboard write riding the existing message, and the contract
+  still at exactly five messages. Owner-run legs, last stage.
 
 ## Open Questions
 
@@ -2626,14 +3747,32 @@ Not requirements — undecidable at this stage or deliberately left for the owne
   deliberately deferred to system/architecture: installer formats and
   distribution channels, package-manager packaging and auto-update — the
   owner has asked for nothing beyond association support.")
-- **Q-006 (re-disposed by O8):** the dark-theme item formerly listed here is
-  now **required** — O8 asks for dark, bright and system skins, derived as
-  FR-014 (so it is no longer a nice-to-have and no longer out of scope). The
-  remaining extras the owner may still want to request explicitly —
-  table-of-contents sidebar, export to PDF, recent-files list — stay out of
-  this document as before: none of them is a requirement here.
-- **Q-007 (stated, not in O8):** mermaid **source** copy on request. FR-013(ii)
-  offers only the rendered diagram as an image, because O8 names "the
-  rendered mermaid" and FR-003 keeps the source out of the view; an explicit
-  source-copy affordance would go beyond the owner's words, so it is parked
-  here for the owner to request if wanted.
+- **Q-006 (re-disposed by O8, then by O36):** the dark-theme item formerly
+  listed here is **required** — O8 asks for dark, bright and system skins,
+  derived as FR-014 (so it is no longer a nice-to-have and no longer out of
+  scope). The other two extras the owner may still want to request
+  explicitly were the table-of-contents sidebar and the recent-files list —
+  both are now **required** too: O36's pick lifts them (items 10 and 11),
+  derived as FR-029 (table of contents, element-view scrolling so the
+  Scope fence stays shut) and FR-030 (recent files, widening FR-025's
+  remembered set), carrying the review's §4 dispositions verbatim —
+  "TOC sidebar → LIFT (recommended; COULD, strong)" and "Recent-files
+  list → LIFT (recommended; COULD, medium)". What stays OUT of this
+  document is exactly one of the original three: **export to PDF — KEEP
+  DEFERRED** (the review's §4 disposition 2, carried: "PDF export → KEEP
+  DEFERRED (recommended)", because the user need is already met by the
+  print path — Ctrl+P reaches the OS "Print to PDF" through FR-020's
+  real-sheet print — while a dedicated export would write files, which
+  sits in C-003's "no saving" orbit). Re-evaluate only if the owner asks
+  for programmatic or batch export, which would be a different product
+  question; until then export-to-PDF is deferred, and nothing else is
+  parked here.
+- **Q-007 (re-disposed by O36):** mermaid **source** copy on request —
+  now **required**: the owner's pick of item 26 grants the request this
+  question parked ("for the owner to request if wanted" — requested, in
+  O36), so FR-013(ii) carries the flip, old → new, and the affordance
+  SHALL exist. The review's §4 disposition 5 rides along, quoted:
+  "Q-007 (mermaid source copy) → owner's parked item, surfaced as row D9
+  — a cheap S lift whose only cost is flipping FR-013(ii)'s 'SHALL NOT'".
+  The question is closed, not parked: superseded by FR-013(ii)'s new
+  text, which quotes both sides.
