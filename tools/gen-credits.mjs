@@ -220,6 +220,11 @@ export function renderCredits() {
   const version = readJson(TAURI_CONF).version;
   const lines = [
     `MarkdownViewer ${version} — a cross-platform Markdown viewer.`,
+    // O35 (the owner's credits: Norbert Nopper) — a STATIC line of the output
+    // structure, never an input, so no manifest edit can drop it and every
+    // regeneration re-emits it. Labeled, it reads as an entry of its own in
+    // the About dialog: identity line, author, then what the list is.
+    "Author: Norbert Nopper",
     "Third-party components and their licenses, from the locked tree.",
     "",
     "npm",
@@ -306,8 +311,9 @@ if (process.argv[1] && resolve(process.argv[1]) === scriptPath) {
   try {
     const credits = renderCredits();
     writeFileSync(CREDITS_PATH, credits, "utf8");
-    // Every entry line reads `name version — license`; the header happens to
-    // share that shape, so the count starts after the first line.
+    // Every entry line reads `name version — license`; the header's first
+    // line happens to share that shape, so the count starts after it — the
+    // `Author:` line carries no ` — ` and can never count as an entry.
     const entries = credits
       .split("\n")
       .slice(1)

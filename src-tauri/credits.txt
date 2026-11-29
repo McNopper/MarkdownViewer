@@ -1,4 +1,5 @@
 MarkdownViewer 0.1.0 — a cross-platform Markdown viewer.
+Author: Norbert Nopper
 Third-party components and their licenses, from the locked tree.
 
 npm

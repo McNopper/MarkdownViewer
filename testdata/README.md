@@ -12,3 +12,6 @@ and any checklist run have them.
   dropping `drop-b` into a view showing `drop-a`, only B's content may remain.
 - `any.png` — a non-Markdown file: exercises a rejected drop (the visible
   error path, same as an unreadable file).
+- `lean.md` — the Lean 4 highlight sample: exercises the `lean` and `lean4`
+  fence labels (both resolve to the one registered grammar), the `lean9`
+  unknown-tag case (stays plain, no badge) and the `sorry` marker.
