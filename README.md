@@ -35,7 +35,8 @@ What it does:
   remembered across launches
 - **Copy out** — copy rendered content to the clipboard
 - **Single instance** — opening another file reuses the running window
-- Remembers view preferences (skin, zoom, layout) between launches
+- Remembers between launches: skin, layout, zoom, reading positions and
+  your recent files
 
 One source tree targets **Windows, Linux and macOS**.
 
@@ -124,12 +125,12 @@ source of truth the implementation is checked against.
   scripts in `registration/`, never from the running app.
 - **Read-only file access.** Documents are opened for reading only —
   MarkdownViewer never modifies, moves or saves the files you view.
-- **The one thing it remembers: your view preferences.** When you pick a
-  skin or a layout, those two choices are saved at that moment to a small
-  settings file in the app's own configuration folder
-  (`view-settings.json`); your zoom level is remembered in the app page's
-  own local storage. Nothing else persists — not a document, not a file
-  path, not window geometry.
+- **What it remembers: your view settings and recent files.** Skin and
+  layout are saved at that moment, together with the paths of up to ten
+  recent files, to a small settings file in the app's own configuration
+  folder (`view-settings.json`); your zoom level and reading positions are
+  remembered in the app page's own local storage. Nothing else persists —
+  never any document content, never window geometry.
 
 ## License and third-party credits
 

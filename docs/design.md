@@ -6711,24 +6711,26 @@ The menu lives in the shell; the effects split by owner. Ordered steps:
    *which* items live in *which* group; the labels, order and separators are
    this stage's detail, exactly as FR-017 delegates):
 
-   ```text
-   View
-   ├─ Skins ▸            (submenu name = design's label, requirements says "a skin submenu")
-   │   ├─ Dark           CheckMenuItem — exclusive within the set
-   │   ├─ Bright         CheckMenuItem — exclusive within the set
-   │   └─ System         CheckMenuItem — exclusive within the set
-   └─ Display ▸          (the second submenu = "the rest"; name = design's label)
-       ├─ Infinite             CheckMenuItem — exclusive within the set   (FR-024)
-       ├─ DIN A4 Portrait      CheckMenuItem — exclusive within the set   (FR-024, O26's mode set)
-       ├─ DIN A4 Landscape     CheckMenuItem — exclusive within the set   (FR-024, O26's mode set)
-       ├─ ─────────      separator (layout | window)
-       ├─ Full Screen     MenuItem, NO check — DS-021's plain action   (FR-016)
-       ├─ ─────────      separator (window | zoom)
-       ├─ Zoom In        MenuItem, NO check — DS-022                    (FR-018)
-       ├─ Zoom Out       MenuItem, NO check — DS-022                    (FR-018)
-       ├─ Reset          MenuItem, NO check — DS-022                    (FR-018)
-       └─ Fit Width      CheckMenuItem — since O36 (item 18 → DS-027: the mark reads the shell's
-                          SESSION fit flag — single commander, so the mark cannot go stale)
+   The View menu as a mermaid tree — two submenus, eleven leaves and both separators, in menu order:
+
+   ```mermaid
+   flowchart TD
+       view["View"]
+       view --> skins["Skins ▸            (submenu name = design's label, requirements says #quot;a skin submenu#quot;)"]
+       skins --> dark["Dark           CheckMenuItem — exclusive within the set"]
+       skins --> bright["Bright         CheckMenuItem — exclusive within the set"]
+       skins --> system["System         CheckMenuItem — exclusive within the set"]
+       view --> display["Display ▸          (the second submenu = #quot;the rest#quot;; name = design's label)"]
+       display --> infinite["Infinite             CheckMenuItem — exclusive within the set   (FR-024)"]
+       display --> din["DIN A4 Portrait      CheckMenuItem — exclusive within the set   (FR-024, O26's mode set)"]
+       display --> din_2["DIN A4 Landscape     CheckMenuItem — exclusive within the set   (FR-024, O26's mode set)"]
+       display --> sep["─────────      separator (layout | window)"]
+       display --> full["Full Screen     MenuItem, NO check — DS-021's plain action   (FR-016)"]
+       display --> sep_2["─────────      separator (window | zoom)"]
+       display --> zoom["Zoom In        MenuItem, NO check — DS-022                    (FR-018)"]
+       display --> zoom_2["Zoom Out       MenuItem, NO check — DS-022                    (FR-018)"]
+       display --> reset["Reset          MenuItem, NO check — DS-022                    (FR-018)"]
+       display --> fit["Fit Width      CheckMenuItem — since O36 (item 18 → DS-027: the mark reads the shell's SESSION fit flag — single commander, so the mark cannot go stale)"]
    ```
 
    **Eleven leaf entries across two submenus since O36** (3 skins + 3 layout
@@ -6777,10 +6779,12 @@ The menu lives in the shell; the effects split by owner. Ordered steps:
    cited-not-solved; this delta round decides it (the shell-side message
    dialog — DS-024), so this build step draws it:
 
-   ```text
-   Help
-   └─ About        MenuItem, NO check, NO chord — About has no keyboard route,
-                   so FR-017's label rule yields the bare label "About"
+   The Help menu as a mermaid tree — its single About leaf, in menu order:
+
+   ```mermaid
+   flowchart TD
+       help["Help"]
+       help --> about["About        MenuItem, NO check, NO chord — About has no keyboard route, so FR-017's label rule yields the bare label #quot;About#quot;"]
    ```
 
    Judgments stated: the submenu **name** (`Help`) is FR-026's placement
@@ -6794,25 +6798,26 @@ The menu lives in the shell; the effects split by owner. Ordered steps:
    **The O36 build (T-078) — File's growth, the Edit home and the four
    mnemonics** (items 4, 5, 11, 12, 16, 17, 22, 23 → DS-027 / DS-028):
 
-   ```text
-   File
-   ├─ Open…\tCtrl+O      MenuItem (unchanged)
-   ├─ Print…\tCtrl+P     MenuItem (unchanged)
-   ├─ Reload\tCtrl+R     MenuItem (unchanged)
-   ├─ ─────────  separator
-   ├─ Back               MenuItem — enabled iff history non-empty        (item 12)
-   ├─ Close              MenuItem — enabled iff a document is presented  (item 23)
-   ├─ Properties         MenuItem — enabled iff a document is presented  (item 16)
-   ├─ ─────────  separator
-   └─ recent-0 … recent-{n}   MenuItem ≤ 10, labels = file names, from the record (item 11)
+   The File, Edit and Help menus as mermaid trees — every entry in menu order:
 
-   Edit
-   ├─ Find               MenuItem, label "Find\tCtrl+F"        (item 5  → action:"open_find")
-   ├─ Select All         MenuItem, label "Select All\tCtrl+A"  (item 22 → action:"select_all")
-   └─ Copy               MenuItem, label "Copy\tCtrl+C"        (item 22 → action:"copy")
-
-   Help (gains one leaf)
-   └─ Keyboard Shortcuts MenuItem, NO check, NO chord — static text dialog (item 17)
+   ```mermaid
+   flowchart TD
+       file["File"]
+       file --> opentctrlo["Open…\tCtrl+O      MenuItem (unchanged)"]
+       file --> printtctrlp["Print…\tCtrl+P     MenuItem (unchanged)"]
+       file --> reloadtctrlr["Reload\tCtrl+R     MenuItem (unchanged)"]
+       file --> sep["─────────  separator"]
+       file --> back["Back               MenuItem — enabled iff history non-empty        (item 12)"]
+       file --> close["Close              MenuItem — enabled iff a document is presented  (item 23)"]
+       file --> properties["Properties         MenuItem — enabled iff a document is presented  (item 16)"]
+       file --> sep_2["─────────  separator"]
+       file --> recent0["recent-0 … recent-{n}   MenuItem ≤ 10, labels = file names, from the record (item 11)"]
+       edit["Edit"]
+       edit --> find["Find               MenuItem, label #quot;Find\tCtrl+F#quot;        (item 5  → action:#quot;open_find#quot;)"]
+       edit --> select["Select All         MenuItem, label #quot;Select All\tCtrl+A#quot;  (item 22 → action:#quot;select_all#quot;)"]
+       edit --> copy["Copy               MenuItem, label #quot;Copy\tCtrl+C#quot;        (item 22 → action:#quot;copy#quot;)"]
+       help["Help (gains one leaf)"]
+       help --> keyboard["Keyboard Shortcuts MenuItem, NO check, NO chord — static text dialog (item 17)"]
    ```
 
    **Labels and mnemonics:** the Edit entries carry their chords as label

@@ -48,18 +48,29 @@ workload, explicitly not a citation.
 **Layered, with a headless core and a thin shell** — three runtime layers plus
 a build/packaging plane:
 
-```text
-            build plane (configures & verifies, never imported at runtime)
-   ┌─────────────────────────────────────────────────────────────────┐
-   │  bundle-config (tauri.conf.json + registration files)           │
-   │  gate-tooling (tools/verify.mjs, tools/gen-fixtures.mjs, lint)   │
-   └─────────────────────────────────────────────────────────────────┘
- runtime:
-   OS shell ──argv──▶  shell (Rust, Tauri runtime)  ──IPC──▶  render-surface (webview)
-                           │        ▲                            │      ▲
-                           ▼        │ bridge ◀────────────────────┘      │
-                        mdcore (pure parse)   watcher (debounced)        │
-                        ipc-contract (message types, shared by both sides)
+The layered overview as a proper diagram: the build plane (configuration and gate tooling) sits above the runtime pipeline — OS shell hands argv to the shell, the shell renders over IPC into the render-surface, the bridge carries messages back, mdcore/watcher/ipc-contract underneath:
+
+```mermaid
+C4Component
+    title MarkdownViewer - the chosen pattern: layered, headless core + thin shell
+    Container_Boundary(buildPlane, "build plane (configures & verifies, never imported at runtime)") {
+        Component(bundleConfig, "bundle-config (tauri.conf.json + registration files)")
+        Component(gateTooling, "gate-tooling (tools/verify.mjs, tools/gen-fixtures.mjs, lint)")
+    }
+    Container_Boundary(runtime, "runtime") {
+        System_Ext(osShell, "OS shell")
+        Component(shell, "shell (Rust, Tauri runtime)")
+        Component(renderSurface, "render-surface (webview)")
+        Component(mdcore, "mdcore (pure parse)")
+        Component(watcher, "watcher (debounced)")
+        Component(ipcContract, "ipc-contract (message types, shared by both sides)")
+    }
+    Rel(osShell, shell, "argv")
+    Rel(shell, renderSurface, "IPC")
+    Rel_Down(shell, mdcore, "")
+    Rel_Up(mdcore, shell, "")
+    Rel(renderSurface, shell, "bridge")
+    Rel_Up(ipcContract, renderSurface, "")
 ```
 
 Why this pattern: the product is a one-way pipeline (path in → parse → paint)
