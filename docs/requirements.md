@@ -12,7 +12,7 @@ asked for, and the **contributors** who will take the project through the
 subsequent design, implementation and testing steps. Every requirement below
 traces back to a sentence of the owner's rough requirements (quoted verbatim in
 the *Owner's rough requirements* section and cited per requirement as
-"Source: O1…O39"). Anything the owner's text does not support is either absent or
+"Source: O1…O40"). Anything the owner's text does not support is either absent or
 listed under *Open questions* — never smuggled in as a requirement.
 
 This document says **what** the software must do and **why**. How it is built —
@@ -201,8 +201,13 @@ there).
   for 5/22, and the five→six contract for 13 via a proper architecture
   round — each still gets its written requirement/amendment in this
   specification (T-036 discipline: the word registers, the requirement
-  states). Item 13's chord is recorded PENDING that architecture grant,
-  never granted here; item 18 keeps O26's window-width as the DEFAULT
+  states). Item 13's chord was recorded PENDING that architecture grant,
+  never granted here — that record stands as this document's own history
+  (requirements never granted it), and the grant has since LANDED at
+  architecture: **AR-3 (T-079, `26bbdc2`) granted both pending chord
+  asks at once, five → seven** — the field-less `back` for item 13 and
+  the field-less `close_document` for item 21 — implemented at
+  `8fab1e6`; item 18 keeps O26's window-width as the DEFAULT
   (fit-width is an additional toggle); and the three native-behavior
   verify items — 6, 7 and 8 — keep owner-run legs in their oracles.
 
@@ -241,6 +246,24 @@ there).
   scope-extension comment — no separate ticket), reviewed DONE with O38. Its
   oracle is written in this round as the new **FR-037/AC-045**, the homes
   argued in T-080's evidence.
+- **O40** (owner input, 2026-11-29) — "one more thing for the review. in the MarkdownViewer, change the ascii art architecture to proper mermaid diagrams e.g. c4, uml or sysml."
+  — the O12 follow-through (O12 already asked for it once: "when you
+  make architecture diagrams, use mermaid for documenttation and C4
+  notation" — recorded then, never fully executed, since the repo's docs
+  still carried ASCII-art diagram blocks). LANDING: **conversion
+  underway, ticket T-085** (read as `in-progress`, assignee
+  `developer:mermaid-docs`, at this round; T-085's own file set is
+  explicitly *not* requirements.md — "its trail line waits for the next
+  requirements round" — which is why the line lands here). WHAT IT IS:
+  documentation's diagram notation, inventory first (DIAGRAM convert /
+  TABLE keep / CODE-LOG keep), each emitted diagram chosen by content —
+  C4-style context/component views per O12, UML for flows and type
+  sketches, SysML-ish only where genuinely apt — and every diagram must
+  PARSE against the SHIPPED mermaid bundle (the dogfood rule: the viewer
+  renders these docs). It changes **no requirement text here**: O12's
+  rule already governs this repository's documentation only and adds no
+  product feature (C-006, Scope above), so nothing in the FR/AC set
+  moves.
 
 **Scope.** MarkdownViewer is a *viewer*: open a file, render it. It is not an
 editor and not a synchronization/collaboration service — see constraint C-003.
@@ -327,10 +350,12 @@ through FR-018's one zoom system, whose page-side readout shows the scale
 land as the table of contents (FR-029) and the recent-files list
 (FR-030), and FR-025's remembered set widens by exactly those two plus the
 content-hash-keyed reading position (items 11 and 15); File gains Back
-(FR-031 — with item 13's Alt+left chord recorded PENDING architecture's
-five→six grant, never granted here), Close (FR-032, one ruling for both
-rows — its Ctrl+W chord shares that same pending architecture ask,
-recorded there and granted nowhere here), Properties (FR-033), Help gains the keyboard-shortcuts dialog
+(FR-031 — item 13's Alt+left chord was recorded PENDING architecture's
+five→six grant and never granted here; AR-3 granted it at T-079,
+`26bbdc2`, and it ships at `8fab1e6`), Close (FR-032, one ruling for both
+rows — its Ctrl+W chord was that same pending architecture ask, recorded
+there and granted nowhere here; the same AR-3 grant covers it and it
+ships too), Properties (FR-033), Help gains the keyboard-shortcuts dialog
 (FR-034); fit-width joins as an ADDITIONAL toggle beside O26's
 window-width default, which stays the default (FR-035); heading ids
 arrive for exactly two consumers, copy-heading-link and go-to-heading
@@ -338,18 +363,22 @@ arrive for exactly two consumers, copy-heading-link and go-to-heading
 mermaid source copy flips to allowed-on-request (FR-013(ii)'s
 supersession, Q-007 dispositioned). All of it is reading affordances:
 no file is written, moved or edited — C-003 stands; the message set stays
-at five, the capability floor stays at two entries, offline stays decided
+at seven (five until AR-3's grant at T-079, which added the field-less
+`back` and `close_document`), the capability floor stays at two entries, offline stays decided
 — and the NICE-NOT-FIT set 27–39 (editing/annotations/forms, PDF export,
 cloud and sync, tabs and windows, tool rows, preferences, ruler tools,
 tab-switching, multi-window split, marquee zoom, and find options) stays
 **OUT** by the owner's category choice — the pick covers the HAVE-TO and
-COULD categories only, recorded here once. O37–O39 change nothing about what
+COULD categories only, recorded here once. O37–O40 change nothing about what
 is displayed or written: O37 is the deliverable's *form* (proven and
 documented at T-076, no requirement text), while O38 and O39 add
 launch-intake behavior only — where a typed file argument is read from, how a
 launch reaches a running instance, and what a switch does — every file still
 arriving through the same open pipeline under FR-011's and FR-002's rules
-(FR-037 governs the switches themselves): no new surface, no new state, and
+(FR-037 governs the switches themselves), and O40 changes this repository's
+DOCUMENTATION only (mermaid notation replacing the ASCII-art diagram blocks —
+exactly C-006's fence, conversion underway at T-085): no new surface, no new
+state, and
 nothing written on disk — C-003 stands.
 
 ## User Stories
@@ -901,8 +930,8 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     shown is design's decision, cited not solved: the shell already
     receives the drag's Enter/Over/Leave events, so showing the
     acknowledgment in the webview means carrying that state through the
-    existing render envelope (a contract widening, explicitly NOT a sixth
-    message) while a shell-drawn overlay crosses nothing at all — design
+    existing render envelope (a contract widening, explicitly NOT a
+    message beyond the contract's seven — no eighth) while a shell-drawn overlay crosses nothing at all — design
     picks, states the choice, and never a hack. Whether the indication
     distinguishes an item that would be rejected is design's detail under
     FR-006's rule, not a second floor.
@@ -1097,8 +1126,9 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   carries **File, Edit, View, Help**, and the complete set of
   menu-driven items this document requires is:
   - **File** — Open… (Ctrl+O), Print… (Ctrl+P), Reload (Ctrl+R) — the
-    three entries that already exist — plus **Back** (FR-031), **Close**
-    (FR-032), **Properties** (FR-033), and the **recent-files list**
+    three entries that already exist — plus **Back — Alt+←** (FR-031),
+    **Close — Ctrl+W** (FR-032), **Properties** (FR-033), and the
+    **recent-files list**
     (FR-030, its entries growing from the store);
   - **Edit** — **Find** (Ctrl+F), **Select All**, **Copy**: the Edit
     home items 5 and 22 ask for, beside which the standard bar keeps
@@ -1117,7 +1147,7 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   click must ask the page to open the find bar, which can only ride the
   existing `render` envelope (a `view.find`-style field — an ENVELOPE
   widening carrying the contract's mirrors and round-trip with it,
-  explicitly **not a sixth message and not a capability**), and Select
+  explicitly **not an eighth message and not a capability**), and Select
   All / Copy ride that same envelope-widening class (the shell cannot
   act on the page's own selection any other way; the copy half then
   returns through the clipboard message that already exists). Design
@@ -1167,9 +1197,11 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
 
   Mechanism — cited, not solved: the menu lives in the shell while the skins
   live in the webview's CSS, so how a menu selection reaches the view is one
-  design decision inside architecture's closed set of **five crossing
+  design decision inside architecture's closed set of **seven crossing
   messages** (four until AR-1's grant at T-039, which added the field-less
-  `OpenDialog` as the fifth) — no crossing beyond that set — and ONE
+  `OpenDialog` as the fifth; five until AR-3's grant at T-079, which added
+  the field-less `back` and `close_document` as the sixth and seventh) —
+  no crossing beyond that set — and ONE
   mechanism decision can serve every menu-driven feature of this family:
   these View selections, and the print
   and reload entries (FR-020, FR-021 — required since O22's visibility
@@ -1316,7 +1348,7 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     or a transient indicator inside the page — and SHALL NOT appear in
     the shell's menu or any other shell-side display, because the scale
     never crosses out of the page: a shell-side copy of the scale would
-    cost a webview→shell report beyond the closed five (the standing
+    cost a webview→shell report beyond the closed seven (the standing
     no-scale-crosses ruling — DS-022 — is honored by this item, not
     reopened by it). What the readout looks like and where in the page it
     sits is design's — an always-visible field or a change-timeout
@@ -1371,8 +1403,9 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     holding the layout mode) is extended to carry the zoom level as well, so
     a menu selection rides the same message shape T-037 already proved, with
     the contract's mirrors and round-trip samples moving again; **(b)** an
-    architecture amendment — a further message (a sixth since AR-1's grant
-    at T-039, which added the fifth), architecture's call and not design's;
+    architecture amendment — a further message (an eighth since AR-3's
+    grant at T-079, which added the sixth and seventh; AR-1's grant at
+    T-039 added the fifth), architecture's call and not design's;
     **(c)** the plugin Channel class — shell→webview delivery of app data
     outside the closed event channel, the class DS-014 already rejected (the
     same as T-003's rejected relay). Never a hack: no eval, no script
@@ -1387,8 +1420,8 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     not dispatch while the page holds focus (T-023's measured finding),
     no zoom shortcut may depend on one, and the frontend chord remains the
     keyboard route. These chords are in-page key handling: no message
-    crosses and no capability is touched — the five-message set (four until
-    AR-1's grant, T-039) and the two-entry capability floor stay as they
+    crosses and no capability is touched — the seven-message set (four
+    until AR-1's grant, T-039; five until AR-3's, T-079) and the two-entry capability floor stay as they
     are, and whether the menu route's reach rides a shape change inside that
     set is exactly the question (a)–(c) put to design.
   - Source: O14 — "feature: zoom in and out for the markdown"; the chords
@@ -1777,7 +1810,7 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   the A4 value changes, and with them the **settings record's stored
   value** and the contract's **mirrors and round-trip samples** pinning
   that vocabulary (the same class of shape move T-037 made when the layout
-  mode entered at all). **The message count stays five — no new message:**
+  mode entered at all). **The message count stays seven — no new message:**
   this is a shape change inside the existing message, nothing else. The
   exact wire spelling of the two orientations is design's and
   implementation's call, and so is how a record written by an earlier
@@ -1786,7 +1819,7 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   stored, the launch default stays infinite (FR-025). To O29's half: the
   PAGINATION itself adds no message, no capability and no payload change —
   it runs in the page over the payload already there, beside the attribute
-  flip the mode already rides, so the set stays at five messages and the
+  flip the mode already rides, so the set stays at seven messages and the
   two-entry capability floor stands untouched.
 
   - Source: O15 — "feature: infinite document (default) or DINA4
@@ -1850,8 +1883,8 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   print entry point is actually available on every target webview —
   WebKitGTK on Linux under Q-001's floors is the named unknown — and
   where it is not, design says so with the evidence and this requirement
-  falls to the menu route above (still no crossing beyond the five since
-  AR-1's grant at T-039, if it rides FR-017's mechanism), never to a hack.
+  falls to the menu route above (still no crossing beyond the seven since
+  AR-3's grant at T-079, if it rides FR-017's mechanism), never to a hack.
   The File → Print menu entry is **required**, not optional — this round's
   judgment on O22: the shortcut is demanded to be discoverable, and an entry
   that does not exist can show nothing. Its label carries the chord as text
@@ -1941,8 +1974,8 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   trigger stay exactly as they are); reload is the user pulling the same
   re-read on demand. The mechanism is design's pick, cited not solved: the
   chords can emit the existing refresh message the application already
-  answers with a re-read — zero new messages, the five-message set stays
-  at five (four until AR-1's grant, T-039) — or the menu item can re-read
+  answers with a re-read — zero new messages, the seven-message set stays
+  at seven (five until AR-3's grant, T-079; four until AR-1's, T-039) — or the menu item can re-read
   shell-side with zero crossing. The
   menu entry's label carries the chord as text — "Reload — Ctrl+R" — per
   FR-017's menu-label rule (label text, not an accelerator; T-023), and the
@@ -2053,12 +2086,13 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   `deny.toml`, `system.md` and `tools/verify.mjs` in ONE motion — the gate
   counts every dependency's license, the sixteen-id list O9's rule
   produced), then cancels the in-app navigation: no message, no capability,
-  no crossing beyond the five since AR-1's grant (T-039).
+  no crossing beyond the seven since AR-3's grant (T-079).
   (b) The **frontend click handler plus a path-carrying crossing** is the
-  class already rejected in T-003 and still rejected after AR-1's grant —
+  class already rejected in T-003 and still rejected after AR-3's grant —
   application data carried across the closed set is a crossing beyond it,
-  a fifth before that grant (T-039) and a sixth after it — architecture's
-  territory, rejected here by reference: that grant's fifth message is the
+  a fifth before AR-1's grant (T-039), a sixth after it and an eighth
+  since AR-3's (T-079) — architecture's
+  territory, rejected here by reference: AR-1's fifth message is the
   field-less `OpenDialog`, not a path-carrying relay. If (a)'s surface does
   not exist, design says so with the
   registry quote and falls back to (b) only WITH an architecture question
@@ -2216,8 +2250,10 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   design (with architecture where needed): **(a)** extending an existing
   message's payload — the same message with a changed shape, which is a
   contract change carrying its mirrors and the round-trip test; **(b)** an
-  architecture amendment — a further message, a sixth since AR-1's grant at
-  T-039 (which added the fifth, the field-less `OpenDialog`) —
+  architecture amendment — a further message, an eighth since AR-3's grant
+  at T-079 (which added the sixth and seventh, the field-less `back` and
+  `close_document`; AR-1's grant at T-039 added the fifth, the field-less
+  `OpenDialog`) —
   architecture's call and not design's; **(c)** the plugin Channel class —
   the shell→webview delivery
   of app data outside the closed event channel that DS-014 already
@@ -2413,7 +2449,7 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     capability** — exactly the pattern this document cites for the
     shell-side fullscreen toggle (FR-016) and the shell-handled menu
     actions. The alternative — a frontend About view — would need a
-    crossing inside architecture's closed set of five messages, plus
+    crossing inside architecture's closed set of seven messages, plus
     whatever capability that view asks for; none of this document's
     zero-crossing routes pays that. Design picks between the two and
     states its choice — never a hack, never a crossing added silently.
@@ -2613,24 +2649,39 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     affordances — back is "where was I", recent is "where have I
     been" — and either may follow the other; closing (FR-032) does not
     clear the history (that rule lives in FR-032).
-  - **The chord — item 13 — PENDING ARCHITECTURE, NOT granted here.**
+  - **The chord — item 13 — GRANTED by architecture (AR-3, T-079,
+    `26bbdc2`) and shipped (`8fab1e6`); never granted by this document.**
     The pick also asks for the habit chord **Alt+←** performing exactly
     what File → Back performs. That chord is a frontend keydown that
-    must reach the shell with a request the closed set of five
+    must reach the shell with a request the closed set of seven
     messages does not carry — a bare frontend→shell "back" request
-    would be a SIXTH message, and five→six is architecture's grant to
-    make, not requirements'. Recorded therefore as **PENDING**: the
-    need is registered by this very paragraph (the owner asked; the
-    requirement's home is here), the grant must be REAL — an
-    architecture round that grants it, recorded on the record — and
-    until that grant no chord ships by slip: no message is added here,
-    none is silently reused, no hack stands in. The menu route above
-    ships regardless — it is fenceless and complete on its own. The
-    same honesty reaches the label: Back's menu entry carries NO chord
-    text while no chord exists (FR-017's label rule shows routes that
-    are, never routes that are pending).
+    would be an EIGHTH message, and the count is architecture's grant to
+    move, not requirements'. THAT IS DONE: **AR-3 (T-079, `26bbdc2`)
+    granted both of O36's pending chord asks in one round, five →
+    seven**, adding the field-less `back` (the sixth) beside AR-1's
+    fifth `OpenDialog`, and the implementation (`8fab1e6`) ships it —
+    the bridge's `Alt+←` arm emits `"back"` (`frontend/bridge/bridge.ts`,
+    `Alt+ArrowLeft` → `"back"`), the shell dispatches it into the SAME
+    `open_back` implementation File → Back runs, and the menu entry
+    carries the chord text. *Superseded, quoted old → new — the
+    pre-grant wording this paragraph carried until AR-3:* "**The chord —
+    item 13 — PENDING ARCHITECTURE, NOT granted here.** … would be a
+    SIXTH message, and five→six is architecture's grant to make, not
+    requirements'. Recorded therefore as **PENDING** … until that grant
+    no chord ships by slip: no message is added here, none is silently
+    reused, no hack stands in." *New (from here on):* the no-slip rule
+    STANDS, re-keyed to the granted set — nothing ships but the granted
+    pair, no message is added beyond the seven, none is silently reused,
+    no hack stands in. The menu route above ships regardless — it is
+    fenceless and complete on its own. The same honesty reaches the
+    label: Back's menu entry NOW carries the chord text **Alt+←**,
+    because the chord exists — FR-017's label rule shows routes that
+    are, never routes that are pending, and the label↔arm truth pin is
+    the pair: a label chord with no shipping arm fails, and an arm no
+    label shows fails FR-017's visibility rule.
   - Source: O36 (items 12 and 13 of the pick — the back menu route, and
-    the back chord whose grant this requirement records as pending).
+    the back chord whose grant this requirement recorded as pending at
+    T-075 and which AR-3 granted at T-079).
   - Oracle: open A, then B (or follow a local link from A to B) — File
     → Back — A is displayed again, and a disk edit to A afterwards
     refreshes into the view (the watch re-armed by the step); Back
@@ -2638,10 +2689,12 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     document ever opened — Back inert from the start. Headless: the
     history record lives shell-side (source pin: no history field in
     any message payload — no crossing) and the menu construction
-    declares Back; plus the PENDING state asserted as a negative — no
-    frontend key arm claims Alt+←, and the contract still carries
-    exactly five messages (a slip toward the sixth would fail this
-    pin). The live menu legs are owner-run, last stage.
+    declares Back carrying **Alt+←**; plus the post-grant pins — a
+    frontend key arm DOES claim Alt+← (the bridge's `Alt+ArrowLeft` arm
+    emitting `back`), label and arm present TOGETHER (the label↔arm
+    truth: either alone fails), and the contract carries exactly SEVEN
+    messages (an EIGHTH would fail this pin; "exactly five" was the
+    pre-AR-3 figure). The live menu legs are owner-run, last stage.
 
 - **FR-032 (close the document).** TWO routes, ONE ruling: **Ctrl+W**
   and **File → Close** SHALL both do exactly the same thing — WHEN
@@ -2679,18 +2732,31 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     messages, zero capabilities; how the empty payload is spelled is
     design's shape question inside the contract). Ctrl+W is a frontend
     keydown chord (the proven class), and reaching the shell to close
-    is a request the closed five do not carry: exactly as with item
-    13's chord, that is an architecture-shaped ask — a frontend→shell
-    close request beyond the five — RECORDED HERE, NOT GRANTED, asked
-    in the same architecture round item 13's chord asks for. What
-    ships fenceless first is the menu route; what may not ship by slip
-    is the chord. Disclosed as a consequence of this ruling: the pick's
-    close chord makes TWO architecture asks in this round (items 13
-    and 21), not one — both pending, neither assumed. If architecture
-    instead routes the chord through the window's own close API, that
-    changes the SEMANTICS ruled above and comes back to requirements
-    first — this ruling stands until an owner round or an accepted
-    review changes it, never a silent implementation choice.
+    is a request the closed seven do not carry on their own: exactly as
+    with item 13's chord, that is an architecture-shaped ask — a
+    frontend→shell close request beyond the seven, an EIGHTH. It was
+    RECORDED HERE, NOT GRANTED HERE, asked in the same architecture
+    round item 13's chord asked for — and THAT GRANT HAS SINCE LANDED:
+    **AR-3 (T-079, `26bbdc2`) granted it as the seventh field-less
+    variant `CloseDocument` (wire `close_document`)**, five → seven in
+    one round covering both asks, and the implementation (`8fab1e6`)
+    ships it: the bridge's `Ctrl+W` arm emits `"close_document"`
+    (`frontend/bridge/bridge.ts`) and the shell dispatches it into the
+    SAME `pipeline::close_document` implementation File → Close runs —
+    "TWO routes, ONE ruling" holds because both routes are one
+    function. *Superseded, quoted old → new:* "RECORDED HERE, NOT
+    GRANTED … what ships fenceless first is the menu route; what may
+    not ship by slip is the chord … BOTH pending, neither assumed."
+    *New (from here on):* both the menu route and the chord ship, and
+    the no-slip rule keeps its teeth — NOTHING ships but the granted
+    pair (the seventh message and its arm; item 13's sixth beside it):
+    no message beyond the seven, no silent reuse, no hack. The SEMANTICS
+    ruling above is untouched by the grant — if architecture had routed
+    the chord through the window's own close API, that would have changed
+    the ruling and come back to requirements first; it did not: the
+    granted arm closes the DOCUMENT and keeps the window, exactly as
+    ruled. This ruling stands until an owner round or an accepted review
+    changes it, never a silent implementation choice.
   - Source: O36 (items 21 and 23 of the pick — Ctrl+W and File →
     Close, one ruling for both).
   - Oracle: with a document displayed, open the File menu and choose
@@ -2701,11 +2767,14 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     empty view afterwards — Back (FR-031) re-opens the last history
     entry if there was one, and File → Open works as always; close with
     no document open — inert (nothing to close, no error). Headless:
-    the menu construction declares Close, the shell's close arm
-    re-presents empty inside the existing message class (no sixth
-    message — the five-message pin still holds), and Ctrl+W's chord
-    arm is ABSENT until its grant (the same negative pin FR-031
-    carries). The live legs are owner-run, last stage.
+    the menu construction declares Close carrying **Ctrl+W**, the
+    shell's close arm
+    re-presents empty inside the existing message class (no message
+    beyond the seven — the seven-message pin still holds), and Ctrl+W's
+    chord arm is PRESENT and dispatches into the SAME implementation
+    File → Close runs (the post-grant pin, the mirror of FR-031's —
+    arm and label together; an EIGHTH message fails it). The live legs
+    are owner-run, last stage.
 
 - **FR-033 (document properties).** The File menu SHALL carry a
   **Properties** entry: WHEN the user chooses it while a document is
@@ -2741,7 +2810,9 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   keyboard routes this document requires — at least: Ctrl+O (open),
   Ctrl+F (find), F3 / Ctrl+G (find repeat), F11 / Ctrl+Cmd+F and Esc
   (fullscreen and its find-first rule), Ctrl++ / Ctrl+- / Ctrl+0 and
-  Ctrl+wheel (zoom), Ctrl+P (print), Ctrl+R / F5 (reload), and the
+  Ctrl+wheel (zoom), Ctrl+P (print), Ctrl+R / F5 (reload), Alt+← (Back)
+  and Ctrl+W (close the document) — the pair AR-3 granted at T-079,
+  required here from that grant on — and the
   navigation keys (Home / End / PageUp / PageDown / Ctrl+Home /
   Ctrl+End). Two floors, both binding — completeness and truth:
   **completeness** — every working keyboard route this document
@@ -2749,11 +2820,14 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   label rule points to: the labels show what menus carry, this carries
   the rest, including the rules no label can hold); **truth** — the
   dialog lists only routes that ACT in this build: a chord whose
-  architecture grant is still pending (Ctrl+W, Alt+←) is NOT
+  architecture grant is still pending is NOT
   advertised until it exists — a shortcuts list that lies is worse
-  than a short one, and the entry grows when the grants land (the
-  completeness floor's list above contains no pending chord for exactly
-  this reason). This is FR-017's companion requirement, stated as
+  than a short one, and the entry grows when the grants land. THAT
+  GROWTH HAS HAPPENED: the pair this text withheld pre-grant (Ctrl+W,
+  Alt+←) is listed now, because **AR-3 (T-079, `26bbdc2`) granted both
+  and `8fab1e6` ships both** — the completeness floor above carries them
+  too, and it contains no pending chord because none is left to
+  withhold. This is FR-017's companion requirement, stated as
   such: same menu-structure class, same zero-crossing route — a
   shell-side static dialog of the About pattern ("an arm that crosses
   nothing at all"), static text, no page involvement. Whether the
@@ -2764,8 +2838,10 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   - Oracle: headless — the menu source declares Help → Keyboard
     Shortcuts, and the dialog's static content covers every chord
     named in the floor list (a source check enumerating listed chords
-    against this list; a listed chord with no shipping arm — the
-    pending pair above — is a FAILURE, the truth floor pinned);
+    against this list; a listed chord with no shipping arm
+    is a FAILURE, the truth floor pinned — the post-grant teeth: the
+    granted Alt+← and Ctrl+W lines are listed, so a dead one of THOSE
+    fails it too);
     owner-run — open Help → Keyboard Shortcuts in the live
     application: the dialog appears with the routes listed, spot-check
     two listed chords (Ctrl+F, F11) and confirm each does what the
@@ -2880,7 +2956,7 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     no navigation, no re-read, no re-render (AC-027's updated leg).
     Headless: slugger/id emission present in the render path (source
     pin) and the clipboard write riding the existing message (the
-    contract still carries exactly five — the pin holds).
+    contract still carries exactly seven — the pin holds).
 
 - **FR-037 (command-line signature).** WHEN MarkdownViewer is started with a
   switch-shaped argument, the outcome SHALL be decided by the **first such
@@ -3805,9 +3881,14 @@ execute earlier.
   blank view (history empty); Given only one document ever opened, When
   Back is chosen, Then it is inert from the start; Headless legs: no
   history field in any message payload (shell-side pin — no crossing),
-  the menu construction declares Back with NO chord text, and the
-  PENDING chord is pinned as a negative — no frontend key arm claims
-  Alt+←, the contract still carries exactly five messages. Owner-run menu
+  the menu construction declares Back WITH the chord text **Alt+←**, a
+  frontend key arm DOES claim Alt+← and emits `back` (the bridge's
+  `Alt+ArrowLeft` arm — label and arm present together), and
+  the contract carries exactly seven messages (an EIGHTH fails this
+  pin; the pre-grant wording this leg carried — "declares Back with NO
+  chord text … no frontend key arm claims Alt+←, the contract still
+  carries exactly five messages" — expired with AR-3 at `26bbdc2` and
+  the implementation at `8fab1e6`, quoted here as the record). Owner-run menu
   legs, last stage.
 - **AC-040 (FR-032):** Given a document displayed, When File → Close is
   chosen, Then the view returns to the empty state, the window stays
@@ -3817,12 +3898,16 @@ execute earlier.
   empty view with history, When Back is chosen, Then the last history
   entry re-opens (FR-031's rule held); Given the empty view, When Close
   is chosen again, Then nothing happens — no error; Headless legs: the
-  menu declares Close, the shell's close arm re-presents empty inside the
-  existing message class (the five-message pin holds), and Ctrl+W's chord
-  arm is ABSENT until its architecture grant (negative pin, like
-  AC-039's). Owner-run: the close legs live, last stage; the Ctrl+W
-  chord itself stays a pending ask — this scenario does not advertise it
-  (FR-034's truth floor).
+  menu declares Close WITH the chord text **Ctrl+W**, the shell's close arm re-presents empty inside the
+  existing message class (the seven-message pin holds), and Ctrl+W's chord
+  arm is PRESENT and dispatches into the SAME implementation File →
+  Close runs (post-grant pin, like
+  AC-039's; the pre-grant wording this leg carried — "the five-message
+  pin holds … Ctrl+W's chord arm is ABSENT until its architecture grant
+  (negative pin)" — expired with AR-3 at `26bbdc2` and the
+  implementation at `8fab1e6`, quoted here as the record). Owner-run: the close legs live, last stage; the Ctrl+W
+  chord is a shipping route now, advertised as one — FR-034's truth
+  floor is the check that keeps the listing honest.
 - **AC-041 (FR-033):** Given fixture B displayed, When File → Properties
   is chosen, Then a dialog shows B's exact file name, a size equal to the
   file's byte size, and a modified time matching the filesystem's;
@@ -3837,8 +3922,12 @@ execute earlier.
   the navigation keys); When two listed chords (Ctrl+F, F11) are pressed,
   Then each performs what its listing claims (the truth floor); Headless
   legs: the menu declares the entry, the static content covers every
-  floor chord, and NO pending chord (Ctrl+W, Alt+←) appears in the list
-  (a listed chord with no shipping arm fails the check). Owner-run open
+  floor chord — including the granted **Alt+←** and **Ctrl+W** lines,
+  each with a shipping arm — and NO listed chord is armless (the
+  pre-grant leg "NO pending chord (Ctrl+W, Alt+←) appears in the list"
+  expired with AR-3 at `26bbdc2` + `8fab1e6`: those two are listed
+  now; the discriminator is unchanged — a listed chord with no shipping
+  arm fails the check). Owner-run open
   and spot-check, last stage.
 - **AC-043 (FR-035):** Given infinite mode in a wide window, When read,
   Then the content's width follows the window (O26's default leg —
@@ -3863,7 +3952,7 @@ execute earlier.
   no re-read and no re-render (FR-022's activated half — AC-027's
   updated leg); Headless legs: slugger/id emission present in the render
   path, the clipboard write riding the existing message, and the contract
-  still at exactly five messages. Owner-run legs, last stage.
+  still at exactly seven messages. Owner-run legs, last stage.
 - **AC-045 (FR-037):** Given a terminal in any folder, When the owner runs
   `MarkdownViewer --help` (spot-checking `-h`, `/?` and bare `?`), Then the
   usage text is written to stdout, the process exits 0 and no window opens;
