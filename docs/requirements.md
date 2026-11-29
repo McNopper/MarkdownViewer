@@ -967,7 +967,7 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     the top of the next sheet — instead of flowing continuously under
     painted separator bands. That is the owner's rule, selected verbatim
     as O29 ("True pagination (big feature)"), and its reference is
-    examined headless: `C:\Development\GitHub\Mathematik2\leistungsnachweis1_uebung1.html`,
+    examined headless: the `Mathematik2` project's `leistungsnachweis1_uebung1.html`,
     a generator-built worksheet whose output carries TWO real `.page` divs
     (595.28 pt × 841.89 pt — A4 at the PostScript point, white sheets on
     gray, `box-shadow` gaps), the generator splitting the content per page
@@ -1968,7 +1968,7 @@ proposals, each defensible from the constraints stated alongside it.
 ## Constraints & Assumptions
 
 - **C-001 (location).** All code and project documentation live in
-  `C:\Temp\HephaestusTest\MarkdownViewer`.
+  the repository root - no machine-specific location is assumed.
   - Source: O6. Oracle: the repository contains the sources and `docs/` at that
     path (inspection).
 - **C-002 (stack chosen later, by criteria).** This document fixes no language or

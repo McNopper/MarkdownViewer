@@ -3540,7 +3540,7 @@ cannot do alone is the break.
 **(a) A paged.js-class library — gate 1 PASS (verified), gate 2 PASS
 (verified), gate 3 FAIL — the decider.** Evidence read headless (npm
 registry view + the unpacked package source, probe kept under
-`C:\Temp\HephaestusTest\_pagedjs-probe`):
+the local `_pagedjs-probe` scratch directory):
 
 - **Gate 1, license — ON the list.** `npm view pagedjs license version` →
   `MIT`, `0.4.3` [measured]; the tarball's `package.json` reads

@@ -313,21 +313,24 @@ pub fn flush_pending_after_page_load(app: &AppHandle) {
 static TRACE_START: OnceLock<Instant> = OnceLock::new();
 
 /// The trace's destination: `MDVIEWER_DROP_TRACE=<path>` redirects it and the
-/// value `off` disables it; unset, the coordinator's evidence directory wins
-/// where it exists (the reference machine), otherwise the platform temp dir
-/// keeps the app portable - a missing directory is never created and never
-/// fails the drop, it only moves the trace.
+/// value `off` disables it; unset, the platform temp dir keeps the app
+/// portable - the trace lands in `markdownviewer-drop-trace.log` under
+/// `std::env::temp_dir()` and nowhere else: no evidence-directory
+/// preference, no machine-specific path of any kind (T-058's public-share
+/// rule). A missing directory is never created and never fails the drop, it
+/// only moves the trace.
 fn trace_file() -> Option<PathBuf> {
-    match std::env::var("MDVIEWER_DROP_TRACE") {
-        Ok(value) if value.eq_ignore_ascii_case("off") => None,
-        Ok(value) if !value.is_empty() => Some(PathBuf::from(value)),
-        _ => {
-            let coordinator = PathBuf::from(r"C:\Temp\HephaestusTest\drop-trace.log");
-            Some(match coordinator.parent() {
-                Some(directory) if directory.is_dir() => coordinator,
-                _ => std::env::temp_dir().join("markdownviewer-drop-trace.log"),
-            })
-        }
+    trace_file_from(std::env::var("MDVIEWER_DROP_TRACE").ok())
+}
+
+/// [`trace_file`]'s decision on the raw variable value, extracted so the
+/// contract is unit-tested without touching the process environment
+/// (`None` = unset or unreadable, `""` = not a redirect).
+fn trace_file_from(variable: Option<String>) -> Option<PathBuf> {
+    match variable {
+        Some(value) if value.eq_ignore_ascii_case("off") => None,
+        Some(value) if !value.is_empty() => Some(PathBuf::from(value)),
+        _ => Some(std::env::temp_dir().join("markdownviewer-drop-trace.log")),
     }
 }
 
@@ -519,4 +522,93 @@ fn emit_render(app: &AppHandle, view: RenderView) {
 /// The managed state behind one `Mutex` (see [`crate::state`]).
 fn shell_state(app: &AppHandle) -> &'_ SharedShellState {
     app.state::<SharedShellState>().inner()
+}
+
+// ---------------------------------------------------------------------------
+// T-058 (public-share hygiene): trace_file()'s destination contract. The
+// machine-specific coordinator preference T-032 left in shipped source is
+// gone, and the search that found it found NO pin asserting it (its only
+// reader was trace_file itself) - so these are NEW teeth, not a
+// re-derivation: two units drive the pure decision (behaviour, no process
+// environment mutated), one source pin reads the code the app actually runs
+// (sliced before this module, so no string quoted here can satisfy it) and
+// keeps the machine path gone. Census delta: +3 units (recorded on T-058).
+// ---------------------------------------------------------------------------
+#[cfg(test)]
+mod trace_destination {
+    use super::trace_file_from;
+
+    /// The default the contract names - one file under the platform temp dir.
+    fn default_file() -> std::path::PathBuf {
+        std::env::temp_dir().join("markdownviewer-drop-trace.log")
+    }
+
+    /// `trace_file`'s own region of `pipeline.rs`: from its doc comment to
+    /// the next function's, so the pin can only be satisfied by the
+    /// declarations in between, never by a neighbouring block.
+    fn trace_region() -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/pipeline.rs");
+        let source = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+        let tests_at = source
+            .find("#[cfg(test)]")
+            .unwrap_or_else(|| panic!("pipeline.rs: expected a `#[cfg(test)]` module"));
+        let code = &source[..tests_at];
+        let start = code
+            .find("/// The trace's destination:")
+            .unwrap_or_else(|| panic!("pipeline.rs: expected trace_file's doc comment"));
+        let end = code[start..]
+            .find("/// One trace line:")
+            .map(|offset| start + offset)
+            .unwrap_or_else(|| {
+                panic!("pipeline.rs: expected trace()'s doc comment after trace_file")
+            });
+        code[start..end].to_string()
+    }
+
+    /// Unset/unreadable ⇒ the platform temp dir and nothing else - the
+    /// portable branch is the WHOLE default (T-058: no coordinator directory
+    /// preference can win on any machine).
+    #[test]
+    fn unset_lands_in_the_platform_temp_dir_only() {
+        assert_eq!(trace_file_from(None), Some(default_file()));
+    }
+
+    /// The environment override still redirects (`<path>` wins, `off`
+    /// disables, empty is not a redirect) - the one supported way to point
+    /// the trace somewhere else, unchanged by T-058.
+    #[test]
+    fn the_env_override_still_redirects() {
+        let redirected = std::env::temp_dir().join("mdviewer-trace-override-pin.log");
+        assert_eq!(
+            trace_file_from(Some(redirected.to_string_lossy().into_owned())),
+            Some(redirected)
+        );
+        assert_eq!(trace_file_from(Some(String::from("off"))), None);
+        assert_eq!(trace_file_from(Some(String::from("OFF"))), None);
+        assert_eq!(trace_file_from(Some(String::new())), Some(default_file()));
+    }
+
+    /// The source pin: shipped `trace_file` carries the env override, carries
+    /// the temp default, and carries NO machine path, no drive-rooted literal,
+    /// no directory-existence preference and no coordinator branch - the
+    /// failure mode T-058 removes cannot come back silently.
+    #[test]
+    fn the_shipped_trace_source_carries_no_machine_path() {
+        let region = trace_region();
+        assert!(
+            region.contains(r#"MDVIEWER_DROP_TRACE"#),
+            "trace_file keeps its environment override"
+        );
+        assert!(
+            region.contains(r#"std::env::temp_dir().join("markdownviewer-drop-trace.log")"#),
+            "trace_file keeps the platform temp default"
+        );
+        for banned in [r#"C:\"#, "is_dir()", "coordinator", "HephaestusTest"] {
+            assert!(
+                !region.contains(banned),
+                "trace_file must not carry `{banned}` (machine-specific preference): {region}"
+            );
+        }
+    }
 }
