@@ -365,6 +365,28 @@
       #mv-document pre code .hljs-name {
         color: var(--mv-hl-meta);
       }
+      /* O33 / FR-023 — the Lean grammar's NON-STANDARD scope: `sorry`,
+         `admit` and `#exit` come out as `.hljs-sorry` (the package's README:
+         "not a standard scope and no stock theme styles it"; upstream marks
+         these invalid.illegal), so incomplete proofs need this rule to READ
+         as incomplete. It is the one token role that carries a FILL as well
+         as ink, and both values are the sheet's existing failure ink
+         (`--mv-badge-bg` / `--mv-badge-text`, the pair `.mv-badge` and
+         `.mv-read-error` wear): the same "this needs attention" tone worn as
+         a token wash — no box, no border, no new palette key, so the print
+         block's re-declaration list is unchanged and `print-color-adjust:
+         exact` carries the tint to paper. Contrast by DS-012's method (ink
+         on its own fill, then the word alone wherever a fill does not paint):
+         bright 7.15:1 / 7.39:1, dark 9.38:1 / 10.13:1 — above the keyword
+         role's own 5.03:1 on the same code background, so the marker never
+         trades legibility for attention. */
+      #mv-document pre code .hljs-sorry {
+        background: var(--mv-badge-bg);
+        color: var(--mv-badge-text);
+        font-weight: 700;
+        border-radius: 4px;
+        padding: 0 0.2em;
+      }
       #mv-document pre code .hljs-strong {
         font-weight: 700;
       }
