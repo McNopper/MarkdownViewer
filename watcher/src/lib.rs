@@ -1,0 +1,666 @@
+//! watcher — the debounced watcher for *the currently open* path
+//! (architecture component C2).
+//!
+//! Contract (design C2), verbatim:
+//!
+//! ```text
+//! watcher::watch(path: &Path, sink: impl Fn(WatchEvent) + Send + 'static)
+//!     -> Result<WatchHandle, WatchError>
+//! WatchEvent = Changed | Removed            // for the watched path only — no path field
+//! ```
+//!
+//! D3: this crate depends on its notify-class crate and the standard library
+//! only — no mdcore, no ipc-contract, no Tauri (architecture D3). The sink is
+//! a callback so *the shell* decides what a change means; the watcher decides
+//! only *when* (debounce) and *whether the watched path still exists*.
+//!
+//! **Registration target (part-2b wiring decision, recorded):** the watcher
+//! registers the watched file's **parent directory** (non-recursive) and keeps
+//! exactly the events whose paths name the watched file. Design C2 fixes the
+//! observable contract — "events only for the watched path", the re-registration
+//! rule after an identity change at that path, and "it never follows the file
+//! elsewhere" — but leaves the registration target to implementation (its
+//! contract only says which *path* is watched). Watching the parent is what
+//! makes all three hold uniformly across platforms: rename-away and
+//! create-at-path arrive as events for the same path without a re-arm race,
+//! and every other entry in the directory is filtered out before the debounce.
+//!
+//! **Debounce (SW-004):** trailing — each event on the path resets a 100 ms
+//! timer ([`DEBOUNCE`]); once the burst has been quiet that long, the outcome
+//! is decided by the path's existence *at that moment*: present ⇒
+//! [`WatchEvent::Changed`], still gone ⇒ [`WatchEvent::Removed`] (design C2:
+//! "a file that stays gone past the quiet period yields `Removed`"). The
+//! 100 ms is counted **inside** NFR-PERF-002's 300 ms budget (system.md's
+//! SW-004 decision on the confirmed PERF-002 breakdown). The timer math lives in [`Debounce`], a pure state
+//! machine over an injected clock, so gate command 4 can pin the timing
+//! without real filesystem sleeps (design's split table: "watcher units,
+//! timing assertions").
+//!
+//! **Drop disarms:** [`WatchHandle::drop`] only sets a shutdown flag — it
+//! never joins its thread. The state machine in C3 relies on that: a sink
+//! callback runs *on* the watcher thread and may drop the very handle that
+//! owns it (the shell re-opens on each event), which a joining drop would
+//! deadlock.
+
+use std::fmt;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
+use std::sync::Arc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use notify::{Event, RecursiveMode, Watcher};
+
+/// The trailing debounce window (design C2 / SW-004): quiet time required
+/// before one event is emitted for a burst.
+pub const DEBOUNCE: Duration = Duration::from_millis(100);
+
+/// Idle poll while no burst is pending. Bounds how quickly a dropped handle
+/// stops the loop (drop never joins — see the module docs) and keeps the
+/// quiet-deadline check responsive to sub-millisecond accuracy once woken.
+const IDLE_TICK: Duration = Duration::from_millis(20);
+
+/// What the watcher reports for the watched path (design C2 — deliberately
+/// carries no path: the watcher knows exactly one).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WatchEvent {
+    /// The watched path is present after the burst went quiet.
+    Changed,
+    /// The watched path was still absent after the burst went quiet
+    /// (removed past the debounce window).
+    Removed,
+}
+
+/// Registration failures (design C2: `watch` is a `Result` because
+/// registration can fail — watch limits, directory permissions). The shell
+/// treats `Err` as "no auto-refresh for this path"; no error UI exists
+/// (Q-006 discipline).
+#[derive(Debug)]
+pub enum WatchError {
+    /// The path has no parent directory that could be watched.
+    NoParent,
+    /// Resolving the path to watch failed (e.g. the working directory is
+    /// unavailable).
+    Io(io::Error),
+    /// notify refused to register the watch.
+    Notify(notify::Error),
+    /// The watcher thread could not be spawned.
+    Spawn(io::Error),
+}
+
+impl fmt::Display for WatchError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            WatchError::NoParent => write!(f, "path has no parent directory to watch"),
+            WatchError::Io(err) => write!(f, "cannot resolve path to watch: {err}"),
+            WatchError::Notify(err) => write!(f, "cannot register watch: {err}"),
+            WatchError::Spawn(err) => write!(f, "cannot spawn watcher thread: {err}"),
+        }
+    }
+}
+
+impl std::error::Error for WatchError {}
+
+/// Disarms the watch on drop: the flag stops the loop (the notify
+/// registration is released with it) without waiting for the thread — a sink
+/// may drop its own handle (module docs).
+#[derive(Debug)]
+pub struct WatchHandle {
+    shutdown: Arc<AtomicBool>,
+}
+
+impl Drop for WatchHandle {
+    fn drop(&mut self) {
+        self.shutdown.store(true, Ordering::SeqCst);
+    }
+}
+
+/// Watch `path`, delivering debounced [`WatchEvent`]s for **that path only**
+/// to `sink` (design C2's signature).
+///
+/// The file itself must resolve to a path with a parent directory; whether it
+/// exists at registration time is not required (a re-created file at the
+/// watched path keeps producing events).
+pub fn watch(
+    path: &Path,
+    sink: impl Fn(WatchEvent) + Send + 'static,
+) -> Result<WatchHandle, WatchError> {
+    let watched = absolute(path)?;
+    let parent = watched.parent().ok_or(WatchError::NoParent)?.to_path_buf();
+
+    let (tx, rx) = channel();
+    let mut notifier = notify::recommended_watcher(move |result| {
+        // The receiver owns the loop; a closed channel just ends delivery.
+        let _ = tx.send(result);
+    })
+    .map_err(WatchError::Notify)?;
+    notifier
+        .watch(&parent, RecursiveMode::NonRecursive)
+        .map_err(WatchError::Notify)?;
+
+    let shutdown = Arc::new(AtomicBool::new(false));
+    let flag = Arc::clone(&shutdown);
+    thread::Builder::new()
+        .name("markdownviewer-watcher".to_string())
+        .spawn(move || {
+            // Holding the notifier keeps the registration alive; dropping it
+            // (loop exit, i.e. the handle was dropped) disarms.
+            let _notifier = notifier;
+            run_loop(rx, watched, sink, flag);
+        })
+        .map_err(WatchError::Spawn)?;
+
+    Ok(WatchHandle { shutdown })
+}
+
+/// The debounce loop: feed matching events into the timer, emit the outcome
+/// once the burst goes quiet, exit when the handle's flag is set.
+fn run_loop(
+    rx: Receiver<notify::Result<Event>>,
+    watched: PathBuf,
+    sink: impl Fn(WatchEvent),
+    shutdown: Arc<AtomicBool>,
+) {
+    let mut debounce = Debounce::default();
+    loop {
+        if shutdown.load(Ordering::SeqCst) {
+            break;
+        }
+        let timeout = debounce.deadline().map_or(IDLE_TICK, |deadline| {
+            deadline.saturating_duration_since(Instant::now())
+        });
+        match rx.recv_timeout(timeout) {
+            Ok(Ok(event)) => {
+                if event_touches(&event, &watched) {
+                    // Every event on the path resets the 100 ms timer,
+                    // including one that arrives after a previous deadline.
+                    debounce.poke(Instant::now());
+                }
+            }
+            Ok(Err(err)) => {
+                // Engine outcome that is not success is logged where it
+                // happens (AGENTS debugging discipline; no error UI exists
+                // for the watch edge — Q-006).
+                eprintln!("watcher: notify reported an error: {err}");
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => break,
+        }
+        if let Some(deadline) = debounce.deadline() {
+            if Instant::now() >= deadline {
+                let outcome = if watched.exists() {
+                    WatchEvent::Changed
+                } else {
+                    WatchEvent::Removed
+                };
+                debounce.fire();
+                sink(outcome);
+            }
+        }
+    }
+}
+
+/// The pure trailing-debounce state machine (design C2's timer semantics
+/// over an injected clock — gate command 4's timing units).
+#[derive(Debug, Default)]
+struct Debounce {
+    /// When the last event on the path arrived; `None` = no burst pending.
+    last: Option<Instant>,
+}
+
+impl Debounce {
+    /// Record an event: it (re)starts the quiet window.
+    fn poke(&mut self, now: Instant) {
+        self.last = Some(now);
+    }
+
+    /// When the pending burst (if any) has been quiet long enough to emit.
+    fn deadline(&self) -> Option<Instant> {
+        self.last.map(|last| last + DEBOUNCE)
+    }
+
+    /// Consume the pending burst (emitted or superseded).
+    fn fire(&mut self) {
+        self.last = None;
+    }
+}
+
+/// Whether a notify event names the watched path (any of its paths — a
+/// rename carries the old and the new name in one event).
+fn event_touches(event: &Event, watched: &Path) -> bool {
+    event.paths.iter().any(|path| same_path(path, watched))
+}
+
+/// Absolute form of `path` (relative entries resolve against the working
+/// directory). Deliberately *not* `canonicalize`: that would inject Windows'
+/// verbatim `\\?\` prefix on one side of the comparison only. The parent
+/// directory registered with notify is derived from this same value, so
+/// notify's event paths are built from the identical base.
+fn absolute(path: &Path) -> Result<PathBuf, WatchError> {
+    std::path::absolute(path).map_err(WatchError::Io)
+}
+
+/// Path equality for the filter: verbatim prefixes stripped, and on Windows
+/// compared case-insensitively (the case of an argv/dialog path is not the
+/// case notify reports back).
+fn same_path(a: &Path, b: &Path) -> bool {
+    let a = strip_verbatim(a);
+    let b = strip_verbatim(b);
+    // Each platform carries its own whole answer: on Windows the exact
+    // comparison falls back to the case-insensitive one (`a == b || …` is the
+    // same short-circuit the old early `return true` expressed), everywhere
+    // else the exact comparison *is* the answer. Splitting the answer itself,
+    // instead of an early return followed by a cfg'd tail, keeps both arms
+    // lint-clean — the old shape only linted where the Windows tail vanished
+    // (clippy::needless_bool, T-065 F-1).
+    #[cfg(windows)]
+    {
+        a == b
+            || a.to_string_lossy()
+                .eq_ignore_ascii_case(&b.to_string_lossy())
+    }
+    #[cfg(not(windows))]
+    {
+        a == b
+    }
+}
+
+/// Drop Windows' extended-length prefix so `\\?\C:\x` and `C:\x` compare
+/// equal (no-op elsewhere).
+fn strip_verbatim(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    if let Some(rest) = text.strip_prefix(r"\\?\") {
+        return PathBuf::from(rest);
+    }
+    path.to_path_buf()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Mutex;
+
+    // ---------------------------------------------------------------------
+    // Debounce timing units (design's split table: "watcher units, timing
+    // assertions — one Changed per burst, >= 100 ms after the last event").
+    // Synthetic clocks only: deterministic, no filesystem sleeps.
+    // ---------------------------------------------------------------------
+
+    #[test]
+    fn quiet_window_opens_exactly_100ms_after_the_last_event() {
+        let base = Instant::now();
+        let mut debounce = Debounce::default();
+
+        debounce.poke(base);
+        assert_eq!(debounce.deadline(), Some(base + DEBOUNCE));
+        assert_eq!(DEBOUNCE, Duration::from_millis(100));
+
+        // A second event inside the window pushes the deadline out.
+        let last = base + Duration::from_millis(60);
+        debounce.poke(last);
+        assert_eq!(debounce.deadline(), Some(last + DEBOUNCE));
+    }
+
+    #[test]
+    fn a_burst_coalesces_into_exactly_one_emission() {
+        let base = Instant::now();
+        let mut debounce = Debounce::default();
+
+        // Three events 40 ms apart: one deadline, one emission.
+        for step in [0, 40, 80] {
+            debounce.poke(base + Duration::from_millis(step));
+        }
+        let deadline = base + Duration::from_millis(80) + DEBOUNCE;
+        assert_eq!(debounce.deadline(), Some(deadline));
+
+        // Emission consumes the burst: nothing else can fire until a new
+        // event starts the next window.
+        debounce.fire();
+        assert_eq!(debounce.deadline(), None);
+
+        // A late event after the emission starts a *new* window (the
+        // write-then-rename straggler case), not a replay of the old one.
+        debounce.poke(deadline + Duration::from_millis(5));
+        assert_eq!(
+            debounce.deadline(),
+            Some(deadline + Duration::from_millis(5) + DEBOUNCE)
+        );
+    }
+
+    #[test]
+    fn no_pending_burst_never_emits() {
+        let debounce = Debounce::default();
+        assert_eq!(debounce.deadline(), None);
+        // fire() on an idle debounce is a no-op, never a panic.
+        let mut debounce = debounce;
+        debounce.fire();
+        assert_eq!(debounce.deadline(), None);
+    }
+
+    // ---------------------------------------------------------------------
+    // Registration errors.
+    // ---------------------------------------------------------------------
+
+    #[test]
+    fn watch_of_a_missing_directory_is_an_error() {
+        let missing = std::env::temp_dir()
+            .join("mv-watcher-no-such-dir-xyz")
+            .join("ghost.md");
+        let result = watch(&missing, |_| {});
+        match result {
+            Err(WatchError::Notify(_)) => {}
+            other => panic!("expected WatchError::Notify, got {other:?}"),
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // same_path's Windows arm — the T-066 disclosure, pinned by T-073.
+    //
+    // The cases come from what the fn and its ONLY caller rely on: the fn
+    // doc promises "verbatim prefixes stripped, and on Windows compared
+    // case-insensitively (the case of an argv/dialog path is not the case
+    // notify reports back)", and `event_touches` → `run_loop`'s filter is
+    // the consumer — "keeps exactly the events whose paths name the watched
+    // file" (must hold for the watched path in whatever form notify reports
+    // it, or the debounce is never poked) and "every other entry in the
+    // directory is filtered out before the debounce" (must hold for
+    // siblings, or another file's write refreshes the wrong doc).
+    //
+    // The `cfg(windows)` arm does not exist on Linux (bare `a == b` there,
+    // where a case-only difference is false), and same_path's platform split
+    // is compile-time — no seam exposes the Windows arm elsewhere — so the
+    // whole pin is `#[cfg(windows)]`: census Windows +3, Linux +0 (stays
+    // 8). Pure after `strip_verbatim` (string manipulation, no filesystem):
+    // std::path construction only.
+    // ---------------------------------------------------------------------
+
+    #[cfg(windows)]
+    #[test]
+    fn same_path_on_windows_matches_the_watched_path_recased_or_verbatim() {
+        // The argv/dialog form — the value `watch` registered the parent of.
+        let watched = PathBuf::from(r"C:\Temp\Notes.md");
+
+        // Identical form: the exact comparison answers first (`a == b ||`).
+        let identical = PathBuf::from(r"C:\Temp\Notes.md");
+        // notify reporting the same path re-cased — THE arm's promise (fn
+        // doc: "the case of an argv/dialog path is not the case notify
+        // reports back"): without the fallback this event would be filtered
+        // out and the watched file's change never reported.
+        let recased = PathBuf::from(r"c:\temp\notes.md");
+        // Verbatim form stripped before the comparison (strip_verbatim:
+        // `\\?\C:\x` and `C:\x` compare equal), alone and combined with
+        // recasing.
+        let verbatim = PathBuf::from(r"\\?\C:\Temp\Notes.md");
+
+        assert!(same_path(&watched, &identical), "identical paths match");
+        assert!(
+            same_path(&watched, &recased),
+            "a case-only difference matches on Windows"
+        );
+        assert!(
+            same_path(&watched, &verbatim),
+            "the verbatim prefix is stripped"
+        );
+        assert!(
+            same_path(&verbatim, &recased),
+            "verbatim prefix and recasing compose"
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn same_path_on_windows_rejects_entries_differing_by_more_than_case() {
+        let watched = PathBuf::from(r"C:\Temp\Notes.md");
+
+        // A sibling in the watched directory — the module docs' "every
+        // other entry in the directory is filtered out before the debounce"
+        // (pinned end-to-end by events_never_arrive_for_other_paths_in_the_directory).
+        let sibling = PathBuf::from(r"C:\Temp\Other.md");
+        // The same sibling reported re-cased: case-insensitivity must not
+        // leak into accepting a *different* name — rejection survives
+        // recasing too (the short-circuit only widens the true side).
+        let sibling_recased = PathBuf::from(r"c:\temp\other.md");
+        // Different shape, not a case question at all.
+        let other_shape = PathBuf::from(r"C:\Temp\Notes.md.bak");
+
+        assert!(
+            !same_path(&watched, &sibling),
+            "a sibling stays filtered out"
+        );
+        assert!(
+            !same_path(&watched, &sibling_recased),
+            "a re-cased sibling stays filtered out"
+        );
+        assert!(
+            !same_path(&watched, &other_shape),
+            "a differently named file stays filtered out"
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn same_path_on_windows_answers_true_for_any_case_only_difference() {
+        // Pinned AS THE DOCUMENTED SEMANTICS, not as an ideal: the arm
+        // falls back to `eq_ignore_ascii_case`, so it cannot distinguish a
+        // case-only difference of ONE path from a case-only difference of
+        // TWO — a pair differing only in case compares true even if a
+        // case-sensitive volume held both as distinct entries. That IS the
+        // semantics: the filter only ever separates "the watched path" from
+        // "everything else", everything else differs by more than case on
+        // default Windows (case folds there, so case-only variants are not
+        // distinct entries), and the exact-case alternative silently drops
+        // notify's re-cased events — the bug this arm exists to fix.
+        let a = PathBuf::from(r"C:\Temp\Report.md");
+        let b = PathBuf::from(r"c:\temp\report.md");
+
+        assert!(
+            same_path(&a, &b),
+            "a case-only difference is the same path on Windows, by design"
+        );
+    }
+
+    // ---------------------------------------------------------------------
+    // Real-filesystem behaviour (wiring over notify). Generous windows; the
+    // tight contracts (burst coalescing, window length) are the units above.
+    // ---------------------------------------------------------------------
+
+    struct TempDoc {
+        dir: PathBuf,
+        file: PathBuf,
+    }
+
+    impl TempDoc {
+        fn new(tag: &str) -> Self {
+            static COUNTER: AtomicUsize = AtomicUsize::new(0);
+            let dir = std::env::temp_dir().join(format!(
+                "mv-watcher-{tag}-{}-{}",
+                std::process::id(),
+                COUNTER.fetch_add(1, Ordering::SeqCst)
+            ));
+            fs::create_dir_all(&dir).expect("temp test dir");
+            let file = dir.join("doc.md");
+            fs::write(&file, "# one\n").expect("temp test file");
+            TempDoc { dir, file }
+        }
+    }
+
+    impl Drop for TempDoc {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    #[derive(Default)]
+    struct Recorder {
+        events: Mutex<Vec<(WatchEvent, Instant)>>,
+    }
+
+    impl Recorder {
+        fn push(&self, event: WatchEvent) {
+            self.events
+                .lock()
+                .expect("recorder lock")
+                .push((event, Instant::now()));
+        }
+        fn snapshot(&self) -> Vec<(WatchEvent, Instant)> {
+            self.events.lock().expect("recorder lock").clone()
+        }
+    }
+
+    fn wait_for<F: Fn(&[(WatchEvent, Instant)]) -> bool>(
+        recorder: &Recorder,
+        predicate: F,
+        within: Duration,
+    ) -> Option<Vec<(WatchEvent, Instant)>> {
+        let deadline = Instant::now() + within;
+        loop {
+            let seen = recorder.snapshot();
+            if predicate(&seen) {
+                return Some(seen);
+            }
+            if Instant::now() >= deadline {
+                return None;
+            }
+            thread::sleep(Duration::from_millis(25));
+        }
+    }
+
+    #[test]
+    fn modification_arrives_as_a_changed_event_after_the_debounce() {
+        let doc = TempDoc::new("changed");
+        let recorder = Arc::new(Recorder::default());
+        let sink_recorder = Arc::clone(&recorder);
+        let handle = watch(&doc.file, move |event| sink_recorder.push(event)).expect("register");
+        thread::sleep(Duration::from_millis(200)); // let registration settle
+
+        let written_at = Instant::now();
+        fs::write(&doc.file, "# two\n").expect("write");
+        fs::write(&doc.file, "# two, again\n").expect("write");
+
+        let seen = wait_for(
+            &recorder,
+            |events| {
+                events
+                    .iter()
+                    .any(|(event, _)| *event == WatchEvent::Changed)
+            },
+            Duration::from_secs(3),
+        )
+        .expect("a Changed event must arrive");
+
+        // >= ~DEBOUNCE after the LAST write: the trailing timer, not the
+        // first event, decides (timing assertion, generous margin for the
+        // delivery hop).
+        let (_, changed_at) = seen
+            .iter()
+            .find(|(event, _)| *event == WatchEvent::Changed)
+            .expect("Changed");
+        assert!(
+            *changed_at >= written_at + Duration::from_millis(90),
+            "Changed arrived {:?} after the write — the 100 ms trailing window was not observed",
+            changed_at.duration_since(written_at)
+        );
+
+        drop(handle);
+    }
+
+    #[test]
+    fn removal_past_the_quiet_period_reports_removed() {
+        let doc = TempDoc::new("removed");
+        let recorder = Arc::new(Recorder::default());
+        let sink_recorder = Arc::clone(&recorder);
+        let handle = watch(&doc.file, move |event| sink_recorder.push(event)).expect("register");
+        thread::sleep(Duration::from_millis(200));
+
+        fs::remove_file(&doc.file).expect("delete");
+
+        let seen = wait_for(
+            &recorder,
+            |events| {
+                events
+                    .iter()
+                    .any(|(event, _)| *event == WatchEvent::Removed)
+            },
+            Duration::from_secs(3),
+        )
+        .expect("a Removed event must arrive");
+        assert_eq!(
+            seen.len(),
+            1,
+            "sustained absence reports Removed once: {seen:?}"
+        );
+
+        drop(handle);
+    }
+
+    #[test]
+    fn events_never_arrive_for_other_paths_in_the_directory() {
+        let doc = TempDoc::new("discipline");
+        let recorder = Arc::new(Recorder::default());
+        let sink_recorder = Arc::clone(&recorder);
+        let handle = watch(&doc.file, move |event| sink_recorder.push(event)).expect("register");
+        thread::sleep(Duration::from_millis(200));
+
+        // A sibling file changes; the watched file does not.
+        fs::write(doc.dir.join("other.md"), "# sibling\n").expect("sibling write");
+
+        thread::sleep(Duration::from_millis(600));
+        assert!(
+            recorder.snapshot().is_empty(),
+            "events for other paths must be filtered before the debounce: {:?}",
+            recorder.snapshot()
+        );
+
+        drop(handle);
+    }
+
+    #[test]
+    fn dropping_the_handle_disarms_and_a_sink_may_drop_its_own_handle() {
+        let doc = TempDoc::new("drop");
+        let recorder = Arc::new(Recorder::default());
+        let sink_recorder = Arc::clone(&recorder);
+        // The shell's pattern: on each event it re-runs the open pipeline,
+        // which can replace the state and drop the previous handle *from the
+        // watcher's own thread*. A joining drop would deadlock here.
+        let slot: Arc<Mutex<Option<WatchHandle>>> = Arc::new(Mutex::new(None));
+        let sink_slot = Arc::clone(&slot);
+        let handle = watch(&doc.file, move |event| {
+            sink_recorder.push(event);
+            // Drop our own handle from inside the sink — must not deadlock.
+            drop(sink_slot.lock().expect("slot lock").take());
+        })
+        .expect("register");
+        *slot.lock().expect("slot lock") = Some(handle);
+        thread::sleep(Duration::from_millis(200));
+
+        fs::write(&doc.file, "# changed\n").expect("write");
+        let first = wait_for(
+            &recorder,
+            |events| !events.is_empty(),
+            Duration::from_secs(3),
+        )
+        .expect("the first event arrives before the sink drops the handle");
+
+        // After the in-sink drop: nothing further, ever (disarmed).
+        thread::sleep(Duration::from_millis(600));
+        fs::write(&doc.file, "# changed again\n").expect("write");
+        thread::sleep(Duration::from_millis(600));
+        let after = recorder.snapshot();
+        assert_eq!(
+            after.len(),
+            first.len(),
+            "a dropped handle must not deliver more events: {after:?}"
+        );
+        assert!(
+            slot.lock().expect("slot lock").is_none(),
+            "the sink dropped the handle"
+        );
+    }
+}

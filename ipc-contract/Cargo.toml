@@ -1,0 +1,20 @@
+[package]
+name = "ipc-contract"
+description = "The four shell -> webview crossing messages (architecture component C4) — types only, serde only (D6)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+# D6: serde and nothing else. The contract carries the crossing types and no
+# behavior — no mapping function, no mdcore reference (DS-001), which is what
+# makes "serde-only" a reviewable manifest claim.
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+# Test-only: architecture's C4 conformance row runs as a gate-command-4 unit and
+# needs a JSON codec to pin the wire spelling (round-trip both sides). It is not
+# a runtime dependency edge of the contract — the same test-only stance the
+# shell's DS-002 config-pin test already takes with serde_json.
+serde_json = "1"

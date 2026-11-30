@@ -1,0 +1,1054 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MarkdownViewer</title>
+    <!-- Bundled offline assets (SW-003 / Q-003: nothing is ever fetched —
+         tools/build-frontend.mjs copies the pinned npm dist files next to
+         this file's built copy in dist/. No CDN, no network, ever. -->
+    <link rel="stylesheet" href="./assets/katex.min.css" />
+    <style>
+      /* FR-001's presentation: styled headings, lists, links, emphasis,
+         tables and code blocks — token colors since FR-023 (DS-018: the
+         highlight post-pass over the fences' own `language-*` classes; the
+         carried trade-off 1 "no syntax-highlighting engine in v1" is
+         discharged by the owner trigger O19). Since O8 the surface carries
+         FR-014's skin variable sets as well (W9 / DS-012). */
+      :root {
+        /* The bright palette — the default before any `data-skin` is derived,
+            and what every light-preference derivation selects (`bright`: an
+            unpinned window or a system pin with the OS in light mode — W9
+            step 1). */
+        color-scheme: light dark;
+        --mv-text: #1f2328;
+        --mv-bg: #ffffff;
+        --mv-muted: #59636e;
+        --mv-border: #d1d9e0;
+        --mv-code-bg: #f6f8fa;
+        --mv-link: #0969da;
+        --mv-badge-bg: #fff1f0;
+        --mv-badge-border: #d1242f;
+        --mv-badge-text: #a40e26;
+        /* DS-012's figure canvas: a fixed light-neutral value declared ONCE,
+           deliberately OUTSIDE the skin set below — no skin rule re-declares
+           it, so diagram contrast can never move with a skin (FR-014's
+           content fence: the pixels are content, the surface under them is
+           what the skins own). */
+        --mv-figure-canvas: #f6f8fa;
+        /* FR-023 / DS-018: highlight token colors are APP CSS — the viewer's
+           own custom properties inside the skin set, exactly like the rest
+           of the surface ("highlighted tokens are the viewer's own CSS and
+           follow the active skin like the rest of the app surface, while
+           rendered diagrams and formulas stay document content and are not
+           re-themed"). Values picked against this set's `--mv-code-bg`
+           (#f6f8fa) — contrast is DS-012's observable, no new number; the
+           three-skin legibility judgment is owner-run (AC-028). */
+        --mv-hl-comment: #6a737d;
+        --mv-hl-keyword: #cf222e;
+        --mv-hl-string: #0a3069;
+        --mv-hl-number: #0550ae;
+        --mv-hl-title: #8250df;
+        --mv-hl-type: #953800;
+        --mv-hl-attr: #0550ae;
+        --mv-hl-meta: #116329;
+      }
+
+      /* FR-014's three skins live in the menu (FR-017 — the View menu is the
+         selector of record); the DOM only ever carries the DERIVED EFFECTIVE
+         skin, `dark` or `bright`, read from `prefers-color-scheme` by
+         render-surface at module load and on every preference change (W9
+         steps 1–2). `system` never reaches the attribute — it *is* those two
+         values, taken from the OS when nothing is pinned (launch is always
+         system: `tauri.conf.json` carries no `theme` key). Nothing here reads
+         or writes storage: the skin is session-only by construction (SW-007). */
+      [data-skin="bright"] {
+        color-scheme: light;
+      }
+      [data-skin="dark"] {
+        color-scheme: dark;
+        --mv-text: #e6edf3;
+        --mv-bg: #0d1117;
+        --mv-muted: #8b949e;
+        --mv-border: #30363d;
+        --mv-code-bg: #161b22;
+        --mv-link: #58a6ff;
+        --mv-badge-bg: #3d1418;
+        --mv-badge-border: #f85149;
+        --mv-badge-text: #ffb3ad;
+        /* FR-023 / DS-018: the same token roles against this set's
+           `--mv-code-bg` (#161b22) — the theme follows the skin like the
+           rest of the surface; contrast is DS-012's observable. */
+        --mv-hl-comment: #8b949e;
+        --mv-hl-keyword: #ff7b72;
+        --mv-hl-string: #a5d6ff;
+        --mv-hl-number: #79c0ff;
+        --mv-hl-title: #d2a8ff;
+        --mv-hl-type: #ffa657;
+        --mv-hl-attr: #79c0ff;
+        --mv-hl-meta: #7ee787;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--mv-bg);
+        color: var(--mv-text);
+        font-family:
+          -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-size: 16px;
+        line-height: 1.6;
+      }
+
+      /* The document container: initial empty state (W1 step 5 — `present`
+         has not been called; the menu is the only door to a document).
+         O26's window-width rule (FR-019 / DS-023 (b)): the column FOLLOWS
+         THE WINDOW — the committed `max-width: 60rem` cap is gone
+         (`margin: 0 auto` and the padding stay), so the default rendering
+         changes on purpose wherever the content area exceeded the old cap
+         (60rem = 960 px at the 16 px root this page sets). NARROWER WINDOWS
+         LOOK AS THEY DID: below the old cap the two rules coincide, which is
+         FR-019's own nuance. No wrapper, no sheet element and no `width:`
+         enters this rule — AC-024's static leg asserts exactly that
+         (the command-4 no-cap source pin). */
+      #mv-document {
+        margin: 0 auto;
+        padding: 2rem 1.5rem 4rem;
+      }
+      #mv-document.mv-empty {
+        color: var(--mv-muted);
+      }
+      .mv-empty-state {
+        margin-top: 30vh;
+        text-align: center;
+        font-size: 1.1rem;
+      }
+
+      /* ------------------------------------------------------------------
+         O36 item 18 / FR-035 — fit-width (DS-027's `view.fit_width`,
+         `render-surface`'s session flag applied as `data-fit`): the
+         ADDITIVE reading measure beside O26's window-width default — the
+         base `#mv-document` rule above stays uncapped (AC-024's no-cap pin
+         reads exactly that rule; the fit rule's own `max-width` never
+         touches it). Scoped to infinite BY CONSTRUCTION: infinite is
+         exactly "no `data-layout` attribute" (DS-023 (a)'s vocabulary, no
+         `:has()`, no body attribute), so the A4 modes keep FR-019's sheet
+         geometry byte-for-byte — the rule cannot match a sheet (row 18's
+         A4-absence pin: the selector carries `:not([data-layout])`).
+         Session-only: the flag starts off at every launch and no store key
+         exists for it (FR-035 (d)); the 70ch measure is design's figure
+         (the classic 66-75-character prose measure) and `margin-inline:
+         auto` centers the column.
+         ------------------------------------------------------------------ */
+      #mv-document[data-fit]:not([data-layout]) {
+        max-width: 70ch;
+        margin-inline: auto;
+      }
+
+      /* ------------------------------------------------------------------
+         DS-016 / W15 (FR-019), as O26 redraws it (DS-023 (a)) and O29/O30
+         re-frames it (DS-025): the A4 presentation is REAL PAGE CONTAINERS —
+         content ENDS at the sheet's bottom edge and resumes on the next
+         sheet, and the SAME boxes feed print (W16 step 5's same-model arm).
+
+         The band layer left in the same motion pagination shipped — its
+         supersession quoted (W15's O29/O30 block / DS-025): `--mv-band-pitch`
+         and the `repeating-linear-gradient` "are superseded by real page
+         containers, and its two numbers return as the sheet's own second
+         dimension … spelled `--mv-sheet-height` (portrait 210 mm × 297 mm,
+         landscape 297 mm × 210 mm)", and "the separator IS the page
+         boundary, and the gap between boxes is the visible separation".
+         T-049's strengthened edge band (the 10 px `--mv-border` edge with its
+         centered 2 px `--mv-muted` rule) and T-050's margins-only tile (the
+         1.5rem `background-size` coupled to this rule's side padding) stood
+         as the INTERIM until pagination landed — that interim ends HERE:
+         one `background-image` on the container goes with them, and
+         clip-prevention moves from "no edge exists" to DS-025's binning
+         guarantee (content never crosses a page end; never silently
+         clipped).
+
+         Everything stays scoped to `[data-layout]`, so the default
+         (attribute absent) keeps the box, styling and continuous scroll it
+         always had: no sheet element exists IN THE MARKUP — the containers
+         are created at RUNTIME by the paginator pass, only inside an A4 mode
+         (AC-024's static leg still finds no wrapper), and the base
+         `#mv-document` rule above is untouched (the no-cap source pin).
+
+         The two value selectors keep the figures of record — portrait:
+         sheet 210 mm × 297 mm; landscape: 297 mm × 210 mm (the same stack
+         with the geometry swapped) — and ONE parameterized rule consumes
+         them. The STACK's own padding is zero (T-050's tile/padding coupling
+         left with the bands: the sheet boxes carry the content inset
+         themselves, so the box IS the full 210/297 mm sheet), and the
+         container's background shows only in the gap between boxes —
+         sheet-versus-gap contrast ≥ 3:1 on both skins (T-049's measured bar
+         carried over with its method and its ink: the `--mv-muted` gap
+         against the `--mv-bg` sheet is the pair T-049 measured at 6.11:1
+         bright / 6.15:1 dark).
+
+         `.mv-page` — NEVER in the markup: runtime only, direct children of
+         the container, one layer, a page existing only when it holds a
+         block (the empty-tail rule). It is the sheet box: fixed height =
+         the sheet, the content inset it now carries itself, the sheet
+         surface, and the 10 px gap between boxes as the separation. Its
+         height is a border-box height because `* { box-sizing: border-box }`
+         above applies — the exact-fit chain (sheet height + zeroed print
+         margin = exactly one A4 page) rides that shipped rule.
+         ------------------------------------------------------------------ */
+      #mv-document[data-layout="a4_portrait"] {
+        --mv-sheet-width: 210mm;
+        --mv-sheet-height: 297mm;
+      }
+      #mv-document[data-layout="a4_landscape"] {
+        --mv-sheet-width: 297mm;
+        --mv-sheet-height: 210mm;
+      }
+      #mv-document[data-layout] {
+        width: var(--mv-sheet-width);
+        padding: 0;
+        background: var(--mv-muted);
+      }
+      #mv-document[data-layout] .mv-page {
+        width: 100%;
+        height: var(--mv-sheet-height);
+        padding: 2rem 1.5rem 4rem;
+        background: var(--mv-bg);
+        /* T-063 — the reference's screen shadow, verbatim
+           (`leistungsnachweis1_uebung1.html` `.page { … box-shadow: 0 3px 14px
+           rgb(0 0 0 / 45%) }`): decoration ONLY — css-backgrounds-3 §6.1.3,
+           "Shadows do not influence layout …", so the exact-fit chain
+           (border-box height = sheet) is untouched; `@media print` below
+           neutralizes it beside the reference's own print rule. */
+        box-shadow: 0 3px 14px rgb(0 0 0 / 45%);
+      }
+      #mv-document[data-layout] .mv-page + .mv-page {
+        margin-top: 10px;
+      }
+
+      /* ------------------------------------------------------------------
+         T-063 — THE A4 DESK (the owner's reference look, steer verbatim:
+         "check our rendering against the one from leistungsnachweis. in
+         leistungsnachweis, a clean dina4 page is visible."). The reference
+         floats its sheets on a mid-gray desk — `html, body { background:
+         #6d7278 }` with `.page { … margin: 14px auto; box-shadow: … }` —
+         sheets INSET from the window, desk visible left AND right AND
+         between. Before this rule our body painted `var(--mv-bg)`, the SAME
+         token as the sheet, so the sheet blended into its surroundings and
+         no page boundary read at all.
+
+         THE DESK: `body[data-mv-a4]` paints the skin's `var(--mv-muted)` —
+         the same tone the gap strips paint — so the whole surround (left of
+         the stack, right of the stack, the 10 px between sheets) reads as
+         ONE desk, exactly like the reference's margins, and the sheet
+         (`--mv-bg`) keeps T-049's measured pair: 6.11:1 bright / 6.15:1
+         dark — one measurement now carrying sheet-versus-gap AND
+         sheet-versus-desk (the same two tones), over the >= 3:1 bar.
+
+         THE MECHANISM (why a body attribute, not `body:has(…)`): the state
+         mirrors `#mv-document[data-layout]` — render-surface's `applyLayout`
+         sets/deletes `data-mv-a4` on <body> in the SAME motion as the
+         attribute flip (no new message, no shell change). An attribute
+         selector has no version gate at Q-001's webview floors (system.md:
+         Win10 1809+ / WebView2 Evergreen, macOS 12+, WebKitGTK 4.1 on the
+         Debian 11+/Ubuntu 20.04+ class), while `:has()` does NOT hold inside
+         them (caniuse: Safari/WebKit only 15.4+ — macOS 12.0–12.2 predate
+         it; the Linux floor ships pre-15.4 WebKitGTK) — the ticket's sound
+         fallback is therefore the shipped mechanism. The NAME deliberately
+         avoids the old layout-toggle hook's spelling — AC-029's banned
+         markup token, main.rs's pin — because `data-mv-a4` is presentation
+         state, never a control.
+
+         A4 ONLY (P8's anti-creep): infinite never carries `data-mv-a4` —
+         applyLayout deletes it alongside `data-layout` — so the default /
+         infinite body keeps byte-identical pixels.
+         ------------------------------------------------------------------ */
+      body[data-mv-a4] {
+        background: var(--mv-muted);
+      }
+
+      /* One layout pass over the single DOM copy; off-screen top-level
+         subtrees render on demand (QA-001 / NFR-MEM-001's off-screen
+         strategy — a progressive enhancement: engines without the property
+         simply render everything, which is the pre-existing behaviour).
+         DS-025's re-derivation changed WHAT this selector reaches, not the
+         selector: after a pass the container's direct children ARE the
+         pages, so the same unchanged rule culls at PAGE granularity (a
+         culled page's footprint is exact — fixed box — so the scroll
+         extent cannot collapse). */
+      #mv-document > * {
+        content-visibility: auto;
+      }
+
+      /* DS-025's one measurement exception: the pass lifts culling for its
+         measure phase ("a paginating layout must MEASURE content against
+         the sheet in order to break it"), transient — added and removed in
+         the same pass — so steady state is ALWAYS culling on (the failure
+         NFR-MEM-001 names — NO culling — cannot occur). */
+      #mv-document.mv-measuring > * {
+        content-visibility: visible;
+      }
+
+      /* Styled document content (FR-001). */
+      #mv-document h1,
+      #mv-document h2 {
+        border-bottom: 1px solid var(--mv-border);
+        padding-bottom: 0.3rem;
+      }
+      #mv-document a {
+        color: var(--mv-link);
+      }
+      #mv-document blockquote {
+        margin: 0;
+        padding: 0 1rem;
+        color: var(--mv-muted);
+        border-left: 0.25rem solid var(--mv-border);
+      }
+      #mv-document table {
+        border-collapse: collapse;
+        margin: 1rem 0;
+      }
+      #mv-document th,
+      #mv-document td {
+        border: 1px solid var(--mv-border);
+        padding: 0.4rem 0.8rem;
+        text-align: left;
+      }
+      #mv-document th {
+        background: var(--mv-code-bg);
+      }
+      #mv-document code {
+        background: var(--mv-code-bg);
+        border-radius: 4px;
+        padding: 0.1rem 0.35rem;
+        font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+        font-size: 0.9em;
+      }
+      #mv-document pre {
+        background: var(--mv-code-bg);
+        border: 1px solid var(--mv-border);
+        border-radius: 6px;
+        padding: 0.8rem 1rem;
+        overflow-x: auto;
+      }
+      #mv-document pre code {
+        background: none;
+        padding: 0;
+      }
+      /* ------------------------------------------------------------------
+         FR-023 / DS-018: the highlight theme — the engine's own token classes
+         mapped onto the skin-set custom properties above (the pass writes the
+         spans; THIS sheet owns their colors, so a skin switch is a variable
+         swap like everywhere else). Roles cover the classes the bundled
+         engine emits for the fixture languages (measured — keyword, title,
+         built_in, string, attr, comment, number, literal, type, meta, tag,
+         variable, params …); an unlisted class inherits the body text color,
+         which is always legible by construction — never a badge, never a
+         failure (FR-023's unknown-tag rule, one level down).
+         ------------------------------------------------------------------ */
+      #mv-document pre code .hljs-comment,
+      #mv-document pre code .hljs-quote {
+        color: var(--mv-hl-comment);
+        font-style: italic;
+      }
+      #mv-document pre code .hljs-keyword,
+      #mv-document pre code .hljs-selector-tag,
+      #mv-document pre code .hljs-doctag {
+        color: var(--mv-hl-keyword);
+      }
+      #mv-document pre code .hljs-string,
+      #mv-document pre code .hljs-regexp {
+        color: var(--mv-hl-string);
+      }
+      #mv-document pre code .hljs-number,
+      #mv-document pre code .hljs-literal {
+        color: var(--mv-hl-number);
+      }
+      #mv-document pre code .hljs-title,
+      #mv-document pre code .hljs-section,
+      #mv-document pre code .hljs-selector-id,
+      #mv-document pre code .hljs-selector-class {
+        color: var(--mv-hl-title);
+      }
+      #mv-document pre code .hljs-type,
+      #mv-document pre code .hljs-built_in {
+        color: var(--mv-hl-type);
+      }
+      #mv-document pre code .hljs-attr,
+      #mv-document pre code .hljs-attribute,
+      #mv-document pre code .hljs-property,
+      #mv-document pre code .hljs-variable,
+      #mv-document pre code .hljs-params {
+        color: var(--mv-hl-attr);
+      }
+      #mv-document pre code .hljs-meta,
+      #mv-document pre code .hljs-tag,
+      #mv-document pre code .hljs-name {
+        color: var(--mv-hl-meta);
+      }
+      /* O33 / FR-023 — the Lean grammar's NON-STANDARD scope: `sorry`,
+         `admit` and `#exit` come out as `.hljs-sorry` (the package's README:
+         "not a standard scope and no stock theme styles it"; upstream marks
+         these invalid.illegal), so incomplete proofs need this rule to READ
+         as incomplete. It is the one token role that carries a FILL as well
+         as ink, and both values are the sheet's existing failure ink
+         (`--mv-badge-bg` / `--mv-badge-text`, the pair `.mv-badge` and
+         `.mv-read-error` wear): the same "this needs attention" tone worn as
+         a token wash — no box, no border, no new palette key, so the print
+         block's re-declaration list is unchanged and `print-color-adjust:
+         exact` carries the tint to paper. Contrast by DS-012's method (ink
+         on its own fill, then the word alone wherever a fill does not paint):
+         bright 7.15:1 / 7.39:1, dark 9.38:1 / 10.13:1 — above the keyword
+         role's own 5.03:1 on the same code background, so the marker never
+         trades legibility for attention. */
+      #mv-document pre code .hljs-sorry {
+        background: var(--mv-badge-bg);
+        color: var(--mv-badge-text);
+        font-weight: 700;
+        border-radius: 4px;
+        padding: 0 0.2em;
+      }
+      #mv-document pre code .hljs-strong {
+        font-weight: 700;
+      }
+      #mv-document img {
+        max-width: 100%;
+      }
+      #mv-document hr {
+        border: none;
+        border-top: 1px solid var(--mv-border);
+      }
+      #mv-document input[type="checkbox"] {
+        margin-right: 0.4rem;
+      }
+
+      /* mdcore's placeholders: display math rides a <span> (mdcore cannot
+         emit a <div> in inline context) — the surface makes it block-level
+         here (mdcore crate docs' handoff note). `position: relative` is
+         W8/DS-010's corner button anchor for display-math copy. */
+      span[data-mv-kind="math_display"] {
+        display: block;
+        position: relative;
+        margin: 0.75rem 0;
+        text-align: center;
+      }
+      div[data-mv-kind="mermaid"] {
+        overflow-x: auto;
+        margin: 1rem 0;
+        /* W8/DS-010: the diagram figure — anchor for its corner copy button,
+           and the fixed light-neutral canvas DS-012 decided (declared once
+           under `:root`, outside the skin set, so all three skins show the
+           same surface under mermaid's pixels). */
+        position: relative;
+        background: var(--mv-figure-canvas);
+        border-radius: 6px;
+        padding: 0.5rem;
+      }
+      div[data-mv-kind="mermaid"] svg {
+        max-width: 100%;
+        height: auto;
+      }
+
+      /* FR-007: the per-block badge sits where the block was. */
+      .mv-badge {
+        display: inline-block;
+        border: 1px solid var(--mv-badge-border);
+        background: var(--mv-badge-bg);
+        color: var(--mv-badge-text);
+        border-radius: 6px;
+        padding: 0.35rem 0.7rem;
+        font-size: 0.95rem;
+      }
+
+      /* FR-006: the visible, non-fatal error state (window stays open and
+         responsive; File→Open recovers). */
+      .mv-read-error {
+        border: 1px solid var(--mv-badge-border);
+        background: var(--mv-badge-bg);
+        color: var(--mv-badge-text);
+        border-radius: 6px;
+        padding: 1rem 1.25rem;
+        font-size: 1.05rem;
+      }
+
+      /* ------------------------------------------------------------------
+         O8 chrome (C5's mounting rule, W1 step 4): one strip at the top of
+         the viewport carrying the find bar (W7). It is in flow —
+         `position: sticky` — so the document starts below it with no offset
+         to keep in sync, and it exists before any document does. The skin
+         has no control here since FR-017: the View menu selects (W12), and
+         this surface only derives `data-skin` from the media query (W9).
+         ------------------------------------------------------------------ */
+      #mv-chrome {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.4rem 0.75rem;
+        background: var(--mv-code-bg);
+        border-bottom: 1px solid var(--mv-border);
+        color: var(--mv-text);
+        font-size: 0.95rem;
+      }
+      #mv-find {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        flex: 1;
+        min-width: 0;
+      }
+      /* `display: flex` above would otherwise defeat the UA's [hidden]. */
+      #mv-find[hidden] {
+        display: none;
+      }
+      #mv-find-query {
+        font: inherit;
+        width: 16rem;
+        max-width: 45vw;
+        padding: 0.15rem 0.4rem;
+        border: 1px solid var(--mv-border);
+        border-radius: 5px;
+        background: var(--mv-bg);
+        color: var(--mv-text);
+      }
+      #mv-find-count {
+        min-width: 7rem;
+        color: var(--mv-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      #mv-find-count.mv-no-match {
+        color: var(--mv-badge-text);
+      }
+      #mv-chrome button {
+        font: inherit;
+        font-size: 0.85rem;
+        padding: 0.15rem 0.5rem;
+        border: 1px solid var(--mv-border);
+        border-radius: 5px;
+        background: var(--mv-bg);
+        color: var(--mv-text);
+        cursor: pointer;
+      }
+      #mv-chrome button:hover {
+        border-color: var(--mv-link);
+      }
+
+      /* ------------------------------------------------------------------
+         O36 / DS-029 — the page chrome's new readouts and controls, all
+         static markup wired at module load (the `mountFindChrome`
+         pattern), all print-hidden with `#mv-chrome` as a whole (W16's
+         existing hide-list, one selector per new element where it sits
+         outside the header).
+
+         #mv-pagepos (item 9): DEFAULT `none` (the launch state: infinite,
+         no document — no flash of page furniture), shown ONLY by the
+         literal `body[data-mv-a4]` gate (row 9 pin (c) — the Infinite
+         absence in source; `applyLayout` mirrors the attribute), and
+         hidden again without a document by `render-surface`'s inline
+         empty-gate (the stylesheet can never see `mv-empty` on a
+         following sibling without `:has()`, which Q-001's floors do not
+         carry).
+         ------------------------------------------------------------------ */
+      #mv-pagepos {
+        display: none;
+        align-items: baseline;
+        gap: 0.3rem;
+      }
+      body[data-mv-a4] #mv-pagepos {
+        display: inline-flex;
+      }
+      #mv-pagepos input {
+        font: inherit;
+        width: 3.4rem;
+        padding: 0.15rem 0.3rem;
+        border: 1px solid var(--mv-border);
+        border-radius: 5px;
+        background: var(--mv-bg);
+        color: var(--mv-text);
+        font-variant-numeric: tabular-nums;
+      }
+      #mv-pagepos-total {
+        color: var(--mv-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      /* item 19 — the zoom readout: always visible, always page-side (the
+         scale never crosses out of the page — DS-022 honored, not
+         reopened). */
+      #mv-zoom {
+        color: var(--mv-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      /* item 24 branch A — the drop acknowledgment banner: rides the
+         chrome, so it is print-hidden with it for free. */
+      #mv-drag-banner {
+        color: var(--mv-link);
+        font-weight: 600;
+      }
+
+      /* ------------------------------------------------------------------
+         O36 item 10 / DS-029 (1) — the TOC pane: a fixed left drawer,
+         CLOSED by default (attribute absent ⇒ translated out + visibility
+         hidden, so the default render and AC-024's static leg do not move
+         and the off-screen buttons never take focus). ONE body attribute
+         drives both the translate-in and the document's push — T-063's
+         attribute-selector precedent, never `:has()` at Q-001's floors.
+         No menu entry exists for the toggle (FR-017's enumeration stays
+         complete).
+         ------------------------------------------------------------------ */
+      #mv-toc {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 16rem;
+        padding: 3rem 0.75rem 1rem;
+        overflow-y: auto;
+        background: var(--mv-code-bg);
+        border-right: 1px solid var(--mv-border);
+        color: var(--mv-text);
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform 0.15s ease-out;
+        z-index: 15;
+      }
+      body[data-mv-toc] #mv-toc {
+        transform: translateX(0);
+        visibility: visible;
+      }
+      body[data-mv-toc] #mv-document {
+        margin-left: 16rem;
+      }
+      #mv-toc-filter {
+        font: inherit;
+        width: 100%;
+        margin-bottom: 0.5rem;
+        padding: 0.2rem 0.4rem;
+        border: 1px solid var(--mv-border);
+        border-radius: 5px;
+        background: var(--mv-bg);
+        color: var(--mv-text);
+      }
+      .mv-toc-entry {
+        display: block;
+        width: 100%;
+        text-align: left;
+        font: inherit;
+        font-size: 0.92rem;
+        line-height: 1.4;
+        padding: 0.15rem 0.3rem;
+        border: none;
+        border-radius: 4px;
+        background: none;
+        color: var(--mv-text);
+        cursor: pointer;
+        overflow-wrap: anywhere;
+      }
+      .mv-toc-entry:hover {
+        background: var(--mv-bg);
+      }
+
+      /* O36 item 24 branch A — the drop acknowledgment ring over the view
+         (the body attribute `render-surface`'s `applyDrag` sets/clears;
+         idempotent on either wire value, and alive in the empty view —
+         view-only updates land in every state). */
+      body[data-mv-drag] #mv-document {
+        outline: 3px dashed var(--mv-link);
+        outline-offset: -4px;
+      }
+
+      /* O36 item 6 branch B — the viewer's context menu: static markup,
+         hidden by default, positioned at the pointer when the (probe-gated)
+         branch activates. */
+      #mv-context {
+        position: fixed;
+        z-index: 30;
+        min-width: 9.5rem;
+        padding: 0.2rem;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        background: var(--mv-bg);
+        border: 1px solid var(--mv-border);
+        border-radius: 6px;
+        box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+      }
+      /* `display: flex` above would otherwise defeat the UA's [hidden]. */
+      #mv-context[hidden] {
+        display: none;
+      }
+      #mv-context button {
+        font: inherit;
+        text-align: left;
+        padding: 0.2rem 0.6rem;
+        border: none;
+        border-radius: 4px;
+        background: none;
+        color: var(--mv-text);
+        cursor: pointer;
+      }
+      #mv-context button:hover {
+        background: var(--mv-code-bg);
+      }
+
+      /* The `#mv-skins` button row and its rules left this sheet under
+         FR-017 — the View menu is the skin selector now (W12/DS-014); the
+         header keeps only the find bar. */
+
+      /* W7's indication layer: rectangles drawn from the match ranges'
+         client rects, absolutely positioned in document coordinates so they
+         scroll with the text they mark. `pointer-events: none` keeps the
+         document's own selection working right through them — the overlay
+         never touches the presented DOM (DS-011). */
+      #mv-find-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        pointer-events: none;
+        z-index: 10;
+      }
+      .mv-hit {
+        position: absolute;
+        border-radius: 2px;
+        background: rgba(255, 205, 66, 0.45);
+      }
+      .mv-hit-active {
+        background: rgba(255, 145, 0, 0.6);
+        box-shadow: 0 0 0 1px rgba(255, 145, 0, 0.9);
+      }
+
+      /* O36 item 14 — headings anchor their `#` copy-link control: the
+         position every `.mv-copy-corner` absolute resolves against (a
+         heading is not `[data-mv-kind]`, so without this the control would
+         resolve against the document instead of its heading). */
+      #mv-document h1,
+      #mv-document h2,
+      #mv-document h3,
+      #mv-document h4,
+      #mv-document h5,
+      #mv-document h6 {
+        position: relative;
+      }
+
+      /* W8's copy affordances (DS-010): plain `button`s, revealed on hover
+         of their block, persistent on focus — so keyboard users always see
+         the focused one. Corner placement sits on the fixed figure canvas;
+         the inline chip rides the text flow. The heading controls (O36
+         item 14) reveal on THEIR heading's hover — same family, same
+         rule. */
+      .mv-copy {
+        font: inherit;
+        font-size: 0.8rem;
+        padding: 0.1rem 0.45rem;
+        border: 1px solid var(--mv-border);
+        border-radius: 5px;
+        background: var(--mv-bg);
+        color: var(--mv-text);
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity 0.12s ease-in;
+      }
+      [data-mv-kind]:hover > .mv-copy,
+      #mv-document h1:hover > .mv-copy,
+      #mv-document h2:hover > .mv-copy,
+      #mv-document h3:hover > .mv-copy,
+      #mv-document h4:hover > .mv-copy,
+      #mv-document h5:hover > .mv-copy,
+      #mv-document h6:hover > .mv-copy,
+      .mv-copy:focus {
+        opacity: 1;
+      }
+      .mv-copy-corner {
+        position: absolute;
+        top: 0.35rem;
+        right: 0.35rem;
+      }
+      .mv-copy-chip {
+        margin-left: 0.3rem;
+        vertical-align: middle;
+      }
+      /* O36 item 14 (row 14 (b)): the control's text content is EMPTY and
+         the `#` glyph is THIS pseudo-element, where no selection can reach
+         it — a labelled button inside a heading would pollute
+         `Selection.toString()` with its own label (FR-013(i)'s payload). */
+      .mv-copy-heading::before {
+        content: "#";
+      }
+      /* O36 item 26 — the diagram's SECOND corner control (the `Source`
+         button, appended beside the image copy) stacks below it: the corner
+         group on the fixed canvas, both siblings keeping `.mv-copy-corner`
+         so the ONE existing print hide-list selector covers them. */
+      div[data-mv-kind="mermaid"] .mv-copy-corner + .mv-copy-corner {
+        top: 2.15rem;
+      }
+
+      /* ------------------------------------------------------------------
+         FR-020 / W16 (DS-019): the @media print stylesheet — media-scoped,
+         so the screen surface keeps exactly what it had. The hide-list is
+         FR-020's enumeration verbatim: `#mv-chrome` hides AS A WHOLE (which
+         covers the find bar `#mv-find` with its query field, match count
+         and Previous/Next/Close buttons, and the header as such), and the
+         find-indication overlay and per-block copy controls hide beside it.
+         `#mv-skins` is the defensive selector W16 step 3 keeps even though
+         FR-017 moved the row into the native menu (which never prints) —
+         the selector stays so the printed surface can never carry the row
+         if markup ever regresses. `#mv-document` stays shown for printing:
+         its own rule below positively declares that.
+         ------------------------------------------------------------------ */
+      @media print {
+        /* FR-020's enumeration verbatim, with the O36 additions joining the
+           same one-selector rule: the TOC drawer (item 10's pane lives
+           OUTSIDE `#mv-chrome`, so it needs the selector of its own) and
+           branch B's context menu (it must never print, open or not). */
+        #mv-chrome,
+        #mv-find,
+        #mv-find-query,
+        #mv-find-count,
+        #mv-skins,
+        #mv-find-overlay,
+        .mv-copy-corner,
+        .mv-copy-chip,
+        #mv-toc,
+        #mv-context {
+          display: none !important;
+        }
+
+        /* W16 step 4 — the color rule (judged and stated): print forces the
+           BRIGHT surface — white background, dark text, the bright palette's
+           content colors — whatever `data-skin` the screen shows, because
+           paper is a light medium and most printers drop fills: a dark
+           skin's light-on-dark text would print illegibly, and pinning the
+           light surface keeps output legible and identical on every
+           platform. Only the screen `[data-skin="dark"]` rule ever overrides
+           the palette, so re-declaring its keys here — media-scoped and later
+           in the sheet — puts every variable back on its bright `:root`
+           value; the print pin in state.rs keeps this list in sync with both
+           sheets, so a future palette edit cannot strand one skin's printed
+           output. The on-screen skin is unaffected (print rules are
+           media-scoped). */
+        [data-skin="dark"] {
+          color-scheme: light;
+          --mv-text: #1f2328;
+          --mv-bg: #ffffff;
+          --mv-muted: #59636e;
+          --mv-border: #d1d9e0;
+          --mv-code-bg: #f6f8fa;
+          --mv-link: #0969da;
+          --mv-badge-bg: #fff1f0;
+          --mv-badge-border: #d1242f;
+          --mv-badge-text: #a40e26;
+          --mv-hl-comment: #6a737d;
+          --mv-hl-keyword: #cf222e;
+          --mv-hl-string: #0a3069;
+          --mv-hl-number: #0550ae;
+          --mv-hl-title: #8250df;
+          --mv-hl-type: #953800;
+          --mv-hl-attr: #0550ae;
+          --mv-hl-meta: #116329;
+        }
+
+        /* FR-020's stated reasoning as one property: print backgrounds are
+           set explicitly instead of relying on the browser's
+           background-printing option (the property does not inherit, so it
+           is set on every element). Printing writes no file — the
+           destination belongs to the platform dialog (C-003; this is print,
+           not Q-006's export-to-PDF). */
+        *,
+        *::before,
+        *::after {
+          print-color-adjust: exact;
+          -webkit-print-color-adjust: exact;
+        }
+
+        /* W16 step 5, O29/O30 supersession (DS-025, FR-020's print-match
+           clause) — quoted OLD → NEW. OLD: "pagination is the browser's
+           natural fragmentation: the column is re-derived at page width …
+           the A4 screen bands are neutralized for BOTH orientation values"
+           (the rule `#mv-document[data-layout] { width: auto;
+           background-image: none; }`) — print chained its OWN breaks while
+           the screen showed bands. NEW, in an A4 mode: THE SCREEN'S PAGE
+           BOXES ARE THE PRINTED PAGES, one page model for both media —
+           each `.mv-page` box prints as one sheet (break-after: page, last
+           box auto), the screen's inter-sheet gap is zeroed on paper, the
+           sheet width STANDS (the box IS the sheet — no `width: auto`, no
+           `background-image: none`: neither has a referent once the boxes
+           exist; the band-era flattening is GONE), and the mode-scoped
+           `@page { size: A4 <orientation>; margin: 0 }` is injected by the
+           paginator while — and only while — an A4 mode is active (the
+           dialog preselects A4; no user-agent margin can push a 297 mm box
+           onto a second sheet ⇒ no blank, no double-paginated sheets).
+           KEPT: the container flattening (`max-width: none`, `margin: 0`,
+           `padding: 0`), `zoom: 1 !important` — deliberately: the split is
+           measured under the uniform zoom, so the zoom:1 sheet carries the
+           SAME block set the screen sheet carried (same N, same breaks at
+           any screen zoom) — and `content-visibility: visible` VERBATIM
+           (AC-025's no-culling leg stays exactly as it is; after the split
+           it un-culls precisely what prints: the direct children ARE the
+           pages). The old comment "pagination is the browser's natural
+           fragmentation" is replaced by FR-020's guarantee: in an A4 mode
+           the printed pages match the on-screen sheets; OUTSIDE an A4 mode
+           nothing changes — no boxes, no injection, the browser's own
+           fragmentation owns that output. Still no `break-inside`, still no
+           fixed print heights (Q-006): a break-after between whole boxes
+           invents no fragmentation. */
+        #mv-document {
+          display: block;
+          max-width: none;
+          margin: 0;
+          padding: 0;
+          zoom: 1 !important;
+        }
+        #mv-document > * {
+          content-visibility: visible;
+        }
+        #mv-document[data-layout] .mv-page {
+          break-after: page;
+          margin: 0;
+          /* T-063 — no shadow on paper (the reference's own print rule,
+             `.page { … box-shadow: none; … }`,
+             leistungsnachweis1_uebung1.html:657–697). */
+          box-shadow: none;
+        }
+        #mv-document[data-layout] .mv-page:last-of-type {
+          break-after: auto;
+        }
+        /* T-063 — no desk on paper either: print forces the bright surface
+           (W16 step 4 above), so the A4 backdrop returns to the sheet tone
+           — `var(--mv-bg)` is #ffffff under that print pin whatever the
+           screen skin. Matches the reference's print `html, body {
+           background: #fff }`. Scoped to `body[data-mv-a4]`, so infinite's
+           print path matches nothing new (byte-unchanged). */
+        body[data-mv-a4] {
+          background: var(--mv-bg);
+        }
+        /* O36 item 24 — the drop ring is screen chrome: paper gets none
+           (the screen rule above is a screen rule; this keeps the printed
+           surface byte-clean whatever the drag state was at print time). */
+        body[data-mv-drag] #mv-document {
+          outline: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- O8 chrome (design C5's mounting rule, W1 step 4): the find bar,
+         static markup wired by render-surface at module load. It starts
+         hidden; the skin has no markup here since FR-017 — the native View
+         menu is the selector of record (W12), and render-surface derives the
+         launch-default `data-skin` from `prefers-color-scheme` (W9 step 1). -->
+    <header id="mv-chrome">
+      <!-- O36 item 10 (DS-029 (1)): the TOC pane's toggle — page-side chrome
+           (so FR-017's menu enumeration stays literally complete: no menu
+           entry is invented for it), closed by default (`aria-expanded`
+           starts false; `body[data-mv-toc]` is absent until the click). -->
+      <button
+        type="button"
+        id="mv-toc-toggle"
+        data-mv-toc-toggle
+        aria-controls="mv-toc"
+        aria-expanded="false"
+      >
+        Contents
+      </button>
+      <div id="mv-find" hidden>
+        <input
+          id="mv-find-query"
+          type="search"
+          placeholder="Find in document"
+          aria-label="Find in document"
+        />
+        <span id="mv-find-count" aria-live="polite"></span>
+        <button type="button" data-mv-find="prev">Previous</button>
+        <button type="button" data-mv-find="next">Next</button>
+        <button type="button" data-mv-find="close">Close</button>
+      </div>
+      <!-- O36 item 9 (DS-029 (3)): the A4 page-position control — number
+           input + `/ m` total, visible ONLY while an A4 mode is active
+           (the stylesheet's `body[data-mv-a4]` gate) and a document is
+           presented (`render-surface`'s inline empty-gate); hidden by
+           default, so the launch state does not move. -->
+      <span id="mv-pagepos">
+        <input
+          id="mv-pagepos-input"
+          type="number"
+          min="1"
+          step="1"
+          aria-label="Page number"
+        />
+        <span id="mv-pagepos-total">/ 0</span>
+      </span>
+      <!-- O36 item 19 (DS-029 (4)): the zoom readout — always visible,
+           always page-side (the scale never crosses — DS-022 honored); the
+           launch value is written by render-surface's `restoreZoom() ->
+           applyZoom()` pair before any content exists. -->
+      <span id="mv-zoom">100 %</span>
+      <!-- O36 item 24 branch A: the drop acknowledgment banner (hidden until
+           the shell's Enter arm sends `drag: "enter"`), riding the chrome so
+           it is print-hidden with it for free. -->
+      <span id="mv-drag-banner" hidden>Drop a Markdown file to open it</span>
+      <!-- The layout toggle that used to sit here left the header under
+           FR-024 / O20 — "the control leaves the header and the menu
+           becomes the layout selector of record": the native View menu's
+           Infinite / DIN A4 Portrait / DIN A4 Landscape entries mark the mode
+           shell-side and send it to
+           the page on the render message's `view` field (W12 step 3b /
+           DS-020), and this markup carries no layout control at all
+           (AC-029's headless source pin). -->
+    </header>
+
+    <!-- O36 item 10 (DS-029 (1)): the TOC pane — a fixed left drawer,
+         CLOSED by default (no `body[data-mv-toc]` ⇒ translated out),
+         derived from the presented DOM's heading ELEMENTS (FR-029's
+         element-view variant — no id/slugger dependency for this consumer),
+         with item 25's filter at its head. Static markup, wired at module
+         load; print-hidden by the sheet's one added selector. -->
+    <aside id="mv-toc" aria-label="Table of contents">
+      <input
+        id="mv-toc-filter"
+        type="search"
+        placeholder="Filter headings"
+        aria-label="Filter headings"
+      />
+      <div id="mv-toc-list"></div>
+    </aside>
+
+    <!-- The single DOM copy of the document lives in this element; its
+         children are replaced wholesale on every present (FR-002). -->
+    <main id="mv-document" class="mv-empty">
+      <p class="mv-empty-state">
+        MarkdownViewer<br />
+        <small>Open a Markdown file (Ctrl+O) to get started.</small>
+      </p>
+    </main>
+
+    <!-- W7's find indication layer: empty until a query matches. It is
+         outside the document element, so the find index never walks it and
+         `present` never replaces it (DS-011). -->
+    <div id="mv-find-overlay" aria-hidden="true"></div>
+
+    <!-- O36 item 6, BRANCH B (row 6): the VIEWER's context menu — plain
+         `button`s Copy and Select All, hidden by default. Branch A (the
+         engine's default menu) is the shipped default today and needs no
+         code; render-surface's `VIEWER_CONTEXT_MENU` constant is the one
+         switch the probe's answer flips, so the probe can pick between the
+         branches cleanly (with the constant false, the engine's menu shows
+         untouched — exactly what lets the probe record which menu carries
+         the guarantee). -->
+    <div id="mv-context" hidden>
+      <button type="button" data-mv-context="copy-text">Copy</button>
+      <button type="button" data-mv-context="select-all">Select All</button>
+    </div>
+
+    <!-- The bundled render assets expose the globals render-surface resolves
+         against (window.mermaid / window.katex from the vendored UMD builds,
+         window.hljs from FR-023's engine — all pinned offline by the build)
+         before the module entry runs; the module entry then starts the
+         bridge, which subscribes the shell's channel. -->
+    <script src="./assets/mermaid.min.js"></script>
+    <script src="./assets/katex.min.js"></script>
+    <script src="./assets/highlight.min.js"></script>
+    <script type="module" src="./assets/app.js"></script>
+  </body>
+</html>

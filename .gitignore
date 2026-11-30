@@ -1,0 +1,42 @@
+# Rust build output (workspace target dir)
+target/
+
+# Node
+node_modules/
+# Built frontend static tree (tauri.conf frontendDist ../dist): everything the
+# bundler emits is generated — kept out of git, except the committed
+# .gitkeep, which must exist for a fresh checkout so `cargo build` (gate step
+# 3) can embed the directory before any `npm run build` has run.
+dist/*
+!dist/.gitkeep
+
+# Gate output + generated fixtures (system.md: repository-side writes are gitignored)
+gate-logs/
+/fixtures/*
+!/fixtures/.gitkeep
+# AC-024's baseline pair is golden REPOSITORY data (DS-023 (b)), unlike the
+# regenerable fixtures around it - the one exception; /fixtures/* stays.
+!/fixtures/baseline/
+
+# Tauri build output in src-tauri/gen/schemas/ - tauri-build rewrites that
+# directory on EVERY build: acl-manifests.json + capabilities.json (both
+# write-if-changed) and the per-target capability schema <target>-schema.json,
+# which is then copied to desktop-schema.json. The four tracked files there
+# stay tracked: no test or gate step reads them, but the docs' design/review
+# passes do - they are the measured ACL reference cited in docs/architecture.md
+# and docs/design.md - and a build rewrites them byte-identically on either
+# platform (measured: sha256 f9ed089d... = windows-schema = desktop-schema in
+# the Windows tree AND in a Linux clone after its Linux build), so both sides
+# stay clean of tracked changes. What is NOT tracked is any OTHER per-target
+# name: a Linux build writes linux-schema.json (a macOS build would write
+# macos-schema.json) carrying exactly those same bytes already tracked as
+# desktop-schema.json, with no reader anywhere (grep: no test, no gate step,
+# no script, no $schema pointer) - a fifth duplicate is noise, so the whole
+# per-target class is ignored instead, which is what leaves a Linux clone's
+# `git status` clean (tracked files are unaffected by ignore rules) (T-074).
+src-tauri/gen/schemas/*-schema.json
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp

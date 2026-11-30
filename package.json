@@ -1,0 +1,31 @@
+{
+  "name": "markdownviewer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Build tooling for MarkdownViewer, a fast offline desktop Markdown viewer: frontend bundler, bundled runtime assets (mermaid, KaTeX, highlight.js), and the verification gate.",
+  "license": "MIT",
+  "scripts": {
+    "gate": "node tools/verify.mjs",
+    "fixtures": "node tools/gen-fixtures.mjs",
+    "lint": "eslint . --max-warnings=0",
+    "build": "node tools/build-frontend.mjs && node tools/gen-credits.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.0.0",
+    "esbuild-wasm": "0.27.4",
+    "highlight.js": "^11.12.0",
+    "highlightjs-lean4": "^0.3.2",
+    "katex": "^0.16.22",
+    "mermaid": "^11.12.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "8.74.0"
+  },
+  "overrides": {
+    "khroma": "1.4.1"
+  }
+}

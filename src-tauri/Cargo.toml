@@ -1,0 +1,57 @@
+[package]
+name = "markdownviewer"
+description = "MarkdownViewer shell — window, lifecycle and orchestration (architecture component C3)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+# FR-009: the Windows deliverable is MarkdownViewer.exe (Linux: MarkdownViewer).
+[[bin]]
+name = "MarkdownViewer"
+path = "src/main.rs"
+
+[dependencies]
+# D1: the shell may depend on mdcore, watcher, ipc-contract and Tauri APIs —
+# it is the only component that may (architecture D1); nothing depends on it.
+mdcore = { path = "../mdcore", version = "0.1.0" }
+watcher = { path = "../watcher", version = "0.1.0" }
+ipc-contract = { path = "../ipc-contract", version = "0.1.0" }
+# `image-png` is the optional feature DS-009/C3 rides for
+# `tauri::image::Image::from_bytes` — a feature of an already-allowed
+# dependency (D1's "Tauri APIs"), not a new edge: the manifest gains no
+# dependency, only a flag on one it already declares (design C3).
+tauri = { version = "2", features = ["image-png"] }
+# Tauri's own dialog API (W3/DS-006: the native open dialog is Rust-side —
+# the capability floor deliberately carries no dialog:*) and the
+# single-instance forward of FR-011/AD-003 (W2's warm leg).
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+# O8's copy mechanism (architecture AD-006 / D1, design C3): the one system
+# clipboard the application writes through, invoked **Rust-side only** — its
+# JS package is never imported by any frontend module (D4/D5) and it is the
+# only component that touches the clipboard (write-only, never read).
+# License: `Apache-2.0 OR MIT`, both on system.md's approved sixteen -
+# enforced by gate command 6 (`cargo deny check licenses bans sources`).
+tauri-plugin-clipboard-manager = "2"
+# O36 / DS-028's ONE new direct dependency (items 11 and 16): `chrono`
+# formats the Properties dialog's local modified time - "matching what the
+# filesystem reports" (FR-033/AC-041): a hand-rolled UTC formatter would
+# print a time that differs from every file manager by the machine's UTC
+# offset (DS-028's stated reason for taking the dependency). Already in
+# Cargo.lock transitively, so no package enters the lock that was not already
+# there: MIT / Apache-2.0 are deny.toml's ids 1-2 of the sixteen approved
+# (no license-id change), and gate 6 re-generates credits.txt after this
+# manifest edit (DS-024's freshness check).
+chrono = "0.4"
+# The `webview-to-shell` listener deserializes the contract message out of
+# Tauri's event payload — design's split table pins that dispatch as "shell
+# units over the deserialized message", so parsing JSON is part of using the
+# Tauri event API (D1's "Tauri APIs" umbrella; declared here so the conformance
+# table's manifest review reads it). Same crate, same version Tauri itself
+# pulls: no package enters Cargo.lock that was not already there (also the
+# config-pin tests' parser, which was the previous dev-only entry).
+serde_json = "1"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
