@@ -1158,18 +1158,25 @@ struct FileMenuHandles {
 
 static FILE_MENU: Mutex<Option<FileMenuHandles>> = Mutex::new(None);
 
-/// DS-028 (4) / row 11's `sync_file_menu` — THE seam's menu half: called
-/// from `pipeline::present` right after the title (and once from
+/// DS-028 (4) / row 11's `sync_file_menu` - THE seam's menu half: called
+/// from `pipeline::present` right after the title write (and once from
 /// [`build_open_menu`] for the build-time state), so the flags and the tail
 /// are computed from the SAME state the title describes and can never go
 /// stale between calls (the DS-021 desync class cannot bite: every state
 /// change here happens inside `present`, shell-side).
 ///
-/// Two jobs: the three inert enables (Back / Close / Properties — disabled,
+/// The shell-derived inputs arrive as VALUES (`history_depth`,
+/// `presented`) - the caller snapshots them inside `present`'s state
+/// section and calls this AFTER the state guard is released, so this
+/// function never runs with the state lock held while touching the native
+/// menu (the v0.4.0 freeze fix's lock discipline; the setup-time call
+/// holds the guard only on the UI thread itself, where it cannot wait).
+///
+/// Two jobs: the three inert enables (Back / Close / Properties - disabled,
 /// never a no-op: "the menu reads true before the owner can click"), and the
-/// recent tail — rebuilt ONLY when the session list actually changed, so an
+/// recent tail - rebuilt ONLY when the session list actually changed, so an
 /// ordinary re-read or refresh costs nothing beyond the three enable writes.
-fn sync_file_menu(app: &tauri::AppHandle, shell: &ShellState) {
+fn sync_file_menu(app: &tauri::AppHandle, history_depth: usize, presented: bool) {
     let mut guard = FILE_MENU.lock().expect("file menu lock poisoned");
     let Some(menu) = guard.as_mut() else {
         // Setup builds the menu before any presentation can run, so this is
@@ -1181,8 +1188,7 @@ fn sync_file_menu(app: &tauri::AppHandle, shell: &ShellState) {
 
     // The inert entries: Back steps the history, Close/Properties need a
     // presented document (DS-028 (4) — one rule for all three).
-    set_entry_enabled(&menu.back, shell.history_depth() > 0, "Back");
-    let presented = shell.current_path().is_some();
+    set_entry_enabled(&menu.back, history_depth > 0, "Back");
     set_entry_enabled(&menu.close, presented, "Close");
     set_entry_enabled(&menu.properties, presented, "Properties");
 
@@ -1424,7 +1430,11 @@ fn build_open_menu(app: &tauri::App, record: &StoredSettings) -> tauri::Result<(
     {
         let shell = app.state::<state::SharedShellState>();
         let guard = shell.inner().lock().expect("shell state lock poisoned");
-        sync_file_menu(app.handle(), &guard);
+        sync_file_menu(
+            app.handle(),
+            guard.history_depth(),
+            guard.current_path().is_some(),
+        );
     }
 
     app.on_menu_event(move |app, event| {
@@ -3284,6 +3294,22 @@ mod o36_shell_pins {
     /// (row 11 pin (b): built from the store, `recent-{i}` ids, bounded by
     /// the cap); `persist_recent` composes all THREE record keys so a
     /// skin/layout write can never drop the list.
+    /// Items 1/11/12/16/23 - DS-028's ONE seam, in full: `present` captures
+    /// the window title and the File menu's inputs from the transitioned
+    /// state INSIDE the lock section (before `stage`, so a held first
+    /// payload still titles), then performs the cross-thread UI writes only
+    /// AFTER the state guard is released - the v0.4.0 freeze fix:
+    /// `set_title` waits for the UI thread (WM_SETTEXT), and the UI thread
+    /// takes this very lock in `flush_pending_after_page_load`, so holding
+    /// the lock across the write is the cold-start double-click deadlock
+    /// (the 2026-11-30 freeze: the intake trace stopped at `read OK`,
+    /// behind the block). `sync_file_menu` writes the three enable flags
+    /// through ONE helper (row 12 pin (d): no other `set_enabled` call
+    /// exists anywhere, so the flags cannot go stale outside the seam) and
+    /// rebuilds the recent tail from the SESSION list (row 11 pin (b):
+    /// built from the store, `recent-{i}` ids, bounded by the cap);
+    /// `persist_recent` composes all THREE record keys so a skin/layout
+    /// write can never drop the list.
     #[test]
     fn present_titles_and_syncs_the_menu_at_the_seam_the_design_names() {
         let source = menu_source_without_tests();
@@ -3291,21 +3317,29 @@ mod o36_shell_pins {
         // The seam itself is pipeline.rs's (row 1's seam line: "present() →
         // shell.title() in state.rs" + the sync call beside it).
         let present = sibling_region("src/pipeline.rs", "fn present(", "/// The watcher's sink");
-        let title_at = present
-            .find(".set_title(&title)")
-            .expect("item 1: present's body carries the set_title call");
+        let capture_at = present
+            .find("let title = shell.title()")
+            .expect("item 1: present captures the title from the transitioned state");
         let stage_at = present
             .find("shell.stage(payload)")
             .expect("the presentation gate's stage call");
+        let apply_at = present
+            .find(".set_title(&title)")
+            .expect("item 1: present's body carries the set_title call");
+        let arms_at = present
+            .find("match staged {")
+            .expect("present matches the staging verdict");
         assert!(
-            title_at < stage_at,
-            "item 1 pin (a): set_title runs INSIDE the transition section, before stage — \
-             a held first payload still titles the window (title@{title_at}, \
-             stage@{stage_at})",
+            capture_at < stage_at && stage_at < apply_at && apply_at < arms_at,
+            "the freeze fix (v0.4.0): title captured before stage (a held first \
+             payload still titles) but WRITTEN only after the state section has \
+             closed and before the staged arms - no lock is held across the \
+             cross-thread set_title (capture@{capture_at}, stage@{stage_at}, \
+             apply@{apply_at}, arms@{arms_at})",
         );
         for seam in [
             "shell.title()",
-            "crate::sync_file_menu(app, &shell)",
+            "crate::sync_file_menu(app, menu_depth, menu_presented)",
             "shell.take_recent_change()",
             "crate::persist_recent(app)",
         ] {

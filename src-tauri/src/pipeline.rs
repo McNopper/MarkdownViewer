@@ -257,33 +257,57 @@ pub fn close_document(app: &AppHandle) {
 /// capability (FR-027 — DS-028 (1)).
 fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: RenderPayload) {
     let label = payload_label(&payload);
-    let (staged, recent_changed) = {
+    // The transition SECTION (the v0.4.0 freeze fix): every state-derived
+    // input for this presentation is computed here, under the lock, and the
+    // lock is RELEASED before any of it reaches the UI. `set_title` crosses
+    // to the UI thread (WM_SETTEXT only completes once that thread pumps),
+    // and the UI thread takes this very lock in
+    // `flush_pending_after_page_load` - holding the lock across a wait for
+    // the UI thread let a page load land inside the wait and deadlocked the
+    // cold-start double-click open: the process stayed alive, and the intake
+    // trace stopped at `read OK` because BOTH trace points sat behind the
+    // block (observed live 2026-11-30).
+    let (staged, recent_changed, title, menu_depth, menu_presented) = {
         let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
         transition(&mut shell);
-        // Item 1 — `shell.title()` ⇒ `Window::set_title`: NAME out to the
-        // title bar, derived from state (row 1). An `Err` is logged where it
-        // happens and ends the write — the presentation itself is untouched
-        // (the payload is staged below regardless).
+        // Item 1 - `shell.title()` -> `Window::set_title`: NAME out to the
+        // title bar, derived from state (row 1). Captured BEFORE `stage`,
+        // so a held first payload still titles; the write itself happens
+        // below, outside the section (an `Err` is logged there and ends the
+        // write - the presentation itself is untouched).
         let title = shell.title();
-        match app.get_webview_window("main") {
-            Some(window) => {
-                if let Err(error) = window.as_ref().window().set_title(&title) {
-                    eprintln!("shell: set_title({title:?}) failed: {error}");
-                }
-            }
-            // Logged where it happens; no window ⇒ no title to set.
-            None => eprintln!("shell: set_title({title:?}) skipped: no main window"),
-        }
-        // Items 11/12/16/23 — the File menu's enable flags and recent tail,
-        // rebuilt from the SAME state at the SAME seam as the title
-        // (DS-028 (4): "the menu is rebuilt from the state it describes").
-        crate::sync_file_menu(app, &shell);
+        // Items 11/12/16/23's menu inputs - snapshotted from the SAME state
+        // the title describes (DS-028 (4): "the menu is rebuilt from the
+        // state it describes"), written below outside the section.
+        let menu_depth = shell.history_depth();
+        let menu_presented = shell.current_path().is_some();
         // DS-028 (3): the insert inside the transition may have changed the
-        // recents session copy — take the flag (clearing it) so the record
+        // recents session copy - take the flag (clearing it) so the record
         // write below happens once per real change.
         let recent_changed = shell.take_recent_change();
-        (shell.stage(payload), recent_changed)
+        (
+            shell.stage(payload),
+            recent_changed,
+            title,
+            menu_depth,
+            menu_presented,
+        )
     };
+    // No state lock is held from here: the cross-thread UI writes may wait
+    // for the UI thread without blocking any state reader, so the page-load
+    // flush can always run, pump the message that releases the wait, and
+    // make progress (concurrent presents write whole snapshots - last
+    // writer wins, never a torn title/menu).
+    match app.get_webview_window("main") {
+        Some(window) => {
+            if let Err(error) = window.as_ref().window().set_title(&title) {
+                eprintln!("shell: set_title({title:?}) failed: {error}");
+            }
+        }
+        // Logged where it happens; no window - no title to set.
+        None => eprintln!("shell: set_title({title:?}) skipped: no main window"),
+    }
+    crate::sync_file_menu(app, menu_depth, menu_presented);
     if recent_changed {
         crate::persist_recent(app);
     }
