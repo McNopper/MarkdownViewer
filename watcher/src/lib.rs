@@ -577,6 +577,19 @@ mod tests {
         fn snapshot(&self) -> Vec<(WatchEvent, Instant)> {
             self.events.lock().expect("recorder lock").clone()
         }
+        /// Discard everything recorded so far (T-091, the setup-race class).
+        /// On macOS's FSEvents `SinceNow` stream TempDoc's own PRE-REGISTRATION
+        /// setup write can surface as a debounced `Changed` AFTER registration
+        /// (its async journal commit lands in the stream's range; Windows'
+        /// ReadDirectoryChangesW structurally cannot deliver events from
+        /// before the watch existed). An event pushed before the measured
+        /// phase belongs to BEFORE-experiment time — the measured phase must
+        /// see ONLY post-experiment events, so setup-time events are drained
+        /// at the setup/measure boundary instead of being counted as measured
+        /// results.
+        fn drain(&self) {
+            self.events.lock().expect("recorder lock").clear();
+        }
     }
 
     fn wait_for<F: Fn(&[(WatchEvent, Instant)]) -> bool>(
@@ -604,6 +617,18 @@ mod tests {
         let sink_recorder = Arc::clone(&recorder);
         let handle = watch(&doc.file, move |event| sink_recorder.push(event)).expect("register");
         thread::sleep(Duration::from_millis(200)); // let registration settle
+
+        // T-091 — the setup-race class: FSEvents' `SinceNow` stream can
+        // deliver TempDoc's own PRE-REGISTRATION setup write as a `Changed`
+        // AFTER registration (its async journal commit gets an in-range id;
+        // Windows' ReadDirectoryChangesW structurally cannot deliver events
+        // from before the watch existed). Give any such stale setup burst the
+        // settle + straggler window to surface — delivery ~≤100 ms after the
+        // stream starts (T-089's measured bound) + the 100 ms debounce — then
+        // DRAIN: the setup write belongs to BEFORE-experiment time, so the
+        // measured phase below sees ONLY the events our writes cause.
+        thread::sleep(Duration::from_millis(200)); // let a stale setup burst surface
+        recorder.drain();
 
         let written_at = Instant::now();
         fs::write(&doc.file, "# two\n").expect("write");
@@ -644,9 +669,12 @@ mod tests {
         let handle = watch(&doc.file, move |event| sink_recorder.push(event)).expect("register");
         thread::sleep(Duration::from_millis(200));
 
+        let removed_at = Instant::now();
         fs::remove_file(&doc.file).expect("delete");
 
-        let seen = wait_for(
+        // Fail-to-pass core: sustained absence must yield `Removed` (design
+        // C2: "a file that stays gone past the quiet period yields `Removed`").
+        wait_for(
             &recorder,
             |events| {
                 events
@@ -656,10 +684,60 @@ mod tests {
             Duration::from_secs(3),
         )
         .expect("a Removed event must arrive");
+
+        // Re-keyed to design C2's EXACT promise (T-089): the old
+        // `seen.len() == 1` demanded exactly-one-event-TOTAL for the removal,
+        // which no design row promises. What the design pins is:
+        // "one `Changed` per burst, ≥ 100 ms after the last event; re-arm keeps
+        // the same path; `Removed` only after sustained absence" (split-table
+        // row) — and the outcome is decided by the path's EXISTENCE at the
+        // quiet deadline ("present ⇒ `Changed`, still gone ⇒ `Removed`"). So an
+        // event whose quiet window closes while the file is still present is a
+        // legitimate `Changed`: macOS FSEvents can surface a pre-removal event
+        // during the settle window (its async journal may commit the TempDoc
+        // write after the stream starts — notify-8.2.2 `fsevent.rs`,
+        // `since_when: kFSEventStreamEventIdSinceNow`), while Windows'
+        // ReadDirectoryChangesW cannot deliver events from before the watch
+        // existed. Platform normalization: a pre-removal `Changed` is allowed
+        // BEFORE the first `Removed`, never after it.
+        thread::sleep(Duration::from_millis(600)); // let stragglers surface
+        let seen = recorder.snapshot();
+
+        let removed_positions: Vec<usize> = seen
+            .iter()
+            .enumerate()
+            .filter(|(_, (event, _))| *event == WatchEvent::Removed)
+            .map(|(index, _)| index)
+            .collect();
         assert_eq!(
-            seen.len(),
+            removed_positions.len(),
             1,
             "sustained absence reports Removed once: {seen:?}"
+        );
+        let first_removed = removed_positions[0];
+
+        // One deletion, decided by existence: every emission after the file is
+        // gone sees it absent, so a `Changed` may only ever be decided while
+        // the path is present — a `Changed` FOLLOWING the removal's `Removed`
+        // is a contract violation (the existence check pointing at the wrong
+        // path form would show up here).
+        for (index, (event, _)) in seen.iter().enumerate() {
+            if *event == WatchEvent::Changed {
+                assert!(
+                    index < first_removed,
+                    "`Changed` decided after the removal — the quiet-deadline \
+                     existence check is broken: {seen:?}"
+                );
+            }
+        }
+
+        // "`Removed` only after sustained absence": the quiet window must
+        // elapse after the delete before `Removed` fires.
+        let removed_at_event = seen[first_removed].1;
+        assert!(
+            removed_at_event >= removed_at + Duration::from_millis(90),
+            "Removed arrived {:?} after the delete — the quiet period was not observed",
+            removed_at_event.duration_since(removed_at)
         );
 
         drop(handle);
@@ -672,6 +750,16 @@ mod tests {
         let sink_recorder = Arc::clone(&recorder);
         let handle = watch(&doc.file, move |event| sink_recorder.push(event)).expect("register");
         thread::sleep(Duration::from_millis(200));
+
+        // T-091 — the setup-race class (same as
+        // modification_arrives_as_a_changed_event_after_the_debounce): a
+        // stale setup `Changed` from the settle window would make the
+        // recorder NON-empty below and fail the emptiness pin over a
+        // PRE-experiment event. Settle + straggler window (delivery ~≤100 ms
+        // after the stream starts + the 100 ms debounce), then DRAIN — what
+        // follows is pinned on the sibling write alone.
+        thread::sleep(Duration::from_millis(200)); // let a stale setup burst surface
+        recorder.drain();
 
         // A sibling file changes; the watched file does not.
         fs::write(doc.dir.join("other.md"), "# sibling\n").expect("sibling write");
