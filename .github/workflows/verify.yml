@@ -65,6 +65,18 @@ jobs:
       - name: Gate (fmt, clippy, build, tests, eslint, deny + inventory + credits)
         run: node tools/verify.mjs
 
+      # The gate writes each step's full output to gate-logs/ - capture it
+      # ALWAYS, so a red run (like the macOS experiment) hands us the failing
+      # test's name instead of only the summary table.
+      - name: Upload gate logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-logs-${{ matrix.os }}
+          path: gate-logs/
+          if-no-files-found: warn
+          retention-days: 14
+
       # The deliverable is one file per platform (O37): ship the proof
       # of each platform's build as a workflow artifact.
       - name: Upload Windows exe
