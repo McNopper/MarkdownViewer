@@ -115,7 +115,10 @@ mirror). **Dependency rules D1–D7 are default-deny and live in
   `markdownviewer` project inside the Hephaestus repository (public:
   `github.com/McNopper/Hephaestus`; on the owner's machine the sibling
   checkout `../Hephaestus` carries `.harness/tasks/markdownviewer/`), **not in
-  this repository** — the store is the single blackboard:
+  this repository** - and the repository's own `opencode.json` wires the
+  `tasks` MCP server for sessions opened here with paths relative to that
+  sibling checkout, so ticket tools load per-project with no machine-global
+  MCP entry involved - the store is the single blackboard:
   claim → record artifacts → evidence comment → `in-review`. Never rewrite the
   closed `docs/` from a worker ticket. No `git commit` from workers; the
   coordinator commits milestones.
