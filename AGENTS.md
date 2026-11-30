@@ -10,6 +10,27 @@
   never restates; where it and a stage document disagree, the stage document
   wins for its field, and the current ticket (harness store) wins for scope.
 
+## This repository's home
+
+- **Canonical checkout:** this repository — `github.com/McNopper/MarkdownViewer`
+  (**public**). All work happens in this checkout (owner directive,
+  2026-11-30: "in the future, I will work within this repo directory"); the
+  earlier offline scratch checkout is superseded and stays as an archive.
+- **This repository is public.** Every commit must carry no machine-local
+  absolute paths, no credentials, and no private correspondence or data — the
+  only person-like identifier that belongs here is the public GitHub identity
+  that is this repository's own address. The gate's counted-zero rule covers
+  code; these cover content.
+- **CI:** `.github/workflows/verify.yml` runs the six-command gate (below) on
+  every push and pull request — ubuntu + windows matrix, the documented build
+  order (`npm ci` → `npm run build` → cargo steps, so credits generation
+  precedes any cargo command) — and uploads the one-file build artifact for
+  each platform (O37: the deliverable is one file). A push that turns CI red
+  is not done.
+- **Tags are the releases of record:** `v0.2.0` is the current stable;
+  `v0.1.0` and `acceptance-candidate` mark earlier cuts (`git describe` names
+  the tree you are on).
+
 ## What this project is
 
 **MarkdownViewer** — a fast, fully offline desktop viewer for local `.md`
@@ -29,22 +50,26 @@ launch (AD-003), `.md` association is registered by the build plane, **never by
 the running app**. In scope beyond the core viewer: the O8 features —
 find-in-page (FR-012), dark/bright/system skins (FR-014) and copy-out
 (FR-013), all webview-local per `docs/system.md`'s O8 feasibility note — they
-**landed with part 2** (2da0381), not part 1. Still deferred, each needing a new
-requirement first (Q-006 as re-disposed by O8): TOC sidebar, PDF export,
-recent-files list — the dark theme is no longer in that deferred set (it
-became FR-014).
+**landed with part 2** (2da0381), not part 1. What is deferred is whatever
+`docs/requirements.md`'s Q-block currently says — this file links, never
+restates (as last re-disposed: the O36 round shipped the TOC and
+recent-files; PDF export stays deferred; the dark theme left that set when
+it became FR-014).
 
-**Status:** implementation part 1 = scaffold + configs + the six-command gate
-green on a minimal compilable skeleton; its post-verdict gate-gap round added
-the npm license inventory inside step 6 and closed command 5's `*.ts` hole —
-both are gate reality now. **Part 2 landed the core feature code** (9e5d049 →
-2f7aaa5 → 2da0381): mdcore
-full pipeline (mermaid/math placeholders + diagnostics),
-ipc-contract, the frontend (render-surface/bridge/mirror, incl. O8's find /
-skins / copy), watcher,
-path-launch, fixtures-driven behavior. The `docs/` set is closed at its stage
-— code gaps go back as a `clarification:` on the basis ticket, never a silent
-redesign in code.
+**Status:** `v0.2.0` (2026-11-29) — the O1…O40 owner arc shipped end to end.
+The owner trail and every Q-re-disposition live in `docs/requirements.md`;
+the message-set contract lives in `docs/architecture.md` (seven messages
+since AR-3 at T-079 — architecture owns the count; this file carries only a
+dated pointer); both platforms run the gate green, locally and in CI
+(above). The implementation arrived in staged parts — part 1 = scaffold +
+configs + the six-command gate (its post-verdict gap round added the npm
+license inventory inside step 6 and closed command 5's `*.ts` hole), part 2
+= the core feature code (9e5d049 → 2f7aaa5 → 2da0381: mdcore's full
+pipeline, ipc-contract, the frontend render-surface/bridge/mirror incl.
+O8's find/skins/copy, watcher, path-launch, fixtures-driven behavior) —
+kept as archaeology, not as current status. The `docs/` set is closed at
+its stage — code gaps go back as a `clarification:` on the basis ticket,
+never a silent redesign in code.
 
 ## Where the code lives
 
@@ -58,6 +83,8 @@ Layout follows `docs/design.md` (DS-008, components C1–C8):
 | `registration/` | C7 | Repo-owned HKCU `register.ps1` / `unregister.ps1` mirror pair for the bare-executable path. |
 | `tools/` | C8 | `verify.mjs` (the gate driver), `gen-fixtures.mjs` (seeded, size-asserted fixtures). |
 | `fixtures/` | — | Generated inputs (gitignored); recreate with `node tools/gen-fixtures.mjs`. |
+| `testdata/` | — | Tracked synthetic checklist inputs (dialog-pick, drop discriminators, invalid-UTF-8, Lean sample) the owner-run legs use. |
+| `.github/workflows/` | — | CI: the six-command gate on push/PR (ubuntu + windows) with the per-platform one-file artifact upload. |
 | `deny.toml`, `eslint.config.js`, `package.json` | C8 | The lint/policy configs gate commands 5 and 6 read; `package-lock.json` is command 6's npm inventory input. |
 | `docs/` | — | The four closed stage documents. |
 
@@ -84,8 +111,11 @@ mirror). **Dependency rules D1–D7 are default-deny and live in
   global identifiers (`__TAURI__`, `__TAURI_INTERNALS__`, the `window.`- and
   `globalThis.`-qualified forms) are banned outright — pinned by a command-4
   config-pin test and the command-5 lint rules.
-- **Workflow/tickets** live in the Hephaestus harness store
-  (`.harness/tasks/markdownviewer/`) — the store is the single blackboard:
+- **Workflow/tickets** live in the **Hephaestus harness store** — the
+  `markdownviewer` project inside the Hephaestus repository (public:
+  `github.com/McNopper/Hephaestus`; on the owner's machine the sibling
+  checkout `../Hephaestus` carries `.harness/tasks/markdownviewer/`), **not in
+  this repository** — the store is the single blackboard:
   claim → record artifacts → evidence comment → `in-review`. Never rewrite the
   closed `docs/` from a worker ticket. No `git commit` from workers; the
   coordinator commits milestones.
