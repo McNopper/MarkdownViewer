@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -80,5 +80,18 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MarkdownViewer-linux-x86_64
+          path: target/release/MarkdownViewer
+          if-no-files-found: error
+
+      # macOS: the gate's build step produces the bare Mach-O binary (the
+      # .app packaging run is the separate per-platform packaging gate,
+      # owner-run - FR-009). First-ever macOS compile of this tree: if a
+      # cfg(macos) path never built before fails, that is the finding - red
+      # is the truth, never suppressed.
+      - name: Upload macOS binary
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarkdownViewer-macos
           path: target/release/MarkdownViewer
           if-no-files-found: error
