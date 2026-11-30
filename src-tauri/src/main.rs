@@ -1550,6 +1550,44 @@ mod config_pin {
             .unwrap_or_else(|e| panic!("cannot parse {}: {e}", path.display()))
     }
 
+    /// The app's version is stated in THREE places: `tauri.conf.json`
+    /// (which `gen-credits` embeds into credits.txt, i.e. what Help ->
+    /// About shows), `package.json` (npm) and the workspace manifest
+    /// (Cargo / the binary). They must agree, or About lies - observed
+    /// live 2026-11-30: the dialog said v0.1.0 while the release was
+    /// v0.4.0.
+    #[test]
+    fn the_three_version_sources_agree() {
+        let tauri = read_json_config("tauri.conf.json");
+        let tauri_version = tauri["version"]
+            .as_str()
+            .expect("tauri.conf.json must state a version");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let package: Value = serde_json::from_str(
+            &std::fs::read_to_string(root.join("../package.json"))
+                .unwrap_or_else(|e| panic!("cannot read package.json: {e}")),
+        )
+        .unwrap_or_else(|e| panic!("cannot parse package.json: {e}"));
+        let package_version = package["version"]
+            .as_str()
+            .expect("package.json must state a version");
+        assert_eq!(
+            tauri_version, package_version,
+            "tauri.conf.json (the About dialog's source) and package.json must agree"
+        );
+        let workspace = std::fs::read_to_string(root.join("../Cargo.toml"))
+            .unwrap_or_else(|e| panic!("cannot read Cargo.toml: {e}"));
+        let section_at = workspace
+            .find("[workspace.package]")
+            .expect("the workspace package section exists");
+        assert!(
+            workspace[section_at..].contains(&format!("version = \"{tauri_version}\"")),
+            "the workspace manifest must state version = \"{tauri_version}\" so Cargo, \
+             npm and the About dialog tell the same version (tauri.conf: {tauri_version}, \
+             package.json: {package_version})",
+        );
+    }
+
     #[test]
     fn with_global_tauri_is_explicitly_false() {
         let config = read_json_config("tauri.conf.json");
