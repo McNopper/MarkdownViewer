@@ -122,6 +122,16 @@ mirror). **Dependency rules D1–D7 are default-deny and live in
   claim → record artifacts → evidence comment → `in-review`. Never rewrite the
   closed `docs/` from a worker ticket. No `git commit` from workers; the
   coordinator commits milestones.
+- **Harness machinery lives in the harness repo** (owner placement rule,
+  2026-11-30): the coordination agents (`reviewer`, `executor`,
+  `orchestrator`, …), the V-workflow skills (`software-*`,
+  `test-software-*`, `project-manager-*`) and the ticker live in
+  `../Hephaestus`'s `.opencode/` — **nothing is copied into this
+  repository**. Sessions opened here carry this project's own config only
+  (this file + the `tasks` server above); work needing a harness agent is
+  either run from the harness checkout or dispatched with its full contract
+  in the prompt. A MarkdownViewer-specific agent or skill — if one is ever
+  needed — belongs **here**, under this repository's `.opencode/`.
 
 ## THE VERIFICATION GATE
 
