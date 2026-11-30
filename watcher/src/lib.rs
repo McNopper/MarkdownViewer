@@ -24,6 +24,10 @@
 //! makes all three hold uniformly across platforms: rename-away and
 //! create-at-path arrive as events for the same path without a re-arm race,
 //! and every other entry in the directory is filtered out before the debounce.
+//! The base is registered **resolved** — symlinks in the directories collapsed
+//! ([`absolute`]) — so the registered root, the filter target and the form the
+//! backend reports events in are one and the same on every platform (macOS's
+//! FSEvents reports the filesystem's real paths).
 //!
 //! **Debounce (SW-004):** trailing — each event on the path resets a 100 ms
 //! timer ([`DEBOUNCE`]); once the burst has been quiet that long, the outcome
@@ -234,12 +238,44 @@ fn event_touches(event: &Event, watched: &Path) -> bool {
 }
 
 /// Absolute form of `path` (relative entries resolve against the working
-/// directory). Deliberately *not* `canonicalize`: that would inject Windows'
-/// verbatim `\\?\` prefix on one side of the comparison only. The parent
-/// directory registered with notify is derived from this same value, so
-/// notify's event paths are built from the identical base.
+/// directory), with every **directory** on the way resolved through symlinks;
+/// the final component stays exactly as named, so the filter never follows
+/// the watched file elsewhere (design C2).
+///
+/// One resolved value feeds BOTH the parent directory registered with notify
+/// ([`watch`] derives it from this result) and the path the event filter
+/// matches — the three must share one form: the registered root, the filter
+/// target and the paths the backend reports. notify's macOS (FSEvents)
+/// backend reports the filesystem's REAL paths: it `canonicalize`s the
+/// watched root (`fsevent.rs`, `append_path`) and forwards an event only when
+/// its path starts with that canonical root (`callback_impl`). An unresolved
+/// form can therefore never match — macOS's `/var` is a symlink to
+/// `/private/var`, so a `/var/folders/…` watch target compares false against
+/// every `/private/var/folders/…` event and all delivery is filtered out
+/// before the debounce. On Windows the resolved form carries the verbatim
+/// `\\?\` prefix on BOTH sides (registration included), which is why the old
+/// one-sided-prefix objection no longer applies; [`same_path`] still strips
+/// it. If the directory cannot be resolved (e.g. it does not exist yet), the
+/// unresolved absolute form is kept and registration fails with the notify
+/// error it always did.
 fn absolute(path: &Path) -> Result<PathBuf, WatchError> {
-    std::path::absolute(path).map_err(WatchError::Io)
+    let absolute = std::path::absolute(path).map_err(WatchError::Io)?;
+    let Some(name) = absolute.file_name() else {
+        // No file component (a root): there is nothing to re-root.
+        return Ok(absolute);
+    };
+    let name = name.to_os_string();
+    let parent = absolute.parent().ok_or(WatchError::NoParent)?.to_path_buf();
+    let parent = match parent.canonicalize() {
+        Ok(resolved) => resolved,
+        Err(err) => {
+            // Not fatal on its own: registration below reports the real
+            // outcome (the directory is usually simply not there yet).
+            eprintln!("watcher: cannot resolve {}: {err}", parent.display());
+            parent
+        }
+    };
+    Ok(parent.join(name))
 }
 
 /// Path equality for the filter: verbatim prefixes stripped, and on Windows
@@ -358,6 +394,35 @@ mod tests {
             Err(WatchError::Notify(_)) => {}
             other => panic!("expected WatchError::Notify, got {other:?}"),
         }
+    }
+
+    // ---------------------------------------------------------------------
+    // The resolved base (macOS delivery fix, T-088): `absolute` collapses the
+    // DIRECTORIES through symlinks — std's canonicalize form — and keeps the
+    // leaf as named, because the registered root, the filter target and the
+    // backend's reported event paths must all be one form (FSEvents reports
+    // real paths; `/var` -> `/private/var` on macOS). The oracle is std's own
+    // `canonicalize` of the parent; on Windows that form carries the verbatim
+    // `\\?\` prefix, which is what distinguishes the resolved base here from
+    // the old raw-absolute one (a real fail-to-pass on Windows).
+    // ---------------------------------------------------------------------
+
+    #[test]
+    fn absolute_resolves_the_directories_and_keeps_the_leaf_as_named() {
+        let doc = TempDoc::new("absolute");
+        let resolved = absolute(&doc.file).expect("absolute");
+        let expected = std::fs::canonicalize(&doc.dir)
+            .expect("canonical temp dir")
+            .join("doc.md");
+        assert_eq!(
+            resolved, expected,
+            "the watch base is the canonical parent + the as-named leaf"
+        );
+        assert_eq!(
+            resolved.file_name(),
+            Some(std::ffi::OsStr::new("doc.md")),
+            "the leaf stays as named (the filter never follows it elsewhere)"
+        );
     }
 
     // ---------------------------------------------------------------------
