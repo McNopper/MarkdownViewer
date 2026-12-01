@@ -122,6 +122,14 @@ mirror). **Dependency rules D1–D7 are default-deny and live in
   claim → record artifacts → evidence comment → `in-review`. Never rewrite the
   closed `docs/` from a worker ticket. No `git commit` from workers; the
   coordinator commits milestones.
+- **A clone WITHOUT the sibling has no ticket tools.** The `tasks` server's
+  command is the sibling-relative path above, so in a MarkdownViewer-only
+  checkout it fails to connect (visible in `/mcps`) and sessions carry no
+  `task_*` tools - build, the six-command gate, CI and the docs are
+  unaffected (zero Hephaestus references in the tooling), ticket work is
+  simply unavailable and an agent should say so rather than work around it.
+  Full workflow: check out the public `github.com/McNopper/Hephaestus` as
+  `../Hephaestus` - the existing wiring then works with no config change.
 - **Harness machinery lives in the harness repo** (owner placement rule,
   2026-11-30): the coordination agents (`reviewer`, `executor`,
   `orchestrator`, …), the V-workflow skills (`software-*`,
