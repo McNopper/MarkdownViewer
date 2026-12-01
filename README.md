@@ -142,8 +142,9 @@ dependency trees and also shown in the app's Help → About dialog.
 
 ## Status
 
-**v0.5.0** - the O41 tabs round has shipped (multi-document tabs in one
-window, the eighth crossing message), and every release cut runs the
+**v0.6.0** - the O42 tab-hover tooltip (a tab's full path on hover) ships
+on top of v0.5.0's tabs round, and every release cut runs the
 six-command gate on all three platforms (ubuntu, windows, macos) in CI;
-v0.4.0 was the double-click freeze hotfix. Still 0.x software: the
-owner-run acceptance checklist is verified live on a real machine.
+v0.5.0 was the tabs round and v0.4.0 the double-click freeze hotfix. Still
+0.x software: the owner-run acceptance checklist is verified live on a
+real machine.

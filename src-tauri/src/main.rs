@@ -1012,7 +1012,7 @@ Ctrl+W — Close the document (the window stays open)";
 /// as it will freeze your application"), so this arm calls `show`, never
 /// `blocking_show`. About is pure display: **no `emit`, no channel write, no
 /// record, no mark** — the page is untouched (a presented document stays
-/// displayed, `Empty` stays empty), and the **seven**-message set, the
+/// displayed, `Empty` stays empty), and the **eight**-message set, the
 /// two-entry capability floor and the six commands stand unchanged (DS-024's
 /// accounting).
 fn show_about(app: &tauri::AppHandle) {

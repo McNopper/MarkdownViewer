@@ -691,14 +691,26 @@ FR-025 narrowed SW-007, verbatim from requirements: "these view settings
 persist (FR-025), and SW-007 is narrowed accordingly — everything else stays
 session-only"; design fixes the extent: "exactly three remembered values —
 one shell settings record (`skin`, `layout`) plus the webview's own `zoom`
-key — nothing else persists, and the record never carries a path or any
-document content (C-003)". File-system scope: *read* each open tab's
+key - nothing else persists, and the record never carries a path or any
+document content (C-003)". O42's tab tooltip (FR-039) adds NOTHING here -
+AFFIRMED: its path string is display-only inside the page (never stored,
+never keyed; the reading-position rule above stands byte-for-byte), so
+the five kinds, the session-only tab set and the "record never carries a
+path" rule are all unchanged. File-system scope: *read* each open tab's
 document, *watch* each open tab's path (one watch per tab since FR-038(a),
 released when its tab closes); documents stay read-only, no writes to them anywhere
 (consistent with C-003, viewer-only). Any further persisted state (e.g.
 recent files, still deferred) lands in the same OS-standard per-app config
 directory — that is an architecture decision *then*, not now.
 Repository-side writes: generated fixtures and `gate-logs/` are gitignored.
+
+**O42's stage dispositions, stated once** (T-103's ledger): the external-
+interface table above is AMENDED only in the IPC row (the one bounded
+payload string, FR-039); storage and **SW-007** are AFFIRMED (nothing new
+persists - quoted above); the watcher (one watch per open tab, unchanged by
+the tooltip), the stack selection **SW-001**, the six-command gate and every
+perf/memory threshold are AFFIRMED unchanged - no new number, no dependency,
+no capability entry, no eval.
 
 ## External interfaces
 
@@ -711,7 +723,7 @@ Repository-side writes: generated fixtures and `gate-logs/` are gitignored.
 | **Network** | — | **NONE.** No network capability is declared; rendering is fully offline (Q-003) |
 | **System clipboard** | out | FR-013 payloads, written on user action only: selected text as plain text, a rendered diagram as image data, math as its original markup. No file is ever modified (C-003); the *mechanism* (webview clipboard API vs Tauri plugin) is architecture's decision — O8 feasibility note above |
 | **OS registration surfaces** | out | Windows registry shell verbs via the owner-run scripts (`registration/register.ps1` / `unregister.ps1`, FR-010 — never the running app), Linux `.desktop`/`xdg-mime` and macOS `Info.plist`/Launch Services (FR-010's named classes — mechanics UNDECIDED beyond the shipped Windows pair) - the material FR-010 needs to be set default |
-| **Shell ⇄ webview IPC** (internal, named because it crosses a process/language boundary) | both | render payload (HTML + placeholders), refresh triggers, per-block error signals from mermaid/KaTeX back to the shell for FR-007 badges |
+| **Shell ⇄ webview IPC** (internal, named because it crosses a process/language boundary) | both | render payload (HTML + placeholders + the view state and, since O41, the tab list; since O42/FR-039 that list carries each tab's full path as ONE display string - requirements' bounded payload exception, the crossing's SHAPE still architecture's grant - pending this round's architecture child), refresh triggers, per-block error signals from mermaid/KaTeX back to the shell for FR-007 badges |
 
 No sockets, no services, no stdin protocols, no remote APIs.
 

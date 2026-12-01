@@ -352,6 +352,15 @@ pub struct TabInfo {
     pub tab: u32,
     pub label: String,
     pub active: bool,
+    /// AR-5's bounded grant (T-105, O42 / FR-039): the tab's full path as
+    /// DISPLAY text for the hover tooltip. `Option` because AR-5's guard is
+    /// literal - "optional on the wire (absent = no tooltip text, never an
+    /// error)" - so the pre-O42 sample round-trips byte-identically while the
+    /// shell always writes `Some` (DS-032 (a)). Display-only: the page never
+    /// stores or keys it (AR-5 guard (1)); a non-string fails the mirror
+    /// closed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
 }
 
 /// The `shell-to-webview` channel — one message: the render, whose payload
@@ -436,12 +445,13 @@ mod tests {
     // None` view-only update, its `a4_landscape` twin (every layout value
     // crosses byte-exactly once), DS-022's zoom-carrying view-only form and
     // DS-027's seven one-shot field forms (`action` ×3, `fit_width` ×2,
-    // `drag` ×2) — **twenty-three accepts** = DS-027's endpoint **18 accepts**
+    // `drag` ×2) - **twenty-four accepts** = DS-027's endpoint **18 accepts**
     // (13 shell→webview + 5 webview→shell, its exact table arithmetic)
     // **plus AR-3's two field-less accepts** (design: "the 18 / 10 / 12
     // endpoint plus the two field-less accepts that round adds") **plus
     // AR-4's two `tab_action` accepts and its tab-list state accept**
-    // (T-095), with
+    // (T-095) **plus O42's `path`-sibling tabs accept** (AR-5, T-105: 15
+    // shell→webview + 9 webview→shell = 24), with
     // **twelve Node rejects / fourteen Rust closed-set asserts** below (the
     // endpoint of DS-023 (e) + DS-027's one motion: three one-shot-field
     // vocabulary rejects join the seven, and AR-4's `action` vocabulary
@@ -524,6 +534,10 @@ mod tests {
     /// AR-4 ruling 1's accept: a STATE delivery carrying the tab list — two
     /// entries, one active, labels as file names (never paths).
     const RENDER_TABS: &str = r#"{"render":{"payload":{"state":"document","html":"<p>x</p>","diagnostics":[]},"view":{"layout":"infinite"},"tabs":[{"tab":0,"label":"a.md","active":false},{"tab":1,"label":"b.md","active":true}]}}"#;
+    /// O42 / AR-5's accept (T-105): the tabs sample's SIBLING carrying the
+    /// optional `path` display field (DS-032 (a) - the shell's real shape:
+    /// `Some` on every state delivery).
+    const RENDER_TABS_PATH: &str = r#"{"render":{"payload":{"state":"document","html":"<p>x</p>","diagnostics":[]},"view":{"layout":"infinite"},"tabs":[{"tab":0,"label":"a.md","active":false,"path":"docs/notes/a.md"},{"tab":1,"label":"b.md","active":true,"path":"docs/notes/nested/b.md"}]}}"#;
 
     /// Out-of-contract payloads: unknown message, cross-channel message,
     /// unknown enum arms, wrong payload shape — and, since DS-020, the new
@@ -574,16 +588,16 @@ mod tests {
     const BAD_TABS: &str =
         r#"{"render":{"payload":null,"view":{"layout":"infinite"},"tabs":[{"tab":0}]}}"#;
 
-    /// Twenty-three accepts: thirteen shell→webview on the render wire (all three
+    /// Twenty-four accepts: fifteen shell→webview on the render wire (all three
     /// `RenderPayload` arms, the view-only update, its landscape twin, DS-022's
-    /// zoom form, DS-027's seven one-shot field forms and AR-4's tab-list
-    /// state delivery) and the nine
+    /// zoom form, DS-027's seven one-shot field forms, AR-4's tab-list
+    /// state delivery and O42's `path`-sibling tabs delivery) and the nine
     /// webview→shell samples — the five unchanged ones plus AR-3's granted
     /// `back` / `close_document` (T-079) plus AR-4's granted `tab_action`
     /// with both action values (T-095). The arithmetic is DS-027's table
     /// (18 = 13 + 5) plus AR-3's two field-less accepts plus AR-4's two
-    /// plus AR-4's one tab-list accept.
-    const ACCEPT_SAMPLES: [(&str, &str); 23] = [
+    /// plus AR-4's one tab-list accept plus O42's one path-sibling accept.
+    const ACCEPT_SAMPLES: [(&str, &str); 24] = [
         ("shell_to_webview", RENDER_DOCUMENT),
         ("shell_to_webview", RENDER_UNREADABLE),
         ("shell_to_webview", RENDER_EMPTY),
@@ -598,6 +612,7 @@ mod tests {
         ("shell_to_webview", RENDER_DRAG_ENTER),
         ("shell_to_webview", RENDER_DRAG_LEAVE),
         ("shell_to_webview", RENDER_TABS),
+        ("shell_to_webview", RENDER_TABS_PATH),
         ("webview_to_shell", REFRESH),
         ("webview_to_shell", BLOCK_ERROR),
         ("webview_to_shell", WRITE_TEXT),
@@ -654,7 +669,7 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
     /// plus DS-027's seven one-shot field forms on the render side, both
     /// `ClipboardWrite` variants, AR-1's `open_dialog`, AR-3's
     /// `back` / `close_document` and AR-4's `tab_action` (both action
-    /// values) on the other — twenty-three accepts, eight
+    /// values) on the other - twenty-four accepts, eight
     /// messages (AR-1's grant, T-039; AR-3's, T-079; AR-4's, T-095).
     #[test]
     fn all_eight_messages_round_trip_on_the_rust_side() {
@@ -673,6 +688,7 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
             RENDER_DRAG_ENTER,
             RENDER_DRAG_LEAVE,
             RENDER_TABS,
+            RENDER_TABS_PATH,
         ] {
             let message: ShellToWebview =
                 serde_json::from_str(sample).expect("shell-to-webview sample must parse");
@@ -742,7 +758,7 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
 
     /// C4 conformance, mirror half (architecture's conformance table row):
     /// the SAME payloads the Rust side parsed are handed to the TypeScript
-    /// mirror under Node — twenty-three accepts must parse and re-serialize
+    /// mirror under Node - twenty-four accepts must parse and re-serialize
     /// byte-identically, twelve out-of-contract payloads must be rejected
     /// (AR-1's grant adds the `open_dialog` accept; DS-022 adds the zoom
     /// accept + the `view.zoom` reject; DS-023 adds the landscape accept +
@@ -830,7 +846,7 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
             serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
                 panic!("driver output unusable ({error}): {:?}", output.stdout)
             });
-        assert_eq!(summary["accepted"], 23, "{summary}");
+        assert_eq!(summary["accepted"], 24, "{summary}");
         assert_eq!(summary["rejected"], 12, "{summary}");
     }
 }

@@ -1128,6 +1128,7 @@ mod o36_payload_arms {
             tab: 0,
             label: "doc.md".to_string(),
             active: true,
+            path: Some("doc.md".to_string()),
         }];
         let view = document_view(RenderPayload::Empty, tabs.clone()).view;
         let rendered = document_view(RenderPayload::Empty, tabs.clone());

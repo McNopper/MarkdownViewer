@@ -12,7 +12,7 @@ asked for, and the **contributors** who will take the project through the
 subsequent design, implementation and testing steps. Every requirement below
 traces back to a sentence of the owner's rough requirements (quoted verbatim in
 the *Owner's rough requirements* section and cited per requirement as
-"Source: O1…O41"). Anything the owner's text does not support is either absent or
+"Source: O1…O42"). Anything the owner's text does not support is either absent or
 listed under *Open questions* — never smuggled in as a requirement.
 
 This document says **what** the software must do and **why**. How it is built —
@@ -288,6 +288,21 @@ there).
   entry, and the seven-message set gains NOTHING from this document —
   FR-038 PRICES any tab-command growth for architecture to grant, never
   granted here.
+- **O42** (owner input, 2026-12-01) — "New feature: when i hover over the tab, the full path of the file should be displayed in a popup."
+  — a hover TOOLTIP on the tab strip: the browser-tab habit of seeing
+  WHERE a tab's document lives (T-071's muscle-memory axis). *Ledger note:*
+  the goal-root ticket (T-001) is archived and refuses comments, so this
+  verbatim's durable home is this section — recorded on **T-102** beside it.
+  THE FENCE IT CROSSES, stated up front: the payload's no-path rule forbids
+  this today — AR-4 ruling 2 (tab labels are file names only, never paths),
+  FR-033's path boundary below, and AC-041's no-path pin. Owner word
+  outranks the fence (the O36/O41 precedent): this round scopes the
+  exception as **FR-039** with FR-033/AC-041 amended to their bounded form;
+  ARCHITECTURE grants the crossing's shape and guards, design the tooltip
+  mechanism (both cited, never solved here). What stays true regardless:
+  the page never STORES or keys a path (FR-025's store rule untouched),
+  `tab_action` keeps ordinals, and C-003 (no writes) / Q-003 (no network)
+  stand.
 
 **Scope.** MarkdownViewer is a *viewer*: open a file, render it. It is not an
 editor and not a synchronization/collaboration service — see constraint C-003.
@@ -417,7 +432,11 @@ write (C-003 stands), still offline (Q-003), the capability floor still at
 two entries, and the message set still at SEVEN in this document: any
 growth the tab commands need is priced in FR-038 for architecture to
 grant, never granted here. No new surface beyond the tab strip, and
-nothing written on disk — C-003 stands.
+nothing written on disk — C-003 stands. O42 adds one display affordance on
+top of the tabs family: hovering an open tab shows that document's full
+path as a popup (FR-039) — text on hover only, nothing written, nothing
+keyed (the page still never stores a path), a bounded widening of the
+path rule rather than a new capability — C-003 stands.
 
 ## User Stories
 
@@ -2890,11 +2909,18 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   dialog is SHELL-side, exactly like About (the established
   zero-crossing pattern — a native message dialog handled shell-side,
   crossing nothing: the shell already holds the path and reads the
-  file's metadata itself); and THE PATH BOUNDARY HOLDS — whatever of
+  file's metadata itself); and THE PATH BOUNDARY HOLDS - whatever of
   the path appears (at minimum the file name) is shown BY THE SHELL
   and never crosses to the page (the payload's no-path rule keeps paths
   in the shell; requirements requires name, size and modified, and
-  does not require the full path to be displayed). Formatting —
+  does not require the full path to be displayed) - AMENDED BY O42,
+  bounded, quoted old: "shown BY THE SHELL and never crosses to the
+  page" now holds for EVERY payload EXCEPT the one display FR-039
+  grants (the tab-hover tooltip's full-path text; WHICH field carries
+  it and with what guards - display-only, never stored - is
+  ARCHITECTURE's grant, cited not solved). History, `tab_action`
+  ordinals, this dialog and every storage key stay pathless exactly as
+  before. Formatting -
   human-readable size, timestamp format — is design's; accuracy against
   the file on disk is the requirement. WITH NO DOCUMENT displayed there
   are no properties to show: the entry is inert there (disabled or
@@ -2905,7 +2931,9 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     dialog shows B's exact file name, a size equal to the file's byte
     size, and a modified time matching what the filesystem reports
     (headless leg: the dialog's source reads file metadata shell-side
-    with no path or metadata written into any message payload; the
+    with no path or metadata written into any message payload (the
+    no-path pin, bounded by FR-039: the tab-tooltip display field is
+    the ONE payload exception; the dialog itself writes none); the
     dialog reading itself is owner-run); with no document open — no
     dialog appears, no error. Owner-run legs, last stage.
 
@@ -3205,6 +3233,37 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     or an architecture grant recorded verbatim before any eighth
     exists). Owner-run legs live, last stage — nothing launched before
     it.
+
+- **FR-039 (tab hover tooltip: the file's full path).** WHILE an open tab
+  is displayed in the strip, WHEN the user hovers the pointer over that
+  tab, the MarkdownViewer SHALL display that tab's document's FULL PATH as
+  a popup (a tooltip) for as long as the pointer rests on it. Judged here:
+  - the popup is the strip entry's NATIVE hover tooltip — the browser-tab
+    habit (no click, no action, no dismiss control; pointer placement
+    governs it entirely);
+  - it shows PATH TEXT only — nothing is written, nothing is keyed, and
+    the page still never stores a path (FR-025's store rule stands
+    byte-for-byte: this is display, not state);
+  - it exists for EVERY open tab, active or background, showing the full
+    path of that tab's document as the operating system presents it;
+  - WHICH payload field carries the path, and the guards on that single
+    crossing (display-only, never stored, never keyed — while history,
+    `tab_action` ordinals and every storage key stay pathless), are
+    ARCHITECTURE's grant: FR-033's boundary above is amended to its
+    bounded form here, its SHAPE granted there. The tooltip's mechanism
+    (the attribute, its rendering) is design's.
+  - Source: O42 — "New feature: when i hover over the tab, the full path
+    of the file should be displayed in a popup." (2026-12-01).
+  - Oracle: owner-run (the executable is never agent-run) — open a
+    document from a NESTED folder (a `readme.md` inside `docs/notes/`),
+    hover its tab → the popup shows the COMPLETE path, directory + file
+    name; hover each other open tab → each shows its own; move the
+    pointer away → the popup leaves with the hover. Headless legs named
+    for the test stage: a source pin (the strip entry's tooltip text is
+    filled from the payload's per-tab path field), the mirror round-trip
+    of that field (a non-string fails closed), and FR-033's bounded
+    boundary grepped as written. The hover legs are the owner's, last
+    stage.
 
 ## Non-Functional Requirements
 
@@ -3527,11 +3586,11 @@ Assumptions (reasonable defaults taken from the owner's text; challenged in
 ## Acceptance Criteria
 
 Given/When/Then scenarios for every functional and non-functional
-requirement (AC-001…AC-046 below, mapping onto FR-001…FR-038 and the five
+requirement (AC-001…AC-047 below, mapping onto FR-001…FR-039 and the five
 NFRs — one scenario per requirement, except three that carry a *second*
 scenario on their owning requirement: AC-031 for FR-016's fullscreen
 toggle, AC-032 for FR-018's zoom entries, AC-034 for FR-019's true
-pagination — 46 scenarios over 43 requirements, counted honestly rather
+pagination — 47 scenarios over 44 requirements, counted honestly rather
 than stretched to a 1:1 claim).
 Constraints and assumptions are checked via the Oracles stated alongside
 them rather than by separate scenarios; together, those scenarios and
@@ -4135,7 +4194,9 @@ execute earlier.
   Given no document open, When Properties is chosen, Then no dialog
   appears and no error fires; Headless leg: the dialog's source reads
   file metadata shell-side, with no path or metadata in any message
-  payload (the no-path pin). Owner-run dialog reading, last stage.
+  payload (the no-path pin, as FR-039 bounds it: no path in ANY payload
+  except the tab-tooltip display field; the dialog writes none).
+  Owner-run dialog reading, last stage.
 - **AC-042 (FR-034):** Given the application running (with and without a
   document), When Help → Keyboard Shortcuts is chosen, Then a static
   dialog appears listing the floor's routes (Ctrl+O, Ctrl+F, F3/Ctrl+G,
@@ -4225,6 +4286,20 @@ execute earlier.
   recorded before any eighth — an ungranted eighth FAILS; no capability
   entry beyond the two). Owner-run legs live, last stage — the executable
   is never agent-run before it.
+
+- **AC-047 (FR-039):** Given tabs open for documents in different folders
+  (one in a NESTED directory), When the owner hovers the nested
+  document's tab, Then a popup shows its FULL path — directory + file
+  name, complete; When the owner hovers each other tab, Then each shows
+  its own full path; When the pointer leaves the tab, Then the popup goes
+  with the hover (no click involved anywhere); Given the hover, Then
+  nothing is written and no storage key gains a path (FR-025's store rule
+  intact). Headless legs: a source pin (the strip entry's tooltip text is
+  fed from the payload's per-tab path field), the mirror round-trip of
+  that field (string, fails closed otherwise), and FR-033's bounded
+  boundary quoted (the ONLY payload path is FR-039's display field;
+  history/ordinals/keys stay pathless). Owner-run hover legs, last stage —
+  the executable is never agent-run.
 
 ## Open Questions
 

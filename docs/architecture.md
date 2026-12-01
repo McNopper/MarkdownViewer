@@ -1506,9 +1506,11 @@ carry them; silently reusing `close_document` for a background close is
 exactly the no-slip rule FR-031/FR-032 forbids by name. **No existing
 carrier.**
 
-**(b) AR-1's criteria:** (i) the truth lives shell-side — the tab set's
+**(b) AR-1's criteria:** (i) the truth lives shell-side - the tab set's
 paths, watches, order and active index are the SHELL's state (C4's
-no-path rule: the page never holds a path, so it cannot own the set); the
+no-path rule: the page never OWNS the set - true because it holds no path
+of its own; since O42/AR-5 it DISPLAYS the tab paths as tooltip text
+without owning or keying any of them); the
 request must cross. (ii) Payloaded this time — the ask must name a tab;
 C4's no-path rule survives by the ruling below (an opaque shell-assigned
 ordinal, never a path, never content). No capability entry (the two-entry
@@ -1547,12 +1549,21 @@ asked, and none is granted. Three rulings travel with the grant:
    for the active tab and for any tab whose file changed (the page holds
    presented content per tab for the instant activation swap).
 2. **The label ruling (no-path rule, precisely bounded):** the strip
-   shows FILE NAMES, so display labels cross inside `render` — granted as
+   shows FILE NAMES, so display labels cross inside `render` - granted as
    names ONLY (no directory component, no full path, never a
    path-shaped string), and `tab_action` names tabs by ORDINAL only.
    The no-path rule's letter is untouched; its bound is stated here so
    no later round widens it silently. A path in a `tab_action` payload =
    contract violation, caught by the field/round-trip pins.
+   *Amended by AR-5 (O42) - quoted old -> new:* "Granted as names ONLY
+   (no directory component, no full path, never a path-shaped string)" -
+   the RENDER tab list now also carries each tab's full path as ONE
+   display string (the tooltip field granted in the Tab-path section
+   below); every OTHER clause of this ruling keeps its exact force:
+   `tab_action` stays ORDINAL-only, no second payload grows a path, and
+   the page never stores or keys one - a path in `tab_action`, in
+   history, or in any storage record remains a contract violation, caught
+   by the field/round-trip pins.
 3. **Ownership split:** the SHELL owns the tab set (paths, watches,
    order, active index, session history — `ShellState`'s extension); the
    WEBVIEW owns presentation (strip DOM, per-tab content holding, the
@@ -1578,6 +1589,75 @@ count sites become the DESIGN round's own work (its ticket, basis this
 one); `AGENTS.md`'s dated seven-message pointer needs its dated update at
 the milestone — flagged, NOT edited here (this round touches
 docs/architecture.md only).
+
+## Tab-path grant (O42 / FR-039) - AR-5 at T-105: the tooltip display field, bounded
+
+FR-039 prices its crossing question for this document ("WHICH payload field
+carries the path... are ARCHITECTURE's grant"), requirements has scoped the
+exception (its FR-033 boundary and AC-041 pin now read bounded, cited to
+FR-039), and system's IPC row awaits this ruling. The ask: carry each tab's
+FULL PATH to the page so the strip's hover tooltip can show it.
+
+**The four tests, applied (tree read 2026-12-01):**
+
+**(a) Existing carrier?** The tab list already crosses inside `render`
+(AR-4 ruling 1: `TabInfo { tab, label, active }`), the strip is page DOM
+(a shell-owned tooltip surface is impossible without inventing native
+hover machinery the framework does not offer - ruled out, not dodged),
+and a NEW MESSAGE would answer a display question with a protocol event.
+**Carrier: EXTEND `TabInfo` with ONE path display field** - inside the
+granted payload growth, no ninth message, `tab_action` untouched.
+
+**(b) AR-1's criteria:** (i) the truth lives shell-side - the field is
+DERIVED from `TabEntry.path` at the presentation seam (shell-owned,
+written once per delivery, never read back); (ii) requirements FR-033 /
+AC-041 grant the SCOPE ("the tab-tooltip display field is the ONE payload
+exception"), this grant fixes the SHAPE: an optional string field on
+`TabInfo`, present on state deliveries with the list, a non-string fails
+closed on the mirror; no capability entry (two-entry floor stands), NO
+dependency (D1-D7 unchanged), gate counts move inside command 4 (sample
+deltas only); (iii) the shell re-derives display from its own state -
+no new runtime read; (iv) cost: one field + doc/sample/mirror/test-text
+moves.
+
+**(c) Cost accounting:** `ipc-contract` (TabInfo field + the canonical
+tabs sample + the shape reject's expectations), `frontend/contract/
+messages.ts` (string check, fails closed), `state.rs::tab_infos` (fills
+the field), `render-surface` (the `title` attribute on the strip entry),
+round-trip counts (+1 amended/added accept; rejects unchanged in kind -
+BAD_TABS still fails on missing fields).
+
+**(d) Convention value (T-071's axis):** every tabbed viewer tooltips the
+tab's origin on hover (browsers show the full path for local files); the
+habit is a HAVE-TO, and refusing it means shipping a strip that hides
+where a document lives.
+
+**VERDICT (AR-5, T-105): GRANT - `TabInfo` gains a path display field
+(wire name `path`), a plain string carrying `TabEntry.path` as the OS
+presents it.** The message count does NOT move (still EIGHT - this is
+field growth on the granted `render`, exactly AR-4 ruling 1's channel).
+**THE GUARDS, contract-grade:** (1) DISPLAY-ONLY - the page never stores,
+never keys, never posts the value (FR-025's reading-position rule and the
+path-keyed-store refusal stand byte-for-byte; a storage record containing
+it = contract violation); (2) it rides ONLY the render tab list -
+`tab_action`, history, the settings record, the window title's rule and
+every other payload stay pathless (AR-4 ruling 2's force, restated
+above); (3) the field is optional on the wire (absent = no tooltip text,
+never an error); (4) the shell derives it from its own tab state and
+never consumes it back. Conformance: the round-trip sample carries it,
+the mirror rejects a non-string, and the requirements-side greps
+(AC-047's headless leg) pin the bounded boundary text.
+
+**Unchanged by this round:** D1-D7 edges, the capability set, the
+six-command gate (counts move INSIDE command 4 - no seventh command),
+mdcore, Q-003/C-003. Current-state "no path" claims in this document are
+dispositioned by the two amendments above (ruling 2 and test (b)'s
+ownership clause); the grant-era records for the field-less asks
+(`open_dialog`, `back`, `close_document`, the drag-drop intake) are
+untouched - those messages genuinely stay pathless. Other-lane pins:
+design.md's mechanism row and its census line move with the design child
+minted below; requirements' bounded pair (FR-033/AC-041) already names
+this grant as its shape home.
 
 ## Conformance: how the boundary rules are checked (AC4)
 

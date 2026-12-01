@@ -2661,10 +2661,11 @@ document's directory from shell state.**
   pipeline; old watch released, new watched — FR-022's watch-switch rule);
   fail: cancel + external default. `http/https` → cancel + default browser;
   fragment → cancel; any other scheme → cancel + system handler; the app's
-  own document URL → allow; **everything else is decided** — the page never
-  navigates away. C4's no-path rule holds throughout: the payload carries
-  only the author's own link text; the filesystem path never leaves shell
-  state.
+  own document URL → allow; **everything else is decided** - the page never
+  navigates away. C4's no-path rule holds throughout THIS route: the payload
+  carries only the author's own link text; the filesystem path never leaves
+  shell state (and since O42/AR-5 the render TAB LIST alone carries each
+  tab's path as FR-039's display string - link data stays pathless).
 - **External open enters with no dependency:** `std::process` per OS —
   Windows `rundll32 url.dll,FileProtocolHandler <target>`, macOS `open`,
   Linux `xdg-open` — argument-array spawn, no shell string (a
@@ -2985,7 +2986,9 @@ the retry must re-run the same gate that produced the error to keep the
 visible kind stable (`Gated` re-yields the deterministic `NotTextFile`,
 `Open` re-yields its own `ReadErrorKind` — no message flips kind across
 retries). The payload is unchanged: the path lives in shell state and never
-crosses (C4's no-path rule is about the payload — it holds). **T-017's
+crosses (C4's no-path rule is about the payload - it holds for this payload
+and every payload except FR-039's tab-path display field, AR-5's bounded
+grant). **T-017's
 startup re-present retires as a *premise*, not as a guarantee:** its rule
 said "no path is held, so no re-read" — FR-021 removes the path-less state,
 so the arm's `Unreadable` branch becomes the retry; the delivery guarantee
@@ -5033,6 +5036,75 @@ per-tab store + swap) → `frontend/bridge` (`tab_action` arm) → gate
 census re-run; `tools/verify.mjs` untouched (counts move inside command
 4). Traceability: FR-038 (a)-(d), AR-4 rulings 1-3, AC-046's legs.
 
+## DS-032 - the tab-hover tooltip: `TabInfo.path` spelling, the title attribute, and the never-store page rule (O42 / FR-039 / AR-5, decided)
+
+**Context.** FR-039 (requirements, T-102) states WHAT: hovering an open tab
+shows that document's FULL PATH as a popup. AR-5 (T-105) granted the
+SHAPE: `TabInfo` gains a path display field (wire `path`) inside the
+granted `render` channel, guarded - display-only, never stored, never in
+`tab_action`/history/storage, optional on the wire, shell-derived. This
+row picks the mechanism.
+
+### (a) The field's spelling and the sample arithmetic
+
+- Rust: `pub path: Option<String>` on `TabInfo`, with
+  `#[serde(default, skip_serializing_if = "Option::is_none")]`.
+  **JUDGED: Option over a required field** - three reasons: AR-5's guard
+  says *optional on the wire* (absent = no tooltip, never an error); the
+  pre-O42 tabs sample then keeps byte-identical round-trip (one motion,
+  no reshaping of existing accepts); and the shell ALWAYS writes `Some`
+  (`tab_infos` derives it from `TabEntry.path`), so absence on a real
+  state delivery is a bug the round-trip would see, not a case to invent.
+- TS mirror: `path?: string` on `TabInfo`; the check is
+  `hasOwn("path") -> typeof === "string"` else fail (a non-string fails
+  closed, AR-5's (ii)).
+- Samples: existing `RENDER_TABS` (no `path`) STAYS an accept; NEW
+  `RENDER_TABS_PATH` = the same list with
+  `"path":"<dir>/…/b.md"`-style strings (both entries) joins it -> **24
+  accepts / 12 Node rejects / 14 Rust asserts** (census row updated in
+  the same motion below; BAD_TABS unchanged - it fails on missing
+  `label`/`active`, `path` being optional).
+
+### (b) The tooltip mechanism (page side)
+
+- `render-surface.applyTabs` sets the `title` attribute on the strip
+  entry's body button from `tab.path` - the NATIVE hover popup: zero
+  listeners, zero timers, zero DOM beyond the attribute; an absent/empty
+  field sets NO attribute (`removeAttribute` path), so a tooltip never
+  shows an empty string.
+- **The never-store rule, stated here as page discipline:** the string
+  goes to the DOM attribute and nowhere else - this module keeps no
+  variable of it beyond the attribute write, no `localStorage` key, no
+  object field (FR-039's "display, not state"; AR-5 guard (1); the
+  reading-position store's digest-key rule is untouched).
+
+### (c) The shell derivation
+
+- `ShellState::tab_infos` fills `path: Some(entry.path.to_string_lossy().into_owned())`
+  at the presentation seam - the shell's own tab state, derived once per
+  delivery, never read back (AR-5 guard (4)); `label` stays
+  `file_name()` (AR-4's label rule, unchanged); ordinals unchanged.
+
+### (d) This document's no-path prose, bounded (the ledger)
+
+The universal payload claims were amended where they stood current
+(this round): the retry-payload pairs ("it holds" / "and holds") now
+carry the AR-5 bound; the link-route claim reads "throughout THIS
+route". Everything mechanism-scoped remains true as written: the settings
+record and the position store never carry a path (storage - FR-039 is
+display), the dialog/retry/nav paths stay shell-side, the title stays
+name-only, `tab_action` stays ordinal-only. Counts: no ninth message
+anywhere; EIGHT stands.
+
+**Implementation work order (one motion):** `ipc-contract/src/lib.rs`
+(TabInfo.path + RENDER_TABS_PATH + count texts 23->24) ->
+`frontend/contract/messages.ts` (optional string check) ->
+`src-tauri/src/state.rs` (`tab_infos` fills path; a unit pins name+path
+and the no-separator claim for the label) ->
+`frontend/render-surface/render-surface.ts` (`title` in applyTabs) ->
+census row (this round's line) -> gate census re-run; `tools/verify.mjs`
+untouched. Traceability: FR-039/AC-047, AR-5's four guards.
+
 ## O36 mechanism rows (items 1-26)
 
 The O36 round's per-item deliverable: **26 rows, one per pick item**, each
@@ -6329,8 +6401,10 @@ step 4, W3 step 3, W4 step 3), and symmetrically a `drop_intake` rejection
 3. shell: `to_payload(Err(e))` ⇒ `RenderPayload::Unreadable` → emit →
    bridge → `present` renders the error state: a visible message keyed by
    kind, window untouched and responsive (FR-006/AC-006). The payload is
-   unchanged by DS-019 — the retry path lives in shell state only, it never
-   crosses (C4's no-path rule is about the payload, and holds).
+   unchanged by DS-019 - the retry path lives in shell state only, it never
+   crosses (C4's no-path rule is about the payload, and holds - bounded
+   since O42: FR-039's tab-path display field excepted by AR-5, this
+   retry payload unaffected).
 4. Recovery is two routes now: **File → Open…** picks a valid file ⇒ W3 step 3 ⇒
    `Document` again (AC-006's "opening a valid file afterwards succeeds"), or
    **reload** (FR-021: Ctrl+R / F5 / File → Reload) — W4 step 5's arm retries
@@ -8016,7 +8090,7 @@ into cases; nothing below is written now.
 | **`to_payload` (DS-001)** | shell units | field-by-field projection; both `RenderPayload` arms; span dropped, block id preserved; enum variants equal across crates | 4 |
 | `ViewerState` transitions | shell units | watcher armed only in `Document`; disarm on every exit from `Document`; `block_errors` reset per presentation | 4 |
 | **presentation gate + `Refresh` arm (C3, since the first-render fix; retry rule since FR-021)** | shell units | `stage` holds before page load and flushes once, emits straight out after; the `Refresh` arm re-derives per state — `Document` ⇒ re-run the open path, `Unreadable` ⇒ re-run the recorded retry entry (`Open`/`Gated` re-yield the same kind; `retry: None` re-presents), `Empty` ⇒ no-op — so a post-subscription startup request yields an emission whenever the state holds a presentation (`Empty` stays a no-op) and startup/manual need no intent field (the live ordering itself is W2's AC-010 run; the two retry cells are AC-026's new units) | 4 |
-| contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror, byte-identically; drift fails. Sample set = **all five messages**: webview→shell = the four unchanged (`refresh`, `block_error`, `write_clipboard` with both `text` and `image_png`) plus AR-1's field-less `open_dialog` (T-039) = **five accepts**, and shell→webview = **three accepts on the new render wire** — `payload: Some(<document-form>)`, `payload: Some(<unreadable-form>)` (**both `RenderPayload` arms kept** — the crate's own "plus both `RenderPayload` arms" rule, lib.rs:156-159/:226-228, is spent by nothing here), and `payload: None` + `view` (the view-only update) — so the driver runs **eight accepts** (**nine since O23–O25**: the zoom-carrying view-only form joins as DS-022's fourth shell→webview accept, the other three byte-identical; **ten at the combined O23–O25 + O26 endpoint — one motion, DS-023 (e)**: DS-023's landscape view-only accept joins, `{"render":{"payload":null,"view":{"layout":"a4_landscape"}}}`, so every layout value crosses byte-exactly — `infinite` in both payload-carrying samples, `a4_portrait`/`a4_landscape` in the view-only forms, the zoom form re-pinned in the same pass); rejects: the three constants the shape change cannot misread (`"open"`, the cross-channel sample **re-cast to the new render wire** so it fails on direction, `{"write_clipboard":{"clip":"x"}}`), **two re-shaped so each fails for its intended fault** — `BAD_DIAGNOSTIC_KIND` now carries a valid `payload` + `view` and fails on `kind: "mystery"`, and the unknown-state sample is now `{"render":{"payload":{"state":"nonsense"},"view":{"layout":"infinite"}}}` failing on the `state` tag (not on missing fields) — **plus one new reject** `{"render":{"payload":null,"view":{"layout":"nonsense"}}}` pinning the new `layout` vocabulary cross-mirror: **five Node rejects / seven Rust closed-set asserts** — **six Node rejects / eight Rust closed-set asserts** since O23–O25, the `view.zoom` vocabulary reject joining (`{"render":{"payload":null,"view":{"layout":"infinite","zoom":"nonsense"}}}`, layout valid so it fails on `zoom` only — DS-022 counts the movement) — **and one more at the O26 endpoint (DS-023)**: the legacy `{"render":{"payload":null,"view":{"layout":"a4"}}}` fails on the layout vocabulary on BOTH mirrors — the wire refuses the old string while the settings record reads it as A4Portrait (DS-023 (d)) — giving **seven Node rejects / nine Rust closed-set asserts** in the same single motion (AR-1's grant adds an accept, not a reject — it "touches neither reject"; a non-object `payload` is rejected by serde's type check itself, so it earns no pin of its own). The crate's count and shape texts ("six accepts … four out-of-contract payloads must be rejected" as this round first found them, plus "both `RenderPayload` arms", its diagram and canonical-payload lines) moved **in the same implementation motion** — same-file shape texts per the review hand-off, explicitly NOT an architecture hand-off — and AR-1's grant (T-039) moved the count texts once more (**eight accepts / five rejects / five variants** — and **nine accepts / six rejects / five variants** since O23–O25's `zoom` field); and **ten accepts / seven rejects / five variants** at the combined O26 endpoint (DS-023's widened layout vocabulary landed with that field in ONE motion — the legacy `"a4"` wire reject is the seventh) — while the claim under test is unchanged in kind: the closed set is tested at its current size, **five variants** — and **eighteen accepts / ten Node rejects / twelve Rust closed-set asserts** at the **O36 endpoint** (DS-027, one motion): shell→webview gains the `action` accept per value (`open_find`, `select_all`, `copy`), the `fit_width` accepts (`on`, `off`), the `drag` accepts (`enter`, `leave`) and the empty payload accept `{"render":{"payload":{"state":"empty"},"view":{"layout":"infinite"}}}` — 13 shell→webview + 5 webview→shell = **18**; the reject side gains the three vocabulary rejects (`action: "nonsense"`, `fit_width: "toggle_now"`, `drag: "hover"` — each failing on its own string with `layout` valid) = **10 Node rejects**, the same three asserted in Rust = **12 closed-set asserts**; five messages, five variants throughout at the O36 endpoint - **and twenty-three accepts / twelve Node rejects / fourteen Rust closed-set asserts at the O41/AR-4 endpoint** (DS-031(f)'s one-motion census, T-099): shell→webview gains the tab-list state accept (+1 = 14 renders accepts, 23 total), webview→shell gains `tab_action`'s two accepts (+2 = 9) plus its `action`-vocabulary reject (+1) and the `TabInfo`-shape reject (+1 = 12 Node rejects), the same two asserted in Rust = 14; **eight messages, eight variants throughout** (render + the seven webview→shell variants, AR-4's seven→eight flip at T-095) | 4 |
+| contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror, byte-identically; drift fails. Sample set = **all five messages**: webview→shell = the four unchanged (`refresh`, `block_error`, `write_clipboard` with both `text` and `image_png`) plus AR-1's field-less `open_dialog` (T-039) = **five accepts**, and shell→webview = **three accepts on the new render wire** — `payload: Some(<document-form>)`, `payload: Some(<unreadable-form>)` (**both `RenderPayload` arms kept** — the crate's own "plus both `RenderPayload` arms" rule, lib.rs:156-159/:226-228, is spent by nothing here), and `payload: None` + `view` (the view-only update) — so the driver runs **eight accepts** (**nine since O23–O25**: the zoom-carrying view-only form joins as DS-022's fourth shell→webview accept, the other three byte-identical; **ten at the combined O23–O25 + O26 endpoint — one motion, DS-023 (e)**: DS-023's landscape view-only accept joins, `{"render":{"payload":null,"view":{"layout":"a4_landscape"}}}`, so every layout value crosses byte-exactly — `infinite` in both payload-carrying samples, `a4_portrait`/`a4_landscape` in the view-only forms, the zoom form re-pinned in the same pass); rejects: the three constants the shape change cannot misread (`"open"`, the cross-channel sample **re-cast to the new render wire** so it fails on direction, `{"write_clipboard":{"clip":"x"}}`), **two re-shaped so each fails for its intended fault** — `BAD_DIAGNOSTIC_KIND` now carries a valid `payload` + `view` and fails on `kind: "mystery"`, and the unknown-state sample is now `{"render":{"payload":{"state":"nonsense"},"view":{"layout":"infinite"}}}` failing on the `state` tag (not on missing fields) — **plus one new reject** `{"render":{"payload":null,"view":{"layout":"nonsense"}}}` pinning the new `layout` vocabulary cross-mirror: **five Node rejects / seven Rust closed-set asserts** — **six Node rejects / eight Rust closed-set asserts** since O23–O25, the `view.zoom` vocabulary reject joining (`{"render":{"payload":null,"view":{"layout":"infinite","zoom":"nonsense"}}}`, layout valid so it fails on `zoom` only — DS-022 counts the movement) — **and one more at the O26 endpoint (DS-023)**: the legacy `{"render":{"payload":null,"view":{"layout":"a4"}}}` fails on the layout vocabulary on BOTH mirrors — the wire refuses the old string while the settings record reads it as A4Portrait (DS-023 (d)) — giving **seven Node rejects / nine Rust closed-set asserts** in the same single motion (AR-1's grant adds an accept, not a reject — it "touches neither reject"; a non-object `payload` is rejected by serde's type check itself, so it earns no pin of its own). The crate's count and shape texts ("six accepts … four out-of-contract payloads must be rejected" as this round first found them, plus "both `RenderPayload` arms", its diagram and canonical-payload lines) moved **in the same implementation motion** — same-file shape texts per the review hand-off, explicitly NOT an architecture hand-off — and AR-1's grant (T-039) moved the count texts once more (**eight accepts / five rejects / five variants** — and **nine accepts / six rejects / five variants** since O23–O25's `zoom` field); and **ten accepts / seven rejects / five variants** at the combined O26 endpoint (DS-023's widened layout vocabulary landed with that field in ONE motion — the legacy `"a4"` wire reject is the seventh) — while the claim under test is unchanged in kind: the closed set is tested at its current size, **five variants** — and **eighteen accepts / ten Node rejects / twelve Rust closed-set asserts** at the **O36 endpoint** (DS-027, one motion): shell→webview gains the `action` accept per value (`open_find`, `select_all`, `copy`), the `fit_width` accepts (`on`, `off`), the `drag` accepts (`enter`, `leave`) and the empty payload accept `{"render":{"payload":{"state":"empty"},"view":{"layout":"infinite"}}}` — 13 shell→webview + 5 webview→shell = **18**; the reject side gains the three vocabulary rejects (`action: "nonsense"`, `fit_width: "toggle_now"`, `drag: "hover"` — each failing on its own string with `layout` valid) = **10 Node rejects**, the same three asserted in Rust = **12 closed-set asserts**; five messages, five variants throughout at the O36 endpoint - **and twenty-three accepts / twelve Node rejects / fourteen Rust closed-set asserts at the O41/AR-4 endpoint** (DS-031(f)'s one-motion census, T-099): shell→webview gains the tab-list state accept (+1 = 14 renders accepts, 23 total), webview→shell gains `tab_action`'s two accepts (+2 = 9) plus its `action`-vocabulary reject (+1) and the `TabInfo`-shape reject (+1 = 12 Node rejects), the same two asserted in Rust = 14; **eight messages, eight variants throughout** (render + the seven webview→shell variants, AR-4's seven→eight flip at T-095) - **and twenty-four accepts at the O42/AR-5 endpoint** (T-107's sample arithmetic, one motion): the tabs sample gains its sibling carrying `TabInfo`'s optional `path` (+1 render accept), Node rejects stay **12** and Rust closed-set asserts stay **14** (BAD_TABS still fails on its missing `label`/`active`; a non-string `path` fails the mirror's type check inside the same accept) | 4 |
 | **`withGlobalTauri` pin (DS-002)** | shell unit reading `tauri.conf.json` | `app.withGlobalTauri == false` | 4 |
 | **capability-floor pin, expected set (DS-002, since O11)** | shell unit reading `capabilities/default.json` | the permissions array is exactly `["core:default", "core:window:allow-set-fullscreen"]` — no `dialog:*` / `http:*` / `fs:*` creeps in; the set change and the config land in one round, so this unit is what fails if either half moves alone | 4 |
 | **`ClipboardPort` write mapping (DS-009/DS-010)** | shell units with a recording fake port | `Text` ⇒ exactly one `write_text`; `ImagePng` ⇒ exactly one `write_image`; **no read call ever**; a tiny fixture PNG decodes through `Image::from_bytes` to its pinned width × height | 4 |

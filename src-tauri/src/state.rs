@@ -368,6 +368,10 @@ impl ShellState {
                 tab: index as u32,
                 label: tab.label.clone(),
                 active: index == self.active,
+                // AR-5's bounded grant (O42 / FR-039): the full path as
+                // display text, derived from THIS tab's own state at the
+                // seam - shell-derived, never read back (guard (4)).
+                path: Some(tab.path.to_string_lossy().into_owned()),
             })
             .collect()
     }
@@ -1054,6 +1058,18 @@ mod tests {
         assert!(
             !infos[0].active && infos[1].active,
             "exactly the active tab is marked"
+        );
+        // O42 / AR-5: the display path rides the same list - the FULL path
+        // (directory + name), while the label stays the bare file name.
+        assert_eq!(
+            infos[0].path.as_deref(),
+            Some(a.to_string_lossy().as_ref()),
+            "the tooltip path is the tab's full path (AR-5, shell-derived)",
+        );
+        assert_eq!(infos[1].path.as_deref(), Some(b.to_string_lossy().as_ref()));
+        assert!(
+            infos[1].label.ends_with("b.md") && !infos[1].label.contains('/'),
+            "the LABEL is still the file name only (AR-4's rule untouched)",
         );
 
         let _ = std::fs::remove_dir_all(&dir);

@@ -133,6 +133,11 @@ export interface TabInfo {
   tab: number;
   label: string;
   active: boolean;
+  /** AR-5's bounded grant (T-105, O42 / FR-039): the full path as DISPLAY
+   *  text for the hover tooltip. Optional on the wire (absent = no tooltip,
+   *  never an error); a present value must be a string or the parse fails
+   *  closed. Display-only: never stored, never keyed (AR-5 guard (1)). */
+  path?: string;
 }
 
 /** The `shell-to-webview` channel — one message, its shape widened under
@@ -302,8 +307,19 @@ function checkViewSettings(value: unknown): ViewSettings {
 }
 
 function checkTabInfo(value: unknown): TabInfo {
-  if (!isRecord(value) || !exactKeys(value, ["tab", "label", "active"])) {
-    fail(`tab info must be {tab, label, active}, got ${describe(value)}`);
+  if (!isRecord(value)) {
+    fail(`tab info must be an object, got ${describe(value)}`);
+  }
+  const allowed = ["tab", "label", "active", "path"];
+  const keys = Object.keys(value);
+  if (
+    keys.length > allowed.length ||
+    keys.some((key) => !allowed.includes(key)) ||
+    !Object.prototype.hasOwnProperty.call(value, "tab") ||
+    !Object.prototype.hasOwnProperty.call(value, "label") ||
+    !Object.prototype.hasOwnProperty.call(value, "active")
+  ) {
+    fail(`tab info must be {tab, label, active, path?}, got ${describe(value)}`);
   }
   if (typeof value.tab !== "number" || !Number.isInteger(value.tab) || value.tab < 0 || value.tab > 0xffffffff) {
     fail(`tab info: tab must be a u32 ordinal, got ${describe(value.tab)}`);
@@ -313,6 +329,11 @@ function checkTabInfo(value: unknown): TabInfo {
   }
   if (typeof value.active !== "boolean") {
     fail(`tab info: active must be a boolean, got ${describe(value.active)}`);
+  }
+  // AR-5 guard: a present path must be a string (a non-string fails closed);
+  // an ABSENT path is fine (optional wire, DS-032 (a)).
+  if (Object.prototype.hasOwnProperty.call(value, "path") && typeof value.path !== "string") {
+    fail(`tab info: path must be a string, got ${describe(value.path)}`);
   }
   return value as unknown as TabInfo;
 }

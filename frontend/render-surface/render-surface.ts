@@ -436,6 +436,15 @@ function applyTabs(tabs: readonly TabInfo[] | undefined): void {
     body.className = "mv-tab-body";
     body.dataset.mvTab = String(tab.tab);
     body.textContent = tab.label;
+    // O42 / FR-039 (DS-032 (b)): the FULL path as the native hover popup -
+    // the attribute write is the string's ONLY home in the page (the
+    // never-store rule: no variable, no key, no object field). Absent or
+    // empty -> no title attribute, so a tooltip can never show "" .
+    if (tab.path !== undefined && tab.path !== "") {
+      body.title = tab.path;
+    } else {
+      body.removeAttribute("title");
+    }
 
     const close = document.createElement("button");
     close.type = "button";
