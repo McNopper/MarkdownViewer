@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use ipc_contract::{BlockError, DragCommand, ReadError, RenderPayload};
+use ipc_contract::{BlockError, DragCommand, ReadError, RenderPayload, TabInfo};
 use watcher::WatchHandle;
 
 /// The shell's state machine (design C3): it governs **side effects**, not
@@ -62,6 +62,32 @@ pub enum UnreadableRetry {
     /// this path (W11 step 4 — the gate, not `open_path`, so the folder /
     /// wrong-type kind stays `NotTextFile` on every platform).
     Gated(PathBuf),
+}
+
+/// FR-038(a) / DS-031(a) — ONE open document's tab: its path, its display
+/// label (file NAME only — AR-4's ruling-2 bound), its own watch **while the
+/// tab is not the active one** (the active tab's handle rides `viewer`
+/// instead, so every live handle has exactly one home: `viewer` for the
+/// shown tab, the entry for every background tab), and the last payload
+/// presented for this tab — the shell's re-present source on activation and
+/// when only the strip changed.
+#[derive(Debug)]
+pub struct TabEntry {
+    pub path: PathBuf,
+    pub label: String,
+    pub watch: Option<WatchHandle>,
+    pub payload: Option<RenderPayload>,
+}
+
+/// The display label for a tab opened on `path`: the file NAME only — never
+/// a directory component, never a path-shaped string (AR-4's ruling 2 bound;
+/// `title()` follows the same rule for the window). A successful open always
+/// names a real file, so the no-name fallback is unreachable in production
+/// and yields an empty label rather than a fabricated or path-shaped one.
+fn label_for(path: &Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 impl ViewerState {
@@ -134,6 +160,15 @@ pub struct ShellState {
     /// cleared — by the presentation seam (`pipeline::present`) so the
     /// record is written once per real change, never per re-read.
     recent_change: bool,
+    /// FR-038(a) / DS-031(a) — the open tabs in strip order. The ORDINAL is
+    /// the Vec index: session-stable, the id `tab_action` and `TabInfo`
+    /// carry, never a path. The active tab's document (and its watch) lives
+    /// in `viewer`; a background tab's watch is PARKED in its entry. An
+    /// empty list ⇔ `ViewerState::Empty`.
+    tabs: Vec<TabEntry>,
+    /// The active tab's index; the value 0 is meaningful only while
+    /// `tabs` is non-empty.
+    active: usize,
 }
 
 /// What a `Refresh` re-derives from the stored state alone — the state-
@@ -169,39 +204,64 @@ pub enum RefreshAnswer {
 }
 
 impl ShellState {
-    /// A successful open replaces the state **wholesale** (design C3): the
-    /// old `Document` node — path, `block_errors`, and *its* watcher — is
-    /// discarded, so FR-002's "replace, never merge" holds at the state
-    /// level. The one case where the watcher itself is carried forward is
-    /// the **same-path re-read** (W4's watcher-triggered refresh): the live
-    /// handle still covers exactly the presented path, keeping it means
-    /// consecutive saves never see a re-registration gap, and the invariants
-    /// hold either way — at most one live handle, held only in `Document`,
-    /// disarmed on every *exit* from `Document` (a carry never leaves it).
-    /// `fresh_watch` is ignored when a live same-path handle is carried (and
-    /// dropped, so exactly one handle survives a racy double-open).
+    /// A successful open lands as a TAB (FR-002 amended / FR-038(c)): the
+    /// incoming path DEDUPES onto its existing tab or appends a new one, and
+    /// the ACTIVE slot follows it — nothing displayed is ever discarded by
+    /// an open. Watch ownership moves with the slot: the outgoing active
+    /// tab's handle PARKS into its own entry (it keeps watching as a
+    /// background tab — FR-038(a); the pre-tab rule "every exit from
+    /// `Document` disarms" retires with FR-002's amend), the target tab's
+    /// parked handle RESUMES into `viewer`, and a same-path re-read keeps
+    /// carrying its live handle exactly as before (W4's rule, unchanged —
+    /// the carry branch still wins when the incoming path IS the displayed
+    /// one). `fresh_watch` is used only when neither home holds a live
+    /// handle (and dropped when a racy double-open arms twice).
     pub fn open_succeeded(&mut self, path: PathBuf, fresh_watch: Option<WatchHandle>) {
         let carried = match std::mem::replace(&mut self.viewer, ViewerState::Empty) {
             ViewerState::Document {
                 path: old_path,
                 watch,
                 block_errors: _,
-            } if old_path == path => watch,
-            // Any other previous state is discarded here — its watcher (if
-            // any) disarms with the drop.
+            } if old_path == path => watch, // same-path re-read: carry (W4)
+            ViewerState::Document {
+                path: old_path,
+                watch,
+                block_errors: _,
+            } => {
+                // A different document was displayed: park its watch into
+                // ITS tab (it stays open); no tab behind it (cannot happen
+                // for a presented document) drops the handle as before.
+                if let (Some(index), Some(watch)) = (self.tab_index(&old_path), watch) {
+                    self.tabs[index].watch = Some(watch);
+                }
+                None
+            }
+            // `Empty` holds nothing; `Unreadable` parked its watch at
+            // `open_failed` — nothing here to carry or park.
             _discarded => None,
         };
+        let index = match self.tab_index(&path) {
+            Some(index) => index,
+            None => {
+                self.tabs.push(TabEntry {
+                    path: path.clone(),
+                    label: label_for(&path),
+                    watch: None,
+                    payload: None,
+                });
+                self.tabs.len() - 1
+            }
+        };
+        let resumed = self.tabs[index].watch.take();
+        self.active = index;
         self.viewer = ViewerState::Document {
             path: path.clone(),
-            watch: carried.or(fresh_watch),
+            watch: carried.or(resumed).or(fresh_watch),
             block_errors: Vec::new(),
         };
-        // O36 item 11 / DS-028 (3) — the recents INSERT seam (row 11's
-        // seam list names this function): every successful open records the
-        // presented path in the settings module's session copy
-        // (retain → insert(0) → truncate), most-recent first. The flag is
-        // what the presentation seam keys its write-on-change off — the
-        // record write itself needs an `AppHandle` and happens there.
+        // O36 item 11 / DS-028 (3) — the recents INSERT seam (unchanged):
+        // every successful open records the presented path (most-recent
+        // first); the presentation seam writes the record on the flag.
         if crate::settings::note_recent(&path) {
             self.recent_change = true;
         }
@@ -250,8 +310,238 @@ impl ShellState {
     /// is display state, "the history survives" (FR-032), so Back from the
     /// empty view re-opens the last entry. Nothing else moves: `recent`
     /// stays as it is and no store key is written (no `closed` flag exists).
+    /// O36 item 23 / DS-028 (4), restated for tabs by O41 — the close
+    /// transition: closing removes the ACTIVE TAB (its `WatchHandle` leaves
+    /// with the state or the entry — FR-032's strongest observable holds per
+    /// tab: a disk edit to a closed path resurrects nothing) and takes the
+    /// presentation's block-error record with it; with siblings remaining
+    /// the survivor is derived instead of blanking (FR-032 as amended).
+    /// **No departure note and no pop** — closing is display state, "the
+    /// history survives" (FR-032), so Back from a later empty view re-opens
+    /// the last entry. Nothing else moves: `recent` stays as it is and no
+    /// store key is written (no `closed` flag exists; the tab SET itself is
+    /// session state and never persists — FR-038(b)).
     pub fn close_document(&mut self) {
+        // FR-038/FR-032 as amended: closing closes the ACTIVE TAB; the last
+        // one (or a state with no tab at all) leaves `Empty`, exactly the
+        // pre-tab transition this entry has always been. With siblings
+        // remaining, [`Self::close_tab`] hands the survivor's payload to the
+        // seam instead of blanking the view. The history is untouched in
+        // every branch (FR-032: closing is display state).
+        if self.tabs.is_empty() {
+            self.viewer = ViewerState::Empty;
+        } else {
+            let active = self.active;
+            let _ = self.close_tab(active);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // O41 / FR-038 — the tab set (DS-031(a)): ordinals, activation, close.
+    // ------------------------------------------------------------------
+
+    /// The tab whose path is `path` — the DEDUPE rule of FR-002/FR-038(c):
+    /// an open of an already-open path activates its existing tab instead of
+    /// opening a duplicate. `None` while the path is not open.
+    pub fn tab_index(&self, path: &Path) -> Option<usize> {
+        self.tabs.iter().position(|tab| tab.path == path)
+    }
+
+    /// How many tabs are open — `0` ⇔ `ViewerState::Empty`.
+    pub fn tab_count(&self) -> usize {
+        self.tabs.len()
+    }
+
+    /// The active tab's ordinal (meaningful only while a tab exists).
+    pub fn active_index(&self) -> usize {
+        self.active
+    }
+
+    /// The strip's data (AR-4 ruling 1): one `TabInfo` per tab — ordinal,
+    /// file-name label, active flag. Built from state at the presentation
+    /// seam, so the page can never hold a list the shell disagrees with.
+    pub fn tab_infos(&self) -> Vec<TabInfo> {
+        self.tabs
+            .iter()
+            .enumerate()
+            .map(|(index, tab)| TabInfo {
+                tab: index as u32,
+                label: tab.label.clone(),
+                active: index == self.active,
+            })
+            .collect()
+    }
+
+    /// Record the payload presented for `path`'s tab — the activation source
+    /// and the background-refresh sink (FR-038(a): a background re-read
+    /// updates its OWN tab here without touching the active view; the fresh
+    /// bytes reach the page with the next present of that tab).
+    pub fn set_tab_payload(&mut self, path: &Path, payload: &RenderPayload) {
+        match self.tab_index(path) {
+            Some(index) => self.tabs[index].payload = Some(payload.clone()),
+            // Logged where it happens; never invented state for a stray path.
+            None => eprintln!(
+                "shell: set_tab_payload for a path with no tab ({}) - ignored",
+                path.display()
+            ),
+        }
+    }
+
+    /// The payload that describes the CURRENT view — the re-present source
+    /// when only the strip changed: the active tab's cached payload, the
+    /// held error while `Unreadable`, `Empty` for the empty view.
+    pub fn current_payload(&self) -> Option<RenderPayload> {
+        match &self.viewer {
+            ViewerState::Unreadable { error, .. } => Some(RenderPayload::Unreadable(*error)),
+            ViewerState::Empty => Some(RenderPayload::Empty),
+            ViewerState::Document { .. } => self
+                .tabs
+                .get(self.active)
+                .and_then(|tab| tab.payload.clone()),
+        }
+    }
+
+    /// FR-038 strip ACTIVATE — the `tab_action` arm's transition. Parks the
+    /// outgoing tab's watch into ITS entry, resumes the target's, derives
+    /// the viewer from the target's cached payload. Session history is NOT
+    /// touched: a tab click is neither an open nor a link-follow (FR-031's
+    /// push rule). `None` = inert (out of range, already displayed, or no
+    /// cached payload) — checked BEFORE any mutation, so the inert path has
+    /// no side effects; the caller logs.
+    pub fn activate_tab(&mut self, index: usize) -> Option<RenderPayload> {
+        if index >= self.tabs.len() {
+            return None;
+        }
+        if index == self.active && matches!(self.viewer, ViewerState::Document { .. }) {
+            return None; // the active tab is already on screen
+        }
+        let payload = self.tabs[index].payload.clone()?;
+        Some(self.activate_slot(index, payload))
+    }
+
+    /// The activation half: `payload` is cloned before this call (the inert
+    /// check stays mutation-free). Parks the outgoing handle, resumes the
+    /// target's, and derives `viewer` from the payload — an `Unreadable`
+    /// cache presents as FR-006's error with its `Open` retry entry (the
+    /// record keeps its kind across retries, DS-019).
+    fn activate_slot(&mut self, index: usize, payload: RenderPayload) -> RenderPayload {
+        if let ViewerState::Document { path, watch, .. } =
+            std::mem::replace(&mut self.viewer, ViewerState::Empty)
+        {
+            if let (Some(i), Some(watch)) = (self.tab_index(&path), watch) {
+                self.tabs[i].watch = Some(watch);
+            }
+        }
+        self.active = index;
+        let parked = self.tabs[index].watch.take();
+        let path = self.tabs[index].path.clone();
+        self.viewer = match &payload {
+            RenderPayload::Document(_) => ViewerState::Document {
+                path,
+                watch: parked,
+                block_errors: Vec::new(),
+            },
+            RenderPayload::Unreadable(error) => ViewerState::Unreadable {
+                error: *error,
+                retry: Some(UnreadableRetry::Open(path)),
+            },
+            RenderPayload::Empty => ViewerState::Empty,
+        };
+        payload
+    }
+
+    /// FR-022 as restated by O41 — IN-TAB NAVIGATION (a local document
+    /// link): the ACTIVE tab's entry is REWRITTEN to the target path — its
+    /// old watch is RELEASED (not parked: that document is no longer open
+    /// anywhere through this tab; the linked path's watch arms fresh into
+    /// `viewer`) — and no tab is appended. The caller notes the departure
+    /// first (FR-031: a link-follow pushes), so history behaves exactly as
+    /// the pre-tab rule said. With no tab at all (defensive: a link without
+    /// a document — unreachable through the routes), this degrades to
+    /// opening one tab.
+    pub fn navigate_active(
+        &mut self,
+        path: PathBuf,
+        fresh_watch: Option<WatchHandle>,
+        payload: &RenderPayload,
+    ) {
+        // Drop the ACTIVE tab's old watch with the replaced `viewer` —
+        // FR-022's "the old path's watch is released" happens HERE.
         self.viewer = ViewerState::Empty;
+        if self.tabs.is_empty() {
+            self.tabs.push(TabEntry {
+                path: path.clone(),
+                label: label_for(&path),
+                watch: None,
+                payload: None,
+            });
+        }
+        let index = self.active.min(self.tabs.len() - 1);
+        {
+            let entry = &mut self.tabs[index];
+            entry.path = path.clone();
+            entry.label = label_for(&path);
+            entry.watch = None; // the navigating tab's watch is the viewer's
+            entry.payload = Some(payload.clone());
+        }
+        self.active = index;
+        self.viewer = ViewerState::Document {
+            path: path.clone(),
+            watch: fresh_watch,
+            block_errors: Vec::new(),
+        };
+        if crate::settings::note_recent(&path) {
+            self.recent_change = true;
+        }
+    }
+
+    /// FR-032 as amended by O41 + AR-4's strip CLOSE — close `index`: the
+    /// closed tab's watch is RELEASED with its entry (FR-038(a)'s strongest
+    /// observable — a later edit of the closed file resurrects nothing,
+    /// while every survivor's watch keeps running), the active tab's
+    /// neighbour takes the slot when the closed one was active, and the LAST
+    /// tab leaves `Empty`. History is untouched. Returns the payload the
+    /// seam must present (the strip changed in every surviving case) or
+    /// `None` when `index` is out of range or no survivor payload exists —
+    /// both checked BEFORE any mutation, so `None` is inert; the caller logs.
+    pub fn close_tab(&mut self, index: usize) -> Option<RenderPayload> {
+        if index >= self.tabs.len() {
+            return None;
+        }
+        let was_active = index == self.active;
+        let len = self.tabs.len();
+        // Pre-compute the post-close presentation BEFORE mutating (so a
+        // `None` answer leaves the state untouched).
+        let next = if len == 1 {
+            Some(RenderPayload::Empty)
+        } else if was_active {
+            let survivor = if index + 1 < len { index } else { len - 2 };
+            self.tabs[survivor].payload.clone()
+        } else {
+            self.current_payload()
+        };
+        let next = next?;
+        // Mutate. The active close drops `viewer` — and with it the ACTIVE
+        // tab's handle (released here); a background close leaves `viewer`
+        // (and its handle) untouched.
+        if was_active {
+            self.viewer = ViewerState::Empty;
+        }
+        self.tabs.remove(index);
+        if self.tabs.is_empty() {
+            self.active = 0;
+            self.viewer = ViewerState::Empty;
+            return Some(RenderPayload::Empty);
+        }
+        if was_active {
+            let survivor = index.min(self.tabs.len() - 1);
+            Some(self.activate_slot(survivor, next))
+        } else {
+            if index < self.active {
+                self.active -= 1;
+            }
+            Some(next)
+        }
     }
 
     /// O36 item 1 / DS-028 (1) — the window title, derived from state at the
@@ -304,17 +594,22 @@ impl ShellState {
     }
 
     /// Whether a fresh [`watcher::watch`] registration is needed for opening
-    /// `path`: a different document, a recovery, or a previous registration
-    /// failure all need one; the same-path re-read of a live watch does not
-    /// (W4 — see [`Self::open_succeeded`]).
+    /// `path`: yes for a path with no tab and for a tab whose handle failed
+    /// to register; no when the LIVE handle already covers it — the
+    /// active tab's handle in `viewer` (the same-path re-read, W4) or a
+    /// background tab's PARKED handle (FR-038(a): the tab keeps its own
+    /// watch across activation cycles, so no re-registration gap opens).
     pub fn needs_fresh_watch(&self, path: &Path) -> bool {
         match &self.viewer {
             ViewerState::Document {
                 path: current,
                 watch,
                 ..
-            } => current != path || watch.is_none(),
-            ViewerState::Empty | ViewerState::Unreadable { .. } => true,
+            } if current == path => watch.is_none(),
+            _ => match self.tab_index(path) {
+                Some(index) => self.tabs[index].watch.is_none(),
+                None => true,
+            },
         }
     }
 
@@ -328,6 +623,19 @@ impl ShellState {
     /// crosses (C4's no-path rule covers the payload) and never persists
     /// (SW-007).
     pub fn open_failed(&mut self, error: ReadError, retry: Option<UnreadableRetry>) {
+        // FR-038(a): the document the error replaced is STILL OPEN — its
+        // watch PARKS with its tab (the pre-tab rule "Unreadable drops the
+        // watcher" retires with the tab world: a tab's watch dies at TAB
+        // close, not at an error view over it). With no tab behind the
+        // displayed document (a cold failed open), the old behavior holds:
+        // nothing is armed, nothing survives.
+        if let ViewerState::Document { path, watch, .. } =
+            std::mem::replace(&mut self.viewer, ViewerState::Empty)
+        {
+            if let (Some(index), Some(watch)) = (self.tab_index(&path), watch) {
+                self.tabs[index].watch = Some(watch);
+            }
+        }
         self.viewer = ViewerState::Unreadable { error, retry };
     }
 
@@ -460,11 +768,15 @@ mod tests {
         (dir, file)
     }
 
-    /// An armed watch really delivers; after the handle leaves the state it
-    /// must not (design split table: "watcher armed only in `Document`;
-    /// disarm on every exit from `Document`").
+    /// An armed watch really delivers while its TAB is open — including
+    /// behind an error view: FR-038(a) PARKS the handle with the tab when
+    /// `open_failed` covers the display (the tab is still open, so its file
+    /// keeps reporting; the pre-tab rule "Unreadable drops the watcher"
+    /// retires with the single-document world). The handle dies when the
+    /// TAB closes — `close_tab`/`close_document` — and then no event can
+    /// arrive (FR-032's per-tab release observable).
     #[test]
-    fn watcher_is_armed_only_in_a_document_and_disarms_on_exit() {
+    fn watcher_delivers_while_its_tab_is_open_and_disarms_when_the_tab_closes() {
         let (dir, file) = temp_doc("arm");
         let events = Arc::new(AtomicUsize::new(0));
         let sink_events = Arc::clone(&events);
@@ -479,17 +791,19 @@ mod tests {
             "Empty holds no path (type level: no watch field either)",
         );
 
-        // Document: armed.
+        // Document: armed, and the tab the open created holds the slot.
         state.open_succeeded(file.clone(), Some(armed));
+        state.set_tab_payload(&file, &document_payload());
         assert_eq!(state.current_path().as_deref(), Some(file.as_path()));
+        assert_eq!(state.tab_count(), 1);
         thread::sleep(Duration::from_millis(200));
         std::fs::write(&file, "# changed\n").expect("write");
         wait_until(|| events.load(Ordering::SeqCst) > 0, Duration::from_secs(3))
-            .expect("an armed watcher delivers events while Document");
+            .expect("an armed watcher delivers events while its tab is open");
 
-        // Exit via Unreadable: the handle is dropped with the old state —
-        // the failure names the document that went missing (W6(a): `open_path`
-        // failed ⇒ the `Open` entry, DS-019).
+        // A failed open covers the display (FR-006) but does NOT close the
+        // tab: the handle parks with the tab and keeps delivering — this is
+        // the observable that differs from the pre-tab contract.
         state.open_failed(
             ReadError {
                 kind: ipc_contract::ReadErrorKind::Missing,
@@ -500,27 +814,39 @@ mod tests {
             state.current_path().is_none(),
             "Unreadable presents no path — the retry entry is not a presentation (DS-019)",
         );
-        let seen_at_exit = events.load(Ordering::SeqCst);
-        thread::sleep(Duration::from_millis(250)); // let the dropped watch wind down
+        thread::sleep(Duration::from_millis(250));
+        let seen_at_error = events.load(Ordering::SeqCst);
         std::fs::write(&file, "# changed again\n").expect("write");
+        wait_until(
+            || events.load(Ordering::SeqCst) > seen_at_error,
+            Duration::from_secs(3),
+        )
+        .expect("the parked watch keeps delivering while its tab is open behind the error");
+
+        // Close the tab: the handle leaves with it — no more events, ever.
+        let closed = state.close_tab(0).expect("the last close presents empty");
+        assert_eq!(closed, RenderPayload::Empty, "one tab: close -> empty");
+        assert_eq!(state.tab_count(), 0);
+        let seen_at_close = events.load(Ordering::SeqCst);
+        thread::sleep(Duration::from_millis(250));
+        std::fs::write(&file, "# changed yet again\n").expect("write");
         thread::sleep(Duration::from_millis(700));
         assert_eq!(
             events.load(Ordering::SeqCst),
-            seen_at_exit,
-            "no events after the handle left the state",
+            seen_at_close,
+            "no events after the handle left with its tab",
         );
 
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Design's split table, `ViewerState` row: "disarm on **every** exit
-    /// from `Document`" — the second exit. The test above leaves `Document`
-    /// through `open_failed`; this one leaves through the wholesale switch to
-    /// a *different* path (W3 step 4 / W11 step 5: the old `WatchHandle` drops
-    /// with the replaced node, the previous document's watch released), and
-    /// asserts the OLD path delivers nothing more, ever.
+    /// FR-002 amended / FR-038(a): opening a DIFFERENT file keeps the first
+    /// document open as its OWN tab — its watch parks and KEEPS delivering
+    /// (the pre-tab rule "switching disarms the replaced document's watch"
+    /// retires with single-document replace), and the handle is released
+    /// only when THAT TAB closes.
     #[test]
-    fn switching_to_a_different_document_disarms_the_previous_watch() {
+    fn switching_to_a_new_tab_parks_the_previous_watch_and_a_tab_close_releases_it() {
         let (dir, first) = temp_doc("switch");
         let second = dir.join("second.md");
         std::fs::write(&second, "# second\n").expect("second temp file");
@@ -534,25 +860,200 @@ mod tests {
 
         let mut state = ShellState::default();
         state.open_succeeded(first.clone(), Some(armed));
+        state.set_tab_payload(&first, &document_payload());
         thread::sleep(Duration::from_millis(200)); // let registration settle
         std::fs::write(&first, "# changed\n").expect("write");
         wait_until(|| events.load(Ordering::SeqCst) > 0, Duration::from_secs(3))
             .expect("the presented document's watcher delivers");
 
-        // The exit under test: a successful open of a DIFFERENT path replaces
-        // the state wholesale — the old handle is dropped with the old node
-        // (the same-path carry rule never applies across paths).
+        // The switch under test is now a TAB OPEN: the old document stays
+        // open (its watch parks) instead of being discarded wholesale.
         state.open_succeeded(second.clone(), None);
+        state.set_tab_payload(&second, &document_payload());
         assert_eq!(state.current_path().as_deref(), Some(second.as_path()));
-        // Settle the emission stream, then let the dropped watch wind down.
+        assert_eq!(state.tab_count(), 2, "the old document is still open");
+        assert_eq!(state.active_index(), 1);
         thread::sleep(Duration::from_millis(300));
         let seen_at_switch = events.load(Ordering::SeqCst);
-        std::fs::write(&first, "# the old path changed again\n").expect("write");
+        std::fs::write(&first, "# the first path changed again\n").expect("write");
+        wait_until(
+            || events.load(Ordering::SeqCst) > seen_at_switch,
+            Duration::from_secs(3),
+        )
+        .expect("the parked background watch keeps delivering after the switch");
+
+        // Closing the FIRST (background) tab releases its watch; the active
+        // tab's own display and slot survive (index shifts down by one).
+        let survivor = state.close_tab(0).expect("background close re-presents");
+        assert_eq!(survivor, document_payload(), "the active view re-presents");
+        assert_eq!(state.tab_count(), 1);
+        assert_eq!(state.active_index(), 0);
+        assert_eq!(state.current_path().as_deref(), Some(second.as_path()));
+        let seen_at_close = events.load(Ordering::SeqCst);
+        thread::sleep(Duration::from_millis(250));
+        std::fs::write(&first, "# never again\n").expect("write");
         thread::sleep(Duration::from_millis(700));
         assert_eq!(
             events.load(Ordering::SeqCst),
-            seen_at_switch,
-            "switching documents must disarm the replaced document's watch",
+            seen_at_close,
+            "the closed tab's watch was released with it",
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// FR-002 amended / FR-038(c) + DS-031(a)/(d): dedupe on open, tab
+    /// activation without a history push, the inert guards, the neighbour
+    /// close, and the last-tab empty transition — the tab lifecycle in one
+    /// deterministic unit (no watcher, no framework).
+    #[test]
+    fn tabs_dedupe_on_open_activate_without_history_and_close_to_the_neighbour() {
+        let (dir, a) = temp_doc("tabs");
+        let b = dir.join("b.md");
+        std::fs::write(&b, "# b\n").expect("b temp file");
+
+        let mut state = ShellState::default();
+        state.open_succeeded(a.clone(), None);
+        state.set_tab_payload(&a, &document_payload());
+        assert_eq!(state.tab_count(), 1, "the first open is one tab");
+        assert_eq!(state.active_index(), 0);
+        assert_eq!(state.history_depth(), 0, "the first open leaves no history");
+
+        // The intake seam's order (what `run_open_with` runs): note first,
+        // then the tab bookkeeping.
+        state.note_departure(Some(&b));
+        state.open_succeeded(b.clone(), None);
+        state.set_tab_payload(&b, &document_payload());
+        assert_eq!(state.tab_count(), 2, "a different path is its own tab");
+        assert_eq!(state.active_index(), 1, "the new tab becomes active");
+        assert_eq!(
+            state.history_depth(),
+            1,
+            "an OPEN pushes the document being left (FR-031's rule)"
+        );
+
+        // Dedupe: re-opening A activates its EXISTING tab — no duplicate.
+        state.note_departure(Some(&a));
+        state.open_succeeded(a.clone(), None);
+        assert_eq!(state.tab_count(), 2, "dedupe: no duplicate tab");
+        assert_eq!(state.active_index(), 0, "the repeat path's tab activates");
+        assert_eq!(state.history_depth(), 2);
+
+        // Strip activation: no history push (a click is neither an open nor
+        // a link-follow) — and it re-presents the tab's cached payload.
+        let depth = state.history_depth();
+        let payload = state.activate_tab(1).expect("activate the other tab");
+        assert_eq!(state.active_index(), 1);
+        assert_eq!(state.current_path().as_deref(), Some(b.as_path()));
+        assert_eq!(state.history_depth(), depth, "activation pushes nothing");
+        assert_eq!(
+            payload,
+            document_payload(),
+            "activation presents the target tab's own cached payload"
+        );
+
+        // Inert guards (AR-4: out-of-range is logged-and-ignored): both the
+        // activate and the close arm, checked before any mutation.
+        assert!(
+            state.activate_tab(7).is_none(),
+            "out-of-range activate is inert"
+        );
+        assert!(state.close_tab(7).is_none(), "out-of-range close is inert");
+        assert!(
+            state.activate_tab(1).is_none(),
+            "re-activating the shown tab is inert"
+        );
+        assert_eq!(state.active_index(), 1, "the inert paths mutated nothing");
+        assert_eq!(state.tab_count(), 2);
+
+        // Closing the ACTIVE tab falls back to the survivor (never blank).
+        let closed = state
+            .close_tab(1)
+            .expect("active close presents the survivor");
+        assert_eq!(state.tab_count(), 1);
+        assert_eq!(state.current_path().as_deref(), Some(a.as_path()));
+        assert_eq!(
+            closed,
+            document_payload(),
+            "the survivor's own payload is what presents"
+        );
+        assert_eq!(
+            state.history_depth(),
+            depth,
+            "closing is display state — the history survives (FR-032)"
+        );
+
+        // The last tab leaves Empty (FR-032's single-tab case, unchanged).
+        let last = state.close_tab(0).expect("the last close presents empty");
+        assert_eq!(last, RenderPayload::Empty);
+        assert_eq!(state.tab_count(), 0);
+        assert!(state.current_path().is_none());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// FR-038(a): a BACKGROUND refresh updates only its own tab's cached
+    /// payload — the active tab, its path and its display never change —
+    /// and the fresh bytes are what activation then presents.
+    #[test]
+    fn a_background_tab_refresh_updates_only_that_tabs_payload() {
+        let (dir, a) = temp_doc("bgrefresh");
+        let b = dir.join("b.md");
+        std::fs::write(&b, "# b\n").expect("b temp file");
+
+        let mut state = ShellState::default();
+        state.open_succeeded(a.clone(), None);
+        state.set_tab_payload(&a, &document_payload());
+        state.open_succeeded(b.clone(), None);
+        state.set_tab_payload(&b, &document_payload());
+        assert_eq!(state.active_index(), 1);
+
+        let fresh = RenderPayload::Document(ipc_contract::DocumentPayload {
+            html: "<p>fresh from disk</p>".to_string(),
+            diagnostics: Vec::new(),
+        });
+        state.set_tab_payload(&a, &fresh);
+        assert_eq!(state.active_index(), 1, "the active tab never changes");
+        assert_eq!(
+            state.current_path().as_deref(),
+            Some(b.as_path()),
+            "the displayed document never changes"
+        );
+        let shown = state.activate_tab(0).expect("activate the refreshed tab");
+        assert_eq!(shown, fresh, "activation presents the refreshed bytes");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// AR-4 ruling 2 / DS-031(a): `TabInfo` labels are FILE NAMES only —
+    /// never a path, never a directory component — with the active flag
+    /// marking the displayed tab.
+    #[test]
+    fn tab_infos_carry_file_name_labels_and_the_active_flag_only() {
+        let (dir, a) = temp_doc("labels");
+        let b = dir.join("b.md");
+        std::fs::write(&b, "# b\n").expect("b temp file");
+
+        let mut state = ShellState::default();
+        state.open_succeeded(a.clone(), None);
+        state.open_succeeded(b.clone(), None);
+        state.set_tab_payload(&b, &document_payload());
+
+        let infos = state.tab_infos();
+        assert_eq!(infos.len(), 2);
+        assert_eq!(infos[0].tab, 0);
+        assert_eq!(infos[1].tab, 1);
+        assert_eq!(infos[0].label, "doc.md", "the file NAME, from temp_doc");
+        assert_eq!(infos[1].label, "b.md");
+        assert!(
+            infos
+                .iter()
+                .all(|info| !info.label.contains('/') && !info.label.contains('\\')),
+            "no label may carry a path separator (AR-4's bound)",
+        );
+        assert!(
+            !infos[0].active && infos[1].active,
+            "exactly the active tab is marked"
         );
 
         let _ = std::fs::remove_dir_all(&dir);
@@ -1036,11 +1537,17 @@ mod tests {
         .expect("register watch");
 
         let mut state = ShellState::default();
-        // First document, no watch: it becomes the history entry when the
-        // watched one replaces it (so both halves below are live at close).
+        // First document, reached by IN-TAB NAVIGATION (the link route — the
+        // FR-031 push happens for a link-follow, and the tab set stays at ONE
+        // so this close is the last-tab case the empty re-present describes).
         state.open_succeeded(other.clone(), None);
         state.note_departure(Some(file.as_path()));
-        state.open_succeeded(file.clone(), Some(armed)); // watch armed HERE
+        state.navigate_active(file.clone(), Some(armed), &document_payload()); // watch armed HERE
+        assert_eq!(
+            state.tab_count(),
+            1,
+            "navigation rewrote the tab, never appended"
+        );
         state.record_block_error(ipc_contract::BlockError {
             kind: ipc_contract::BlockKind::Mermaid,
             position: 0,
@@ -1213,7 +1720,7 @@ mod print_stylesheet_pin {
     /// FR-020's enumeration, verbatim — the elements that must print hidden
     /// (the find bar's Previous/Next/Close buttons have no selector of their
     /// own and hide under `#mv-chrome`, design W16 step 3's containment).
-    const HIDDEN_ON_PRINT: [&str; 8] = [
+    const HIDDEN_ON_PRINT: [&str; 9] = [
         "#mv-chrome",
         "#mv-find",
         "#mv-find-query",
@@ -1222,6 +1729,7 @@ mod print_stylesheet_pin {
         "#mv-find-overlay",
         ".mv-copy-corner",
         ".mv-copy-chip",
+        "#mv-tabs", // O41/FR-038: the tab strip is chrome — it never prints
     ];
 
     pub(super) fn read_repo_file(relative: &str) -> String {

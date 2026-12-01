@@ -12,7 +12,7 @@ asked for, and the **contributors** who will take the project through the
 subsequent design, implementation and testing steps. Every requirement below
 traces back to a sentence of the owner's rough requirements (quoted verbatim in
 the *Owner's rough requirements* section and cited per requirement as
-"Source: O1…O40"). Anything the owner's text does not support is either absent or
+"Source: O1…O41"). Anything the owner's text does not support is either absent or
 listed under *Open questions* — never smuggled in as a requirement.
 
 This document says **what** the software must do and **why**. How it is built —
@@ -55,6 +55,10 @@ turn the acceptance criteria here into executable tests.
     them expects them, and the navigation aids (table of contents, recent
     files, back, page position) that long-document reading runs on.
     (Source: O36)
+14. Several documents can be open at once as tabs in the one window, each
+    keeping its own place and watch, and every way of OPENING a document
+    lands in a new tab instead of over the current one (document links
+    navigate the tab you are reading, browser-style). (Source: O41)
 
 ## Users
 
@@ -264,6 +268,26 @@ there).
   rule already governs this repository's documentation only and adds no
   product feature (C-006, Scope above), so nothing in the FR/AC set
   moves.
+- **O41** (owner input, 2026-11-30, registered on T-001 at 14:13:31Z) — "put on the roadmap, do not implement now: tabs in the MarkdownViewer."
+  — recorded FIRST as a deferral: tabs (multi-document tabs) went to this
+  repository's ROADMAP.md and to the tracking ticket **T-090** (born blocked),
+  fenced by FR-002's single-document rule as then written, architecture's
+  recorded line ("If parallel windows are ever wanted, that is a new
+  requirement, not a hidden behavior"), and T-071's NICE-NOT-FIT disposition
+  ("recorded, not rejected forever"). The deferral was then LIFTED by the
+  owner on 2026-12-01 with the verbatim session goal, quoted on T-090 as
+  that ticket's gate event: "implement the mentioned features and als fix
+  issues if discovered" [sic] — read as the go for the tabs requirements
+  round prepared as **T-092**, which is this round. WHAT LANDED HERE:
+  **FR-038** (tabs — several documents in one window), with **FR-002**
+  amended to its terms and **FR-032**'s ruling restated per tab (both in
+  the doc's quote-old → replace style), **AC-046** for FR-038, and the
+  amended legs of AC-002/AC-040. What it does NOT touch: no parallel
+  windows (one window stays — architecture's line is answered, not
+  deleted), no editing (C-003 stands), no network (Q-003), no capability
+  entry, and the seven-message set gains NOTHING from this document —
+  FR-038 PRICES any tab-command growth for architecture to grant, never
+  granted here.
 
 **Scope.** MarkdownViewer is a *viewer*: open a file, render it. It is not an
 editor and not a synchronization/collaboration service — see constraint C-003.
@@ -369,16 +393,30 @@ at seven (five until AR-3's grant at T-079, which added the field-less
 cloud and sync, tabs and windows, tool rows, preferences, ruler tools,
 tab-switching, multi-window split, marquee zoom, and find options) stays
 **OUT** by the owner's category choice — the pick covers the HAVE-TO and
-COULD categories only, recorded here once. O37–O40 change nothing about what
+COULD categories only, recorded here once. *Superseded in part by O41's
+lift, quoted old → new:* "the NICE-NOT-FIT set 27–39 … stays **OUT** by
+the owner's category choice" — **tabs and tab-switching come IN** with
+FR-038 (the owner's 2026-12-01 lift outranks the 2026-11-29 category pick
+for exactly those two entries); everything else in that set — editing and
+annotations, PDF export, cloud and sync, multi-window split, tool rows,
+preferences, ruler tools, marquee zoom, find options — stays OUT
+unchanged. O37–O40 change nothing about what
 is displayed or written: O37 is the deliverable's *form* (proven and
 documented at T-076, no requirement text), while O38 and O39 add
 launch-intake behavior only — where a typed file argument is read from, how a
 launch reaches a running instance, and what a switch does — every file still
 arriving through the same open pipeline under FR-011's and FR-002's rules
-(FR-037 governs the switches themselves), and O40 changes this repository's
+(FR-037 governs the switches themselves), O40 changes this repository's
 DOCUMENTATION only (mermaid notation replacing the ASCII-art diagram blocks —
-exactly C-006's fence, conversion underway at T-085): no new surface, no new
-state, and
+exactly C-006's fence, conversion underway at T-085), and O41 changes what
+is DISPLAYED: tabs (FR-038) hold several open documents in the one existing
+window behind a tab strip — document-opening routes landing a new tab while
+local links navigate the active tab in place (FR-002 amended, FR-032
+restated per tab) — still no editing and no file
+write (C-003 stands), still offline (Q-003), the capability floor still at
+two entries, and the message set still at SEVEN in this document: any
+growth the tab commands need is priced in FR-038 for architecture to
+grant, never granted here. No new surface beyond the tab strip, and
 nothing written on disk — C-003 stands.
 
 ## User Stories
@@ -434,6 +472,10 @@ nothing written on disk — C-003 stands.
   escape fullscreen), and the navigation aids — a table of contents, my
   recent files, my place in the document — so that nothing in this viewer
   fights what my hands already know. (Source: O36)
+- **US-014:** As a reader with several documents in flight, I want each open
+  document to live in its own tab — keeping my place in each, opening the
+  next file beside the current one instead of over it — so that I can move
+  between documents without losing where I was. (Source: O41)
 
 ## Functional Requirements
 
@@ -487,45 +529,75 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     architecture decides), and File → Open…'s label carries the chord as
     text.
 
-- **FR-002 (switch documents).** WHEN the user opens a different file while a
-  document is displayed, the MarkdownViewer SHALL replace the current view with
-  the newly opened document. Two further view changes join this same
+- **FR-002 (open documents into tabs — the switch rule, AMENDED by O41).**
+  *Superseded, quoted old → new:* "WHEN the user opens a different file while
+  a document is displayed, the MarkdownViewer SHALL replace the current view
+  with the newly opened document. Two further view changes join this same
   replace family under O36: File → Back (FR-031) steps to the previously
-  displayed document as a switch of exactly this kind, and closing
-  (FR-032) leaves the empty view — in every case documents never stack,
-  so exactly one document (or the empty view) is on screen at a time.
+  displayed document as a switch of exactly this kind, and closing (FR-032)
+  leaves the empty view — in every case documents never stack, so exactly one
+  document (or the empty view) is on screen at a time."
+  *New (from here on):* WHEN the user opens a different file while a
+  document is displayed, the MarkdownViewer SHALL open the newly opened
+  document as a NEW TAB and make that tab active — the previously displayed
+  document stays open in its own tab (an open never discards the current
+  document) — and exactly one document SHALL be on screen at a time: the
+  active tab's, or the empty view where no tab exists. Documents stack IN
+  TABS, never in windows (exactly one window — FR-038). Opening a path that
+  is already open in a tab SHALL activate that tab instead of opening a
+  duplicate. Local document LINKS are navigation, not opens: they
+  navigate the active tab in place (FR-022's rule — the browser habit,
+  and what keeps FR-031's history meaningful). File → Back (FR-031)
+  re-runs the open path over the SESSION's history — the step's document
+  becomes the active tab, or its existing tab activates — and closing
+  (FR-032) closes the active TAB: where another tab remains its document
+  is displayed, where none remains the view is the empty state.
   Two launch-side clauses make exactly that rule hold where the file arrives
   from *outside* the running window (O38):
   - **The running instance is served, never doubled (the warm case).** WHEN a
     MarkdownViewer launch carrying a file argument arrives while an instance
     is already running, that instance SHALL be the one that opens the
-    document — its window comes to the front and shows the newly launched
-    file — and **no second window and no second document** SHALL appear
-    (documents never stack decides it). The file SHALL be read relative to
+    document — its window comes to the front and the newly launched file
+    appears as a NEW TAB there — and **no second window** SHALL appear
+    (one window decides it; the "no second document" half retires with
+    the tab amendment above — quoted old → new there). The file SHALL be read relative to
     the directory the launch came from: the launching process's working
     directory, NOT the directory the running instance was started in — so
     `MarkdownViewer bar.md` typed in any folder shows *that* folder's
-    `bar.md` in the window already on screen — while an absolute path (the
-    association's `%1`) is used unchanged. A launch with no file argument is
-    the focus-only case: the window comes to the front and nothing switches.
+    `bar.md` as a NEW TAB in the window already on screen (an open never
+    replaces the displayed document either — O41) — while an absolute path
+    (the association's `%1`) is used unchanged. A launch with no file
+    argument is the focus-only case: the window comes to the front and
+    nothing switches, no tab opens.
   - **The multi-file policy, stated where this rule meets argv.** WHEN a
     launch names more than one file, the FIRST file argument SHALL become the
     document and every further file argument SHALL be named on the launching
     shell's standard error and dropped — reported, never silently guessed
-    away (one document on screen, FR-002's rule; the extras are observable).
+    away (the active tab shows that first document, FR-002's rule; the
+    extras are observable). UNCHANGED BY O41: multi-file argv does NOT open
+    one tab per argument — the lift says nothing about argv, and O38's
+    first-wins policy stands as shipped (T-077).
   - Source: O1 — a viewer lets the user open a file; O38 — "also, command line should be possible e.h. MarkdownViewer foo.md"
     (the launch-side cases: the already-running instance, and more than one
-    file argument).
-  - Oracle: open file A, then file B; the view shows B's content and none of
-    A's. Owner-run (the executable is never agent-run): with the app running
+    file argument); O41 — "put on the roadmap, do not implement now: tabs in
+    the MarkdownViewer" (2026-11-30), lifted by "implement the mentioned
+    features and als fix issues if discovered" (2026-12-01) — the tab terms
+    above.
+  - Oracle: open file A, then file B; B's content is displayed in the new
+    active tab AND A remains open in its own tab — select A's tab and A's
+    document returns (the old "shows B's content and none of A's" leg is
+    superseded; AC-002 carries that restatement quoted old → new).
+    Owner-run (the executable is never agent-run): with the app running
     and a document displayed, start `MarkdownViewer bar.md` from another
-    folder — the existing window comes to the front and shows `bar.md`, with
-    no second window (the discriminating leg); start it with no argument from
-    another folder — the window only comes to the front; start
-    `MarkdownViewer a.md b.md` — `a.md` is displayed and `b.md` is named on
-    the launching shell's standard error. Headless: the intake policy's units
-    (first argument wins, extras reported, relative input joined onto the
-    forwarded directory).
+    folder — the existing window comes to the front and shows `bar.md` as a
+    NEW tab, with no second window (the discriminating leg); start it with
+    no argument from another folder — the window only comes to the front
+    and no tab opens; start `MarkdownViewer a.md b.md` — `a.md` is displayed
+    and `b.md` is named on the launching shell's standard error (first wins,
+    unchanged). Headless: the intake policy's units (first argument wins,
+    extras reported, relative input joined onto the forwarded directory)
+    plus the tab-open unit (an open route yields a new active tab; a repeat
+    path activates the existing tab).
 
 - **FR-003 (mermaid diagrams).** WHEN the opened document contains a fenced code
   block marked ` ```mermaid `, the MarkdownViewer SHALL render that block as a
@@ -891,13 +963,19 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     `.md`): acceptance is one rule for both routes, so the dialog's filter and
     the drop cannot disagree about what counts as a document, and
     drag-and-drop introduces no new accepted type.
-  - **A drop is a switch under FR-002.** The dropped document replaces the
-    current one wholesale: the view shows the new document and none of the old
-    one's content or badges (FR-002's replace semantics, unchanged), and the
-    file watch follows — the previous document's watch is released and the
+  - **A drop is a switch under FR-002 (restated by O41).** *Superseded,
+    quoted old → new:* "The dropped document replaces the current one
+    wholesale: the view shows the new document and none of the old one's
+    content or badges (FR-002's replace semantics, unchanged), and the file
+    watch follows — the previous document's watch is released and the
     dropped path becomes the watched path — so the refresh path
     (NFR-PERF-002's trigger) tracks the document now displayed, not the one
-    that was.
+    that was." *New (from here on):* the dropped document opens as a NEW
+    ACTIVE TAB (FR-002 as amended / FR-038(c)'s open class): the previously
+    displayed document stays on screen in its own tab and its watch KEEPS
+    running (nothing was closed), the dropped path is watched by ITS tab,
+    and the refresh path (NFR-PERF-002's trigger) tracks each watched tab's
+    own document — a drop never discards what was on screen.
   - **A rejected drop follows FR-006, visibly.** IF the dropped item is not a
     single document the open path accepts (a different file type, a folder, or
     more than one item) or cannot be read, THEN FR-006 applies unchanged: a
@@ -2029,10 +2107,16 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
   link's kind:
   - **A local document link** — a relative path to another Markdown
     document (`./other.md`, `docs/foo.md`): the related document opens
-    **in the viewer**, through the same one-document pipeline as FR-001 —
-    it replaces the current document (FR-002) and becomes the watched path
-    (the watch switch design applies to every open route, restated here:
-    the old path's watch is released and the new one is watched). One
+    **in the viewer**, through the same pipeline as FR-001. *Restated by
+    O41, quoted old → new:* "it replaces the current document (FR-002) and
+    becomes the watched path (the watch switch design applies to every open
+    route, restated here: the old path's watch is released and the new one
+    is watched)" — a link is NAVIGATION, not an open-into-tab (FR-038(c)'s
+    navigation class): it replaces the ACTIVE TAB's document in place — the
+    browser habit, and what gives FR-031's history its push — and that
+    tab's watch switches (its old path's watch released, the linked path
+    watched); every other open route now opens a NEW TAB instead and
+    releases no other tab's watch (FR-038(a)'s per-tab watches). One
     requirement this mechanism carries, stated for design: the page's
     origin is the APPLICATION's, so a raw relative href would resolve
     against the application rather than the document — local hrefs SHALL
@@ -2632,13 +2716,20 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     persisted history). WHEN nothing is left to step back to, Back
     SHALL be inert — no error, no blank view, nothing moves (disabled
     or no-op, design's choice).
-  - **Replaces, never stacks (judged against FR-002):** every Back step
-    IS an FR-002 switch — the current document is replaced wholesale
-    and the watch re-arms on the step's path (the same rule any open
-    follows); exactly one document stays on screen; no tabs, no second
-    view, nothing multi-document enters — Back is temporal memory, not
-    a second document, and FR-002's replace-never-merge stays
-    untouched.
+  - **Back re-runs the open path (restated by O41).** *Superseded,
+    quoted old → new:* "Replaces, never stacks (judged against FR-002):
+    every Back step IS an FR-002 switch — the current document is replaced
+    wholesale and the watch re-arms on the step's path (the same rule any
+    open follows); exactly one document stays on screen; no tabs, no second
+    view, nothing multi-document enters — Back is temporal memory, not a
+    second document, and FR-002's replace-never-merge stays untouched."
+    *New (from here on):* every Back step re-runs the open path shell-side
+    under FR-002 as amended: the step's document opens as the NEW ACTIVE
+    TAB — or its EXISTING tab activates when it is still open (the dedupe
+    rule) — while the document being left stays open in its own tab with
+    its watch running; exactly one document stays on screen (the active
+    tab's), and no second window ever opens. Back itself releases no watch
+    (only a tab close or an in-tab link navigation does — FR-038(a)).
   - **Shell-side, zero crossing:** the history lives where the paths
     live (the shell), and a Back step re-runs the open path shell-side
     — the same class as File → Reload's shell-side re-read (the
@@ -2696,11 +2787,18 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     messages (an EIGHTH would fail this pin; "exactly five" was the
     pre-AR-3 figure). The live menu legs are owner-run, last stage.
 
-- **FR-032 (close the document).** TWO routes, ONE ruling: **Ctrl+W**
+- **FR-032 (close the active tab's document — restated per tab by O41).**
+  TWO routes, ONE ruling: **Ctrl+W**
   and **File → Close** SHALL both do exactly the same thing — WHEN
   either is invoked while a document is displayed, the MarkdownViewer
-  SHALL close the DOCUMENT and return the view to the empty state,
-  with the WINDOW staying open. The ruling (the review left it open —
+  SHALL close the ACTIVE TAB's document — where further tabs remain,
+  the next tab's document becomes the displayed one (the view is NOT
+  emptied); where the closed tab was the last, the view returns to the
+  empty state — with the WINDOW staying open either way. *Amended by
+  O41, quoted old → new:* "SHALL close the DOCUMENT and return the view
+  to the empty state" — closing now closes the ACTIVE TAB and the empty
+  state follows only when no tab remains; the single-tab reading below
+  is unchanged. The ruling (the review left it open —
   "window vs back-to-empty-view"; requirements decides once, and both
   rows follow this one ruling):
   - **Close = the document closes, the window stays.** This is the
@@ -2716,10 +2814,14 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     duplicate the OS's quit and File → Close would become a redundant
     second Exit entry — building the redundant route and losing the
     missing one.
-  - **The aftermath, stated:** the view shows the empty state; the
+  - **The aftermath, stated:** where the closed tab was the last, the view
+    shows the empty state; where another tab remains, that tab's document
+    shows instead and the title names ITS file (FR-027) — O41's
+    amendment; the
     file watch on the closed path is RELEASED — a change to the closed
     file must NOT resurrect it into the view (the strongest observable
-    of "closed"); the title returns to the application name (FR-027);
+    of "closed"); with the last tab closed, the title returns to the
+    application name (FR-027);
     nothing is written (C-003 stands); the history (FR-031) survives —
     closing is display state, not memory, so Back from the empty view
     re-opens the most recent history entry; relaunch after closing is
@@ -2759,9 +2861,12 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     changes it, never a silent implementation choice.
   - Source: O36 (items 21 and 23 of the pick — Ctrl+W and File →
     Close, one ruling for both).
-  - Oracle: with a document displayed, open the File menu and choose
+  - Oracle: with a document displayed (and it is the only tab), open the
+    File menu and choose
     Close — the view returns to the empty state, the window stays
-    open, the title shows the application name (FR-027); edit the
+    open, the title shows the application name (FR-027); with TWO tabs and
+    the active one closed (O41), the other tab's document is displayed and
+    its file's name shows in the title — never the empty state; edit the
     just-closed file on disk — the view does NOT resurrect it (the
     watch was released — no refresh into a closed document); with the
     empty view afterwards — Back (FR-031) re-opens the last history
@@ -3001,6 +3106,105 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     exits 2 with no window (redirected forms and `%ERRORLEVEL%` /
     `$LASTEXITCODE` read by the owner), and with an instance already running
     `MarkdownViewer --help` still prints locally and exits 0.
+
+- **FR-038 (tabs — several documents in one window).** The MarkdownViewer
+  SHALL display its open documents as **tabs** in the ONE existing window:
+  a tab strip lists every open document by file name, the active tab's
+  document is what the view renders, and the reader activates a tab to
+  switch documents. This requirement states what tabs must deliver; HOW
+  the strip and the tab state are built is design's, and WHICH tab
+  commands may cross the shell↔webview boundary is architecture's to
+  grant — priced here, never granted here (requirements states what).
+  - **One window; parallel windows stay unrequested (architecture's line,
+    answered).** Tabs add no window: exactly one window exists (FR-011's
+    launches, FR-002's warm case, "no second window"). Architecture's
+    recorded line — "If parallel windows are ever wanted, that is a new
+    requirement, not a hidden behavior" — is answered BY this requirement
+    for tabs only; parallel windows remain NOT requested, that line
+    unchanged. T-071's NICE-NOT-FIT disposition for "tabs and windows" is
+    superseded by O41's lift for TABS (cited here; the rest of that set
+    stays out — Scope above).
+  - **(a) Per-tab state.** Each tab SHALL carry its own document state:
+    its path, its OWN file watch (every open tab's file is watched; a
+    change to one file refreshes THAT tab — background tabs included —
+    and never changes which tab is active), and its own scroll/read
+    position for the session. History is NOT per tab: FR-031's chain
+    stays SESSION-level — a Back step may land on a document open in
+    another tab (activating that tab) or one no longer open (opening it
+    as a tab), while clicks between tabs push no history (only opens and
+    link-follows push, per FR-031). Closing a tab SHALL release
+    that path's watch (FR-032's per-tab observable: edit the closed file —
+    nothing resurrects — while the remaining tabs' watches keep working);
+    an in-tab link navigation switches THAT tab's watch only (FR-022).
+  - **(b) Persistence scope — the five-kind fence does NOT widen.**
+    FR-025's remembered set stays exactly FIVE kinds, each kind's scope
+    now explicit: skin, zoom and layout are APP-level (one value each,
+    exactly as FR-025 restores them — one window, one reading session);
+    the recent-files list is APP-level (one path list, paths only); the
+    reading position is PER DOCUMENT (already content-hash keyed, so each
+    tab's document keeps its own position with NO new record kind). The
+    SET OF OPEN TABS is session state and SHALL NOT persist: a relaunch
+    is an ordinary launch (empty view, or FR-011's single association
+    file; FR-025's five kinds restore as written) — no sixth kind, no
+    "restore my tabs" behavior.
+  - **(c) Two placement rules — opens versus navigation — stated once for
+    every route.** OPENS (bringing a document in) produce a NEW ACTIVE TAB
+    and never discard the displayed document: File → Open and Ctrl+O
+    (FR-001); drag-and-drop (FR-015 — its "a drop is a switch under
+    FR-002" clause now reads as this tab-open rule); the recent-files list
+    (FR-030); the OS association and path launches (FR-011); and the warm
+    second-instance forward (FR-002's clause). NAVIGATION (moving through
+    documents the reader is already reading) stays in the ACTIVE TAB — the
+    browser habit, and FR-031's push: a local document link (FR-022)
+    replaces the active tab's document in place. Two exceptions and two
+    actives, each stated: opening a path already open in a tab ACTIVATES
+    that tab (no duplicate — FR-002's clause); multi-file argv stays
+    FIRST-WINS with the extras reported on stderr (unchanged by O41 —
+    O38's shipped policy, quoted in FR-002); Back (FR-031) re-runs the open
+    path over the session history (the step's document becomes the active
+    tab, or its existing tab activates); Close (FR-032) closes the active
+    tab. No route opens a second window, ever.
+  - **(d) Scope: what is per-tab, what is app-level.** ACTIVE-TAB scoped:
+    print (FR-020 prints the active tab's document), find (FR-012
+    searches the active tab's document only), reload (FR-021 re-reads
+    the active tab's file), Properties (FR-033), the table of contents
+    (FR-029), and copy (FR-013 — within the active document). APP-level:
+    skins (FR-014/FR-017), layout (FR-019/FR-024), zoom (FR-018 — one
+    value, as FR-025 restores it), fullscreen (FR-016 — a window state),
+    and the recent-files list (FR-030).
+  - **Prices handed downstream (never granted here).** Tab commands that
+    need to reach the shell (a strip-driven activate or close, if design
+    routes them that way) MAY grow the seven-message set — PRICED here;
+    architecture grants (its closed-set pin is architecture's to move,
+    never this document's), and an ungranted eighth message FAILS the
+    pin. No capability entry is requested (the two-entry floor stands);
+    no network (Q-003) and no file write (C-003 — tabs are display
+    state). NO new performance number: a tab switch re-displays an
+    already-presented document, and the existing NFR-PERF envelopes
+    govern every open and re-render as written (this round introduces no
+    new number — the NFR preamble's non-regression rule carries it).
+  - Source: O41 — "put on the roadmap, do not implement now: tabs in the
+    MarkdownViewer" (2026-11-30), lifted by "implement the mentioned
+    features and als fix issues if discovered" (2026-12-01).
+  - Oracle: open A, then B — two tabs, B active, A still open and
+    selectable; switch tabs — each shows its own document with its scroll
+    position retained, and find/print act on the ACTIVE tab only (plant
+    a term in A, switch away and back — the match count belongs to
+    A when A is active); edit a background tab's file on disk — that
+    tab's document refreshes and the active tab does not change; Ctrl+W
+    with two tabs — the other tab's document shows (never the empty
+    view) and the closed path's watch is released (edit it — no
+    resurrection, while the remaining tab still refreshes on its own
+    change); open a path already open — the existing tab activates (no
+    duplicate tab); with a stored skin/zoom/layout and tabs closed,
+    relaunch — the three restore, the tab set does not (still five
+    kinds). Headless legs: the route unit (each open route yields
+    tab-open; a repeat path yields activate-existing; argv first-wins
+    unchanged), the persistence pin (the store's remembered set still
+    counts exactly FIVE kinds), and the message pin (seven messages —
+    or an architecture grant recorded verbatim before any eighth
+    exists). Owner-run legs live, last stage — nothing launched before
+    it.
 
 ## Non-Functional Requirements
 
@@ -3323,11 +3527,11 @@ Assumptions (reasonable defaults taken from the owner's text; challenged in
 ## Acceptance Criteria
 
 Given/When/Then scenarios for every functional and non-functional
-requirement (AC-001…AC-045 below, mapping onto FR-001…FR-037 and the five
+requirement (AC-001…AC-046 below, mapping onto FR-001…FR-038 and the five
 NFRs — one scenario per requirement, except three that carry a *second*
 scenario on their owning requirement: AC-031 for FR-016's fullscreen
 toggle, AC-032 for FR-018's zoom entries, AC-034 for FR-019's true
-pagination — 45 scenarios over 42 requirements, counted honestly rather
+pagination — 46 scenarios over 43 requirements, counted honestly rather
 than stretched to a 1:1 claim).
 Constraints and assumptions are checked via the Oracles stated alongside
 them rather than by separate scenarios; together, those scenarios and
@@ -3349,19 +3553,30 @@ execute earlier.
   (lint and TypeScript checks counted zero) assert the label text; the
   dialog-opening legs are the owner-run step, last stage (nothing is
   launched before it).
-- **AC-002 (FR-002):** Given file A is displayed, When the user opens file B,
-  Then the view shows B's content and none of A's. Launch-side legs (O38),
-  owner-run — the executable is never agent-run: Given the app running with A
-  displayed, When the owner runs `MarkdownViewer bar.md` from a folder that
-  is not A's, Then the existing window comes to the front and shows `bar.md`,
-  with no second window and no second document; Given the app running, When
-  the owner runs `MarkdownViewer` with no argument from another folder, Then
-  the existing window only comes to the front and the displayed document is
-  unchanged; Given a launch naming `a.md b.md`, Then `a.md` is the document
-  displayed and `b.md` is named on the launching shell's standard error.
+- **AC-002 (FR-002):** *Superseded, quoted old → new:* "Given file A is
+  displayed, When the user opens file B, Then the view shows B's content and
+  none of A's." *New (O41):* Given file A displayed, When the user opens
+  file B (dialog, drop, recent entry, launch), Then B's content is
+  displayed in a NEW active tab AND A remains open in its own tab —
+  selecting A's tab restores A's content; Given file A displayed, When the
+  reader follows a local link to B (FR-022's navigation), Then B replaces
+  A's tab content in place (no new tab) and Back returns to A; Given the
+  same path opened twice, Then the existing
+  tab activates (no duplicate). Launch-side legs (O38, restated for tabs),
+  owner-run — the executable is never agent-run: Given the app running with
+  A displayed, When the owner runs `MarkdownViewer bar.md` from a folder
+  that is not A's, Then the existing window comes to the front and shows
+  `bar.md` as a NEW tab, with no second window (the pre-O41 "no second
+  document" leg retires with FR-002's amendment — quoted there); Given the
+  app running, When the owner runs `MarkdownViewer` with no argument from
+  another folder, Then the existing window only comes to the front, no tab
+  opens and the displayed document is unchanged; Given a launch naming
+  `a.md b.md`, Then `a.md` is the document displayed and `b.md` is named on
+  the launching shell's standard error (first wins — unchanged by O41).
   Headless legs, named: the intake policy's units (first file argument wins,
   further arguments reported on stderr, a relative input joined onto the
-  directory the launch carried).
+  directory the launch carried) plus the tab-open unit (every open route
+  yields a new active tab; a repeat path activates the existing tab).
 - **AC-003 (FR-003):** Given a document containing a ` ```mermaid ` flowchart
   block, When it is opened, Then a diagram image is displayed in place of the
   block and the mermaid source text is not displayed.
@@ -3874,10 +4089,13 @@ execute earlier.
   appears, the window stays responsive, nothing crashes; Headless leg:
   the store holds paths only (no content field) and the menu construction
   builds the list. Owner-run click-through, last stage.
-- **AC-039 (FR-031):** Given documents A then B displayed (or A → B via a
-  local link), When File → Back is chosen, Then A is displayed again and a
-  disk edit to A afterwards refreshes into the view (the watch re-armed by
-  the step); When Back is chosen again, Then nothing moves — no error, no
+- **AC-039 (FR-031):** Given documents A then B displayed (as two tabs
+  under O41, or A → B via a local link inside one tab), When File → Back
+  is chosen, Then A is displayed again — its EXISTING tab activating where
+  it is still open, never a duplicate tab — and a disk edit to A
+  afterwards refreshes into the view (A's watch never released under the
+  tab model; under the link path, re-armed by the step as before); When
+  Back is chosen again, Then nothing moves — no error, no
   blank view (history empty); Given only one document ever opened, When
   Back is chosen, Then it is inert from the start; Headless legs: no
   history field in any message payload (shell-side pin — no crossing),
@@ -3890,9 +4108,12 @@ execute earlier.
   carries exactly five messages" — expired with AR-3 at `26bbdc2` and
   the implementation at `8fab1e6`, quoted here as the record). Owner-run menu
   legs, last stage.
-- **AC-040 (FR-032):** Given a document displayed, When File → Close is
-  chosen, Then the view returns to the empty state, the window stays
-  open, and the title shows the application name (FR-027); Given that
+- **AC-040 (FR-032):** Given ONE document displayed (the only tab), When
+  File → Close is chosen, Then the view returns to the empty state, the
+  window stays open, and the title shows the application name (FR-027);
+  Given TWO tabs with A active (O41's amendment), When Close is chosen,
+  Then A's tab closes and B's document is displayed — never the empty
+  state — with the title naming B's file; Given that
   just-closed file edited on disk, When watched, Then the view does NOT
   resurrect it (the watch was released — closed stays closed); Given the
   empty view with history, When Back is chosen, Then the last history
@@ -3976,6 +4197,34 @@ execute earlier.
   checks the gate already counts. Owner-run legs, last stage: every stream
   and exit code above is read by the OWNER from the real executable — the
   executable is never agent-run.
+
+- **AC-046 (FR-038):** Given file A displayed, When the owner opens file B
+  by an open route (File → Open, drop, recent entry, warm
+  `MarkdownViewer bar.md`, association), Then B is displayed in a NEW active
+  tab while A remains open in its own tab — and no second window ever
+  appears; Given file A displayed, When a local link to B is followed,
+  Then B navigates A's tab in place (tab count unchanged) and File → Back
+  returns to A (its watch switching per FR-022); Given tabs [A, B] with B
+  active, When File → Back is chosen, Then A's EXISTING tab activates —
+  never a duplicate tab — and B stays open; Given two tabs, When the owner activates the other tab, Then its
+  document shows with its own scroll position retained, and Find's match
+  count and Print act on the ACTIVE tab's document only; Given a
+  background tab's file edited on disk, Then that tab's document refreshes
+  without changing which tab is active; Given two tabs with A active, When
+  Ctrl+W (or File → Close) is used, Then A's tab closes and B's document is
+  displayed — never the empty view — and editing A's closed file afterward
+  resurrects nothing (its watch released) while B's watch still works;
+  Given a path already open in a tab, When any open route names it again,
+  Then the EXISTING tab activates (no duplicate tab); Given multi-file argv
+  `a.md b.md`, Then first-wins with `b.md` on stderr (unchanged by O41);
+  Headless legs: the route unit (every open route yields tab-open; repeat
+  path yields activate-existing; argv policy unchanged), the persistence
+  pin (FR-025's remembered set still counts exactly five kinds and the tab
+  set is not among them — relaunch restores skin/zoom/layout, not tabs),
+  and the message pin (seven crossing messages, or an architecture grant
+  recorded before any eighth — an ungranted eighth FAILS; no capability
+  entry beyond the two). Owner-run legs live, last stage — the executable
+  is never agent-run before it.
 
 ## Open Questions
 

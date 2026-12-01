@@ -1,6 +1,6 @@
-// ipc-contract — the TypeScript mirror of the seven crossing messages
+// ipc-contract — the TypeScript mirror of the eight crossing messages
 // (architecture component C4; design DS-003 / DS-009 / DS-020 / DS-027 /
-// AR-1 / AR-3; D5's
+// DS-031; AR-1 / AR-3 / AR-4; D5's
 // bridge-side import).
 //
 // This mirrors the Rust crate `ipc-contract` **variant-for-variant over the
@@ -101,31 +101,60 @@ export interface ViewSettings {
 
 /** DS-020's render body: `payload` `Some` presents a document/error exactly
  *  as before; `null` is the **view-only update** the layout menu click emits
- *  (attribute flip + anchor re-scroll, no DOM swap). */
+ *  (attribute flip + anchor re-scroll, no DOM swap). `tabs` (AR-4 ruling 1)
+ *  is the optional tab list — present on every state delivery, absent from
+ *  the one-shot view-only emissions. */
 export interface RenderView {
   payload: RenderPayload | null;
   view: ViewSettings;
+  tabs?: TabInfo[];
 }
 
 /** Externally tagged: `{"text": …}` / `{"image_png": [b…]}` (snake_case, bytes as a number array). */
 export type ClipboardWrite = { text: string } | { image_png: number[] };
 
+/** AR-4's granted eighth message's vocabulary (T-095, DS-031(c)): exactly
+ *  two actions — activate a tab, close a tab; anything else fails closed. */
+export type TabActionKind = "activate" | "close";
+
+/** The payload of the eighth crossing message — the tab strip's ask. `tab`
+ *  is the shell-assigned tab ORDINAL (session-stable Vec index): a display
+ *  id, NEVER a path (C4's no-path bound as AR-4 wrote it). u32 ↔ number. */
+export interface TabAction {
+  action: TabActionKind;
+  tab: number;
+}
+
+/** AR-4 ruling 1's tab-list entry (one per open tab, state deliveries only).
+ *  `label` is the FILE NAME only — never a directory component, never a path;
+ *  `tab` is the same ordinal `tab_action` names; `active` marks the tab the
+ *  paired payload displays. */
+export interface TabInfo {
+  tab: number;
+  label: string;
+  active: boolean;
+}
+
 /** The `shell-to-webview` channel — one message, its shape widened under
  *  DS-020 (`RenderView`); the variant count did not move. */
 export type ShellToWebview = { render: RenderView };
 
-/** The `webview-to-shell` channel — closed at seven since AR-3's grant
- *  (T-079): `block_error` / `write_clipboard` are the object forms, and the
+/** The `webview-to-shell` channel — closed at eight since AR-4's grant
+ *  (T-095): `block_error` / `write_clipboard` / `tab_action` are the object
+ *  forms, and the
  *  bare strings are `refresh` (F5/Ctrl+R/startup), `open_dialog` (AR-1's
  *  field-less fifth), `back` (AR-3's sixth — the Alt+← chord) and
- *  `close_document` (AR-3's seventh — the Ctrl+W chord). */
+ *  `close_document` (AR-3's seventh — the Ctrl+W chord); `tab_action`
+ *  (AR-4's eighth — the strip's `{action, tab}`) joins as the first
+ *  payloaded ask since `write_clipboard`. */
 export type WebviewToShell =
   | "refresh"
   | { block_error: BlockError }
   | { write_clipboard: ClipboardWrite }
   | "open_dialog"
   | "back"
-  | "close_document";
+  | "close_document"
+  | { tab_action: TabAction };
 
 function fail(message: string): never {
   throw new Error(`ipc-contract: ${message}`);
@@ -272,19 +301,52 @@ function checkViewSettings(value: unknown): ViewSettings {
   return value as unknown as ViewSettings;
 }
 
+function checkTabInfo(value: unknown): TabInfo {
+  if (!isRecord(value) || !exactKeys(value, ["tab", "label", "active"])) {
+    fail(`tab info must be {tab, label, active}, got ${describe(value)}`);
+  }
+  if (typeof value.tab !== "number" || !Number.isInteger(value.tab) || value.tab < 0 || value.tab > 0xffffffff) {
+    fail(`tab info: tab must be a u32 ordinal, got ${describe(value.tab)}`);
+  }
+  if (typeof value.label !== "string") {
+    fail(`tab info: label must be a string, got ${describe(value.label)}`);
+  }
+  if (typeof value.active !== "boolean") {
+    fail(`tab info: active must be a boolean, got ${describe(value.active)}`);
+  }
+  return value as unknown as TabInfo;
+}
+
 /** DS-020's render envelope — `{payload, view}`, both keys required (the
- *  view-only form spells `payload` `null`, never omits it). The payload is
+ *  view-only form spells `payload` `null`, never omits it) — plus the
+ *  optional `tabs` list since AR-4 (allowed beside the two, never replacing
+ *  either: any other key set fails closed). The payload is
  *  checked first, so an off-contract payload fails on ITS fault; the `view`
  *  vocabulary checks (layout, then the one-shot zoom step) are the last
  *  thing a well-formed envelope can fail on. */
 function checkRenderView(value: unknown): RenderView {
-  if (!isRecord(value) || !exactKeys(value, ["payload", "view"])) {
-    fail(`render view must be {payload, view}, got ${describe(value)}`);
+  if (!isRecord(value)) {
+    fail(`render view must be an object, got ${describe(value)}`);
+  }
+  const allowed = ["payload", "view", "tabs"];
+  const keys = Object.keys(value);
+  if (
+    !Object.prototype.hasOwnProperty.call(value, "payload") ||
+    !Object.prototype.hasOwnProperty.call(value, "view") ||
+    keys.length > allowed.length ||
+    keys.some((key) => !allowed.includes(key))
+  ) {
+    fail(`render view must be {payload, view, tabs?}, got ${describe(value)}`);
   }
   if (value.payload !== null) {
     checkRenderPayload(value.payload);
   }
   checkViewSettings(value.view);
+  if (Object.prototype.hasOwnProperty.call(value, "tabs")) {
+    if (!Array.isArray(value.tabs) || !value.tabs.every(checkTabInfo)) {
+      fail(`render view: tabs must be tab infos, got ${describe(value.tabs)}`);
+    }
+  }
   return value as unknown as RenderView;
 }
 
@@ -321,7 +383,23 @@ function checkClipboardWrite(value: unknown): ClipboardWrite {
   return fail(`clipboard write must be {text} or {image_png}, got ${describe(value)}`);
 }
 
-/** Parse one `shell-to-webview` payload; throws on anything off-contract. */
+function checkTabAction(value: unknown): TabAction {
+  if (!isRecord(value) || !exactKeys(value, ["action", "tab"])) {
+    fail(`tab action must be {action, tab}, got ${describe(value)}`);
+  }
+  if (value.action !== "activate" && value.action !== "close") {
+    fail(`tab action: unknown action ${describe(value.action)}`);
+  }
+  if (typeof value.tab !== "number" || !Number.isInteger(value.tab) || value.tab < 0 || value.tab > 0xffffffff) {
+    fail(`tab action: tab must be a u32 ordinal, got ${describe(value.tab)}`);
+  }
+  return value as unknown as TabAction;
+}
+
+/** Parse one `shell-to-webview` payload; throws on anything off-contract.
+ *  The envelope is `{payload, view}` plus — since AR-4's grant (T-095) — the
+ *  optional `tabs` list (AR-4 ruling 1: the tab strip's state rides this one
+ *  message; absent from the one-shot view-only emissions). */
 export function parseShellToWebview(value: unknown): ShellToWebview {
   if (!isRecord(value) || !exactKeys(value, ["render"])) {
     fail(`shell-to-webview payload must be {render}, got ${describe(value)}`);
@@ -334,7 +412,9 @@ export function parseShellToWebview(value: unknown): ShellToWebview {
  *  The four bare strings are `refresh` (F5/Ctrl+R/startup), `open_dialog`
  *  (AR-1's field-less Ctrl+O request) and — since AR-3's grant (T-079) —
  *  `back` (the field-less Alt+← request) and `close_document` (the
- *  field-less Ctrl+W request). */
+ *  field-less Ctrl+W request); the object forms add `block_error`,
+ *  `write_clipboard` and — since AR-4's grant (T-095) — `tab_action`
+ *  ({action, tab}, DS-031(c)). */
 export function parseWebviewToShell(value: unknown): WebviewToShell {
   if (typeof value === "string") {
     if (value === "refresh" || value === "open_dialog" || value === "back" || value === "close_document") {
@@ -349,6 +429,10 @@ export function parseWebviewToShell(value: unknown): WebviewToShell {
     }
     if (exactKeys(value, ["write_clipboard"])) {
       checkClipboardWrite(value.write_clipboard);
+      return value as unknown as WebviewToShell;
+    }
+    if (exactKeys(value, ["tab_action"])) {
+      checkTabAction(value.tab_action);
       return value as unknown as WebviewToShell;
     }
   }

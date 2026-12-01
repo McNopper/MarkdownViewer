@@ -24,8 +24,12 @@
 //             document listener for "mv:block-error" (C5's CustomEvent — not
 //             a module edge; DS-007)
 //             document listener for "mv:write-clipboard" (C5's copy
-//             CustomEvent — not a module edge; DS-009's second use of the
+//             CustomEvent - not a module edge; DS-009's second use of the
 //             DS-007 pattern)
+//             document listener for "mv:tab-action" (O41's tab strip - the
+//             third use of the DS-007 pattern; the detail IS the contract's
+//             TabAction {action, tab} forwarded unchanged as the EIGHTH
+//             crossing message, AR-4 at T-095 - an ordinal, never a path)
 //             document listener for "mv:escape" (O36 item 2, DS-030 (1)'s
 //             SEAM 3: render-surface's unconsumed Esc reflex — find bar
 //             closed first, fullscreen second; `isFullscreen()` gates
@@ -55,6 +59,7 @@ import {
   parseShellToWebview,
   type BlockError,
   type ClipboardWrite,
+  type TabAction,
   type WebviewToShell,
 } from "../contract/messages";
 import { present } from "../render-surface/render-surface";
@@ -84,8 +89,8 @@ export function start(): void {
     // reaches the listener by construction. The shell answers by re-deriving
     // the presentation from state, which repairs any earlier emission that
     // raced ahead of this subscription (the measured page-load flush case).
-    // Same message, second trigger (F5/Ctrl+R is the user side) — the set
-    // is seven since AR-3's grant (T-079), and this arm adds none of them.
+    // Same message, second trigger (F5/Ctrl+R is the user side) - the set
+    // is eight since AR-4's grant (T-095), and this arm adds none of them.
     .then(() => {
       const message: WebviewToShell = "refresh";
       void emit(WEBVIEW_TO_SHELL, message);
@@ -99,8 +104,8 @@ export function start(): void {
 
   // F5 **or Ctrl+R** = the user's explicit re-open (SW-004 / Q-002; FR-021
   // joined the browser-typical reload chord into this SAME listener — same
-  // message, same spelling, no variant of its own; seven messages since
-  // AR-3's grant, T-079; W4 step 5).
+  // message, same spelling, no variant of its own; eight messages since
+  // AR-4's grant, T-095; W4 step 5).
   // Both keys are consumed so the webview never reloads the page underneath
   // the shell (FR-021: reloading re-reads the DOCUMENT — the application
   // view itself never reloads or restarts, no blank flash, no state reset).
@@ -160,7 +165,8 @@ export function start(): void {
     // same capability-gated core command in both directions. The calls run
     // over Tauri's own IPC from the bridge, gated by DS-002's
     // core:window:allow-set-fullscreen; no contract message crosses (the
-    // crossing set stays seven since AR-3's grant, T-079). Logging is
+    // crossing set stays eight since AR-4's grant, T-095 - this chord asks
+    // for none of them). Logging is
     // console-local (design follow-up 4);
     // every non-success outcome is logged where it happens.
     void (async () => {
@@ -312,11 +318,29 @@ export function start(): void {
   });
 
   // O8's fourth message (W8 step 5): C5's `mv:write-clipboard` CustomEvent →
-  // `WebviewToShell.WriteClipboard`, forwarded unchanged — no inspection, no
+  // `WebviewToShell.WriteClipboard`, forwarded unchanged - no inspection, no
   // conversion, no plugin import (DS-009 / D4/D5 literal).
   document.addEventListener("mv:write-clipboard", (event) => {
     const detail = (event as CustomEvent<ClipboardWrite>).detail;
     const message: WebviewToShell = { write_clipboard: detail };
     void emit(WEBVIEW_TO_SHELL, message);
+  });
+
+  // AR-4's EIGHTH message (T-095, O41): C5's `mv:tab-action` CustomEvent →
+  // `WebviewToShell.TabAction`, forwarded unchanged - the detail already IS
+  // the contract's TabAction ({action, tab}: an ORDINAL, never a path -
+  // AR-4's ruling-2 bound held on this side too). Outcome logging follows
+  // the chords' convention; what the shell answers (the present that carries
+  // the new tab list) is state and stays unlogged here.
+  document.addEventListener("mv:tab-action", (event) => {
+    const detail = (event as CustomEvent<TabAction>).detail;
+    const message: WebviewToShell = { tab_action: detail };
+    void emit(WEBVIEW_TO_SHELL, message)
+      .then(() => {
+        console.log(`bridge: mv:tab-action -> ${detail.action} ${detail.tab}`);
+      })
+      .catch((error) => {
+        console.error("bridge: mv:tab-action emit failed:", error);
+      });
   });
 }

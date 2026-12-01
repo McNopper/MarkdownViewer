@@ -3830,8 +3830,10 @@ mod o36_shell_pins {
              ONE implementation",
         );
 
-        // Closed-set arm completeness: all seven variants are matched, none
-        // skipped with a wildcard (T-079's pin-table row for this file).
+        // Closed-set arm completeness: all eight-message/seven-variant
+        // dispatch arms are matched, none
+        // skipped with a wildcard (T-079's pin-table row for this file,
+        // extended by AR-4's `TabAction`, T-095).
         let dispatch = region(
             &pipeline,
             "pub fn handle_webview_message(",
@@ -3844,11 +3846,12 @@ mod o36_shell_pins {
             "OpenDialog",
             "Back",
             "CloseDocument",
+            "TabAction",
         ] {
             assert!(
                 dispatch.contains(&format!("WebviewToShell::{variant}")),
-                "the seven-message dispatch must carry the `{variant}` arm \
-                 (T-079's five→seven flip for pipeline.rs)",
+                "the eight-message dispatch must carry the `{variant}` arm \
+                 (T-079's five→seven flip for pipeline.rs; AR-4's seven→eight, T-095)",
             );
         }
         assert!(

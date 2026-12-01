@@ -142,7 +142,8 @@ dependency trees and also shown in the app's Help → About dialog.
 
 ## Status
 
-**v0.4.0** - the O1…O40 arc has shipped and every release cut runs the
+**v0.5.0** - the O41 tabs round has shipped (multi-document tabs in one
+window, the eighth crossing message), and every release cut runs the
 six-command gate on all three platforms (ubuntu, windows, macos) in CI;
-v0.4.0 is the double-click freeze hotfix. Still 0.x software: the
+v0.4.0 was the double-click freeze hotfix. Still 0.x software: the
 owner-run acceptance checklist is verified live on a real machine.

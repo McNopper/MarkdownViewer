@@ -99,6 +99,7 @@ fn run_open_with(app: &AppHandle, path: &Path, history: HistoryMode) {
         None
     };
     let payload = to_payload(result);
+    let tab_payload = payload.clone();
     let unreadable = match &payload {
         RenderPayload::Unreadable(error) => Some(*error),
         RenderPayload::Document(_) => None,
@@ -119,7 +120,12 @@ fn run_open_with(app: &AppHandle, path: &Path, history: HistoryMode) {
                 shell.note_departure(Some(path));
             }
             match unreadable {
-                None => shell.open_succeeded(path.to_path_buf(), watch),
+                None => {
+                    shell.open_succeeded(path.to_path_buf(), watch);
+                    // DS-031(a): record THIS tab's payload — the activation
+                    // source and the strip-only re-present source.
+                    shell.set_tab_payload(path, &tab_payload);
+                }
                 // W6(a) step 2 / DS-019: an open-path failure records WHAT a
                 // reload retries — the `Open` entry — so FR-021's matrix can try
                 // this exact document again and the kind never flips across
@@ -217,28 +223,36 @@ pub fn open_back(app: &AppHandle) {
     }
 }
 
-/// O36 item 23 / DS-028 (4) + DS-027's `empty` arm — the ONE close
-/// implementation behind both triggers (File→Close and the granted
-/// `WebviewToShell::CloseDocument` arm: "TWO routes, ONE ruling", FR-032 —
-/// the DOCUMENT closes, the window stays). The transition is
-/// [`ShellState::close_document`] (watch released, state → `Empty`, no
-/// departure note so the history survives), then `present` stages
-/// [`RenderPayload::Empty`] — the settled `{"state":"empty"}` re-present —
-/// and runs the seam's other two side-effects: the title falls back to
-/// [`crate::APP_TITLE`] and `sync_file_menu` disables Close/Properties.
-/// With nothing presented the call is the same defensive no-op as the menu's
-/// disabled entry (DS-028 (4): no state change, no error surface).
+/// O36 item 23 / DS-028 (4) + DS-027's `empty` arm, restated for tabs by
+/// O41 — the ONE close implementation behind all THREE triggers (File→Close,
+/// the granted `WebviewToShell::CloseDocument` arm, and AR-4's strip `×`
+/// through [`tab_action`]: "one primitive, three routes", FR-032 as amended).
+/// Closing closes the ACTIVE TAB: with siblings remaining the survivor's own
+/// payload presents (the strip shrank — the tabs list must follow — and the
+/// view never blanks); with the last tab the settled `{"state":"empty"}`
+/// re-present runs exactly as before. The closed path's watch is RELEASED
+/// with its entry (FR-032's strongest observable, per tab), no departure
+/// note and no pop (the history survives), the title and menu fall out of
+/// the seam's snapshot. No tab at all — including the cold error view — keeps
+/// the old inert end (DS-028 (4)'s defensive row).
 pub fn close_document(app: &AppHandle) {
-    let presented = shell_state(app)
-        .lock()
-        .expect("shell state lock poisoned")
-        .current_path()
-        .is_some();
-    if !presented {
-        eprintln!("shell: Close requested with no document presented - inert");
-        return;
+    let outcome = {
+        let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
+        if shell.tab_count() == 0 {
+            None
+        } else {
+            shell.close_document(); // the close transition (state half, FR-032)
+                                    // The last tab's transition leaves the state `RenderPayload::Empty`
+                                    // (DS-027's arm — present() stages it through this same gate); a
+                                    // survivor leaves its own payload, mirrored by `current_payload`
+                                    // from the state the transition just produced.
+            shell.current_payload()
+        }
+    };
+    match outcome {
+        Some(payload) => present(app, |_shell| {}, payload),
+        None => eprintln!("shell: Close requested with no document presented - inert"),
     }
-    present(app, |shell| shell.close_document(), RenderPayload::Empty);
 }
 
 /// The state-transition + presentation tail every route shares: apply the
@@ -267,7 +281,7 @@ fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: R
     // cold-start double-click open: the process stayed alive, and the intake
     // trace stopped at `read OK` because BOTH trace points sat behind the
     // block (observed live 2026-11-30).
-    let (staged, recent_changed, title, menu_depth, menu_presented) = {
+    let (staged, recent_changed, title, menu_depth, menu_presented, tabs) = {
         let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
         transition(&mut shell);
         // Item 1 - `shell.title()` -> `Window::set_title`: NAME out to the
@@ -285,12 +299,17 @@ fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: R
         // recents session copy - take the flag (clearing it) so the record
         // write below happens once per real change.
         let recent_changed = shell.take_recent_change();
+        // AR-4 ruling 1 (O41): the TAB LIST for this state delivery,
+        // snapshotted from the same state the title describes — the page can
+        // never receive a strip the shell disagrees with.
+        let tabs = shell.tab_infos();
         (
             shell.stage(payload),
             recent_changed,
             title,
             menu_depth,
             menu_presented,
+            tabs,
         )
     };
     // No state lock is held from here: the cross-thread UI writes may wait
@@ -314,7 +333,7 @@ fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: R
     match staged {
         Staged::Emit(payload) => {
             trace(&format!("present: emit now ({label})"));
-            emit_render(app, document_view(payload));
+            emit_render(app, document_view(payload, tabs));
         }
         // The presentation gate's held arm: the payload is parked in `pending`
         // until `flush_pending_after_page_load` delivers it, and that flush's
@@ -323,20 +342,125 @@ fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: R
     }
 }
 
-/// The watcher's sink: both [`watcher::WatchEvent`]s run the same re-read
-/// (W4 step 3) — a `Removed` event's re-read fails straight into W6(a)'s
-/// `RenderPayload::Unreadable`, so the error channel already exists and no
-/// new one is created. The handle is owned by the state; dropping it from
-/// inside this very callback is safe by construction (the watcher's drop
-/// never joins its thread).
+/// FR-022 as restated by O41 — IN-TAB NAVIGATION: the link route's placement
+/// (FR-038(c)'s navigation class). The read/parse half is the ONE pipeline's;
+/// the state half rewrites the ACTIVE tab's entry to the target (its old
+/// watch released, its new one armed — DS-031(d)), noting the departure first
+/// (FR-031: a link-follow pushes). A target that is ALREADY open in a tab
+/// degrades to the dedupe open (FR-002's clause — activate that tab, never a
+/// duplicate path in the set).
+pub fn run_navigate(app: &AppHandle, path: &Path) {
+    let known = shell_state(app)
+        .lock()
+        .expect("shell state lock poisoned")
+        .tab_index(path)
+        .is_some();
+    if known {
+        run_open(app, path); // dedupe: activate the existing tab
+        return;
+    }
+    trace(&format!("run_navigate: entry {}", path.display()));
+    let result = open_path(path);
+    match result.as_ref() {
+        Ok(_) => trace("run_navigate: read OK"),
+        Err(error) => trace(&format!("run_navigate: read FAILED {:?}", error.kind)),
+    }
+    // The target is not in the tab set, so no live handle can cover it:
+    // always arm fresh (a registration failure logs and stays `None`, the
+    // same C2 edge every route accepts).
+    let watch = if result.is_ok() {
+        match watcher::watch(path, watcher_sink(app.clone(), path.to_path_buf())) {
+            Ok(handle) => Some(handle),
+            Err(error) => {
+                eprintln!(
+                    "shell: auto-refresh unavailable for {}: {error}",
+                    path.display()
+                );
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let payload = to_payload(result);
+    let tab_payload = payload.clone();
+    let unreadable = match &payload {
+        RenderPayload::Unreadable(error) => Some(*error),
+        RenderPayload::Document(_) => None,
+        RenderPayload::Empty => None,
+    };
+    present(
+        app,
+        |shell| {
+            // FR-031's push rule: a link-follow leaves a document behind —
+            // noted BEFORE the transition rewrites the active entry.
+            shell.note_departure(Some(path));
+            match unreadable {
+                None => shell.navigate_active(path.to_path_buf(), watch, &tab_payload),
+                Some(error) => {
+                    shell.open_failed(error, Some(UnreadableRetry::Open(path.to_path_buf())))
+                }
+            }
+        },
+        payload,
+    );
+}
+
+/// The watcher's per-TAB re-read (FR-038(a) / DS-031(d)): an event re-reads
+/// ITS tab's path — the ACTIVE tab goes through the one open pipeline exactly
+/// as before (same-path carry, the seam's present), while a BACKGROUND tab
+/// re-reads into its cached payload WITHOUT touching the active view, the tab
+/// list or history ("that tab refreshes, the active tab never changes" — the
+/// fresh bytes reach the page when the tab is next presented). A raced event
+/// for a path with no tab (closed in between) is logged and dropped: closed
+/// stays closed, nothing resurrects (FR-032's observable).
+pub fn run_watch_refresh(app: &AppHandle, path: &Path) {
+    let classification = {
+        let shell = shell_state(app).lock().expect("shell state lock poisoned");
+        shell
+            .tab_index(path)
+            .map(|index| index == shell.active_index())
+    };
+    match classification {
+        None => {
+            trace(&format!(
+                "watch refresh: no tab for {} - ignored",
+                path.display()
+            ));
+            eprintln!(
+                "shell: watch event for a path with no tab ({}) - ignored",
+                path.display()
+            );
+        }
+        Some(true) => run_open(app, path),
+        Some(false) => {
+            trace(&format!("watch refresh: background tab {}", path.display()));
+            let payload = to_payload(open_path(path));
+            let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
+            // A failed background read caches the ERROR for that tab (it
+            // presents as FR-006 when the tab is activated); the active view
+            // and the strip stay untouched.
+            shell.set_tab_payload(path, &payload);
+        }
+    }
+}
+
+/// The watcher's sink: every [`watcher::WatchEvent`] re-reads through the
+/// per-tab route above (W4 step 3's classification now decides WHICH tab) —
+/// a `Removed` event's re-read fails straight into `RenderPayload::Unreadable`
+/// (active tab: presented; background tab: cached for the tab), so the error
+/// channel already exists and no new one is created. The handle is owned by
+/// the state; dropping it from inside this very callback is safe by
+/// construction (the watcher's drop never joins its thread).
 fn watcher_sink(app: AppHandle, path: PathBuf) -> impl Fn(watcher::WatchEvent) + Send + 'static {
-    move |_event| run_open(&app, &path)
+    move |_event| run_watch_refresh(&app, &path)
 }
 
 /// Deliver one `webview-to-shell` message (the bridge's fire-and-forget
-/// signals; **seven** messages since AR-3's grant — DS-009's fourth, T-039's
-/// fifth `OpenDialog`, and AR-3's field-less sixth/seventh `Back` /
-/// `CloseDocument`, T-079, `26bbdc2` — the count T-079's pin table flips
+/// signals; **eight** messages since AR-4's grant — DS-009's fourth, T-039's
+/// fifth `OpenDialog`, AR-3's field-less sixth/seventh `Back` /
+/// `CloseDocument` (T-079, `26bbdc2`) and AR-4's payloaded eighth
+/// `TabAction` (T-095, O41) — the count AR-4's pin table flips
 /// here). Matching on the borrowed
 /// message keeps `message` itself available to the clipboard arm, which
 /// hands the whole message to [`clipboard::deliver`] — the same function
@@ -447,6 +571,45 @@ pub fn handle_webview_message(app: &AppHandle, message: WebviewToShell) {
         // the DOCUMENT closes, the window stays; nothing about the window
         // crosses, so the field-less variant cannot mean quit).
         WebviewToShell::CloseDocument => close_document(app),
+        // AR-4's granted EIGHTH message (T-095, O41's tab contract) — the
+        // strip's ask: activate or close the NAMED tab (the payload is an
+        // ordinal, never a path — C4's no-path bound as AR-4 wrote it).
+        // [`tab_action`] validates against the live set, runs the SAME state
+        // primitives the menu routes use, and answers through the one
+        // `render` message (tab list + active flag + content in one
+        // delivery — the strip's single truth).
+        WebviewToShell::TabAction(action) => tab_action(app, action),
+    }
+}
+
+/// AR-4's eighth message's dispatch (T-095 / DS-031(c)): activate or close
+/// `action.tab`. Inert outcomes — out-of-range ordinals and the
+/// already-displayed active tab — are LOGGED and ignored (the repo's
+/// non-success rule; never an error surface), and every live outcome rides
+/// the existing presentation seam so the strip, the title and the menu all
+/// follow the same state snapshot.
+pub fn tab_action(app: &AppHandle, action: &ipc_contract::TabAction) {
+    use ipc_contract::TabActionKind;
+    let index = action.tab as usize;
+    let outcome = {
+        let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
+        match action.action {
+            TabActionKind::Activate => shell.activate_tab(index),
+            TabActionKind::Close => shell.close_tab(index),
+        }
+    };
+    match outcome {
+        Some(payload) => present(app, |_shell| {}, payload),
+        None => {
+            trace(&format!(
+                "tab_action: {:?} {index} inert (ignored)",
+                action.action
+            ));
+            eprintln!(
+                "shell: tab_action {:?} for tab {index} out of range or inert - ignored",
+                action.action
+            );
+        }
     }
 }
 
@@ -457,17 +620,24 @@ pub fn handle_webview_message(app: &AppHandle, message: WebviewToShell) {
 /// repaired by the bridge's post-subscription startup request, answered
 /// through the state-derived `Refresh` arm above (design C3's second half).
 pub fn flush_pending_after_page_load(app: &AppHandle) {
-    let held = shell_state(app)
-        .lock()
-        .expect("shell state lock poisoned")
-        .page_loaded();
+    // The held payload and the tab list for it come from ONE lock
+    // (AR-4 ruling 1: the strip rides the same delivery — the flush cannot
+    // carry a payload with a stale list).
+    let held = {
+        let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
+        let held = shell.page_loaded();
+        held.map(|payload| {
+            let tabs = shell.tab_infos();
+            (payload, tabs)
+        })
+    };
     match held {
-        Some(payload) => {
+        Some((payload, tabs)) => {
             trace(&format!(
                 "page load: flushing the held payload ({})",
                 payload_label(&payload)
             ));
-            emit_render(app, document_view(payload));
+            emit_render(app, document_view(payload, tabs));
         }
         None => trace("page load: no held payload"),
     }
@@ -615,7 +785,11 @@ pub fn seed_layout(layout: LayoutMode) {
 /// apply `zoom`'s invariants verbatim ("written only by the emission that
 /// asks for it, absent from every state delivery and from every document
 /// render, never replayed").
-fn document_view(payload: RenderPayload) -> RenderView {
+/// The `document_view` constructor: a state delivery carries the TAB LIST
+/// (AR-4 ruling 1 — `tabs` rides `render`, `Some` for every present the seam
+/// builds, `Some([])` when the last tab closed), while the one-shot view-only
+/// emissions below pass `tabs: None` so their wire stays byte-identical.
+fn document_view(payload: RenderPayload, tabs: Vec<ipc_contract::TabInfo>) -> RenderView {
     RenderView {
         payload: Some(payload),
         view: ViewSettings {
@@ -625,6 +799,7 @@ fn document_view(payload: RenderPayload) -> RenderView {
             fit_width: None,
             drag: None,
         },
+        tabs: Some(tabs),
     }
 }
 
@@ -635,7 +810,7 @@ fn document_view(payload: RenderPayload) -> RenderView {
 /// bridge routes it to `present`, which flips `data-layout` with W15 step 4's
 /// anchor rule and swaps nothing — and in `Empty`/`Unreadable` the flip still
 /// lands, so the surface can never drift from what the menu marks. The set's
-/// count stays at **seven** (still one shell→webview message — the O36 round
+/// count stays at **eight** (still one shell→webview message — the O36 round
 /// widened the `view` envelope, never the variant set), the capability floor
 /// stays two, no eval. The one-shot fields are written `None` here (DS-022
 /// invariant (i) + DS-027): only their own menu/drag clicks carry a value,
@@ -660,6 +835,7 @@ pub fn select_layout(app: &AppHandle, layout: LayoutMode) {
                 fit_width: None,
                 drag: None,
             },
+            tabs: None,
         },
     );
 }
@@ -671,7 +847,7 @@ pub fn select_layout(app: &AppHandle, layout: LayoutMode) {
 /// on the existing `shell-to-webview` channel. Nothing is written — no mark
 /// (the scale is never reported shell-side), no `store_view_settings` (the
 /// shell owns no zoom), no `set_theme` — and the set's count stays at
-/// **seven** (one field on one variant), the capability floor stays two, no eval.
+/// **eight** (one field on one variant — the count AR-4 moved, T-095), the capability floor stays two, no eval.
 /// `layout` goes along unchanged (the session copy — single writer, so
 /// nothing can drift); `zoom` is present ONLY on this click's emission
 /// (`Some` here, `None` on every other emission — DS-022 invariant (i)), so
@@ -688,6 +864,7 @@ pub fn menu_zoom(app: &AppHandle, zoom: ZoomCommand) {
                 fit_width: None,
                 drag: None,
             },
+            tabs: None,
         },
     );
 }
@@ -738,6 +915,7 @@ pub fn menu_view_action(app: &AppHandle, field: ViewField) {
                 fit_width,
                 drag,
             },
+            tabs: None,
         },
     );
 }
@@ -946,7 +1124,18 @@ mod o36_payload_arms {
     /// never replayed").
     #[test]
     fn a_document_render_carries_no_one_shot_field() {
-        let view = document_view(RenderPayload::Empty).view;
+        let tabs = vec![ipc_contract::TabInfo {
+            tab: 0,
+            label: "doc.md".to_string(),
+            active: true,
+        }];
+        let view = document_view(RenderPayload::Empty, tabs.clone()).view;
+        let rendered = document_view(RenderPayload::Empty, tabs.clone());
+        assert_eq!(
+            rendered.tabs,
+            Some(tabs),
+            "AR-4 ruling 1: a state delivery carries the tab list",
+        );
         assert_eq!(view.zoom, None, "DS-022 invariant (i) unchanged");
         assert_eq!(
             view.action, None,

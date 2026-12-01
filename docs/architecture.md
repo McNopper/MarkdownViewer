@@ -92,10 +92,10 @@ is not the decomposition.
 | # | Component | Responsibility | Part | Depends on |
 |---|---|---|---|---|
 | C1 | **mdcore** (Rust library crate) | Parse a document: GFM + footnotes + `$…$`/`$$…$$` math via pulldown-cmark into a self-contained HTML payload with mermaid/math placeholders; contain malformed fragments (FR-007) so the rest still renders. Pure functions over `&str` — no files, no windows, no Tauri. | P2 | pulldown-cmark, std only |
-| C2 | **watcher** (Rust library/module) | Watch the *currently open* path with a 100 ms debounce (SW-004), emit change events; handle replace/rename. Knows one path, never opens files. | P4 | notify-class crate, std |
-| C3 | **shell** (Rust binary crate, Tauri app) | Window + lifecycle, argv/path intake at cold start and on instance-forward, native open-file dialog, the FR-015 drag-drop intake (native drop events, handled Rust-side — drop section), read-only file read, orchestration: path → mdcore → IPC; the clipboard writes of FR-013 through the Tauri clipboard plugin (the only component that touches the system clipboard); process exit. No logic beyond orchestration. The only component allowed to import Tauri APIs. | P1 | C1, C2, C4, Tauri, `tauri-plugin-clipboard-manager` |
-| C4 | **ipc-contract** (Rust module + TypeScript mirror) | The message types crossing the shell ⇄ webview boundary: render payload, refresh trigger, per-block error signals (FR-007), the write-clipboard payload (FR-013 — O8's **fourth** crossing message, see the copy section), the field-less `open_dialog` request (FR-001's keyboard route — AR-1's grant at T-039, the **fifth** crossing message), and — since AR-3's grant at T-079 — the two field-less chord requests `back` and `close_document` (FR-031's / FR-032's keyboard routes, the **sixth and seventh** crossing messages, chord section below). Types only — no behavior. | P1/P3 edge | serde (Rust side) |
-| C5 | **render-surface** (webview frontend) | Display the HTML/CSS; run bundled offline mermaid.js on diagram fences and KaTeX on math placeholders (SW-003); per-block error badges (FR-007); hold the single DOM copy of the document; host the in-document find bar (FR-012), the three skins (FR-014) and the per-block copy controls including the canvas rasterization of a diagram to PNG (FR-013). | P3 | C4 mirror, bundled assets |
+| C2 | **watcher** (Rust library/module) | Watch the *open tabs'* paths — one watch per open tab since O41/FR-038(a) — each with a 100 ms debounce (SW-004), change events routed to that tab, watches released on tab close; handle replace/rename. Knows paths, never opens files. | P4 | notify-class crate, std |
+| C3 | **shell** (Rust binary crate, Tauri app) | Window + lifecycle, argv/path intake at cold start and on instance-forward, native open-file dialog, the FR-015 drag-drop intake (native drop events, handled Rust-side — drop section), read-only file read, orchestration: path → mdcore → IPC; since O41/FR-038: ownership of the TAB SET (paths, watches, order, active index, session history — `ShellState`'s extension) and the `tab_action` dispatch (AR-4, one close implementation for all three routes); the clipboard writes of FR-013 through the Tauri clipboard plugin (the only component that touches the system clipboard); process exit. No logic beyond orchestration. The only component allowed to import Tauri APIs. | P1 | C1, C2, C4, Tauri, `tauri-plugin-clipboard-manager` |
+| C4 | **ipc-contract** (Rust module + TypeScript mirror) | The message types crossing the shell ⇄ webview boundary: render payload, refresh trigger, per-block error signals (FR-007), the write-clipboard payload (FR-013 — O8's **fourth** crossing message, see the copy section), the field-less `open_dialog` request (FR-001's keyboard route — AR-1's grant at T-039, the **fifth** crossing message), and — since AR-3's grant at T-079 — the two field-less chord requests `back` and `close_document` (FR-031's / FR-032's keyboard routes, the **sixth and seventh** crossing messages, chord section below), and — since AR-4's grant at T-095 — the payloaded `tab_action` (O41's tab-strip activate/close: `{ action, tab-ordinal }`, never a path — the **eighth** crossing message, tab-contract section below). Types only — no behavior. | P1/P3 edge | serde (Rust side) |
+| C5 | **render-surface** (webview frontend) | Display the HTML/CSS; run bundled offline mermaid.js on diagram fences and KaTeX on math placeholders (SW-003); per-block error badges (FR-007); hold the presented document per TAB and the tab strip itself since O41 (FR-038: strip DOM, labels from `render`'s tab list, instant activation swap page-local, strip actions emit `tab_action` per AR-4); host the in-document find bar (FR-012), the three skins (FR-014) and the per-block copy controls including the canvas rasterization of a diagram to PNG (FR-013). | P3 | C4 mirror, bundled assets |
 | C6 | **bridge** (webview frontend) | The **only** module in the frontend that may import Tauri APIs (`@tauri-apps/api`); delivers payloads from IPC into render-surface and sends error signals — and the FR-013 write-clipboard message — back. | P3 edge | Tauri frontend API, C4, C5 |
 | C7 | **bundle-config** (build plane) | The `tauri.conf.json` app/window config plus the bundle section reduced to what feeds the exe's icon (O32: no installer is built — T-067's landed shape `active: false`, `targets: []`, `icon` kept; `bundle.fileAssociations` and the NSIS target left the config with the cut) — plus the repo-owned registration files, the *only* association material (see the association section). Produces, per platform, the deliverable of FR-009 (portable artifact — no association emission). | P5 | nothing at runtime |
 | C8 | **gate-tooling** (build plane) | The gate driver `tools/verify.mjs` (six steps, counted zero/zero, SW-008), deterministic fixtures via `tools/gen-fixtures.mjs`, and the lint configurations the six commands read. **Exists in the tree since implementation part 1** (T-005's scaffold: both files present, lint configs present, the driver run green) — the "TO BE CREATED / documentation-only" marker this row carried is retired; what part 1 did not deliver is runtime code, see the repository-state note below. | P6 | nothing at runtime |
@@ -188,7 +188,7 @@ stage's to write; what is fixed here is the shape and the direction.
 - **watcher → shell:** `watch(path) -> WatchHandle`, emitting a debounced
   `Changed` event for that path only; the explicit re-open path stays
   available (SW-004 / Q-002).
-- **ipc-contract messages — SEVEN, the count since AR-3's grant (T-079):** shell →
+- **ipc-contract messages — EIGHT, the count since AR-4's grant (T-095, tab contract below):** shell →
   webview `render(payload)` (initial paint and every replacement + the
   view-state carry/apply (FR-024) — AR-2's wording sync); webview →
   shell `refresh` (explicit re-open), `block-error(kind, position)` (FR-007's
@@ -210,17 +210,24 @@ stage's to write; what is fixed here is the shape and the direction.
   field-less, so no path, no history entry and no window flag crosses, no
   capability entry — the two-entry floor stands — no dependency. Count
   history: **three** messages before O8's copy round, **four** since it,
-  **five** since AR-1's grant (T-039), **seven** since this grant (AR-3,
+  **five** since AR-1's grant (T-039), **seven** since AR-3's grant (AR-3,
   T-079 — both O36 chord asks ruled in one round: the sixth is item 13's
   back chord, the seventh is item 21's close chord, which FR-032 disclosed
-  as this round's second ask); design's amendment round
-  amends its enums to exactly these seven (the precise type and serde
+  as this round's second ask), **eight** since AR-4's grant (T-095 — the
+  tab contract's `tab_action`, O41); design's amendment round
+  amends its enums to exactly these eight (the precise type and serde
   spelling is design's). No other round adds a message: the O10 drag-drop
   round's shell-side intake adds none (drag-drop section) and O11's
   fullscreen took its capability entry, not a message (fullscreen section).
-  The set stays closed at these seven — no eighth message (AR-3's
-  granted-amendment form of the contract's closed-set pin; the crate doc
-  line moves with the implementation ticket).
+  *Superseded by AR-4, quoted old → new:* "The set stays closed at these
+  seven — no eighth message (AR-3's granted-amendment form of the
+  contract's closed-set pin; the crate doc line moves with the
+  implementation ticket)." *New (from here on):* the set is closed at
+  these **EIGHT** — the eighth is `tab_action` (wire `tab_action`,
+  `{ action: "activate" | "close", tab: <ordinal> }`, AR-4's full ruling
+  below) — and no ninth message is asked or granted (AR-4's
+  granted-amendment form of the closed-set pin; the crate doc line moves
+  with the implementation ticket).
   Both sides serialize through the same type definitions; the Rust side is
   the source of truth, the TypeScript mirror is checked against it by a
   round-trip test (see Conformance).
@@ -302,7 +309,7 @@ the runtime containers plus the build plane, and one **Component** view per
 runtime container (shell first, webview second) - so no component, message or
 edge is drawn twice at the same depth. Element names are this document's own:
 C1...C8 with their component names (mdcore, watcher, shell, ipc-contract,
-render-surface, bridge, bundle-config, gate-tooling) and the seven crossing
+render-surface, bridge, bundle-config, gate-tooling) and the eight crossing
 message names (`render(payload)`, `refresh`, `block-error(kind, position)`,
 `write-clipboard(payload)`, `open_dialog`, `back`, `close_document`) - the
 diagrams cannot drift from
@@ -372,7 +379,7 @@ C4Container
     Rel(os, shell, "argv / single-instance forward (FR-011); window frame applied (FR-016)")
     Rel(shell, files, "open_path: read-only file read")
     Rel(shell, webview, "ipc-contract: render(payload)")
-    Rel(webview, shell, "ipc-contract: refresh; block-error(kind, position); write-clipboard(payload); open_dialog; back; close_document - SEVEN messages in total (C4)")
+    Rel(webview, shell, "ipc-contract: refresh; block-error(kind, position); write-clipboard(payload); open_dialog; back; close_document; tab_action(action, tab) - EIGHT messages in total (C4, AR-4 at T-095)")
     Rel(webview, shell, "core window command set_fullscreen (FR-016) - capability core:window:allow-set-fullscreen, not an ipc-contract message")
     Rel(shell, clipboard, "clipboard plugin write_text / write_image, Rust-side (AD-006)")
     Rel(bundle, shell, "configures on the build plane (D7): window, exe icon (O32: no association emission)")
@@ -388,14 +395,14 @@ C4Component
         Component(shell, "shell (C3)", "Tauri app orchestration", "Window and lifecycle, argv/dialog intake, the single open pipeline, clipboard writes through the plugin (AD-006); the only component importing Tauri APIs (D1)")
         Component(mdcore, "mdcore (C1)", "Pure Rust library", "render_document(source: &str) -> RenderPayload: GFM, footnotes, math placeholders, contained diagnostics (FR-007); no files, no windows, no Tauri (D2)")
         Component(watcher, "watcher (C2)", "Rust library", "Watches the open path only, 100 ms debounced Changed event (SW-004); never opens files (D3)")
-        Component(contract, "ipc-contract (C4)", "Rust module + TypeScript mirror", "The SEVEN crossing message types - render, refresh, block-error, write-clipboard, open_dialog, back, close_document; serde only, types only (D6); the webview half of the mirror is drawn in the container view above")
+        Component(contract, "ipc-contract (C4)", "Rust module + TypeScript mirror", "The EIGHT crossing message types - render, refresh, block-error, write-clipboard, open_dialog, back, close_document, tab_action (AR-4); serde only, types only (D6); the webview half of the mirror is drawn in the container view above")
     }
     System_Ext(clipplugin, "tauri-plugin-clipboard-manager", "Rust-side clipboard write, write-only (FR-013, AD-006)")
     Rel(shell, mdcore, "open_path: render_document(source) -> RenderPayload (the single parse, PERF-001)")
     Rel(mdcore, shell, "RenderPayload, or contained error markers on malformed input (FR-006/FR-007)")
     Rel(shell, watcher, "watch(path) -> WatchHandle; re-arm on replace")
     Rel(watcher, shell, "debounced Changed for the open path only (inside PERF-002, SW-004)")
-    Rel(shell, contract, "serializes the seven messages onto the event channel and dispatches the inbound six (round-trip test, command 4)")
+    Rel(shell, contract, "serializes the eight messages onto the event channel and dispatches the inbound seven (round-trip test, command 4)")
     Rel(shell, clipplugin, "write_text / write_image on write-clipboard (FR-013), Rust-side only")
 ```
 
@@ -409,9 +416,9 @@ C4Component
         Component(bridge, "bridge (C6)", "Frontend module", "The sole legal @tauri-apps importer (D5): delivers render(payload) into present() and carries the webview-to-shell messages back; owns the fullscreen chord and its set_fullscreen call (FR-016)")
         Component(assets, "bundled offline assets", "mermaid.min.js + katex, copied from the pinned npm dist", "No network at render time (SW-003, Q-003)")
     }
-    Container(shellX, "shell (C3)", "Rust, Tauri 2 runtime", "Hosts the event channel, the seven ipc-contract messages and the core window command (container view above)")
+    Container(shellX, "shell (C3)", "Rust, Tauri 2 runtime", "Hosts the event channel, the eight ipc-contract messages and the core window command (container view above)")
     Rel(shellX, bridge, "render(payload) delivered over the event channel")
-    Rel(bridge, shellX, "refresh; block-error(kind, position); write-clipboard(payload); open_dialog; back; close_document - the webview side, six of the SEVEN; plus set_fullscreen (capability core:window:allow-set-fullscreen, not a contract message)")
+    Rel(bridge, shellX, "refresh; block-error(kind, position); write-clipboard(payload); open_dialog; back; close_document; tab_action(action, tab) - the webview side, seven of the EIGHT (AR-4); plus set_fullscreen (capability core:window:allow-set-fullscreen, not a contract message)")
     Rel(bridge, renderSurface, "present(payload) - the replace, never merge entry (FR-002)")
     Rel(renderSurface, bridge, "block-error and write-clipboard emissions, sent through the bridge only")
     Rel(assets, renderSurface, "mermaid.run / KaTeX rendering of the payload placeholders")
@@ -1478,6 +1485,100 @@ system.md has **no** count doctrine to flip (grep this pass: its
 none-found stands); this repository's `AGENTS.md` has no count claim (grep
 this pass: 0 hits).
 
+## Tab contract (O41 / FR-038) — AR-4 at T-095: the EIGHTH message, granted narrowly
+
+FR-038 prices its strip-command ask for this document (*"PRICED here;
+architecture grants … never granted in requirements"*) and system.md's rows
+repeat the pointers. This round rules it in the AR-1/AR-3 form.
+
+**The four tests, applied (tree read 2026-12-01):**
+
+**(a) Existing carrier?** `ipc-contract/src/lib.rs` carries the SEVEN
+AR-3 granted (render, refresh, block_error, write_clipboard, open_dialog,
+back, close_document); `ShellState` holds ONE document + ONE `WatchHandle`
++ the session `history: Vec<PathBuf>` (state.rs read this pass). The asks
+are a strip ACTIVATE and a strip CLOSE of an arbitrary tab. Neither
+`refresh` (re-opens the current document — semantically opposite), nor
+`back` / `close_document` (field-less: they act on the ACTIVE document by
+construction — a background-tab close cannot name its tab without lying
+about what it does), nor any shell→webview message (wrong direction) can
+carry them; silently reusing `close_document` for a background close is
+exactly the no-slip rule FR-031/FR-032 forbids by name. **No existing
+carrier.**
+
+**(b) AR-1's criteria:** (i) the truth lives shell-side — the tab set's
+paths, watches, order and active index are the SHELL's state (C4's
+no-path rule: the page never holds a path, so it cannot own the set); the
+request must cross. (ii) Payloaded this time — the ask must name a tab;
+C4's no-path rule survives by the ruling below (an opaque shell-assigned
+ordinal, never a path, never content). No capability entry (the two-entry
+floor stands), NO dependency in either tree (D1-D7 unchanged: no new edge
+— `notify` already supplies per-path handles, D3 untouched), no gate
+command (six-command gate untouched). (iii) the shell re-runs THE SAME
+STATE the menu/chord routes already run (one implementation, every
+route). (iv) cost: one contract variant + the crate doc's closed-set line
++ the TypeScript mirror + command 4's round-trip counts, applied by the
+implementation ticket.
+
+**(c) Cost accounting:** the two mirrors that always move together
+(`ipc-contract/src/lib.rs`: the eighth variant, doc line, channel
+listing, canonical samples; `frontend/contract/messages.ts`: union arm,
+parse branch, header count) plus command 4's accept samples — and the
+RENDER payload grows **inside its own message** (no count effect): the
+tab list rides `render`, the way AR-2's view-state carry/apply already
+did — the payload is the state-sync channel.
+
+**(d) Convention value (T-071's axis):** every tabbed viewer acts on a
+strip click immediately; refusing the crossing would either drop the
+strip's close button (habit break — HAVE-TO class) or fake it page-side
+while the shell keeps watching a closed file, failing FR-038(a)'s release
+observable directly. Granted.
+
+**VERDICT (AR-4, T-095): GRANT exactly one new frontend→shell message —
+`TabAction`, wire `tab_action`** — tagged payload `{ action:
+"activate" | "close", tab: <ordinal> }` (the wire string and the two
+action names are contract, pinned here; the precise serde spelling is
+design's). The count moves **SEVEN → EIGHT** in this round; no ninth is
+asked, and none is granted. Three rulings travel with the grant:
+
+1. **Render-payload growth (same message, not a new one):** `render`
+   carries the TAB LIST — per entry: ordinal, display label, active flag,
+   display state — beside the content it already carries; content crosses
+   for the active tab and for any tab whose file changed (the page holds
+   presented content per tab for the instant activation swap).
+2. **The label ruling (no-path rule, precisely bounded):** the strip
+   shows FILE NAMES, so display labels cross inside `render` — granted as
+   names ONLY (no directory component, no full path, never a
+   path-shaped string), and `tab_action` names tabs by ORDINAL only.
+   The no-path rule's letter is untouched; its bound is stated here so
+   no later round widens it silently. A path in a `tab_action` payload =
+   contract violation, caught by the field/round-trip pins.
+3. **Ownership split:** the SHELL owns the tab set (paths, watches,
+   order, active index, session history — `ShellState`'s extension); the
+   WEBVIEW owns presentation (strip DOM, per-tab content holding, the
+   instant swap); activation INFORMS the shell (FR-027's title, close
+   semantics — and a tab CLICK pushes no history: only opens and
+   link-follows do, per FR-031/FR-038(a)); a strip close re-runs THE SAME
+   close step `close_document` and File → Close run (one implementation,
+   three routes), scoped by the named ordinal.
+
+**Unchanged by this round (amends/stays ledger):** D1-D7 unchanged —
+nothing new to list; mdcore untouched (C1 renders one document and never
+knew); the capability set stays exactly `["core:default",
+"core:window:allow-set-fullscreen"]`; the six-command gate unchanged
+(counts move INSIDE command 4 — no seventh command); Q-003/C-003
+unchanged; the parallel-windows line stands (answered at requirements by
+FR-038 — one window). The crate-doc pin quoted above as *"no eighth
+message exists"* is superseded by this grant — quoted old → new here so
+the implementation ticket flips it in one motion, exactly as AR-3's
+*"no eighth"* flip was this document's to write. Every CURRENT-state
+"seven" pin in this document moves to EIGHT in this pass; the dated
+five→seven records above stay as records. Other-lane pins: design.md's
+count sites become the DESIGN round's own work (its ticket, basis this
+one); `AGENTS.md`'s dated seven-message pointer needs its dated update at
+the milestone — flagged, NOT edited here (this round touches
+docs/architecture.md only).
+
 ## Conformance: how the boundary rules are checked (AC4)
 
 The dependency rules above are worth only what verifies them. Per rule, the
@@ -1491,7 +1592,7 @@ mechanism — and honestly, which part stays review-enforced:
 | **D4/D5 — frontend: no Tauri import outside bridge; bridge is sole importer** | **ESLint-enforced:** the flat config carries `no-restricted-imports` rules blocking `@tauri-apps/*` for every path except `bridge/` (and the bridge's own surface rules). This is configuration *of gate command 5*, exactly like the existing declared path scopes — not a seventh command. Unchanged by O8: the clipboard plugin's JS package is never imported anywhere (the plugin is reached Rust-side through the `write-clipboard` message), so the rule still covers every frontend Tauri import. | command 5 |
 | **D6 — ipc-contract depends on serde only; no behavior on either side** | **Review-enforced.** Adding a dependency to the contract crate compiles, so **no command checks the serde-only claim** — command 6 may fail *incidentally* on such an added dep (git source, non-allow-listed license, duplicate version), but it never enforces a per-component crate list; "no business logic" is a design property that no lint in the six commands asserts. The nearest command check is the C4 round-trip below — it fails on *type drift*, not on added behavior. The contract crate's manifest and source are read at review. | review (command 4 covers drift only, not this rule; command 6 incidental only) |
 | **D7 — bundle-config and gate-tooling live on the build plane, never imported by runtime code** | **Review-enforced.** These are configuration and scripts, not linkable modules; nothing in the six commands watches who reads or writes them (ESLint restricts only `@tauri-apps/*`, per D4/D5), so no command fails on a violation. The separation is a design property — held by review, and structurally supported by keeping runtime code out of the build plane's directories. | review |
-| **C4 — ipc-contract stays one contract** | Round-trip unit test: the same sample payloads deserialize on the Rust side and parse against the TypeScript mirror; drift fails the test. The set it pins is **all seven messages** (render, refresh, block-error, write-clipboard, open_dialog, back, close_document) since AR-3's grant (T-079); **all five** (render, refresh, block-error, write-clipboard, open_dialog) from AR-1's grant (T-039) until it; **all four** (render, refresh, block-error, write-clipboard) from O8 until AR-1's grant. | command 4 |
+| **C4 — ipc-contract stays one contract** | Round-trip unit test: the same sample payloads deserialize on the Rust side and parse against the TypeScript mirror; drift fails the test. The set it pins is **all eight messages** (render, refresh, block-error, write-clipboard, open_dialog, back, close_document, tab_action) since AR-4's grant (T-095); **all seven** (render, refresh, block-error, write-clipboard, open_dialog, back, close_document) since AR-3's grant (T-079); **all five** (render, refresh, block-error, write-clipboard, open_dialog) from AR-1's grant (T-039) until it; **all four** (render, refresh, block-error, write-clipboard) from O8 until AR-1's grant. | command 4 |
 | **C1/C2/C3 behavior (parse containment, debounce, argv intake, open pipeline)** | Component test split: mdcore owns the bulk (fixture-level units for FR-001…FR-007 at the parse level), watcher owns debounce-timing units, shell owns argv/open-path/drop-intake units (the FR-015 filter rule rides the same headless lane) — all headless Rust inside command 4. | command 4 |
 | **C5/C6 webview behavior (badges, replacement, presentation — and since O8: find, skins, copy controls)** | Honest limit: the six-command gate has no JavaScript unit-test runner — the frontend fast lane is lint (command 5) plus this architecture's *thin-webview* rule; behavior over real fixtures (mermaid/math badges, replacement, and the FR-012/FR-013/FR-014 behaviors behind AC-017…AC-019) is exercised by the fixture-driven packaging and performance gates and the test stages. Keeping logic in Rust (QA-003) is what keeps this gap small. | commands 5, packaging gate, test stages |
 

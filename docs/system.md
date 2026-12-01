@@ -68,7 +68,7 @@ integration (O7), with C-005 as a hard floor on all of them.
 | P1 | **App shell (Rust, Tauri runtime)** | Window + lifecycle, argv/path intake at cold start, native open-file dialog, read-only file access, process exit. No logic beyond orchestration. | FR-001, FR-006, FR-009, FR-011 |
 | P2 | **Markdown core (Rust library)** | Parse a document: GFM + footnotes + `$…$`/`$$…$$` math via pulldown-cmark → self-contained HTML payload with mermaid/math placeholders; containment for unreadable files and malformed fragments. Unit-testable headlessly. | FR-001, FR-004, FR-005, FR-006, FR-007 |
 | P3 | **Render surface (system webview)** | Display the HTML/CSS; run bundled mermaid.js on diagram fences and KaTeX on math placeholders; per-block error badges when a diagram/expression fails; host the O8 affordances — find (FR-012), skins (FR-014), the copy surface (FR-013) — per the feasibility note below. | FR-001, FR-003, FR-004, FR-005, FR-007, FR-012, FR-013, FR-014 |
-| P4 | **Refresh pipeline** | File watcher (debounced) → re-read → P2 re-parse → IPC → repaint; also the explicit re-open path. | FR-002, NFR-PERF-002, Q-002 |
+| P4 | **Refresh pipeline** | File watcher (debounced) → re-read → P2 re-parse → IPC → repaint; also the explicit re-open path. Since O41's tabs (FR-038): ONE debounced watch per OPEN TAB — a change re-renders ITS tab (background tabs included, the active tab never stolen), and a closed tab's watch is released. | FR-002, FR-038, NFR-PERF-002, Q-002 |
 | P5 | **Association & packaging layer** | Per-OS `.md` handler registration material — the shipped owner-run script pair (`registration/register.ps1` / `unregister.ps1`, FR-010) for Windows, Linux/macOS mechanics undecided (O32: no bundler declaration) — plus the per-OS named deliverable (portable executables, FR-009); packaging = build/bundle configuration, no installer (O32). | FR-008, FR-009, FR-010, Q-005 |
 | P6 | **Verification gate tooling** | One driver script that runs build + lint + tests, counts diagnostics, enforces zero/zero, and enforces the C-005 license policy over both dependency trees (Cargo + npm). | NFR-QA-001, AC-014, C-005 |
 
@@ -315,7 +315,11 @@ detail; the *class* is fixed here):
   running* instance (second double-click) is feasible via
   `tauri-plugin-single-instance` [known] — **single-instance vs new-window
   policy is explicitly architecture's call**; this stage only confirms the
-  stack can receive the path either way.
+  stack can receive the path either way. *(Fixed at requirements level since
+  O41, quoted the way it stood: "policy is explicitly architecture's call" —
+  the policy is now requirement text: the running instance serves the launch
+  as a NEW ACTIVE TAB and never a second window, FR-002/FR-038(c); the
+  stack row above still stands.)*
 - **Packaging scope (Q-005, re-disposed per O32):** **no packaging story** —
   the executables are sufficient (owner verbatim), so no packaging or
   installation step participates in the association (FR-010). What must exist
@@ -403,7 +407,7 @@ section above).
 | Question | Decision | Rationale |
 |---|---|---|
 | **Q-001** OS floors | **Windows 10 1809+ (x64, WebView2 Evergreen required** — present by default on Win 11 and most Win 10; where it is absent nothing in the deliverable installs it (O32: portable executables — no installer/first-run step exists), and C-005's boundary clause governs any hypothetical future redistribution (see the licensing section) — plus macOS 12+, Linux x86_64 with glibc and WebKitGTK 4.1 available (Ubuntu 20.04+, Debian 11+, Fedora 34+ class) | Floors = where the required system webviews exist and the OSes are still supported; all three are decisions this stage owns because they fix FR-008/FR-009's build matrix. |
-| **Q-002** auto-reload | **DECIDED: automatic file watching.** The watcher (Rust `notify`-class, **100 ms debounce**, replaces/renames handled) re-renders the current document on disk change within NFR-PERF-002's 300 ms; explicit re-open remains available and FR-002 (switching documents) is untouched — the watch only ever refreshes the *currently displayed* path. | PERF-002 exists precisely for a change trigger; a viewer that must be manually re-opened after every editor save fails the owner's speed intent. FR-002's honesty: opening a *different* file still replaces the view through the normal open path. |
+| **Q-002** auto-reload | **DECIDED: automatic file watching.** The watcher (Rust `notify`-class, **100 ms debounce**, replaces/renames handled) re-renders the current document on disk change within NFR-PERF-002's 300 ms; explicit re-open remains available. *Amended by O41, quoted old → new:* "FR-002 (switching documents) is untouched — the watch only ever refreshes the *currently displayed* path … opening a *different* file still replaces the view through the normal open path." *New (from here on):* since FR-038 (tabs) the watcher holds ONE debounced watch per OPEN TAB — a change refreshes its own tab (background tabs included) within the same NFR-PERF-002 window per tab — and opening a different file opens a NEW ACTIVE TAB through the normal open path (FR-002 as amended; the tab set is session state, never persisted). | PERF-002 exists precisely for a change trigger; a viewer that must be manually re-opened after every editor save fails the owner's speed intent. FR-002's honesty since O41: an open never discards the displayed document — it lands beside it as a tab; every threshold stays as pinned (no new number). |
 | **Q-003** offline assets | **DECIDED: fully offline.** mermaid.js, KaTeX + its fonts are pinned as npm dependencies at build time and copied into the bundled assets; the runtime **denies network capability** (no HTTP scope in the Tauri capability config) — the app never fetches at render time. | Deterministic ≤2.0 s first render with no network in the loop; hermetic test oracles; air-gap correctness; supply chain pinned once, in `package-lock.json`. |
 | **Q-004** Markdown dialect | **DECIDED: GitHub-flavoured Markdown** — GFM tables, strikethrough, task lists + footnotes + `$…$`/`$$…$$` math — as implemented by pulldown-cmark's extension set (which also emits native math events, feeding KaTeX without string hackery). Plain-CommonMark documents must render identically (GFM ⊇ CommonMark) — fixtures cover both. | GFM is what real READMEs and docs use; one dependency gives the whole answer; fixtures and test expectations derive from this decision. |
 | **Q-005** packaging scope | **RE-DISPOSED per O32:** the packaging story is **NOT NEEDED** — the executables are sufficient (owner verbatim), so the `.md` association rides the standalone owner-run scripts (FR-010), not packaging; no installer format, distribution channel, package-manager packaging or auto-update is required *or* deferred — closed, not parked at architecture (requirements' Q-005 is the authority; its superseded pre-O32 framing is kept there in full, quoted in short here: "association registration material is **required** and ships with every platform's deliverable … **DEFERRED to architecture, with reason:** installer format (NSIS vs MSI), distribution channels, package-manager packaging, auto-update"). | Reconciles AC3 with AC6: deliverable = FR-009's portable artifacts; association = FR-010's build-plane scripts, with no packaging step. |
@@ -665,20 +669,32 @@ setup step (it was missing on the reference machine at stage time
 
 ## Data storage
 
-**The application persists exactly FR-025's view settings and nothing else.**
-It reads the opened `.md` file (read-only) and watches that path; the one
-runtime write is the view-settings record — skin and layout, JSON written by
-`settings.rs` `write_record` into the app config dir's `view-settings.json`
-(design's W17 storage row) — plus the webview's own `localStorage` `zoom`
-key. No cache, no recent-files list (Q-006 deferred), no database, no
+**The application persists exactly FR-025's five-kind remembered set and
+nothing else** — and O41's tabs (FR-038(b)) add NOTHING to this: the SET OF
+OPEN TABS is session state (a relaunch is an ordinary launch), tab
+documents are never cached (paths and view settings only, C-003), so the
+record's shape is unchanged. It reads each opened `.md` file (read-only)
+and watches that path — one watch per OPEN TAB since FR-038(a), each
+debounced — the runtime writes being the view-settings record (skin and
+layout, JSON written by `settings.rs` `write_record` into the app config
+dir's `view-settings.json`, design's W17 storage row), the webview's own
+`localStorage` `zoom` key, the recent-files PATH list (FR-030's shell
+store — paths only, never content — added by O36's FR-025 widening), and
+the content-hash-keyed reading-position entries in the webview's
+`localStorage` (the same widening; the path never crosses). *Staleness
+found and corrected in this pass:* the sentence here used to read "No
+cache, no recent-files list (Q-006 deferred)" — false since O36 shipped
+FR-030; the honest sentence is the five-kind enumeration above. No cache
+of document content, no database, no
 registry key is ever written, and no document is modified.
 FR-025 narrowed SW-007, verbatim from requirements: "these view settings
 persist (FR-025), and SW-007 is narrowed accordingly — everything else stays
 session-only"; design fixes the extent: "exactly three remembered values —
 one shell settings record (`skin`, `layout`) plus the webview's own `zoom`
 key — nothing else persists, and the record never carries a path or any
-document content (C-003)". File-system scope: *read* the opened document,
-*watch* its path; documents stay read-only, no writes to them anywhere
+document content (C-003)". File-system scope: *read* each open tab's
+document, *watch* each open tab's path (one watch per tab since FR-038(a),
+released when its tab closes); documents stay read-only, no writes to them anywhere
 (consistent with C-003, viewer-only). Any further persisted state (e.g.
 recent files, still deferred) lands in the same OS-standard per-app config
 directory — that is an architecture decision *then*, not now.
@@ -688,10 +704,10 @@ Repository-side writes: generated fixtures and `gate-logs/` are gitignored.
 
 | Interface | Direction | What crosses it |
 |---|---|---|
-| **OS launch / file association** (argv) | in | file path argument at process start (FR-011, CLI automation for the perf oracles); zero args ⇒ empty viewer (PERF-003) |
-| **Native open-file dialog** (Tauri dialog) | in | user-selected file path (FR-001/FR-002); *this dialog is never shown on association launches* |
-| **Drag-and-drop onto the view** (OS drag gesture) | in | dropped file path (FR-015), into the running application — a second route into FR-001's rendered state (not a second pipeline), the watch following the dropped path (Q-002); the *mechanism* — shell-side drag-drop events vs a webview `dataTransfer` + path bridge, i.e. whether this adds an IPC message — is architecture's decision, as with the clipboard row |
-| **File system** | read | file contents of the opened document; watcher events on that path. **No writes, no delete, no create to documents** (C-003 — the shell's only file write is the config-dir view-settings record, FR-025, inventoried under *Data storage*) |
+| **OS launch / file association** (argv) | in | file path argument at process start (FR-011, CLI automation for the perf oracles); zero args ⇒ empty viewer (PERF-003); since O41 a path launch opens as a NEW ACTIVE TAB when a document is already displayed — never a second window (FR-002/FR-038(c)) |
+| **Native open-file dialog** (Tauri dialog) | in | user-selected file path — opened as a NEW ACTIVE TAB since O41 (FR-001/FR-002 as amended, FR-038(c)); *this dialog is never shown on association launches* |
+| **Drag-and-drop onto the view** (OS drag gesture) | in | dropped file path (FR-015), into the running application — a second route into FR-001's rendered state (not a second pipeline); since O41 the drop opens a NEW ACTIVE TAB and ITS path is watched while every other tab's watch keeps running (FR-038(a)/(c), Q-002 as amended); the *mechanism* — shell-side drag-drop events vs a webview `dataTransfer` + path bridge, i.e. whether this adds an IPC message — is architecture's decision, as with the clipboard row |
+| **File system** | read | file contents of each open tab's document; watcher events on the open tabs' paths (one per tab since FR-038(a)). **No writes, no delete, no create to documents** (C-003 — the shell's file writes are the config-dir view-settings record and the recent-paths store, FR-025/FR-030, inventoried under *Data storage*) |
 | **Network** | — | **NONE.** No network capability is declared; rendering is fully offline (Q-003) |
 | **System clipboard** | out | FR-013 payloads, written on user action only: selected text as plain text, a rendered diagram as image data, math as its original markup. No file is ever modified (C-003); the *mechanism* (webview clipboard API vs Tauri plugin) is architecture's decision — O8 feasibility note above |
 | **OS registration surfaces** | out | Windows registry shell verbs via the owner-run scripts (`registration/register.ps1` / `unregister.ps1`, FR-010 — never the running app), Linux `.desktop`/`xdg-mime` and macOS `Info.plist`/Launch Services (FR-010's named classes — mechanics UNDECIDED beyond the shipped Windows pair) - the material FR-010 needs to be set default |
@@ -737,7 +753,7 @@ No sockets, no services, no stdin protocols, no remote APIs.
   events (Q-004).
 - **SW-003** Render surface: OS system webview; mermaid.js + KaTeX bundled
   offline via pinned npm assets (Q-003).
-- **SW-004** Refresh: debounced file watcher (100 ms) + explicit re-open
+- **SW-004** Refresh: debounced file watcher (100 ms) **per open tab** (one watch per tab since O41/FR-038(a), released on tab close) + explicit re-open
   (Q-002, PERF-002).
 - **SW-005** OS floors: Win10 1809+ / macOS 12+ / Linux+WebKitGTK 4.1
   (Q-001).

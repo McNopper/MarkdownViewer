@@ -155,8 +155,9 @@ one page model feeding screen *and* print) — and amends **DS-016, DS-017,
 DS-019, DS-023** plus **C5, W15, W16**, the *Data structures*, *Files* and
 *Verifiability* rows (one new **PENDING** file row: the splitter's source).
 Accounting for the round, stated once: **no contract variant is added** —
-the message set stays at **five** (five since AR-1's grant, T-039) and the
-crate's "no sixth message exists" claim survives untouched — pagination runs
+the message set stays at **five** *at that pass - seven since AR-3, EIGHT
+since AR-4 at T-095 (the reading rule in Components)* and the
+crate's "no sixth message exists" claim survives untouched - pagination runs
 in the page over the payload already there, beside the attribute flip the
 mode already rides (FR-019's own contract paragraph: "it runs in the page
 over the payload already there … so the set stays at five messages and the
@@ -270,9 +271,14 @@ while it ran), each parallel lane absorbed here, on the record:**
   round" (architecture.md's *Chord routes* section). Consequences for this
   document, stated once: every count text here that reads **five messages**
   describes (a) the contract this round's input knew it and (b) **the code as
-  it still stands** — the crate and the mirror carry four/five variants until
-  AR-3's own **design-amendment round and implementation** take the grant up
-  (architecture.md's own words: "design's amendment round follows");
+  it still stood then** - the crate and the mirror carried four/five variants
+  until AR-3's own **design-amendment round and implementation** took the
+  grant up (architecture.md's own words: "design's amendment round follows" -
+  both since landed: the pair shipped at `8fab1e6`, so the code carries SEVEN
+  today). *Extended by AR-4 (T-095) - this document's reading rule:* texts
+  reading **five** or **seven** are TIERS of this kind; the CURRENT count is
+  **EIGHT** (`tab_action` granted at T-095, spelled in DS-031(c)), landing in
+  code with the tabs implementation (DS-031(f)'s work order);
   **this round adds no message under either count**; rows 13 and 21 record
   the grant as **LANDED** and keep their mechanisms as that round's build
   spec (this round still ships no arm, no label text, no dialog line —
@@ -492,7 +498,7 @@ command, no dependency, no store and no network either: the three-mode
 geometry is CSS over the same nodes (DS-016's rule, figures widened —
 DS-023), the window-width base rule is one style line (FR-019's owner word),
 the widened `LayoutMode` moves **values inside one field** (five messages
-stand), and Help → About runs shell-side on the **already-installed** dialog
+stand at that pass - eight since AR-4, T-095), and Help → About runs shell-side on the **already-installed** dialog
 plugin (DS-024: no crate, no capability — DS-006's dialog-in-shell rule
 extends to its message sibling) with the credits compiled in (`include_str!` —
 repository/build-plane files, not runtime state) — while the base rule's
@@ -957,9 +963,11 @@ request AR-1 — GRANTED at T-039, and taken up by this round** (before that
 grant the set was four and the mouse route carried FR-001 alone — W3 states
 both legs). That is a
 deliberate choice (DS-006): the dialog trigger stays on the Rust side, so
-opening a file adds **no** crossing message of its own — the set is
-architecture's five (render payload, refresh trigger, block-error, the O8
-clipboard write, and since AR-1's grant the field-less `open_dialog`), and a
+opening a file adds **no** crossing message of its own - the set is
+architecture's (render payload, refresh trigger, block-error, the O8
+clipboard write, and since AR-1's grant the field-less `open_dialog`; `back`
+and `close_document` since AR-3; `tab_action` since AR-4 - opens use none of
+them), and a
 webview "Open" *button* would have been a fifth crossing message before that
 grant (a sixth since) *and* a
 dialog permission the capability floor already denies (DS-002). The dialog
@@ -1358,7 +1366,13 @@ and the seventh `close_document`, both field-less, both granted *after* this
 round's input (`a27a2f3`) was frozen; **the shipped code still carries the
 five** (four variants on the webview→shell channel), C4's picture and its
 round-trip counts are restated by **AR-3's own design-amendment round**
-("design's amendment round follows"), and **the O36 round counted in this
+("design's amendment round follows") — that AR-3 tier's "the shipped code
+still carries the five" line is itself stale since `8fab1e6` shipped the
+pair: the code carries SEVEN today — and **EIGHT since AR-4's grant
+(T-095, O41's tab contract)**: the eighth `tab_action`
+(`{ action: "activate" | "close", tab: <ordinal> }`, spelled in
+DS-031(c)), whose tier the tabs implementation lands (DS-031(f)'s count
+ledger), and **the O36 round counted in this
 document adds no variant under either count**:
 
 ```text
@@ -2102,7 +2116,7 @@ itself draws: `RenderedDocument` where mdcore produces it (D2's side),
 `RenderPayload` where it crosses (C4's side). Architecture delegates
 detailed signatures to this stage; the direction, the error type and the
 message set all still match architecture's own (five messages since AR-1's
-grant, T-039 —
+grant, T-039 — seven since AR-3 at T-079, **EIGHT since AR-4 at T-095** —
 the same set architecture's Interfaces bullet lists, spelled per C4's
 convention).
 
@@ -2188,10 +2202,12 @@ to review-only on that path.
 
 DS-002 also fixes the frontend's shape: with no dialog permission in the
 window and no global API, everything the webview can do reaches the shell
-either as one of the five contract messages or — since O11 — as the single
+either as one of the contract messages (five since AR-1's grant, seven since
+AR-3, **eight since AR-4**) or - since O11 - as the single
 capability-gated core command `set_fullscreen` (W10), which adds no contract
-type at all. The message set therefore stays closed at architecture's five
-(five since AR-1's grant, T-039):
+type at all. The message set therefore stays closed at architecture's set
+(five since AR-1's grant, T-039; seven since AR-3 at T-079; **eight since
+AR-4 at T-095**):
 O8's `WriteClipboard` rides the same event surface (`core:default` unchanged
 by that round), O11's fullscreen rides Tauri's own IPC — not an extra
 event (architecture measured the contract and its mirror free of any
@@ -2210,7 +2226,7 @@ bridge.
 **Decision: one new variant, nothing else grows.** `WebviewToShell` gains
 `WriteClipboard(ClipboardWrite)` with `Text(String) | ImagePng(Vec<u8>)`;
 C4 pins the wire spelling (`write_clipboard`, `text`, `image_png`) and the
-round-trip pins all five messages (five since AR-1's grant, T-039); the bridge forwards it from C5's
+round-trip pins all five messages *of that pass* (five since AR-1's grant, T-039; the set reads eight since AR-4); the bridge forwards it from C5's
 `mv:write-clipboard` CustomEvent (DS-007's pattern, reused); the shell maps
 it through `ClipboardPort` to the plugin (C3). Everything else stays exactly
 where it was:
@@ -3150,7 +3166,7 @@ the session keeps working with correct marks, the next launch falls back to
 whatever was last written; `localStorage` unavailable ⇒ default scale + log.
 
 **Crossing accounting, restated where it touches:** **five messages** (four
-webview→shell, one shell→webview — five since AR-1's grant, T-039), **two-entry floor** (no capability — the
+webview→shell, one shell→webview - five since AR-1's grant, T-039 *at that pass; seven since AR-3; **eight since AR-4**), **two-entry floor** (no capability - the
 view-only render rides the event channel the other messages already ride),
 **six commands**, **no eval**, **no dependency**, **mdcore untouched** (D2 —
 `to_payload` still produces `RenderPayload`; the shell wraps it), **bridge's
@@ -4884,7 +4900,140 @@ DOM CustomEvent (DS-007's pattern, third use).** Concretely:
 (the fullscreen exit rides the granted entry), no dependency, no new number,
 no store key.
 
-## O36 mechanism rows (items 1–26)
+## DS-031 - tabs: the tab-set state, the strip, `tab_action`'s spelling, per-tab scoping (O41 / FR-038 / AR-4, decided)
+
+**Context.** FR-038 (T-092) states WHAT: opens land as new active tabs, links
+navigate the active tab in place, per-tab path/watch/scroll, SESSION-level
+history, the five-kind persistence set untouched, active-tab vs app-level
+scoping. AR-4 (T-095) granted the contract: `tab_action` (wire
+`tab_action`, `{ action: "activate" | "close", tab: <ordinal> }`) as the
+EIGHTH message; `render` grows the TAB LIST (labels = file names ONLY,
+never paths); the shell owns the set. This row picks the mechanisms —
+nothing here re-opens a granted WHAT.
+
+### (a) The tab set — `TabRecord` and `ShellState`'s shape
+
+- `struct TabRecord { path: PathBuf, watch: Option<WatchHandle>, label:
+  String /* file_name() only, AR-4's bound */, presented: ...the state the
+  present step already holds per document..., scroll_y: f64 /* session,
+  saved on swap-out */ }`.
+- `ShellState.tabs: Vec<TabRecord>` + `active: usize`. The ORDINAL is the
+  Vec index, stable for the session (ordinals never reuse while a tab
+  lives); it is a display id — it never serializes to disk and never
+  becomes a path.
+- `history: Vec<PathBuf>` UNCHANGED in form. `note_departure` gains its
+  tab-aware callers: an OPEN pushes the previously active tab's path; a
+  LINK-FOLLOW pushes the navigating tab's old path; a tab CLICK /
+  activation pushes NOTHING (FR-031/FR-038(a) — clicks are not opens).
+- Empty state: `tabs` EMPTY **is** today's `Empty` (strip hidden, title =
+  app name); the strip renders whenever `tabs.len() >= 1` (one tab shows
+  one strip entry — consistent affordance, its close button live: closing
+  the last tab returns to `Empty`, exactly FR-032).
+- Dedupe: every open route resolves its path FIRST (T-077's absolute
+  resolve), then `tabs.position(path)` — a hit means ACTIVATE (shell-side
+  state change + title; the page swaps locally and is told by the next
+  payload's active flag). A shell-initiated activation emits NO
+  `tab_action` (that wire is webview→shell only) and no render echo.
+
+### (b) The strip (page DOM) and the swap
+
+- One row above `#mv-document`: `#mv-tabs`, one button per tab:
+  `data-tab="<ordinal>"`, label text, active class, a close `×`.
+- Body click → the page swaps the display IMMEDIATELY (its per-tab
+  content store already holds that tab's last presented content) and
+  emits `tab_action {activate, ordinal}`; the shell updates `active` and
+  FR-027's title. NO render echo for an activation — the payload's
+  `active` flag is the tiebreaker on races (a concurrent watcher render
+  arrives with its own active flag; the payload wins — one truth: the
+  shell's).
+- `×` click → emits `tab_action {close, ordinal}`; the page does NOT
+  remove the tab optimistically. Removal happens with the next `render`
+  carrying the reduced list — single source of truth, no split-brain;
+  the local round trip keeps the feedback sub-frame.
+- Per-tab content: the page keeps its last presented content per ordinal
+  (needed for the instant swap and for background tabs to display what
+  they hold). DISCLOSED honestly against NFR-MEM-001: that bound's
+  premise is ONE open document (the 10 MB fixture in a single tab);
+  k tabs holding the same large file is k× the content. NO new number is
+  invented here — the test stage re-measures with a stated multi-tab
+  scenario against the EXISTING 1,600 MiB bound, and a breach escalates
+  by the bound's own rule (requirements, never a fudge).
+- Scroll per tab: saved on swap-out, restored on swap-in, session-only
+  (the tab set does not persist — FR-038(b), so nothing writes).
+
+### (c) `tab_action` spelling (AR-4 applied)
+
+- Rust: `pub enum TabActionKind { Activate, Close }`
+  `#[serde(rename_all = "snake_case")]`; `pub struct TabAction { pub
+  action: TabActionKind, pub tab: u32 }`; `WebviewToShell::TabAction(...)`
+  with `#[serde(rename = "tab_action")]`. Canonical sample:
+  `{"tab_action":{"action":"activate","tab":1}}`.
+- TS mirror: arm `{ tab_action: TabAction }`,
+  `type TabAction = { action: "activate" | "close"; tab: number }`.
+- Round-trip movement (inside command 4, AR-4 criterion (iv)): +2 accept
+  samples (one per action value), +1 vocabulary reject pair
+  (`action: "nonsense"` on each mirror, `tab` valid) — the implementation
+  census lands these deltas and the row's endpoint sentences in ONE
+  motion with the code.
+- Guards: the shell checks `tab < tabs.len()` — out of range is LOGGED
+  and ignored (every non-success logged where it happens); `close` runs
+  the one `close_tab(i)` primitive; Ctrl+W and File → Close run
+  `close_tab(active)`; the strip runs `close_tab(i)` — one primitive,
+  three routes (AR-4's ruling 3).
+
+### (d) Route mechanics (FR-038(c) implemented)
+
+- **Open** (dialog, drop, recent, argv, association, warm forward —
+  link-follows are NOT here): intake → absolute resolve (existing
+  seams) → dedupe/activate → else push `TabRecord` + arm its watch →
+  active = new → `render` (tab list + its content) + title.
+- **Link navigation** (FR-022): resolve against the source dir (DS-015
+  unchanged) → the ACTIVE tab's record swaps content/path/watch (the old
+  watch drops — the restated rule) → history push (old path) → `render`.
+- **Back**: pop history → path → dedupe/activate or open-as-tab
+  (FR-031 as amended) → `render`; an empty history stays inert.
+- **`close_tab(i)`**: drop watch i → remove record → active := the tab
+  that slid into index i, or the new last tab → empty ⇒ DS-027's `empty`
+  arm + app-name title; history untouched (FR-032).
+- **Watcher event for path p**: locate tab i → re-read → re-parse →
+  `render` carrying tab i's fresh content (active flag unchanged — a
+  background refresh NEVER switches the active tab, FR-038(a)).
+
+### (e) Per-tab vs app-level, mechanically (FR-038(d))
+
+Find resets on active change (its index belongs to the presented
+content); Print prints the active tab's `#mv-document` — **`#mv-tabs`
+joins DS-019's print-hidden chrome list**; TOC/Properties/Reload act on
+the active tab; skins/layout/zoom/fullscreen stay app-level — DS-012,
+DS-016, DS-017, DS-021 untouched. DS-028's title rule re-pointed: the
+title derives from the ACTIVE tab's label (same `file_name()`-only pin,
+same single seam: the render apply).
+
+### (f) Count ledger after AR-4 (this document, audited this round)
+
+The message-set declaration in the Components section carries the new
+EIGHT tier (amended in this round, quoted old → new there). Audit of
+this document's 53 `seven` hits, dispositioned by class: (i) gate
+vocabulary ("seventh command" ×10) — not a message count, untouched;
+(ii) round-trip sample vocabulary ("seven Node rejects / nine Rust
+closed-set asserts" ×12) — reject/assert counts, untouched; (iii) dated
+AR-3-era records (the FIVE→SEVEN grant texts, "seven granted at
+`26bbdc2`, unbuilt", the per-endpoint row sentences) — kept as records;
+(iv) source-line trivia ("seven lines later") — untouched; (v) CURRENT
+count claims — the message-set declaration, amended above. No current
+count text in this document now contradicts AR-4's eight.
+
+**Implementation work order (one motion):** `ipc-contract/src/lib.rs`
+(variant + doc line + samples) → `frontend/contract/messages.ts` (mirror)
+→ `src-tauri/src/state.rs` (tabs, active, close_tab, history callers) →
+`src-tauri/src/main.rs` (routes, title, menu dispatch, `tab_action`
+handler) → `src-tauri/src/pipeline.rs` (present step carries the tab
+list) → `watcher` use (N handles) → `frontend/render-surface` (strip +
+per-tab store + swap) → `frontend/bridge` (`tab_action` arm) → gate
+census re-run; `tools/verify.mjs` untouched (counts move inside command
+4). Traceability: FR-038 (a)-(d), AR-4 rulings 1-3, AC-046's legs.
+
+## O36 mechanism rows (items 1-26)
 
 The O36 round's per-item deliverable: **26 rows, one per pick item**, each
 stating its **mechanism**, its **seam** (the file/function that owns it), its
@@ -7867,7 +8016,7 @@ into cases; nothing below is written now.
 | **`to_payload` (DS-001)** | shell units | field-by-field projection; both `RenderPayload` arms; span dropped, block id preserved; enum variants equal across crates | 4 |
 | `ViewerState` transitions | shell units | watcher armed only in `Document`; disarm on every exit from `Document`; `block_errors` reset per presentation | 4 |
 | **presentation gate + `Refresh` arm (C3, since the first-render fix; retry rule since FR-021)** | shell units | `stage` holds before page load and flushes once, emits straight out after; the `Refresh` arm re-derives per state — `Document` ⇒ re-run the open path, `Unreadable` ⇒ re-run the recorded retry entry (`Open`/`Gated` re-yield the same kind; `retry: None` re-presents), `Empty` ⇒ no-op — so a post-subscription startup request yields an emission whenever the state holds a presentation (`Empty` stays a no-op) and startup/manual need no intent field (the live ordering itself is W2's AC-010 run; the two retry cells are AC-026's new units) | 4 |
-| contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror, byte-identically; drift fails. Sample set = **all five messages**: webview→shell = the four unchanged (`refresh`, `block_error`, `write_clipboard` with both `text` and `image_png`) plus AR-1's field-less `open_dialog` (T-039) = **five accepts**, and shell→webview = **three accepts on the new render wire** — `payload: Some(<document-form>)`, `payload: Some(<unreadable-form>)` (**both `RenderPayload` arms kept** — the crate's own "plus both `RenderPayload` arms" rule, lib.rs:156-159/:226-228, is spent by nothing here), and `payload: None` + `view` (the view-only update) — so the driver runs **eight accepts** (**nine since O23–O25**: the zoom-carrying view-only form joins as DS-022's fourth shell→webview accept, the other three byte-identical; **ten at the combined O23–O25 + O26 endpoint — one motion, DS-023 (e)**: DS-023's landscape view-only accept joins, `{"render":{"payload":null,"view":{"layout":"a4_landscape"}}}`, so every layout value crosses byte-exactly — `infinite` in both payload-carrying samples, `a4_portrait`/`a4_landscape` in the view-only forms, the zoom form re-pinned in the same pass); rejects: the three constants the shape change cannot misread (`"open"`, the cross-channel sample **re-cast to the new render wire** so it fails on direction, `{"write_clipboard":{"clip":"x"}}`), **two re-shaped so each fails for its intended fault** — `BAD_DIAGNOSTIC_KIND` now carries a valid `payload` + `view` and fails on `kind: "mystery"`, and the unknown-state sample is now `{"render":{"payload":{"state":"nonsense"},"view":{"layout":"infinite"}}}` failing on the `state` tag (not on missing fields) — **plus one new reject** `{"render":{"payload":null,"view":{"layout":"nonsense"}}}` pinning the new `layout` vocabulary cross-mirror: **five Node rejects / seven Rust closed-set asserts** — **six Node rejects / eight Rust closed-set asserts** since O23–O25, the `view.zoom` vocabulary reject joining (`{"render":{"payload":null,"view":{"layout":"infinite","zoom":"nonsense"}}}`, layout valid so it fails on `zoom` only — DS-022 counts the movement) — **and one more at the O26 endpoint (DS-023)**: the legacy `{"render":{"payload":null,"view":{"layout":"a4"}}}` fails on the layout vocabulary on BOTH mirrors — the wire refuses the old string while the settings record reads it as A4Portrait (DS-023 (d)) — giving **seven Node rejects / nine Rust closed-set asserts** in the same single motion (AR-1's grant adds an accept, not a reject — it "touches neither reject"; a non-object `payload` is rejected by serde's type check itself, so it earns no pin of its own). The crate's count and shape texts ("six accepts … four out-of-contract payloads must be rejected" as this round first found them, plus "both `RenderPayload` arms", its diagram and canonical-payload lines) moved **in the same implementation motion** — same-file shape texts per the review hand-off, explicitly NOT an architecture hand-off — and AR-1's grant (T-039) moved the count texts once more (**eight accepts / five rejects / five variants** — and **nine accepts / six rejects / five variants** since O23–O25's `zoom` field); and **ten accepts / seven rejects / five variants** at the combined O26 endpoint (DS-023's widened layout vocabulary landed with that field in ONE motion — the legacy `"a4"` wire reject is the seventh) — while the claim under test is unchanged in kind: the closed set is tested at its current size, **five variants** — and **eighteen accepts / ten Node rejects / twelve Rust closed-set asserts** at the **O36 endpoint** (DS-027, one motion): shell→webview gains the `action` accept per value (`open_find`, `select_all`, `copy`), the `fit_width` accepts (`on`, `off`), the `drag` accepts (`enter`, `leave`) and the empty payload accept `{"render":{"payload":{"state":"empty"},"view":{"layout":"infinite"}}}` — 13 shell→webview + 5 webview→shell = **18**; the reject side gains the three vocabulary rejects (`action: "nonsense"`, `fit_width: "toggle_now"`, `drag: "hover"` — each failing on its own string with `layout` valid) = **10 Node rejects**, the same three asserted in Rust = **12 closed-set asserts**; five messages, five variants throughout | 4 |
+| contract round-trip (architecture's C4 check) | ipc-contract units driving the mirror under Node | sample JSON for every variant parses on the Rust side and against the TypeScript mirror, byte-identically; drift fails. Sample set = **all five messages**: webview→shell = the four unchanged (`refresh`, `block_error`, `write_clipboard` with both `text` and `image_png`) plus AR-1's field-less `open_dialog` (T-039) = **five accepts**, and shell→webview = **three accepts on the new render wire** — `payload: Some(<document-form>)`, `payload: Some(<unreadable-form>)` (**both `RenderPayload` arms kept** — the crate's own "plus both `RenderPayload` arms" rule, lib.rs:156-159/:226-228, is spent by nothing here), and `payload: None` + `view` (the view-only update) — so the driver runs **eight accepts** (**nine since O23–O25**: the zoom-carrying view-only form joins as DS-022's fourth shell→webview accept, the other three byte-identical; **ten at the combined O23–O25 + O26 endpoint — one motion, DS-023 (e)**: DS-023's landscape view-only accept joins, `{"render":{"payload":null,"view":{"layout":"a4_landscape"}}}`, so every layout value crosses byte-exactly — `infinite` in both payload-carrying samples, `a4_portrait`/`a4_landscape` in the view-only forms, the zoom form re-pinned in the same pass); rejects: the three constants the shape change cannot misread (`"open"`, the cross-channel sample **re-cast to the new render wire** so it fails on direction, `{"write_clipboard":{"clip":"x"}}`), **two re-shaped so each fails for its intended fault** — `BAD_DIAGNOSTIC_KIND` now carries a valid `payload` + `view` and fails on `kind: "mystery"`, and the unknown-state sample is now `{"render":{"payload":{"state":"nonsense"},"view":{"layout":"infinite"}}}` failing on the `state` tag (not on missing fields) — **plus one new reject** `{"render":{"payload":null,"view":{"layout":"nonsense"}}}` pinning the new `layout` vocabulary cross-mirror: **five Node rejects / seven Rust closed-set asserts** — **six Node rejects / eight Rust closed-set asserts** since O23–O25, the `view.zoom` vocabulary reject joining (`{"render":{"payload":null,"view":{"layout":"infinite","zoom":"nonsense"}}}`, layout valid so it fails on `zoom` only — DS-022 counts the movement) — **and one more at the O26 endpoint (DS-023)**: the legacy `{"render":{"payload":null,"view":{"layout":"a4"}}}` fails on the layout vocabulary on BOTH mirrors — the wire refuses the old string while the settings record reads it as A4Portrait (DS-023 (d)) — giving **seven Node rejects / nine Rust closed-set asserts** in the same single motion (AR-1's grant adds an accept, not a reject — it "touches neither reject"; a non-object `payload` is rejected by serde's type check itself, so it earns no pin of its own). The crate's count and shape texts ("six accepts … four out-of-contract payloads must be rejected" as this round first found them, plus "both `RenderPayload` arms", its diagram and canonical-payload lines) moved **in the same implementation motion** — same-file shape texts per the review hand-off, explicitly NOT an architecture hand-off — and AR-1's grant (T-039) moved the count texts once more (**eight accepts / five rejects / five variants** — and **nine accepts / six rejects / five variants** since O23–O25's `zoom` field); and **ten accepts / seven rejects / five variants** at the combined O26 endpoint (DS-023's widened layout vocabulary landed with that field in ONE motion — the legacy `"a4"` wire reject is the seventh) — while the claim under test is unchanged in kind: the closed set is tested at its current size, **five variants** — and **eighteen accepts / ten Node rejects / twelve Rust closed-set asserts** at the **O36 endpoint** (DS-027, one motion): shell→webview gains the `action` accept per value (`open_find`, `select_all`, `copy`), the `fit_width` accepts (`on`, `off`), the `drag` accepts (`enter`, `leave`) and the empty payload accept `{"render":{"payload":{"state":"empty"},"view":{"layout":"infinite"}}}` — 13 shell→webview + 5 webview→shell = **18**; the reject side gains the three vocabulary rejects (`action: "nonsense"`, `fit_width: "toggle_now"`, `drag: "hover"` — each failing on its own string with `layout` valid) = **10 Node rejects**, the same three asserted in Rust = **12 closed-set asserts**; five messages, five variants throughout at the O36 endpoint - **and twenty-three accepts / twelve Node rejects / fourteen Rust closed-set asserts at the O41/AR-4 endpoint** (DS-031(f)'s one-motion census, T-099): shell→webview gains the tab-list state accept (+1 = 14 renders accepts, 23 total), webview→shell gains `tab_action`'s two accepts (+2 = 9) plus its `action`-vocabulary reject (+1) and the `TabInfo`-shape reject (+1 = 12 Node rejects), the same two asserted in Rust = 14; **eight messages, eight variants throughout** (render + the seven webview→shell variants, AR-4's seven→eight flip at T-095) | 4 |
 | **`withGlobalTauri` pin (DS-002)** | shell unit reading `tauri.conf.json` | `app.withGlobalTauri == false` | 4 |
 | **capability-floor pin, expected set (DS-002, since O11)** | shell unit reading `capabilities/default.json` | the permissions array is exactly `["core:default", "core:window:allow-set-fullscreen"]` — no `dialog:*` / `http:*` / `fs:*` creeps in; the set change and the config land in one round, so this unit is what fails if either half moves alone | 4 |
 | **`ClipboardPort` write mapping (DS-009/DS-010)** | shell units with a recording fake port | `Text` ⇒ exactly one `write_text`; `ImagePng` ⇒ exactly one `write_image`; **no read call ever**; a tiny fixture PNG decodes through `Image::from_bytes` to its pinned width × height | 4 |
@@ -8227,7 +8376,9 @@ AC-021's chord legs and DS-002's floor are untouched.
   (DS-019), so the refresh arm stays state-derived for every trigger.
 - **DS-006** the open dialog is triggered by the native File→Open menu, not
   a webview control: the dialog stays in C3 (architecture), opening a file
-  adds no crossing message (the boundary holds at architecture's five — a
+  adds no crossing message (the boundary holds at architecture's set — five
+  at that pass, seven since AR-3, **eight since AR-4** with `tab_action`,
+  which opens still do not use — a
   webview Open button would still have been a message outside the closed set), and the capability floor
   makes a webview-side dialog impossible anyway.
 - **DS-007** the block-error reverse path runs over a DOM CustomEvent:

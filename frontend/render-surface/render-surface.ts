@@ -70,6 +70,8 @@ import type {
   LayoutMode,
   ReadErrorKind,
   RenderView,
+  TabAction,
+  TabInfo,
   ViewAction,
   ZoomCommand,
 } from "../contract/messages";
@@ -224,6 +226,13 @@ export function present(view: RenderView): void {
   applyViewAction(settings.action);
   applyFitWidth(settings.fit_width);
   applyDrag(settings.drag);
+  // O41 / FR-038 (DS-031(b)): the TAB STRIP joins the view-first step —
+  // `view.tabs` is state (present on every delivery) and absent on the
+  // one-shot emissions, exactly like the fields above. It runs BEFORE any
+  // payload branch, so the outgoing tab's scroll is saved while the OLD
+  // content is still on screen and the strip follows every delivery,
+  // including the empty and unreadable views.
+  applyTabs(view.tabs);
   if (payload === null) return; // the view-only update: nothing else runs
 
   epoch += 1;
@@ -288,6 +297,16 @@ export function present(view: RenderView): void {
   // position from an older version of a file can never misplace the
   // reader).
   beginDocumentPosition(payload.html);
+  // O41 / FR-038: a TAB SWITCH's session scroll (saved by `applyTabs` while
+  // the outgoing content was still on screen) wins over the content-hash
+  // restore — the reader was HERE in this tab, this session; a first open of
+  // the tab keeps the hash restore `beginDocumentPosition` just armed. Same
+  // one-shot, same final-geometry points (DS-029's rule kept): whichever
+  // point runs first clears it.
+  if (pendingTabRestore !== null) {
+    pendingRestore = { offset: pendingTabRestore, max: 0, layout: currentLayout(root) };
+    pendingTabRestore = null;
+  }
 
   const diagnostics = new Map<BlockId, DiagnosticKind>(
     payload.diagnostics.map((diagnostic) => [diagnostic.block, diagnostic.kind]),
@@ -368,6 +387,105 @@ export function present(view: RenderView): void {
       invalidate("present");
     });
   });
+}
+
+// ---------------------------------------------------------------------------
+// O41 / FR-038 — the TAB STRIP (DS-031(b), page side). The shell's `view.tabs`
+// is the SINGLE TRUTH: this module renders the list it receives and never
+// invents, moves or removes a tab on its own (no optimistic removal — the
+// reduced list arrives with the next delivery). The strip's clicks leave as
+// the `mv:tab-action` CustomEvent (DS-007's pattern; the detail IS the
+// contract's `TabAction` — an ordinal, never a path, AR-4's bound), which the
+// bridge forwards as the eighth crossing message. Per-tab scroll is session
+// state kept here (FR-038(b): the tab set never persists, so neither does
+// this map beyond the session): the outgoing tab's offset is saved while its
+// content is still on screen, and a switch restores it through the same
+// one-shot `pendingRestore` mechanism the content-hash store uses.
+// ---------------------------------------------------------------------------
+
+let lastActiveTab: number | null = null;
+let pendingTabRestore: number | null = null;
+const tabScrollOffsets = new Map<number, number>();
+
+/** Render the shell's tab list into `#mv-tabs` and wire the strip's clicks. */
+function applyTabs(tabs: readonly TabInfo[] | undefined): void {
+  if (tabs === undefined) return; // a one-shot view-only emission: no state
+  const strip = document.getElementById("mv-tabs");
+  if (!strip) {
+    // The markup is ours: this means index.html and app.js shipped
+    // mismatched — logged where it happens, never invented.
+    console.error("render-surface: #mv-tabs missing from the document");
+    return;
+  }
+  const previousActive = lastActiveTab;
+  if (previousActive !== null) {
+    // Save the OUTGOING tab's position while its content is still on screen
+    // (this step runs view-first, before any swap).
+    tabScrollOffsets.set(previousActive, window.scrollY);
+  }
+
+  strip.replaceChildren();
+  strip.hidden = tabs.length === 0;
+  for (const tab of tabs) {
+    const wrap = document.createElement("div");
+    wrap.className = tab.active ? "mv-tab mv-tab-active" : "mv-tab";
+    if (tab.active) wrap.setAttribute("aria-current", "true");
+
+    const body = document.createElement("button");
+    body.type = "button";
+    body.className = "mv-tab-body";
+    body.dataset.mvTab = String(tab.tab);
+    body.textContent = tab.label;
+
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "mv-tab-close";
+    close.dataset.mvTabClose = String(tab.tab);
+    close.textContent = "\u00d7";
+    close.setAttribute("aria-label", `Close ${tab.label}`);
+
+    wrap.append(body, close);
+    strip.append(wrap);
+  }
+
+  const active = tabs.find((tab) => tab.active)?.tab ?? null;
+  if (tabs.length === 0) {
+    tabScrollOffsets.clear();
+    lastActiveTab = null;
+    pendingTabRestore = null;
+  } else {
+    lastActiveTab = active;
+    // A genuine SWITCH with remembered position: arm the restore (the
+    // document arm below hands it to the one-shot). A first activation of a
+    // tab has no memory here and keeps the content-hash restore instead.
+    pendingTabRestore =
+      active !== null && previousActive !== null && active !== previousActive
+        ? (tabScrollOffsets.get(active) ?? null)
+        : null;
+  }
+
+  strip.onclick = (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target === null) return;
+    const close = target.closest<HTMLElement>("[data-mv-tab-close]");
+    if (close !== null) {
+      const tab = Number(close.dataset.mvTabClose);
+      if (Number.isInteger(tab)) dispatchTabAction("close", tab);
+      return;
+    }
+    const body = target.closest<HTMLElement>("[data-mv-tab]");
+    if (body !== null) {
+      const tab = Number(body.dataset.mvTab);
+      if (Number.isInteger(tab)) dispatchTabAction("activate", tab);
+    }
+  };
+}
+
+/** The reverse path (DS-007's pattern, AR-4's eighth message): the detail
+ *  already IS the contract's `TabAction`, so the bridge forwards it
+ *  unchanged — this module still imports nothing but the mirror (D4). */
+function dispatchTabAction(action: TabAction["action"], tab: number): void {
+  document.dispatchEvent(new CustomEvent<TabAction>("mv:tab-action", { detail: { action, tab } }));
 }
 
 /** Resolve one placeholder; every failure ends in that block's badge. */

@@ -14,9 +14,9 @@ path = "src/main.rs"
 [dependencies]
 # D1: the shell may depend on mdcore, watcher, ipc-contract and Tauri APIs —
 # it is the only component that may (architecture D1); nothing depends on it.
-mdcore = { path = "../mdcore", version = "0.4.0" }
-watcher = { path = "../watcher", version = "0.4.0" }
-ipc-contract = { path = "../ipc-contract", version = "0.4.0" }
+mdcore = { path = "../mdcore", version = "0.5.0" }
+watcher = { path = "../watcher", version = "0.5.0" }
+ipc-contract = { path = "../ipc-contract", version = "0.5.0" }
 # `image-png` is the optional feature DS-009/C3 rides for
 # `tauri::image::Image::from_bytes` — a feature of an already-allowed
 # dependency (D1's "Tauri APIs"), not a new edge: the manifest gains no

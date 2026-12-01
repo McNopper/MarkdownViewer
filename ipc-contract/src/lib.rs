@@ -1,5 +1,6 @@
-//! ipc-contract — the seven messages crossing the shell ⇄ webview boundary
-//! (architecture component C4; design DS-003, DS-009, DS-027 and AR-1/AR-3).
+//! ipc-contract — the eight messages crossing the shell ⇄ webview boundary
+//! (architecture component C4; design DS-003, DS-009, DS-027, DS-031 and
+//! AR-1/AR-3/AR-4).
 //!
 //! **Types only, serde only, no behavior (D6).** Nothing else lives here: no
 //! mapping function, no reference to mdcore — DS-001's payload-in-contract
@@ -8,15 +9,17 @@
 //! function (its `to_payload`, part 2b). The crate's manifest declares serde
 //! and nothing else, so D6 stays a reviewable manifest claim.
 //!
-//! **The message set is closed at SEVEN** (architecture's C4 row — three
+//! **The message set is closed at EIGHT** (architecture's C4 row — three
 //! messages before O8's copy round, four since it, **five since AR-1's grant
 //! (T-039)**: `OpenDialog` is the fifth; DS-009 added `WriteClipboard` as the
-//! fourth — and **seven since AR-3's grant (T-079, `26bbdc2`)**: `Back` and
-//! `CloseDocument` are the sixth and seventh). One event channel per
+//! fourth — **seven since AR-3's grant (T-079, `26bbdc2`)**: `Back` and
+//! `CloseDocument` are the sixth and seventh — and **eight since AR-4's grant
+//! (T-095, O41's tab contract)**: `TabAction` is the eighth, the strip's
+//! activate/close ask, payloaded with an ORDINAL only). One event channel per
 //! direction, and each direction enum *is* the complete set of that
 //! direction. DS-020 widened the `render` message's **shape** — its payload
-//! is now `RenderView` (document + view state) — and added no variant; AR-1
-//! and AR-3 each added field-less variants, so the count is SEVEN and each
+//! is now `RenderView` (document + view state) — and added no variant; AR-1,
+//! AR-3 and AR-4 each added one variant, so the count is EIGHT and each
 //! channel still carries exactly the messages listed here:
 //!
 //! ```text
@@ -33,7 +36,8 @@
 //!                                fit_width wire: "on" | "off" — one-shot, View menu (DS-027)
 //!                                drag wire:   "enter" | "leave" — one-shot, drag arms (DS-027)
 //! channel "webview-to-shell":  WebviewToShell::{Refresh, BlockError, WriteClipboard, OpenDialog,
-//!                                               Back, CloseDocument}   // AR-3's sixth/seventh (T-079), field-less
+//!                                               Back, CloseDocument,       // AR-3's sixth/seventh (T-079), field-less
+//!                                               TabAction}                 // AR-4's eighth (T-095): { action, tab }
 //! ```
 //!
 //! **Wire spelling — snake_case variant names, serde's default (external)
@@ -42,7 +46,7 @@
 //! `write-clipboard` / `image-png` there; the wire form follows the convention
 //! the set already uses (`block_error`-style snake_case), so the strings are
 //! `render`, `refresh`, `block_error`, `write_clipboard`, `open_dialog`,
-//! `back`, `close_document`,
+//! `back`, `close_document`, `tab_action`,
 //! `text`, `image_png` —
 //! plus the render envelope's field names `payload` / `view` / `layout` /
 //! `zoom` / `action` / `fit_width` / `drag`, the layout vocabulary `infinite`
@@ -283,6 +287,15 @@ pub struct ViewSettings {
 pub struct RenderView {
     pub payload: Option<RenderPayload>,
     pub view: ViewSettings,
+    /// AR-4 ruling 1 (since O41): the TAB LIST rides every state delivery —
+    /// `Some` on document renders and the empty re-present (the page renders
+    /// the strip from it), `None` on the one-shot view-only emissions
+    /// (`skip_serializing_if`: their wire stays byte-identical to the
+    /// pre-tabs shape), and `Some([])` on the close-to-empty transition so
+    /// the strip hides. Inside the one message — the variant set does not
+    /// move.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tabs: Option<Vec<TabInfo>>,
 }
 
 /// FR-007's runtime block-error signal: the kind the surface failed on and the
@@ -304,6 +317,43 @@ pub enum ClipboardWrite {
     ImagePng(Vec<u8>),
 }
 
+/// AR-4's granted eighth message's vocabulary (T-095, DS-031(c)): exactly
+/// two actions — activate a tab, close a tab. Off-vocabulary strings fail
+/// closed on both mirrors (the round-trip's reject pins it).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TabActionKind {
+    Activate,
+    Close,
+}
+
+/// The payload of the eighth crossing message — the tab strip's ask.
+/// `tab` is the shell-assigned tab ORDINAL: a session-stable Vec index, a
+/// display id, NEVER a path and never path-shaped (C4's no-path rule as
+/// AR-4 bounded it: labels cross as file names inside `render`, ordinals
+/// cross here). u32 on the wire, mirrored as `number`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TabAction {
+    pub action: TabActionKind,
+    pub tab: u32,
+}
+
+/// The tab list the render message carries (AR-4 ruling 1 — the payload is
+/// the state-sync channel, the way AR-2's view-state carry/apply rode it):
+/// one entry per open tab, written on every STATE delivery (a document
+/// render or the empty re-present) and absent from the one-shot view-only
+/// emissions. `label` is the FILE NAME only — never a directory component,
+/// never a path (AR-4's bound); `tab` is the same session-stable ordinal
+/// `tab_action` names; `active` marks the tab whose document the paired
+/// payload displays. The page renders the strip from this list — it is the
+/// shell's single truth (no optimistic page-side removal, DS-031(b)).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TabInfo {
+    pub tab: u32,
+    pub label: String,
+    pub active: bool,
+}
+
 /// The `shell-to-webview` channel — one message: the render, whose payload
 /// widened under DS-020 to [`RenderView`] (design C4's shape). ONE variant,
 /// as before — only the shape below is what changed: every document
@@ -315,15 +365,17 @@ pub enum ShellToWebview {
     Render(RenderView),
 }
 
-/// The `webview-to-shell` channel — the seven messages: the explicit
+/// The `webview-to-shell` channel — the eight messages: the explicit
 /// re-open — the user's F5/Ctrl+R **or** the bridge's post-subscription
 /// startup request (design C3's presentation gate fix; same variant, same
 /// wire spelling), FR-007's block-error report, O8's fourth crossing message
 /// (DS-009), — since AR-1's grant (T-039) — the field-less fifth
-/// `OpenDialog` FR-001's keyboard route emits, and — since AR-3's grant
+/// `OpenDialog` FR-001's keyboard route emits, — since AR-3's grant
 /// (T-079, `26bbdc2`) — the field-less sixth `Back` (FR-031's Alt+← chord)
-/// and seventh `CloseDocument` (FR-032's Ctrl+W chord). Closed set: seven
-/// messages, no eighth message exists.
+/// and seventh `CloseDocument` (FR-032's Ctrl+W chord), and — since AR-4's
+/// grant (T-095, O41's tab contract) — the eighth `TabAction` (the strip's
+/// activate/close ask, DS-031(c)'s spelling). Closed set: eight
+/// messages, no ninth message exists.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WebviewToShell {
@@ -351,6 +403,15 @@ pub enum WebviewToShell {
     /// (FR-032's ruling holds by construction: nothing about the window
     /// crosses).
     CloseDocument,
+    /// AR-4's granted eighth variant (T-095, O41's tab contract): the tab
+    /// strip's ask — activate a tab, or close one from its `×`. Payloaded
+    /// because a background tab must be NAMED: `tab` is the shell-assigned
+    /// ORDINAL (the tab's Vec index for the session) and `action` the
+    /// two-value vocabulary — never a path, never content (C4's no-path
+    /// bound, AR-4's ruling 2); out-of-range ordinals are logged and
+    /// ignored shell-side, and `Close` runs the SAME `close_tab` step
+    /// Ctrl+W and File→Close run (one primitive, three routes).
+    TabAction(TabAction),
 }
 
 #[cfg(test)]
@@ -360,32 +421,39 @@ mod tests {
 
     // ------------------------------------------------------------------
     // The canonical sample set — design's Verifiability round-trip row, as
-    // re-based by AR-1's grant (T-039), by DS-027's O36 widening (T-078) and
-    // by AR-3's grant (T-079): architecture's C4 conformance row pins "all
-    // seven messages",
-    // webview→shell's seven accepts (the four of DS-020's round unchanged —
+    // re-based by AR-1's grant (T-039), by DS-027's O36 widening (T-078),
+    // by AR-3's grant (T-079) and by AR-4's grant (T-095): architecture's
+    // C4 conformance row pins "all
+    // eight messages",
+    // webview→shell's nine accepts (the four of DS-020's round unchanged —
     // `refresh`, `block_error`, `write_clipboard` with both `text` and
     // `image_png` — plus `"open_dialog"`, AR-1's field-less fifth, plus
-    // `"back"` and `"close_document"`, AR-3's field-less sixth/seventh),
+    // `"back"` and `"close_document"`, AR-3's field-less sixth/seventh, plus
+    // `tab_action` with both action values, AR-4's object-form eighth (T-095),
     // shell→webview's thirteen on the render wire — `payload: Some` over all
     // three `RenderPayload` arms (the crate's own "plus both `RenderPayload`
     // arms" rule, now spent by DS-027's `empty` third arm), the `payload:
     // None` view-only update, its `a4_landscape` twin (every layout value
     // crosses byte-exactly once), DS-022's zoom-carrying view-only form and
     // DS-027's seven one-shot field forms (`action` ×3, `fit_width` ×2,
-    // `drag` ×2) — **twenty accepts** = DS-027's endpoint **18 accepts**
+    // `drag` ×2) — **twenty-three accepts** = DS-027's endpoint **18 accepts**
     // (13 shell→webview + 5 webview→shell, its exact table arithmetic)
     // **plus AR-3's two field-less accepts** (design: "the 18 / 10 / 12
-    // endpoint plus the two field-less accepts that round adds"), with
-    // **ten Node rejects / twelve Rust closed-set asserts** below (the
+    // endpoint plus the two field-less accepts that round adds") **plus
+    // AR-4's two `tab_action` accepts and its tab-list state accept**
+    // (T-095), with
+    // **twelve Node rejects / fourteen Rust closed-set asserts** below (the
     // endpoint of DS-023 (e) + DS-027's one motion: three one-shot-field
-    // vocabulary rejects join the seven; the tree never holds an
+    // vocabulary rejects join the seven, and AR-4's `action` vocabulary
+    // reject joins those; the tree never holds an
     // intermediate). These
     // literals are the wire contract:
     // every spelling below (`render`, `refresh`, `block_error`,
-    // `write_clipboard`, `open_dialog`, `back`, `close_document`, `text`,
+    // `write_clipboard`, `open_dialog`, `back`, `close_document`,
+    // `tab_action`, `text`,
     // `image_png`, `payload`, `view`, `layout`, `zoom`, `action`,
-    // `fit_width`, `drag`,
+    // `fit_width`, `drag`, `activate`, `close`, `tab`, `tabs`, `label`,
+    // `active`,
     // `infinite`, `a4_portrait`, `a4_landscape`, `in`, `state`,
     // `document`, `unreadable`, `empty`, …) is design C4's
     // pinned snake_case.
@@ -449,6 +517,13 @@ mod tests {
     /// AR-3's granted seventh message (T-079): a bare string on the wire —
     /// the field-less `CloseDocument` the Ctrl+W chord emits.
     const CLOSE_DOCUMENT: &str = "\"close_document\"";
+    /// AR-4's granted eighth message (T-095): an OBJECT form on the wire —
+    /// the tab strip's asks, one accept per action value (DS-031(c)).
+    const TAB_ACTION_ACTIVATE: &str = r#"{"tab_action":{"action":"activate","tab":1}}"#;
+    const TAB_ACTION_CLOSE: &str = r#"{"tab_action":{"action":"close","tab":0}}"#;
+    /// AR-4 ruling 1's accept: a STATE delivery carrying the tab list — two
+    /// entries, one active, labels as file names (never paths).
+    const RENDER_TABS: &str = r#"{"render":{"payload":{"state":"document","html":"<p>x</p>","diagnostics":[]},"view":{"layout":"infinite"},"tabs":[{"tab":0,"label":"a.md","active":false},{"tab":1,"label":"b.md","active":true}]}}"#;
 
     /// Out-of-contract payloads: unknown message, cross-channel message,
     /// unknown enum arms, wrong payload shape — and, since DS-020, the new
@@ -490,14 +565,25 @@ mod tests {
         r#"{"render":{"payload":null,"view":{"layout":"infinite","fit_width":"toggle_now"}}}"#;
     const BAD_DRAG: &str =
         r#"{"render":{"payload":null,"view":{"layout":"infinite","drag":"hover"}}}"#;
+    /// AR-4's new reject: the eighth message's `action` vocabulary —
+    /// `tab` is valid here (a plain u32), so it fails on the action string
+    /// alone (DS-022's re-shaping rule applied to `tab_action`).
+    const BAD_TAB_ACTION: &str = r#"{"tab_action":{"action":"nonsense","tab":1}}"#;
+    /// AR-4's tab-list shape reject: a `TabInfo` entry missing `label` and
+    /// `active` — fails on both mirrors for the SAME intended fault.
+    const BAD_TABS: &str =
+        r#"{"render":{"payload":null,"view":{"layout":"infinite"},"tabs":[{"tab":0}]}}"#;
 
-    /// Twenty accepts: thirteen shell→webview on the render wire (all three
+    /// Twenty-three accepts: thirteen shell→webview on the render wire (all three
     /// `RenderPayload` arms, the view-only update, its landscape twin, DS-022's
-    /// zoom form and DS-027's seven one-shot field forms) and the seven
+    /// zoom form, DS-027's seven one-shot field forms and AR-4's tab-list
+    /// state delivery) and the nine
     /// webview→shell samples — the five unchanged ones plus AR-3's granted
-    /// `back` / `close_document` (T-079). The arithmetic is DS-027's table
-    /// (18 = 13 + 5) plus AR-3's two field-less accepts.
-    const ACCEPT_SAMPLES: [(&str, &str); 20] = [
+    /// `back` / `close_document` (T-079) plus AR-4's granted `tab_action`
+    /// with both action values (T-095). The arithmetic is DS-027's table
+    /// (18 = 13 + 5) plus AR-3's two field-less accepts plus AR-4's two
+    /// plus AR-4's one tab-list accept.
+    const ACCEPT_SAMPLES: [(&str, &str); 23] = [
         ("shell_to_webview", RENDER_DOCUMENT),
         ("shell_to_webview", RENDER_UNREADABLE),
         ("shell_to_webview", RENDER_EMPTY),
@@ -511,6 +597,7 @@ mod tests {
         ("shell_to_webview", RENDER_FIT_WIDTH_OFF),
         ("shell_to_webview", RENDER_DRAG_ENTER),
         ("shell_to_webview", RENDER_DRAG_LEAVE),
+        ("shell_to_webview", RENDER_TABS),
         ("webview_to_shell", REFRESH),
         ("webview_to_shell", BLOCK_ERROR),
         ("webview_to_shell", WRITE_TEXT),
@@ -518,6 +605,8 @@ mod tests {
         ("webview_to_shell", OPEN_DIALOG),
         ("webview_to_shell", BACK),
         ("webview_to_shell", CLOSE_DOCUMENT),
+        ("webview_to_shell", TAB_ACTION_ACTIVATE),
+        ("webview_to_shell", TAB_ACTION_CLOSE),
     ];
 
     /// The Node side of architecture's C4 row: parse each payload with the
@@ -563,11 +652,12 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
     /// plus DS-020's `payload: None` view-only form and its two O23-O25
     /// widened siblings (the landscape value, DS-023; the zoom step, DS-022)
     /// plus DS-027's seven one-shot field forms on the render side, both
-    /// `ClipboardWrite` variants and AR-1's `open_dialog` with AR-3's
-    /// `back` / `close_document` on the other — twenty accepts, seven
-    /// messages (AR-1's grant, T-039; AR-3's, T-079).
+    /// `ClipboardWrite` variants, AR-1's `open_dialog`, AR-3's
+    /// `back` / `close_document` and AR-4's `tab_action` (both action
+    /// values) on the other — twenty-three accepts, eight
+    /// messages (AR-1's grant, T-039; AR-3's, T-079; AR-4's, T-095).
     #[test]
-    fn all_seven_messages_round_trip_on_the_rust_side() {
+    fn all_eight_messages_round_trip_on_the_rust_side() {
         for sample in [
             RENDER_DOCUMENT,
             RENDER_UNREADABLE,
@@ -582,6 +672,7 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
             RENDER_FIT_WIDTH_OFF,
             RENDER_DRAG_ENTER,
             RENDER_DRAG_LEAVE,
+            RENDER_TABS,
         ] {
             let message: ShellToWebview =
                 serde_json::from_str(sample).expect("shell-to-webview sample must parse");
@@ -595,13 +686,15 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
             OPEN_DIALOG,
             BACK,
             CLOSE_DOCUMENT,
+            TAB_ACTION_ACTIVATE,
+            TAB_ACTION_CLOSE,
         ] {
             let message: WebviewToShell =
                 serde_json::from_str(sample).expect("webview-to-shell sample must parse");
             assert_eq!(serde_json::to_string(&message).unwrap(), sample);
         }
 
-        // The seven-message count in one assertion pair: each direction parses
+        // The eight-message count in one assertion pair: each direction parses
         // its own enum and refuses the other direction's payloads — the
         // cross-channel sample rides the NEW render wire (it is the same
         // accept constant, re-cast by the shape change) and still fails on
@@ -610,12 +703,14 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
         assert!(serde_json::from_str::<ShellToWebview>(REFRESH).is_err());
     }
 
-    /// The set is closed on every level — TWELVE asserts: unknown messages,
+    /// The set is closed on every level — FOURTEEN asserts: unknown messages,
     /// unknown variants, unknown payload arms, malformed shapes, an
     /// off-vocabulary `view.layout`, an off-vocabulary `view.zoom` (DS-022),
-    /// the legacy `"a4"` wire spelling (DS-023) and DS-027's three one-shot
-    /// field vocabularies (`action`, `fit_width`, `drag`) never deserialize
-    /// (the enum *is* the contract — an eighth message would be a new
+    /// the legacy `"a4"` wire spelling (DS-023), DS-027's three one-shot
+    /// field vocabularies (`action`, `fit_width`, `drag`),
+    /// AR-4's `tab_action.action` vocabulary and AR-4's tab-list shape
+    /// (`TabInfo` missing fields) never deserialize
+    /// (the enum *is* the contract — a ninth message would be a new
     /// variant, not a new
     /// wire string, and AR-1's granted fifth is the bare string
     /// `"open_dialog"`, which this object's shape is not). The render
@@ -641,19 +736,23 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
         assert!(serde_json::from_str::<ShellToWebview>(BAD_ACTION).is_err());
         assert!(serde_json::from_str::<ShellToWebview>(BAD_FIT_WIDTH).is_err());
         assert!(serde_json::from_str::<ShellToWebview>(BAD_DRAG).is_err());
+        assert!(serde_json::from_str::<WebviewToShell>(BAD_TAB_ACTION).is_err());
+        assert!(serde_json::from_str::<ShellToWebview>(BAD_TABS).is_err());
     }
 
     /// C4 conformance, mirror half (architecture's conformance table row):
     /// the SAME payloads the Rust side parsed are handed to the TypeScript
-    /// mirror under Node — twenty accepts must parse and re-serialize
-    /// byte-identically, ten out-of-contract payloads must be rejected
+    /// mirror under Node — twenty-three accepts must parse and re-serialize
+    /// byte-identically, twelve out-of-contract payloads must be rejected
     /// (AR-1's grant adds the `open_dialog` accept; DS-022 adds the zoom
     /// accept + the `view.zoom` reject; DS-023 adds the landscape accept +
     /// the legacy-`"a4"` reject; DS-027 adds the `empty` payload accept, the
     /// seven one-shot field accepts and the three field-vocabulary rejects;
     /// AR-3 adds the two field-less accepts — "rejects unchanged" there,
     /// since the new bare strings join a list the closed set already
-    /// refuses everything outside of).
+    /// refuses everything outside of); AR-4 adds `tab_action`'s two accepts,
+    /// its `action`-vocabulary reject, the tab-list state accept and the
+    /// `TabInfo` shape reject (T-095).
     #[test]
     fn typescript_mirror_parses_the_same_payloads_round_trip() {
         let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -673,13 +772,15 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
                 "expect": "accept",
             }));
         }
-        // Ten rejects, each failing for its INTENDED fault on the new wire:
+        // Twelve rejects, each failing for its INTENDED fault on the new wire:
         // direction (cross-channel, re-cast), unknown message, clipboard
         // payload shape, diagnostic `kind`, the `view.layout` vocabulary,
         // the `view.zoom` vocabulary (DS-022), the legacy `"a4"` layout
-        // string (DS-023) and DS-027's three one-shot field vocabularies
+        // string (DS-023), DS-027's three one-shot field vocabularies
         // (`action`, `fit_width`, `drag` — each with a valid `layout`, so
-        // it fails on its own string alone). The re-shaped unknown-state
+        // it fails on its own string alone) and AR-4's `tab_action.action`
+        // vocabulary (a valid `tab`, so it fails on the action alone).
+        // The re-shaped unknown-state
         // sample is Rust-only
         // (it has always sat in `message_set_is_closed_on_every_level`,
         // never here).
@@ -694,6 +795,8 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
             ("shell_to_webview", BAD_ACTION),          // fails on `view.action` vocabulary (DS-027)
             ("shell_to_webview", BAD_FIT_WIDTH),       // fails on `view.fit_width` vocabulary
             ("shell_to_webview", BAD_DRAG),            // fails on `view.drag` vocabulary
+            ("webview_to_shell", BAD_TAB_ACTION),      // fails on `tab_action.action` (AR-4)
+            ("shell_to_webview", BAD_TABS),            // fails on the TabInfo shape (AR-4)
         ] {
             samples.push(serde_json::json!({
                 "direction": direction,
@@ -727,7 +830,7 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
             serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
                 panic!("driver output unusable ({error}): {:?}", output.stdout)
             });
-        assert_eq!(summary["accepted"], 20, "{summary}");
-        assert_eq!(summary["rejected"], 10, "{summary}");
+        assert_eq!(summary["accepted"], 23, "{summary}");
+        assert_eq!(summary["rejected"], 12, "{summary}");
     }
 }

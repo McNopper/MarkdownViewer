@@ -44,7 +44,7 @@ use tauri::plugin::{Builder as PluginBuilder, TauriPlugin};
 use tauri::{Manager, Url, Webview, Wry};
 
 use crate::open::drop_intake;
-use crate::pipeline::run_open;
+use crate::pipeline::run_navigate;
 use crate::state::SharedShellState;
 
 /// The marker path mdcore writes (DS-015):
@@ -255,7 +255,7 @@ fn activate_local(webview: &Webview<Wry>, target: PathBuf) {
     match local_route(target.clone(), drop_intake(vec![target])) {
         LocalRoute::Reread(accepted) => {
             let app = webview.app_handle().clone();
-            std::thread::spawn(move || run_open(&app, &accepted));
+            std::thread::spawn(move || run_navigate(&app, &accepted));
         }
         LocalRoute::External(target) => {
             eprintln!(
