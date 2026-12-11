@@ -240,20 +240,25 @@ mod tests {
             dir.join("doc.md"),
             "./name resolves to the document tree root",
         );
+        // An ABSOLUTE name is refused on EVERY platform - built portably
+        // (the OS temp dir is absolute everywhere), so this bound is
+        // CI-proven on all three targets, not just the host.
+        let absolute = std::env::temp_dir().join("evil.png");
         assert_eq!(
-            resolve_document_asset("../escape.md"),
-            Err(AssetError::Traversal),
-            "a parent segment is refused outright",
-        );
-        assert_eq!(
-            resolve_document_asset("C:\\windows\\evil.png"),
+            resolve_document_asset(absolute.to_string_lossy().as_ref()),
             Err(AssetError::Traversal),
             "an absolute name is refused outright",
         );
         assert_eq!(
             resolve_document_asset("/etc/passwd"),
             Err(AssetError::Traversal),
-            "a leading-slash name is refused outright",
+            "a leading-slash name is refused (POSIX form; on Windows the RootDir \
+             component makes it escape)",
+        );
+        assert_eq!(
+            resolve_document_asset("../escape.md"),
+            Err(AssetError::Traversal),
+            "a parent segment is refused outright - the core traversal bound",
         );
         assert_eq!(resolve_document_asset(""), Err(AssetError::Traversal));
 
