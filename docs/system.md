@@ -65,7 +65,7 @@ integration (O7), with C-005 as a hard floor on all of them.
 
 | # | Part | Responsibility | Requirement coverage |
 |---|---|---|---|
-| P1 | **App shell (Rust, Tauri runtime)** | Window + lifecycle, argv/path intake at cold start, native open-file dialog, read-only file access, process exit. No logic beyond orchestration. | FR-001, FR-006, FR-009, FR-011 |
+| P1 | **App shell (Rust, Tauri runtime)** | Window + lifecycle, argv/path intake at cold start, native open-file dialog, read-only file access, process exit — whose newest trigger since O43/FR-040 is the File → Exit menu arm (still shell-side: no message, no capability). No logic beyond orchestration. | FR-001, FR-006, FR-009, FR-011, FR-040 |
 | P2 | **Markdown core (Rust library)** | Parse a document: GFM + footnotes + `$…$`/`$$…$$` math via pulldown-cmark → self-contained HTML payload with mermaid/math placeholders; containment for unreadable files and malformed fragments. Unit-testable headlessly. | FR-001, FR-004, FR-005, FR-006, FR-007 |
 | P3 | **Render surface (system webview)** | Display the HTML/CSS; run bundled mermaid.js on diagram fences and KaTeX on math placeholders; per-block error badges when a diagram/expression fails; host the O8 affordances — find (FR-012), skins (FR-014), the copy surface (FR-013) — per the feasibility note below. | FR-001, FR-003, FR-004, FR-005, FR-007, FR-012, FR-013, FR-014 |
 | P4 | **Refresh pipeline** | File watcher (debounced) → re-read → P2 re-parse → IPC → repaint; also the explicit re-open path. Since O41's tabs (FR-038): ONE debounced watch per OPEN TAB — a change re-renders ITS tab (background tabs included, the active tab never stolen), and a closed tab's watch is released. | FR-002, FR-038, NFR-PERF-002, Q-002 |
@@ -669,8 +669,8 @@ setup step (it was missing on the reference machine at stage time
 
 ## Data storage
 
-**The application persists exactly FR-025's five-kind remembered set and
-nothing else** — and O41's tabs (FR-038(b)) add NOTHING to this: the SET OF
+**The application persists exactly FR-025's six-kind remembered set and
+nothing else** - and O41's tabs (FR-038(b)) add NOTHING to this: the SET OF
 OPEN TABS is session state (a relaunch is an ordinary launch), tab
 documents are never cached (paths and view settings only, C-003), so the
 record's shape is unchanged. It reads each opened `.md` file (read-only)
@@ -712,6 +712,28 @@ the tooltip), the stack selection **SW-001**, the six-command gate and every
 perf/memory threshold are AFFIRMED unchanged - no new number, no dependency,
 no capability entry, no eval.
 
+**O43's stage dispositions, stated once** (T-113's ledger): P1 is AMENDED
+only in naming File → Exit as process exit's newest trigger (the
+responsibility predates the feature); the external-interface table, data
+storage and **SW-007** are AFFIRMED (quitting persists nothing beyond the
+already-seamed writes; no new interface); the stack selection **SW-001**,
+the watcher, the six-command gate and every perf/memory threshold are
+AFFIRMED unchanged - no new number, no dependency, no capability entry, no
+eval.
+
+**O44's stage dispositions, stated once** (T-125's ledger): the
+external-interface Network row is AMENDED (the ONE conditional network
+surface: FR-042's user-gated remote-image fetch - images only, OFF by
+default, the carrier AMENDED BY AR-6a to the OS webview's own stack with
+the trusted page stripping blocked content before load); storage
+is AMENDED (the remembered set grows five -> six kinds: the remote-content
+choice; the tab set stays session-only); the STACK row is the ARCHITECTURE
+child's decision (the fetcher's HTTP dependency, if any, lands in the
+gate's license/dependency mirrors); the watcher, the six-command gate and
+every perf/memory threshold are AFFIRMED unchanged (no new number - the
+fetch has no stated budget; if one is wanted it escalates per the bound
+rule).
+
 ## External interfaces
 
 | Interface | Direction | What crosses it |
@@ -720,7 +742,7 @@ no capability entry, no eval.
 | **Native open-file dialog** (Tauri dialog) | in | user-selected file path — opened as a NEW ACTIVE TAB since O41 (FR-001/FR-002 as amended, FR-038(c)); *this dialog is never shown on association launches* |
 | **Drag-and-drop onto the view** (OS drag gesture) | in | dropped file path (FR-015), into the running application — a second route into FR-001's rendered state (not a second pipeline); since O41 the drop opens a NEW ACTIVE TAB and ITS path is watched while every other tab's watch keeps running (FR-038(a)/(c), Q-002 as amended); the *mechanism* — shell-side drag-drop events vs a webview `dataTransfer` + path bridge, i.e. whether this adds an IPC message — is architecture's decision, as with the clipboard row |
 | **File system** | read | file contents of each open tab's document; watcher events on the open tabs' paths (one per tab since FR-038(a)). **No writes, no delete, no create to documents** (C-003 — the shell's file writes are the config-dir view-settings record and the recent-paths store, FR-025/FR-030, inventoried under *Data storage*) |
-| **Network** | — | **NONE.** No network capability is declared; rendering is fully offline (Q-003) |
+| **Network** | - (CONDITIONAL since O44/FR-042) | **OFF by default: no network capability is declared; rendering is fully offline (Q-003). The ONE bounded exception: when the user disables the remote-content security setting (FR-042, persisted - the sixth remembered kind), REMOTE IMAGE content is loaded for the displayed document through the OS WEBVIEW's own network stack (native image requests - images only, no script can run) - the page's POLICY strips the src while blocked, so nothing is fetched by default; rendering itself (mermaid/math/highlight assets) stays bundled and offline. |
 | **System clipboard** | out | FR-013 payloads, written on user action only: selected text as plain text, a rendered diagram as image data, math as its original markup. No file is ever modified (C-003); the *mechanism* (webview clipboard API vs Tauri plugin) is architecture's decision — O8 feasibility note above |
 | **OS registration surfaces** | out | Windows registry shell verbs via the owner-run scripts (`registration/register.ps1` / `unregister.ps1`, FR-010 — never the running app), Linux `.desktop`/`xdg-mime` and macOS `Info.plist`/Launch Services (FR-010's named classes — mechanics UNDECIDED beyond the shipped Windows pair) - the material FR-010 needs to be set default |
 | **Shell ⇄ webview IPC** (internal, named because it crosses a process/language boundary) | both | render payload (HTML + placeholders + the view state and, since O41, the tab list; since O42/FR-039 that list carries each tab's full path as ONE display string - requirements' bounded payload exception, the crossing's SHAPE still architecture's grant - pending this round's architecture child), refresh triggers, per-block error signals from mermaid/KaTeX back to the shell for FR-007 badges |

@@ -5105,6 +5105,156 @@ and the no-separator claim for the label) ->
 census row (this round's line) -> gate census re-run; `tools/verify.mjs`
 untouched. Traceability: FR-039/AC-047, AR-5's four guards.
 
+## DS-033 - File → Exit: the entry, the arm, and the pins (O43 / FR-040, decided)
+
+**Context.** FR-040 (requirements, T-112) states WHAT: File → Exit quits the
+application (clean exit, window closes, nothing written), no chord text,
+separator placement, always enabled. AR round (T-115) affirmed NOTHING to
+grant — the arm is shell-side menu machinery, EIGHT messages unchanged, no
+capability, no dependency. This row picks the mechanism.
+
+### (a) The entry
+
+- `MenuItem::with_id(app, "exit", "Exit", true, None::<&str>)` — id
+  `exit`, label plain **Exit** (NO chord text: Alt+F4 stays the operating
+  system's quit chord and the label rule — chord-as-text or nothing — is
+  unchanged), always `enabled: true` (nothing document-state gates a quit;
+  `sync_file_menu` is untouched — its Close/Back/Properties gates keep
+  their own state rules).
+- Placement: after `properties_item`, behind a
+  `PredefinedMenuItem::separator` added beside `file_nav_separator` — the
+  convention every native menu follows (quit last, separated from the
+  document commands).
+
+### (b) The arm
+
+- `MenuAction::Exit` variant; the id map gains `"exit" => Some(MenuAction::Exit)`
+  (one route, the completeness test's rule); the dispatch arm runs
+  `app.exit(0)` — Tauri's own `AppHandle::exit`, the shell's own edge:
+  no message (EIGHT stands), no capability (two entries stand), no
+  dependency, nothing written (C-003 — the view-settings record's writes
+  already happened at their own seams). The arm has no error path to log:
+  a quit either happens or the framework says why (logged).
+
+### (c) The pins that move (same motion)
+
+- `menu_source_declares_the_drawing_leaf_for_leaf`: the leaf list gains
+  the exit entry (id + label), still leaf-for-leaf.
+- `every_menu_id_routes_to_exactly_one_action`: the map gains
+  `"exit"`; the "unknown menu id is ignored" twin stays.
+- The File-menu label pins: Exit's label asserts as PLAIN (no `\t` chord
+  text — the only File entry without one beside Properties, which is
+  likewise chord-less).
+- No frontend file moves (the menu is native; the page never learns of
+  quits). EIGHT messages, two capabilities, six commands — all stand.
+
+### (d) Relationship rows restated (the pair, both directions)
+
+Close (FR-032) = the document closes, the window STAYS; Exit (FR-040) =
+the application quits, the window goes WITH it. Neither implies the
+other; the pre-O43 judgment ("Exit needs nothing from us") is superseded
+at requirements (quoted there) and bounded here at architecture (quoted
+in its round). Requirements' AC-048 owns the quit observables.
+
+**Implementation work order (one motion):** `main.rs` only — the entry +
+separator in `build_open_menu`, the variant + id map + dispatch arm, and
+the three pin updates. Traceability: FR-040/AC-048, the affirm round.
+
+## DS-034 - document images + the remote-content security setting: the asset route, the fetcher, the setting (O44 / FR-041 + FR-042 / AR-6, decided)
+
+**Context.** FR-041/FR-042 state WHAT (local images always; remote per the
+security setting, default blocked, shell-fetched when allowed); AR-6
+granted the shapes (the document-scoped read-only route; the shell-
+mediated capped fetcher; one ureq-class dependency on the shell's D1
+edge; the sixth remembered kind). This row picks the mechanism.
+
+### (a) The route and the src rewrite
+
+- The shell registers the custom protocol **`mv-asset:///<name>`**: the
+  shell resolves `<name>` against the CURRENTLY OPEN document's directory
+  (read-only, traversal fail-closed — `..` segments and absolute paths
+  fail; a size cap of **10 MiB per file**; served only while that
+  document is open). mdcore is untouched: the payload keeps the author's
+  `src` verbatim, and **render-surface rewrites** each `img[src]` at
+  present — a relative target becomes `mv-asset:///<name>`, an
+  already-absolute `mv-asset:` passes through, everything else (remote,
+  data:) is governed by (b). The page requests by NAME only — the
+  document's location never crosses (AR-6/AR-5's bound).
+- Broken/missing file: the route answers 404-class and the `<img>` shows
+  its alt text (the browser's own broken affordance — FR-041's "never
+  silent" judgment, no invented badge system).
+
+### (b) Remote images (the carrier, AMENDED BY AR-6a - T-133)
+
+- *Superseded, quoted old:* "**Crate: `ureq`** (MIT/Apache-2.0, blocking,
+  small - the ureq-class AR-6 ruled), rustls feature for https; joins
+  `src-tauri`'s D1 edge; the gate's license/dependency mirrors check it
+  in one motion. **Caps (SECURITY caps, set here - not perf envelopes):**
+  response size ≤ **10 MiB** (larger: dropped + logged); **timeout 10
+  s**; redirects ≤ **5**, http/https only (a redirect to any other scheme
+  fails closed); **content-type must start with `image/`** (anything
+  else: dropped + logged); no credentials, cookies or identifying
+  headers sent."
+  *New (from here on):* **NO HTTP crate** - the dependency ruling is
+  REFUSED on the gate's own ground (the ureq-class candidates drag
+  ring/OpenSSL-class licenses off the approved mirror, or tokio-class
+  weight, for a feature whose delivery default never fetches at all).
+  The carrier is the OS WEBVIEW's own network stack: while the security
+  setting ALLOWS, a remote img keeps its NATIVE https src and the
+  webview fetches it (its TLS, its cache, its sandbox - images are
+  data, no script can run); while BLOCKED (the delivery default) the
+  trusted page strips the src BEFORE any request can exist
+  (`removeAttribute` + the `data-mv-blocked` marker) - the strip IS the
+  enforcement, at the layer that owns the document. The route (G1)
+  serves local bytes; remote bytes never touch it and are never
+  disk-cached anywhere.
+- **Blocked default:** with the setting enabled (remotes blocked), the
+  fetcher is never invoked; the `<img>` keeps its alt text and gains a
+  `data-mv-blocked` marker (the visible blocked-affordance FR-042 names;
+  styling is a one-rule skin variable — design's own sheet).
+
+### (c) The setting
+
+- Settings record gains the sixth key: `remote_images: bool`, **default
+  false** (remotes blocked — secure by default), persisted with the
+  record (FR-025's sixth kind — the widening requirements stated; the
+  record never carries a path: a boolean crosses nothing).
+- **UX home (judged): the View menu**, as a checkable entry **"Block
+  Remote Images"** (default checked) beside the fit-width toggle — the
+  menu's checkable family is the established pattern (fit-width's
+  mark/sync machinery reused); a separate Settings surface is the
+  T-071-refused preferences class. The mark syncs like fit-width's
+  (one seam).
+- The arm: flip the record's value, write through the existing
+  store-on-select motion, and re-present (a blocked image's placeholder
+  swaps to fetched bytes and back — one present, no new message; EIGHT
+  stands).
+
+### (d) The never-store rule, restated for images
+
+The route serves bytes; the page keeps no path, no origin record, no
+cache of where a document lives (the reading-position store stays
+digest-keyed). Nothing about the tooltip/asset mechanism writes to disk
+beyond the settings record's own seam (C-003).
+
+### (e) Pins and counts
+
+NO wire growth (the setting and the route are shell/protocol surfaces —
+the message count stays EIGHT; the round-trip set is unchanged at 24/12/14).
+Pins that move: a route unit (traversal fail-closed, size cap, 404), a
+fetcher unit (caps, content-type, redirect rule, gated-never-invoked),
+a render-surface source pin (the src rewrite + title/alt handling), the
+menu pins (the new checkable entry joins the drawing/label/id pins).
+mdcore: untouched (the author's src survives in the payload).
+
+**Implementation work order (one motion):** `main.rs` (protocol handler +
+fetcher + menu entry + arm + settings key) → `settings.rs` (sixth key) →
+`Cargo.toml`/`src-tauri/Cargo.toml` (ureq + its license into the mirrors)
+→ `frontend/render-surface` (src rewrite + blocked marker + title/scroll
+untouched) → gate census re-run. `tools/verify.mjs` untouched; the deny
+mirrors gain ureq's license automatically (Apache-2.0/MIT is on the
+approved list).
+
 ## O36 mechanism rows (items 1-26)
 
 The O36 round's per-item deliverable: **26 rows, one per pick item**, each
@@ -8209,12 +8359,27 @@ Properties, recents, shortcuts), the drag callback (acknowledgment),
 ## Architecture-amendment requests (design proposes, architecture decides)
 
 Written for architecture's next touch; nothing here was implemented or
-assumed **before a grant** — **AR-1 is GRANTED (T-039) and the
+assumed **before a grant** - **AR-1 is GRANTED (T-039) and the
 implementation round (T-041) ships it** (the variant, the chord, the shell
 handler and the counts below), while AR-2 remains a wording note. Design
 took the axes it owns (the `render` shape - AR-2 is a
 *note*, the type is design's per architecture's own Interfaces bullet); the
 axes architecture owns arrive as explicit requests.
+
+**AR-6a REQUEST + RULING (O44, 2026-12-01, T-133):** DS-034 (b) picked the
+shell-side ureq fetcher per AR-6's G2 — implementation findings refused
+the dependency on the gate's own ground (the rustls stack drags
+ring/OpenSSL-class licenses OFF the approved mirror; the native-tls
+alternative breaks the portable Linux/macOS story; tokio-class weight for
+a display feature). **RULED: the carrier is the OS WEBVIEW's own network
+stack** — while the security setting ALLOWS, a remote img keeps its
+native https src and the webview fetches it (images are data, no script
+can run); while BLOCKED (the delivery default), the trusted page strips
+the src before any request can exist. The security property moved to the
+layer that owns it and is STRONGER: no remote fetch from untrusted
+documents by default, user-gated to allow. D1: NO dependency edge (the
+AR-6 G2 dependency line is superseded); EIGHT messages; the capability
+floor untouched. DS-034 (b) above is the amended record.
 
 **This round (O36 / T-078) writes no AR.** Every O36 row rides an
 already-counted surface (the `render` envelope's fields — DS-027) or crosses

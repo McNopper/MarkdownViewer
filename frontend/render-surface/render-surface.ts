@@ -354,6 +354,16 @@ export function present(view: RenderView): void {
   // message, no capability, no BlockKind growth).
   highlightCodeBlocks(root);
 
+  // O44 / FR-041 + FR-042 (DS-034 (a)/(b)): the image policy pass — local
+  // images route through the shell's mv-asset protocol (resolved against
+  // the open document, the location never crosses); remote images follow
+  // the security setting: while it BLOCKS (the delivery default), the src
+  // is removed BEFORE the browser could fetch (the strip is the
+  // enforcement - secure by default), allowed only when the user disabled
+  // it (the OS webview's own network stack fetches - images are data, no
+  // script can ever run).
+  applyImagePolicy(root, settings.block_remote_images !== false);
+
   // O36's post-swap phase (rows 14 / 10 / 15 / 9): the heading ids + their
   // `#` copy-link controls attach over the presented DOM beside the
   // highlight pass, the TOC derives its ELEMENT list from the same
@@ -496,6 +506,68 @@ function applyTabs(tabs: readonly TabInfo[] | undefined): void {
 function dispatchTabAction(action: TabAction["action"], tab: number): void {
   document.dispatchEvent(new CustomEvent<TabAction>("mv:tab-action", { detail: { action, tab } }));
 }
+
+// ---------------------------------------------------------------------------
+// O44 / FR-041 + FR-042 — the image policy pass (DS-034 (a)/(b), page side).
+// LOCAL images route through the shell's mv-asset protocol: the page
+// requests by NAME and the shell resolves against the open document's
+// directory — the document's location never crosses (AR-6/AR-5's bound).
+// REMOTE images follow the security setting: while it BLOCKS (the delivery
+// default), the src is removed before the browser could fetch — the strip
+// is the enforcement, secure by default; allowed only when the user
+// disabled it (the OS webview's own network stack fetches — images are
+// data, no script can ever run). The page never stores a path and never
+// performs network I/O itself (the never-store rule).
+// ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+
+/** The policy pass over one presented document: local images route through
+ *  the asset protocol, remote images are stripped while the security
+ *  setting blocks them (alt text stays — FR-041's "never silent"). */
+function applyImagePolicy(root: HTMLElement, blockRemote: boolean): void {
+  const routeBase = assetRouteBase();
+  for (const img of Array.from(root.querySelectorAll<HTMLImageElement>("img"))) {
+    const src = img.getAttribute("src");
+    if (src === null || src === "" || src.startsWith("mv-asset")) continue;
+    if (isRemoteSrc(src)) {
+      if (blockRemote) {
+        img.removeAttribute("src");
+        img.dataset.mvBlocked = "true";
+        img.alt = img.alt || "remote image blocked by the security setting";
+      }
+      continue;
+    }
+    // LOCAL: the relative reference becomes the route URL (by name).
+    if (!src.includes("://") && !src.startsWith("/")) {
+      img.src = `${routeBase}${encodeURI(src)}`;
+    }
+  }
+}
+
+/** The custom protocol's per-platform URL (tauri-2.12.7 app.rs: "macOS, iOS
+ *  and Linux: <scheme>://localhost/<path>; Windows and Android:
+ *  http://<scheme>.localhost/<path>"). */
+function assetRouteBase(): string {
+  return navigator.platform.toUpperCase().startsWith("WIN")
+    ? "http://mv-asset.localhost/"
+    : "mv-asset:///";
+}
+
+function isRemoteSrc(src: string): boolean {
+  return src.startsWith("http://") || src.startsWith("https://");
+}
+
+/** FR-041's broken affordance: a failed image keeps its alt text visible
+ *  with a marker class (never silent, never a crash). */
+document.addEventListener(
+  "error",
+  (event) => {
+    const target = event.target;
+    if (target instanceof HTMLImageElement) target.classList.add("mv-image-broken");
+  },
+  true,
+);
 
 /** Resolve one placeholder; every failure ends in that block's badge. */
 async function resolveBlock(

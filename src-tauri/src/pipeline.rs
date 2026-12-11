@@ -284,6 +284,11 @@ fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: R
     let (staged, recent_changed, title, menu_depth, menu_presented, tabs) = {
         let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
         transition(&mut shell);
+        // O44 / FR-041: the asset route's resolve root follows the state the
+        // transition just produced (presented document -> its directory;
+        // close -> nothing). A plain PathBuf swap inside the section - the
+        // freeze discipline (the handler reads it OFF the UI thread).
+        crate::assets::set_current_document_dir(shell.current_path().as_deref());
         // Item 1 - `shell.title()` -> `Window::set_title`: NAME out to the
         // title bar, derived from state (row 1). Captured BEFORE `stage`,
         // so a held first payload still titles; the write itself happens
@@ -442,6 +447,21 @@ pub fn run_watch_refresh(app: &AppHandle, path: &Path) {
             // and the strip stay untouched.
             shell.set_tab_payload(path, &payload);
         }
+    }
+}
+
+/// O44 / FR-042 — re-present the ACTIVE tab's cached payload (the security
+/// toggle's re-render: blocked/fetched swaps land without a reload, one
+/// present through the seam). No-op when nothing is presented.
+pub fn represent_active(app: &AppHandle) {
+    let payload = shell_state(app)
+        .lock()
+        .expect("shell state lock poisoned")
+        .current_payload();
+    if let Some(payload) = payload {
+        present(app, |_shell| {}, payload);
+    } else {
+        eprintln!("shell: re-present skipped - no active payload");
     }
 }
 
@@ -798,6 +818,10 @@ fn document_view(payload: RenderPayload, tabs: Vec<ipc_contract::TabInfo>) -> Re
             action: None,
             fit_width: None,
             drag: None,
+            // O44 / FR-042: the security policy rides every state delivery
+            // (the page strips remote srcs before they can load while it is
+            // set - AR-6's page-side enforcement, default BLOCKED).
+            block_remote_images: Some(crate::settings::remote_images_blocked()),
         },
         tabs: Some(tabs),
     }
@@ -834,6 +858,7 @@ pub fn select_layout(app: &AppHandle, layout: LayoutMode) {
                 action: None,
                 fit_width: None,
                 drag: None,
+                block_remote_images: None,
             },
             tabs: None,
         },
@@ -863,6 +888,7 @@ pub fn menu_zoom(app: &AppHandle, zoom: ZoomCommand) {
                 action: None,
                 fit_width: None,
                 drag: None,
+                block_remote_images: None,
             },
             tabs: None,
         },
@@ -914,6 +940,7 @@ pub fn menu_view_action(app: &AppHandle, field: ViewField) {
                 action,
                 fit_width,
                 drag,
+                block_remote_images: None,
             },
             tabs: None,
         },

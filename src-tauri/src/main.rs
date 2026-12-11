@@ -7,6 +7,7 @@
 //! pipelines themselves live in [`launch`], [`open`], [`state`] and
 //! [`pipeline`]; this file is the wiring Tauri owns.
 
+mod assets;
 mod clipboard;
 mod launch;
 mod links;
@@ -107,6 +108,16 @@ fn main() {
         // T-003's rejected class stays unbuilt; `links.rs` carries the surface
         // evidence and the units.
         .plugin(links::navigation_plugin())
+        // O44 / FR-041 / AR-6: the document-scoped read-only asset route.
+        // The page requests images BY NAME (the document's location never
+        // crosses); the handler resolves against the CURRENT document's
+        // directory (fail-closed traversal, size-capped) and answers OFF
+        // the UI thread through the responder (the freeze discipline: no
+        // main-thread I/O, no state lock in the handler - the resolve root
+        // is a plain RwLock mirror, the security gate an atomic).
+        .register_asynchronous_uri_scheme_protocol("mv-asset", |_ctx, request, responder| {
+            assets::handle_asset_request(request, responder);
+        })
         .manage(Mutex::new(ShellState::default()))
         .setup(|app| {
             // W17 steps 1–2 — T-038, in the order DS-020's registry-verified
@@ -404,6 +415,14 @@ enum MenuAction {
     Close,
     Properties,
     Shortcuts,
+    /// O43 / FR-040 — File → Exit: quit the application (the process exits
+    /// cleanly, the window closes with it, nothing written — C-003). The
+    /// shell's own edge: no message, no capability, no dependency.
+    Exit,
+    /// O44 / FR-042 — the View menu's security toggle (CHECKED = remote
+    /// images BLOCKED; the delivery default, persisted as the sixth
+    /// remembered kind).
+    BlockRemoteImages,
     /// The recent tail's `recent-{i}` — the i-th SESSION entry (the list's
     /// own index, checked again at dispatch: an out-of-range id is ignored).
     Recent(usize),
@@ -427,6 +446,8 @@ fn menu_action(id: &str) -> Option<MenuAction> {
         "close" => Some(MenuAction::Close),
         "properties" => Some(MenuAction::Properties),
         "shortcuts" => Some(MenuAction::Shortcuts),
+        "exit" => Some(MenuAction::Exit),
+        "block-remote-images" => Some(MenuAction::BlockRemoteImages),
         id => Skin::ALL
             .into_iter()
             .find(|skin| skin.id() == id)
@@ -633,6 +654,10 @@ struct ViewMarks {
     skins: SkinMarks,
     layouts: LayoutMarks,
     fit_width: CheckMenuItem<tauri::Wry>,
+    /// O44 / FR-042 — the security mark: CHECKED = remote images BLOCKED
+    /// (the delivery default). Built from the record (the sixth remembered
+    /// kind, FR-025's widening), synced by its own dispatch arm.
+    remote_images_item: CheckMenuItem<tauri::Wry>,
 }
 
 impl ViewMarks {
@@ -642,15 +667,26 @@ impl ViewMarks {
             layouts: LayoutMarks::build(app, record)?,
             // The mark starts FALSE on every launch: the flag is session-only
             // (`pipeline::toggle_fit_width` owns it, nothing persists it) and
-            // a session starts with the window-width default (O26's rule —
+            // a session starts with the window-width default (O26's rule -
             // FR-035(a)), so the build mark is off by construction. No
-            // accelerator (the entry has no keyboard route — FR-017's rule).
+            // accelerator (the entry has no keyboard route - FR-017's rule).
             fit_width: CheckMenuItem::with_id(
                 app,
                 "fit-width",
                 "Fit Width",
                 true,
                 false,
+                None::<&str>,
+            )?,
+            // O44 / FR-042: the security mark starts from the RECORD
+            // (blocked = checked; the choice persists - the sixth
+            // remembered kind), so a relaunch cannot silently flip it.
+            remote_images_item: CheckMenuItem::with_id(
+                app,
+                "block-remote-images",
+                "Block Remote Images",
+                true,
+                !record.remote_images,
                 None::<&str>,
             )?,
         })
@@ -733,6 +769,7 @@ fn dispatch_menu_action(app: &tauri::AppHandle, action: MenuAction, marks: &View
                 skin,
                 layout: pipeline::current_layout(),
                 recent: settings::recent(),
+                remote_images: settings::remote_images(),
             };
             persist_view_settings(app, record);
             pin_theme(app, skin);
@@ -750,6 +787,7 @@ fn dispatch_menu_action(app: &tauri::AppHandle, action: MenuAction, marks: &View
                 skin: settings::current_skin(),
                 layout,
                 recent: settings::recent(),
+                remote_images: settings::remote_images(),
             };
             persist_view_settings(app, record);
             pipeline::select_layout(app, layout);
@@ -819,6 +857,33 @@ fn dispatch_menu_action(app: &tauri::AppHandle, action: MenuAction, marks: &View
         // Item 17 → the same clause over one static constant: no page
         // involvement, no store key, no new number.
         MenuAction::Shortcuts => show_shortcuts(app),
+        // O43 / FR-040 — File → Exit: quit the application (DS-033's arm).
+        // The shell's own edge: the process exits cleanly with code 0, the
+        // window closes with it, and nothing is written here (C-003 — the
+        // view-settings record's writes already happened at their own
+        // seams). No message, no capability, no dependency — and no
+        // document state gates it: quitting is not document-gated.
+        MenuAction::Exit => app.exit(0),
+        // O44 / FR-042 — the View menu's security toggle: the mark's NEW
+        // state IS the blocked state (checked = block). The session copy
+        // and the record move together (the sixth remembered kind), the
+        // fetcher gate follows, and the active view re-presents so the
+        // blocked/fetched swap lands without a reload.
+        MenuAction::BlockRemoteImages => {
+            let blocked = marks
+                .remote_images_item
+                .is_checked()
+                .expect("the security mark's check state is readable");
+            settings::set_remote_images(!blocked);
+            let record = settings::StoredSettings {
+                skin: settings::current_skin(),
+                layout: pipeline::current_layout(),
+                recent: settings::recent(),
+                remote_images: settings::remote_images(),
+            };
+            persist_view_settings(app, record);
+            pipeline::represent_active(app);
+        }
         // Item 11 → DS-028 (3): the i-th SESSION entry, bounds-checked (an
         // index past the list is ignored and logged — the unknown-id rule),
         // a live entry re-enters `run_open` — FR-001's own pipeline, "no
@@ -1256,11 +1321,12 @@ fn persist_recent(app: &tauri::AppHandle) {
         skin: settings::current_skin(),
         layout: pipeline::current_layout(),
         recent: settings::recent(),
+        remote_images: settings::remote_images(),
     };
     persist_view_settings(app, record);
 }
 
-/// The menu bar (W1 step 3 / W12 step 1 — grown from T-005's open-only
+/// The menu bar (W1 step 3 / W12 step 1 - grown from T-005's open-only
 /// build, which design cites as the id-routing pattern): **four menus since
 /// O36** — `File` (Open… / Print… / Reload, then the state-bearing
 /// Back / Close / Properties after a separator; the recent tail is appended
@@ -1324,6 +1390,12 @@ fn build_open_menu(app: &tauri::App, record: &StoredSettings) -> tauri::Result<(
     let back_item = MenuItem::with_id(app, "back", "Back\tAlt+←", true, None::<&str>)?;
     let close_item = MenuItem::with_id(app, "close", "Close\tCtrl+W", true, None::<&str>)?;
     let properties_item = MenuItem::with_id(app, "properties", "Properties", true, None::<&str>)?;
+    // O43 / FR-040 (DS-033): File → Exit — the APPLICATION route, behind a
+    // separator (quit last, separated), label PLAIN (no chord text —
+    // Alt+F4 remains the OS quit chord), always enabled (a quit is not
+    // document-gated). The arm is the shell's own edge (DS-033 (b)).
+    let file_exit_separator = PredefinedMenuItem::separator(app)?;
+    let exit_item = MenuItem::with_id(app, "exit", "Exit", true, None::<&str>)?;
     let file_menu = Submenu::with_items(
         app,
         "&File",
@@ -1336,6 +1408,8 @@ fn build_open_menu(app: &tauri::App, record: &StoredSettings) -> tauri::Result<(
             &back_item,
             &close_item,
             &properties_item,
+            &file_exit_separator,
+            &exit_item,
         ],
     )?;
 
@@ -1392,6 +1466,7 @@ fn build_open_menu(app: &tauri::App, record: &StoredSettings) -> tauri::Result<(
             &zoom_out_item,
             &zoom_reset_item,
             &marks.fit_width,
+            &marks.remote_images_item,
         ],
     )?;
     let view_menu = Submenu::with_items(app, "&View", true, &[&skins_menu, &display_menu])?;
@@ -1779,6 +1854,8 @@ mod menu_dispatch {
         assert_eq!(menu_action("close"), Some(MenuAction::Close));
         assert_eq!(menu_action("properties"), Some(MenuAction::Properties));
         assert_eq!(menu_action("shortcuts"), Some(MenuAction::Shortcuts));
+        // O43 / FR-040: File → Exit — the APPLICATION route, one id, one arm.
+        assert_eq!(menu_action("exit"), Some(MenuAction::Exit));
         assert_eq!(menu_action("recent-0"), Some(MenuAction::Recent(0)));
         assert_eq!(menu_action("recent-9"), Some(MenuAction::Recent(9)));
         assert_eq!(menu_action("skin-dark"), Some(MenuAction::Skin(Skin::Dark)));
@@ -1821,6 +1898,7 @@ mod menu_dispatch {
                 "close",
                 "properties",
                 "shortcuts",
+                "exit",
                 "recent-0",
             ])
             .collect();
@@ -1933,6 +2011,7 @@ mod menu_dispatch {
                 skin: stored,
                 layout: default.layout,
                 recent: default.recent.clone(),
+                remote_images: default.remote_images,
             };
             for skin in Skin::ALL {
                 assert_eq!(
@@ -1992,6 +2071,7 @@ mod menu_dispatch {
                 skin: default.skin,
                 layout: stored,
                 recent: default.recent.clone(),
+                remote_images: default.remote_images,
             };
             for layout in LAYOUTS {
                 assert_eq!(
@@ -2079,6 +2159,8 @@ mod menu_dispatch {
             "\"Back\\tAlt+←\"",
             "\"Close\\tCtrl+W\"",
             "\"Properties\"",
+            "\"Block Remote Images\"",
+            "\"Exit\"",
             "\"Keyboard Shortcuts\"",
             "\"Fit Width\"",
             "\"Find\\tCtrl+F\"",
@@ -2144,6 +2226,8 @@ mod menu_dispatch {
             "&zoom_reset_item",
             // O36 item 18: Fit Width is the Display submenu's ELEVENTH leaf.
             "&marks.fit_width",
+            // O44's security toggle (FR-042, DS-034 (c)): the TWELFTH leaf.
+            "&marks.remote_images_item",
         ] {
             assert!(
                 display.contains(declared),
@@ -2158,10 +2242,11 @@ mod menu_dispatch {
         );
         assert_eq!(
             source.matches("PredefinedMenuItem::separator(app)").count(),
-            4,
-            "O36's drawing: exactly four separator construction sites — two in Display \
-             (layout | window, window | zoom), one in File (document I/O | navigation) \
-             and one in the recents tail (sync_file_menu)",
+            5,
+            "O36's drawing + O43's: exactly five separator construction sites — two in \
+             Display (layout | window, window | zoom), two in File (document I/O | \
+             navigation, properties | exit) and one in the recents tail \
+             (sync_file_menu)",
         );
         assert!(
             source.contains("&[&file_menu, &edit_menu, &view_menu, &help_menu]"),
@@ -2183,15 +2268,22 @@ mod menu_dispatch {
         if source.contains("\"Fit Width\"") {
             plain_view_leaves += 1;
         }
+        // O44's security toggle (FR-042, DS-034 (c)): a CheckMenuItem like
+        // the marks above, counted by its quoted label (the Fit Width
+        // precedent).
+        if source.contains("\"Block Remote Images\"") {
+            plain_view_leaves += 1;
+        }
         assert_eq!(
             source.matches("check_item(app, Skin::").count()
                 + source
                     .matches("layout_check_item(app, LayoutMode::")
                     .count()
                 + plain_view_leaves,
-            11,
-            "W12 step 1 (O36): eleven leaf entries across Skins (3) + Display (3 layout + \
-             1 fullscreen + 3 zoom + Fit Width)",
+            12,
+            "W12 step 1 (O36) + O44: twelve leaf entries across Skins (3) + Display (3 \
+             layout + 1 fullscreen + 3 zoom + Fit Width + the remote-images security \
+             toggle)",
         );
 
         assert!(
@@ -2712,8 +2804,10 @@ mod menu_dispatch {
             layout_arm
                 .matches("persist_view_settings(app, record)")
                 .count(),
-            1,
-            "W12 step 3b / W17 step 4: the LAYOUT arm writes the record",
+            2,
+            "W12 step 3b / W17 step 4 + O44: the LAYOUT arm writes the record - its \
+             own compose AND the security toggle's (both arms persist through the \
+             same call)",
         );
         assert!(
             layout_arm.contains("skin: settings::current_skin()")
@@ -3436,11 +3530,12 @@ mod o36_shell_pins {
             "skin: settings::current_skin()",
             "layout: pipeline::current_layout()",
             "recent: settings::recent()",
+            "remote_images: settings::remote_images()",
         ] {
             assert!(
                 persist.contains(key),
-                "DS-028 (3): the write composes `{key}` — the record always carries all \
-                 three keys (got: {persist})",
+                "DS-028 (3) + O44: the write composes `{key}` - the record always carries \
+                 all four keys (got: {persist})",
             );
         }
 

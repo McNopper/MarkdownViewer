@@ -266,6 +266,14 @@ pub struct ViewSettings {
     pub fit_width: Option<FitCommand>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drag: Option<DragCommand>,
+    /// O44 / FR-042 / AR-6 — the remote-content policy as STATE (it rides
+    /// every document delivery like `layout`, absent from the one-shot
+    /// view-only emissions): `true` = the page STRIPS remote image srcs
+    /// before they can load (the delivery default, secure by default);
+    /// `false` = remote images render natively. The page enforces the
+    /// strip; the shell holds the policy (no path, no message growth).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_remote_images: Option<bool>,
 }
 
 /// The render message's body — DS-020's shape change (design C4): `Some` =

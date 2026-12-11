@@ -12,7 +12,7 @@ asked for, and the **contributors** who will take the project through the
 subsequent design, implementation and testing steps. Every requirement below
 traces back to a sentence of the owner's rough requirements (quoted verbatim in
 the *Owner's rough requirements* section and cited per requirement as
-"Source: O1…O42"). Anything the owner's text does not support is either absent or
+"Source: O1…O44"). Anything the owner's text does not support is either absent or
 listed under *Open questions* — never smuggled in as a requirement.
 
 This document says **what** the software must do and **why**. How it is built —
@@ -303,6 +303,37 @@ there).
   the page never STORES or keys a path (FR-025's store rule untouched),
   `tab_action` keeps ordinals, and C-003 (no writes) / Q-003 (no network)
   stand.
+- **O43** (owner input, 2026-12-01) — "In the Menu, File - Exit is missing."
+  — a MISSING AFFORDANCE, reported defect-shaped: the viewer built no
+  File → Exit at all (an earlier design judgment had quitting served by the
+  OS chrome — FR-032's rationale, amended below). The owner's word
+  supersedes: this round lands **FR-040** (quit the application) + **AC-048**,
+  amends FR-032's rationale to its two-affordance form (Close = the
+  document, Exit = the application — both exist, neither replaces the
+  other), and touches nothing else: the exit is a SHELL-side menu arm (no
+  message, no capability, no dependency, no network; nothing written beyond
+  the already-documented seams), and design picks the exact call.
+  *Ledger note: the goal root (T-001) is archived and refuses comments -
+  this verbatim's durable home is this section, recorded on **T-112**
+  beside it.*
+- **O44** (owner input, 2026-12-01, two messages) — (1) "what is images doing?" (2) "so, lets add it as a security feature, if disabled, remotes are allowed."
+  — the IMAGES round, owner-framed as a SECURITY feature: document images
+  render (local always), and a user-facing security setting governs REMOTE
+  image content — ENABLED (the delivery DEFAULT) blocks remote fetches;
+  DISABLED allows them. The owner's word supersedes the images deferral
+  (the Scope fence quoted above: "document-relative images" deferred) AND
+  bounds the offline rule (Q-003): rendering itself still fetches nothing
+  (mermaid/math/highlight assets stay bundled), and the ONE network use is
+  the user-gated remote-image fetch of **FR-042** — images only, fetched
+  shell-side, capped, no script can ever run (images are data), off by
+  default. This round lands **FR-041** (render document images) +
+  **FR-042** (the remote-content security setting) + **AC-049/AC-050**,
+  amends the deferred-shortlist sentence and re-disposes **Q-003** (both
+  quote old -> bounded), and prices the crossing for ARCHITECTURE (the
+  asset route + the fetcher's shape are grants, cited never solved).
+  *Ledger note: the goal root (T-001) is archived and refuses comments —
+  this verbatim's durable home is this section, recorded on **T-123**
+  beside it.*
 
 **Scope.** MarkdownViewer is a *viewer*: open a file, render it. It is not an
 editor and not a synchronization/collaboration service — see constraint C-003.
@@ -355,10 +386,17 @@ written — C-003 stands — while the band presentation and its "visible
 separation" oracles are superseded where they live (FR-019, AC-024), and
 T-049's strengthened separator CSS (with T-050's strike-through fix in
 flight) remains the interim A4 presentation until pagination ships. The owner's accompanying scope decision keeps the rest of the shortlist
-deferred — raw-HTML sanitization, document-relative images, the extra bundled
+deferred - raw-HTML sanitization, document-relative images, the extra bundled
 mermaid families, diff fences, admonitions, KaTeX mhchem, and the rejected
-set (remote embeds among them — offline stays decided) — none of it is a
-requirement here. Two entries of that list have since come in through their
+set (remote embeds among them - offline stays decided) - none of it is a
+requirement here. *Superseded in part by O44 - quoted old -> new:*
+"document-relative images" deferred and "remote embeds ... offline stays
+decided" both MOVE: FR-041 renders local document images ALWAYS, and
+FR-042 makes remote image content follow the security setting (blocked by
+default; fetched shell-side when the user disables it). The REST of the
+list stands deferred: raw-HTML sanitization, the extra bundled mermaid
+families, diff fences, admonitions, KaTeX mhchem - and remote content of
+any kind other than images (scripts, frames, documents) stays REJECTED. Two entries of that list have since come in through their
 own owner rounds: O18 put anchor **routing** in scope (FR-022's rule for a
 `#` href — neither an open nor a browser navigation), and O36's pick
 consumes the rest of that line — item 10 brings the table of contents in as
@@ -427,16 +465,23 @@ exactly C-006's fence, conversion underway at T-085), and O41 changes what
 is DISPLAYED: tabs (FR-038) hold several open documents in the one existing
 window behind a tab strip — document-opening routes landing a new tab while
 local links navigate the active tab in place (FR-002 amended, FR-032
-restated per tab) — still no editing and no file
-write (C-003 stands), still offline (Q-003), the capability floor still at
-two entries, and the message set still at SEVEN in this document: any
-growth the tab commands need is priced in FR-038 for architecture to
-grant, never granted here. No new surface beyond the tab strip, and
-nothing written on disk — C-003 stands. O42 adds one display affordance on
+restated per tab) - still no editing and no file
+write (C-003 stands), still offline (Q-003 - since O44 bounded: FR-042's
+user-gated image fetch), the capability floor still at
+two entries, and the message set is at EIGHT in this document (AR-4's
+`tab_action`, granted at T-105 for the strip): any NINTH message is
+priced in FR-042/FR-038 for architecture to grant, never granted in
+this document. No new surface beyond the tab strip and the tooltip, and
+nothing written on disk - C-003 stands. O42 adds one display affordance on
 top of the tabs family: hovering an open tab shows that document's full
 path as a popup (FR-039) — text on hover only, nothing written, nothing
 keyed (the page still never stores a path), a bounded widening of the
-path rule rather than a new capability — C-003 stands.
+path rule rather than a new capability - C-003 stands. O44 adds the
+IMAGES family: document images render (local always, via the shell-
+mediated route), and remote image content follows the security setting
+(default blocked; user-disabled = fetched shell-side, images only, no
+script can ever run) - a bounded, user-gated exception to the offline
+rule, counted and priced in FR-041/FR-042 for architecture.
 
 ## User Stories
 
@@ -2828,7 +2873,15 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     quitting is already served universally by the OS chrome (the
     title-bar X / Alt+F4 — the review's own tiering: Exit needs
     nothing from us), while dismissing the current document is the
-    reflex with no route today. The window-close reading is the
+    reflex with no route today. *Amended by O43 - quoted old: "quitting is
+    already served universally by the OS chrome (the title-bar X / Alt+F4 -
+    the review's own tiering: Exit needs nothing from us)". The OS chrome
+    remains AND an explicit **File → Exit** joins the menu (FR-040):
+    quitting is now a first-class route of its own, and this ruling's
+    ACTUAL subject stands untouched - Close = the document, never the
+    window: Close keeps ruling the document, Exit keeps quitting the
+    application, and the two are distinct affordances that both exist.
+    The window-close reading is the
     alternative, refused ON THE RECORD: under it, Ctrl+W would only
     duplicate the OS's quit and File → Close would become a redundant
     second Exit entry — building the redundant route and losing the
@@ -3265,6 +3318,93 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     boundary grepped as written. The hover legs are the owner's, last
     stage.
 
+- **FR-040 (quit the application).** WHEN the user chooses **File → Exit**,
+  the MarkdownViewer SHALL quit: the process exits cleanly (exit code 0)
+  and the window closes with it. Judged here:
+  - Exit is the APPLICATION route; File → Close (FR-032) stays the
+    DOCUMENT route — two distinct affordances that now both exist, and
+    FR-032's ruling is untouched in its own terms (Close never quits);
+  - the entry carries NO chord text (Alt+F4 remains the operating system's
+    quit chord — the label is plain text, the no-accelerator rule
+    unchanged) and it sits at the File menu's end after a separator (the
+    convention every native menu follows);
+  - it is ALWAYS enabled (nothing document-state gates a quit);
+  - nothing is written by quitting (C-003 stands — the view-settings
+    record's writes already happened at their own seams; exit adds none);
+  - the exit arm is SHELL-side (a menu arm, like every File route): no
+    message, no capability, no dependency, no network — and the exact
+    call is design's.
+  - Source: O43 — "In the Menu, File - Exit is missing." (2026-12-01).
+  - Oracle: owner-run (the executable is never agent-run) — choose
+    File → Exit → the window closes and the process ends (a clean exit,
+    nothing left running); with no document open the entry still quits
+    (it is not document-gated); an open document + unsaved-everything
+    rule: quitting never writes (C-003) — the view-settings record was
+    already written at its own seam. Headless legs named for the test
+    stage: the menu declares the Exit leaf (id + label, no chord text)
+    and the arm routes to the exit call; no new message, no capability
+    entry, no dependency (the greps the gate already runs).
+
+- **FR-041 (render document images).** WHEN a displayed document contains
+  an image reference (Markdown `![alt](target)`), the MarkdownViewer SHALL
+  render the image in place. Judged here:
+  - LOCAL targets (relative to the document's directory, and absolute-local
+    paths) render ALWAYS, through the shell-mediated route ARCHITECTURE
+    grants: the shell resolves the target against the open document and
+    serves it to the page read-only - the page never learns the document's
+    path (the no-path rule as AR-5/AR-6 bound it), and the route serves
+    files from the open document's tree ONLY (a traversal outside it fails
+    closed).
+  - a missing or unreadable local image shows its alt text / a visible
+    broken affordance - never silent, never a crash (FR-006's spirit at
+    resource scale);
+  - REMOTE targets (http/https) follow FR-042's security setting (blocked
+    by default);
+  - nothing is written (C-003), no document-relative path is stored
+    anywhere (the reading-position store's rule stands), and the route
+    serves images/files only.
+  - Source: O44 (2026-12-01) - the images question ("what is images
+    doing?") and the follow-up ("lets add it").
+  - Oracle: owner-run - a document beside its image renders the image in
+    place; a missing image shows the alt/broken affordance; a traversal
+    attempt (../outside.png) shows nothing and loads nothing. Headless
+    legs named for the test stage: the route serves document-scoped files
+    only (a traversal attempt outside the document tree fails closed), the
+    payload/mirror carry the field, and no path leaks into any store.
+- **FR-042 (the remote-content security setting).** The MarkdownViewer
+  SHALL carry a user-facing security setting for REMOTE image content:
+  - ENABLED (the DELIVERY DEFAULT - secure by default): remote images
+    (http/https targets) SHALL NOT be fetched; each shows a visible
+    blocked-affordance instead (its alt text + the blocked mark), and no
+    network request for it is made;
+  - WHEN the user disables the setting, remote images SHALL render,
+    loaded through the viewer's own image-loading path (the carrier is
+    ARCHITECTURE's, amended AR-6a: the OS webview's network stack carries
+    the fetch - images are data, and no script can ever execute from
+    image content); the IMAGES-ONLY scope stands;
+  - the setting is REMEMBERED across relaunch - FR-025's remembered set
+    widens from five kinds to SIX (the widening stated: old -> new,
+    "beyond exactly FIVE kinds" -> "beyond exactly SIX kinds", the new
+    kind = the remote-content choice);
+  - the UX home (menu placement, wording) is DESIGN's; the fetcher's
+    mechanics are ARCHITECTURE's grant (prices stated: images only,
+    capped, shell-mediated - AMENDED BY AR-6a: NO HTTP crate - the
+    carrier is the OS webview's stack, the page enforces the default
+    block; no script, no capability growth beyond what
+    the route needs - none today);
+  - IMAGES ONLY: no script, style, frame, font or document is ever
+    fetched (the offline constraint's bounded exception; everything else
+    stays rejected).
+  - Source: O44 — "so, lets add it as a security feature, if disabled,
+    remotes are allowed." (2026-12-01).
+  - Oracle: owner-run - default launch (setting untouched): a document
+    with a remote image shows the blocked indication and no request for
+    it is made; toggle off + reload: the remote image renders; toggle on
+    + relaunch: blocked again (the choice survived). Headless legs: the
+    settings record's sixth key with its default (blocked), the fetcher
+    caps as units (size, content-type, redirect), and the mirror/wire
+    round-trip for the setting's persistence.
+
 ## Non-Functional Requirements
 
 Only the qualities the owner named matter here: speed (dominant), cross-platform
@@ -3586,11 +3726,11 @@ Assumptions (reasonable defaults taken from the owner's text; challenged in
 ## Acceptance Criteria
 
 Given/When/Then scenarios for every functional and non-functional
-requirement (AC-001…AC-047 below, mapping onto FR-001…FR-039 and the five
+requirement (AC-001…AC-050 below, mapping onto FR-001…FR-042 and the five
 NFRs — one scenario per requirement, except three that carry a *second*
 scenario on their owning requirement: AC-031 for FR-016's fullscreen
 toggle, AC-032 for FR-018's zoom entries, AC-034 for FR-019's true
-pagination — 47 scenarios over 44 requirements, counted honestly rather
+pagination — 50 scenarios over 46 requirements, counted honestly rather
 than stretched to a 1:1 claim).
 Constraints and assumptions are checked via the Oracles stated alongside
 them rather than by separate scenarios; together, those scenarios and
@@ -4301,6 +4441,37 @@ execute earlier.
   history/ordinals/keys stay pathless). Owner-run hover legs, last stage —
   the executable is never agent-run.
 
+- **AC-048 (FR-040):** Given the application running (with or without a
+  document), When the owner chooses File → Exit, Then the application
+  quits — the window closes and the process ends cleanly; Given a document
+  displayed, When Exit is chosen, Then quitting writes nothing (C-003 —
+  the view-settings record's writes already happened at their own seams);
+  Headless legs: the menu declares the **Exit** leaf (id + plain label, no
+  chord text), the arm routes to the exit call, and the greps hold (no new
+  message in the closed set — still EIGHT — no capability beyond the two,
+  no dependency). Owner-run quit legs, last stage — the executable is
+  never agent-run.
+
+- **AC-049 (FR-041):** Given a document with a local image beside it,
+  When opened, Then the image renders in place; Given a missing image
+  file, Then the alt text / broken affordance shows (never silent, never a
+  crash); Given a traversal target (../outside.png), Then nothing renders
+  and nothing outside the document tree is served (the route fails
+  closed); Headless legs: the route serves document-scoped files only, no
+  path leaks into any store, and the payload carries the reference.
+  Owner-run image legs, last stage.
+- **AC-050 (FR-042):** Given the security setting ENABLED (the delivery
+  default), When a document with a REMOTE image is opened, Then the
+  blocked-affordance shows and no request for it is made; When the user
+  disables the setting, Then the remote image renders (fetched
+  shell-side); Given the setting DISABLED and the app relaunched, Then it
+  stays disabled (the sixth remembered kind); Given it re-enabled and
+  relaunched, Then remote images are blocked again; Headless legs: the
+  settings record's sixth key + its default, the fetcher caps as units
+  (size cap, image content-type, redirect rule), and the mirror/wire
+  round-trip for the persistence. Owner-run legs, last stage - the
+  executable is never agent-run.
+
 ## Open Questions
 
 Not requirements — undecidable at this stage or deliberately left for the owner:
@@ -4315,9 +4486,15 @@ Not requirements — undecidable at this stage or deliberately left for the owne
   manual sibling). What the question asked is therefore settled as
   requirements: both refresh routes exist, each under NFR-PERF-002's stated
   budget.
-- **Q-003:** Must rendering work fully offline (all mermaid/math assets
-  bundled), or may the first render fetch assets over the network? This affects
-  both the speed budgets and the stack.
+- **Q-003 (re-disposed by O44):** must rendering work fully offline (all
+  mermaid/math assets bundled), or may the first render fetch assets over
+  the network? RE-DISPOSED: rendering stays fully offline - all
+  mermaid/math/highlight assets remain bundled and nothing in the RENDER
+  pipeline fetches - with the ONE bounded exception the owner ordered
+  (O44): remote IMAGE content follows the user's security setting
+  (FR-042, blocked by default, fetched shell-side when disabled, images
+  only, capped, no script). The exception is a content feature, not a
+  rendering dependency.
 - **Q-004:** Which Markdown dialect/fidelity is expected (plain CommonMark vs
   GitHub-flavoured with task lists, strikethrough, footnotes)? The owner did not
   specify; it determines the test fixtures.

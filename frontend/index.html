@@ -845,6 +845,18 @@
         background: var(--mv-code-bg);
       }
 
+      /* O44 / FR-041 + FR-042: a failed or security-blocked image keeps its
+         alt text visible with a dashed marker (never silent - FR-041's
+         judgment at resource scale). */
+      img.mv-image-broken,
+      img[data-mv-blocked] {
+        border: 1px dashed var(--mv-border);
+        padding: 4px 8px;
+        color: var(--mv-muted);
+        min-width: 60px;
+        min-height: 1.2em;
+      }
+
       /* ------------------------------------------------------------------
          FR-020 / W16 (DS-019): the @media print stylesheet - media-scoped,
          so the screen surface keeps exactly what it had. The hide-list is

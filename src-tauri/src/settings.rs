@@ -9,8 +9,8 @@
 //! — DS-028 (3) / item 11): "The record is JSON under the
 //! app config dir (`tauri path/desktop.rs:239`: "Returns the path to the
 //! suggested directory for your app's config files … `config_dir()/
-//! ${bundle_identifier}`" [measured]) and holds **three keys** — `skin`,
-//! `layout`, and since item 11 the `recent` path list — and still nothing
+//! ${bundle_identifier}`" [measured]) and holds **three keys** - `skin`,
+//! `layout`, and since item 11 the `recent` path list - and still nothing
 //! else: **no document content, no window geometry, no window state**
 //! (C-003's fence by FR-030's own words: recents store "paths and nothing
 //! else … no document content, no file bytes")" — `app_config_dir`
@@ -18,6 +18,11 @@
 //! ticket (`tauri-2.12.7/src/path/desktop.rs`: "Resolves to
 //! [`config_dir`](Self::config_dir)`/${bundle_identifier}`"). The frontend
 //! holds no `fs:*` (DS-002) — the record is written shell-side only.
+//! *Since O44 (FR-042) the record carries a FOURTH shell key -
+//! `remote_images` (the SIXTH remembered kind overall: the page-side
+//! `zoom`/`positions` halves are the other store) - the quote above is the
+//! dated three-key-era record; the parse/write below state the current
+//! shape.*
 //!
 //! The record's `recent` half is DS-028 (3)'s "session copy in `settings` +
 //! the record's … key": the session copy ([`recent`]) is memory only, the
@@ -71,6 +76,14 @@ pub struct StoredSettings {
     /// make the whole record unwritable), most-recent first, at most
     /// [`RECENT_CAP`] entries, never content.
     pub recent: Vec<String>,
+    /// O44 / FR-042 — the remote-content security setting, the SIXTH
+    /// remembered kind (FR-025's widening): `false` (the delivery default,
+    /// secure by default) = REMOTE IMAGES BLOCKED; `true` = remote images
+    /// fetched shell-side and rendered. A bool that crosses nothing and
+    /// keys nothing — display policy only (AR-6's guard (1)). The READ
+    /// side treats an absent key as the default (the parse below; a
+    /// pre-O44 record reads fine, DS-028 (3)'s rule).
+    pub remote_images: bool,
 }
 
 impl StoredSettings {
@@ -82,6 +95,7 @@ impl StoredSettings {
         skin: Skin::System,
         layout: LayoutMode::Infinite,
         recent: Vec::new(),
+        remote_images: false,
     };
 }
 
@@ -143,6 +157,14 @@ static CURRENT_SKIN: Mutex<Skin> = Mutex::new(Skin::System);
 /// menu's tail is rebuilt from THIS list at the same seam as the title.
 static RECENT: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+/// O44 / FR-042 — the session copy of the remote-content security setting
+/// (the sixth remembered kind): `false` (the delivery default) = remote
+/// images BLOCKED; `true` = allowed. Seeded from the record at setup,
+/// written by the View-menu arm through [`store_view_settings`], and read
+/// by the asset route's mirror (`assets::REMOTE_ALLOWED` follows this at
+/// both seams — the fetcher's gate never holds the state lock).
+static REMOTE_IMAGES: Mutex<bool> = Mutex::new(false);
+
 /// W17 step 2's session seed — the record read at setup becomes the
 /// session's current skin AND (since item 11) the session's recent list —
 /// no write happens here (setup writes nothing; only a menu SELECT or a new
@@ -151,6 +173,8 @@ static RECENT: Mutex<Vec<String>> = Mutex::new(Vec::new());
 pub fn seed(record: &StoredSettings) {
     *CURRENT_SKIN.lock().expect("current skin lock poisoned") = record.skin;
     *RECENT.lock().expect("recent list lock poisoned") = record.recent.clone();
+    *REMOTE_IMAGES.lock().expect("remote images lock poisoned") = record.remote_images;
+    crate::assets::set_remote_allowed(record.remote_images);
 }
 
 /// The session's current skin — the key the layout arm's write composes.
@@ -163,6 +187,18 @@ pub fn current_skin() -> Skin {
 /// can never drop the list back out of the record).
 pub fn recent() -> Vec<String> {
     RECENT.lock().expect("recent list lock poisoned").clone()
+}
+
+pub fn remote_images() -> bool {
+    *REMOTE_IMAGES.lock().expect("remote images lock poisoned")
+}
+
+/// O44 / FR-042 — the View-menu arm's write: the session copy moves FIRST
+/// (the choice happened either way), then the caller composes and stores
+/// the record ([`store_view_settings`] re-seeds this copy before the write
+/// is attempted - DS-020's failure row).
+pub fn set_remote_images(allowed: bool) {
+    *REMOTE_IMAGES.lock().expect("remote images lock poisoned") = allowed;
 }
 
 /// DS-028 (3)'s insert seam — called by `ShellState::open_succeeded` for
@@ -212,7 +248,16 @@ pub fn view_settings(app: &AppHandle) -> StoredSettings {
 /// correct marks") while the record keeps whatever was last written.
 pub fn store_view_settings(app: &AppHandle, record: StoredSettings) -> Result<(), SettingsError> {
     *CURRENT_SKIN.lock().expect("current skin lock poisoned") = record.skin;
+    *REMOTE_IMAGES.lock().expect("remote images lock poisoned") = record.remote_images;
+    crate::assets::set_remote_allowed(record.remote_images);
     write_record(&record_path(app)?, record)
+}
+
+/// O44 / FR-042 — the session's remote-content policy read (the
+/// document_view seam writes it into every state delivery so the page can
+/// strip remote srcs while blocked).
+pub fn remote_images_blocked() -> bool {
+    !*REMOTE_IMAGES.lock().expect("remote images lock poisoned")
 }
 
 /// The record's path: the app config dir (the location design cites — see
@@ -252,7 +297,7 @@ fn read_record(path: &Path) -> StoredSettings {
     }
 }
 
-/// Parse the record: all three keys, all values in vocabulary — the two enum
+/// Parse the record: all four keys, all values in vocabulary — the two enum
 /// halves are all-or-nothing, because design's row gives the DEFAULTS for a
 /// malformed record rather than a half-recovered one ("absent, unreadable or
 /// malformed ⇒ launch defaults (`skin = System`, `layout = Infinite`)") —
@@ -278,10 +323,20 @@ fn parse_record(text: &str) -> Option<StoredSettings> {
             paths
         }
     };
+    // O44 / FR-042: the remote-content key is READ-side optional - a
+    // pre-O44 record has no key and reads as the delivery default (BLOCKED,
+    // never malformed: "old records read fine", DS-028 (3)'s rule). A
+    // present key that is not a bool fails the whole record like any other
+    // malformed shape.
+    let remote_images = match value.get("remote_images") {
+        None => false,
+        Some(key) => key.as_bool()?,
+    };
     Some(StoredSettings {
         skin,
         layout,
         recent,
+        remote_images,
     })
 }
 
@@ -297,6 +352,10 @@ fn write_record(path: &Path, record: StoredSettings) -> Result<(), SettingsError
     let mut value = serde_json::json!({
         "skin": record_skin_str(record.skin),
         "layout": record.layout,
+        // O44 / FR-042: the remote-content choice is ALWAYS written (the
+        // sixth kind's shell half - state, not a one-shot), so the record's
+        // shape names the security default explicitly.
+        "remote_images": record.remote_images,
     });
     if !record.recent.is_empty() {
         let mut recent = record.recent;
@@ -407,6 +466,7 @@ mod tests {
                     skin,
                     layout,
                     recent: Vec::new(),
+                    remote_images: false,
                 };
 
                 write_record(&path, record.clone()).expect("write succeeds on a fresh temp dir");
@@ -424,9 +484,10 @@ mod tests {
                 keys.sort_unstable();
                 assert_eq!(
                     keys,
-                    ["layout", "skin"],
-                    "an empty recent list keeps the record at its two enum keys \
-                     (C-003: never content, never geometry)",
+                    ["layout", "remote_images", "skin"],
+                    "an empty recent list keeps the record at its three policy keys \
+                     (C-003: never content, never geometry; O44's security flag is \
+                     policy, not content)",
                 );
                 assert!(
                     ["dark", "bright", "system"].contains(&object["skin"].as_str().unwrap_or("")),
@@ -525,6 +586,7 @@ mod tests {
                 skin: Skin::Dark,
                 layout: LayoutMode::A4Portrait,
                 recent: Vec::new(), // a pre-O36 record carries no `recent` key at all
+                remote_images: false, // a pre-O44 record carries no `remote_images` key
             },
             "a pre-O26 record restores its stored mode as A4Portrait (the one A4 that existed)",
         );
@@ -579,10 +641,16 @@ mod tests {
             skin: Skin::Bright,
             layout: LayoutMode::A4Portrait,
             recent: Vec::new(),
+            remote_images: true,
         });
         assert_eq!(current_skin(), Skin::Bright);
+        assert!(
+            remote_images(),
+            "seed carries the security choice into the session copy (O44)",
+        );
         seed(&StoredSettings::LAUNCH_DEFAULT);
         assert_eq!(current_skin(), Skin::System);
+        assert!(!remote_images(), "the launch default is BLOCKED (O44)");
     }
 
     // ------------------------------------------------------------------
@@ -614,6 +682,7 @@ mod tests {
                 "C:/docs/b.md".to_string(),
                 "C:/docs/a.md".to_string(),
             ],
+            remote_images: false,
         };
         write_record(&path, record.clone()).expect("write succeeds on a fresh temp dir");
         let read = read_record(&path);
@@ -628,8 +697,8 @@ mod tests {
         keys.sort_unstable();
         assert_eq!(
             keys,
-            ["layout", "recent", "skin"],
-            "the three-key shape since item 11 (paths only — never content)",
+            ["layout", "recent", "remote_images", "skin"],
+            "the four-key shape since item 11 + O44 (paths only - never content)",
         );
         assert_eq!(
             object["recent"].as_array().map(Vec::len),
@@ -644,6 +713,7 @@ mod tests {
             skin: Skin::System,
             layout: LayoutMode::Infinite,
             recent: Vec::new(),
+            remote_images: false,
         };
         for index in 0..12 {
             over.recent.push(format!("doc-{index}.md"));

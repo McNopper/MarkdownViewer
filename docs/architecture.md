@@ -1341,7 +1341,12 @@ window-close refusal constrains the payload and is honored exactly:
   The granted variant honors the ruling **by construction**: it is field-less,
   so there is no window flag to carry and no payload to misread — the chord
   means "close the document", never "quit"; quitting stays OS chrome (title-bar
-  X / Alt+F4), exactly as FR-032 ruled.
+  X / Alt+F4), exactly as FR-032 ruled - *the OS-chrome half amended by O43
+  (quoted old -> new): "quitting stays OS chrome (title-bar X / Alt+F4),
+  exactly as FR-032 ruled" - the chrome REMAINS AND an explicit File → Exit
+  joins the menu (FR-040, the arm shell-side like every File route); this
+  message's own bound stands: it still means "close the document", never
+  "quit"*.
 
 ### What changes, what does NOT (AR-1's amends/stays form)
 
@@ -1658,6 +1663,91 @@ untouched - those messages genuinely stay pathless. Other-lane pins:
 design.md's mechanism row and its census line move with the design child
 minted below; requirements' bounded pair (FR-033/AC-041) already names
 this grant as its shape home.
+
+## O43 disposition (FR-040's File → Exit) - no grant needed, affirmed (T-115)
+
+FR-040 (requirements, T-112) adds **File → Exit** — and this document has
+NOTHING to grant: the entry is a shell-side menu arm (the C3 pattern every
+File route already follows — About/Properties/Print/Reload are shell arms
+without crossings), its trigger is process exit (P1's named responsibility
+since the first architecture pass), and it crosses NOTHING. Dispositions,
+each stated: (1) the message set: AFFIRMED **EIGHT, zero movement** (an
+exit asks no crossing — grep this pass: no ninth anywhere, and the
+closed-set pins hold); (2) capability floor: AFFIRMED two entries (a menu
+item and an exit call are not capabilities); (3) dependencies/D1-D7:
+AFFIRMED unchanged (`app.exit` is framework surface inside the shell's own
+edge); (4) the gate: AFFIRMED six commands (the arm rides command 2/4's
+coverage like every menu arm); (5) mdcore: untouched. The AR-3-era
+OS-chrome sentence (quoted and bounded above) is this round's only
+amendment; requirements' bounded pair (FR-032 rationale / FR-040) already
+names the two-affordance split. Design's child picks the exact call and
+the menu placement; the implementation child adds the leaf, the arm and
+the pin updates.
+
+## Images + security grant (O44 / FR-041 + FR-042) - AR-6 at T-127: the document-scoped asset route AND the shell-mediated remote fetcher
+
+FR-041/FR-042 (requirements, T-123) price TWO crossings for this document:
+the document-scoped read-only asset route (local images), and the
+shell-mediated remote-image fetcher behind the security setting. System's
+dispositions (T-125/T-124, quoted in its ledger) name the Network row as
+CONDITIONAL and hand the dependency decision here. Ruled in the
+AR-1/AR-4/AR-5 pattern.
+
+**G1 - THE LOCAL ASSET ROUTE (FR-041). GRANTED: a shell-owned read-only
+protocol route** serving files resolved against the OPEN document's
+directory only. The four tests: (a) carrier - the page cannot read the
+document's directory itself (its origin is the app's; the no-path rule
+keeps it that way), so the bytes must come from the shell; a contract
+message per image is a protocol event for a display question - the
+framework's custom-protocol surface is the designed carrier (no new
+message: EIGHT stands); (b) AR-1 criteria - the bytes live shell-side
+(the shell holds the document), the page requests by NAME relative to the
+open document and never learns where that is (the no-path rule, AR-5's
+bound, holds byte-for-byte); traversal outside the document tree fails
+closed; no capability entry (the route is framework protocol surface, not
+a `dialog:*`-class permission); NO dependency (the framework provides the
+protocol API - D1 unchanged); no gate command; (iii) one implementation,
+serving local images (and, per G2, vetted remote bytes when the setting
+allows); (iv) cost: the protocol handler + the payload src rewrite +
+tests. Guards: READ-ONLY (nothing is written, C-003), size-capped,
+document-tree-scoped, fail-closed on traversal, and the route serves only
+while its document is open.
+
+**G2 - THE REMOTE FETCHER (FR-042, when the security setting is
+DISABLED). GRANTED: the shell fetches remote images** - never the page.
+The four tests: (a) no existing carrier (the runtime declares no network;
+the page's origin is offline; a page-side fetch would put raw network in
+the least auditable place); (b) criteria - the fetch is shell-mediated
+(the security feature's whole point: the shell vets bytes BEFORE they
+exist anywhere near the page), user-gated by the persisted setting
+(FR-042, default blocked), no capability, **ONE new dependency joins the
+shell's D1 edge: a small blocking HTTP client crate (ureq-class), MIT/Apache-2.0
+dual-licensed, on the approved list - the exact crate is design's pick
+within this class; the manifest edge is named here and the gate's
+license/dependency mirrors check it in one motion**; no gate command;
+(iii) one fetch path serving both local-derivations and remote bytes;
+(iv) cost: the crate + the fetcher + the setting's storage/UX + tests.
+**GUARDS (contract):** images only (the response's content-type must be
+`image/*` - anything else is dropped and logged); SIZE-CAPPED (a hard
+byte cap; larger responses are dropped and logged); redirects constrained
+to http(s) (a redirect to `file:` or any non-http scheme fails closed);
+no credentials, cookies or headers of ours sent; fetched on demand, held
+in MEMORY for the session, never disk-cached; blocked-by-default means
+the fetcher is never invoked while the setting is enabled.
+
+**(3) The sixth kind + (4) the origin posture.** The settings record
+gains the remote-content choice (persisted, default BLOCKED - the
+storage note is system's, the key is design's). The page's origin stays
+strict: it never loads network content directly - with the setting off
+the shell serves fetched bytes through the same local route (the page
+cannot tell the difference, and script can never run - images are data,
+never code).
+
+**Unchanged:** the message count (EIGHT - the route and the fetcher are
+not messages; no ninth anywhere), the capability floor (two), D1-D7
+except the ONE named dependency edge above, mdcore, the six-command gate
+(counts move INSIDE commands 2/4/6 as the crate and tests land), Q-003
+re-disposed at requirements (rendering itself stays offline).
 
 ## Conformance: how the boundary rules are checked (AC4)
 

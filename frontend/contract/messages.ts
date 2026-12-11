@@ -97,6 +97,10 @@ export interface ViewSettings {
   action?: ViewAction;
   fit_width?: FitCommand;
   drag?: DragCommand;
+  /** O44 / FR-042 / AR-6 — the remote-content policy as state: `true` =
+   *  the page strips remote image srcs before they can load (the delivery
+   *  default); `false` = remote images render natively. */
+  block_remote_images?: boolean;
 }
 
 /** DS-020's render body: `payload` `Some` presents a document/error exactly
@@ -261,7 +265,7 @@ function checkViewSettings(value: unknown): ViewSettings {
   if (!isRecord(value)) {
     fail(`view settings must be an object with {layout} plus one-shot fields, got ${describe(value)}`);
   }
-  const knownKeys = ["layout", "zoom", "action", "fit_width", "drag"];
+  const knownKeys = ["layout", "zoom", "action", "fit_width", "drag", "block_remote_images"];
   const keys = Object.keys(value);
   if (!keys.includes("layout") || !keys.every((key) => knownKeys.includes(key))) {
     fail(`view settings must be {layout} plus known one-shot fields, got ${describe(value)}`);
@@ -302,6 +306,12 @@ function checkViewSettings(value: unknown): ViewSettings {
     value.drag !== "leave"
   ) {
     fail(`view settings: unknown drag ${describe(value.drag)}`);
+  }
+  if (
+    Object.prototype.hasOwnProperty.call(value, "block_remote_images") &&
+    typeof value.block_remote_images !== "boolean"
+  ) {
+    fail(`view settings: block_remote_images must be a boolean, got ${describe(value.block_remote_images)}`);
   }
   return value as unknown as ViewSettings;
 }

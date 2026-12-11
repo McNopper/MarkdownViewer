@@ -142,9 +142,10 @@ dependency trees and also shown in the app's Help → About dialog.
 
 ## Status
 
-**v0.6.0** - the O42 tab-hover tooltip (a tab's full path on hover) ships
-on top of v0.5.0's tabs round, and every release cut runs the
-six-command gate on all three platforms (ubuntu, windows, macos) in CI;
-v0.5.0 was the tabs round and v0.4.0 the double-click freeze hotfix. Still
-0.x software: the owner-run acceptance checklist is verified live on a
-real machine.
+**v0.7.0** - the O44 images + security round (local document images render
+through the shell's document-scoped route; a remote-content security
+setting, blocked by default) ships on top of v0.6.0's tab-hover tooltip,
+and every release cut runs the six-command gate on all three platforms
+(ubuntu, windows, macos) in CI; v0.6.0 was the tab tooltip, v0.5.0 the
+tabs round and v0.4.0 the double-click freeze hotfix. Still 0.x software:
+the owner-run acceptance checklist is verified live on a real machine.
