@@ -2863,6 +2863,11 @@ mod menu_dispatch {
              tone; local (marked) links keep the default",
         );
         assert!(
+            surface.contains("a[href^='#']") && surface.contains("scrollToHeading(destination)"),
+            "FR-045's same-page half: fragment links jump IN THE PAGE through the \
+             paginator-aware scroll (never a native fragment navigation)",
+        );
+        assert!(
             surface.contains("decodeURIComponent(href.slice"),
             "FR-043: the marked target is shown DECODED - the verbatim markdown target, \
              never the marker bytes",

@@ -2723,6 +2723,36 @@ function onDocumentClick(event: MouseEvent): void {
     closeContextMenu();
     return;
   }
+  // FR-045's same-page half (the owner's live report on the EnterpriseAI
+  // docs): a fragment-only link jumps IN THE PAGE through the TOC's
+  // paginator-aware scroll - the browser's own fragment navigation is
+  // nondeterministic here (the shell cancels what it delivers; culled A4
+  // sheets have no geometry for the native jump). preventDefault keeps the
+  // webview out of it entirely; the id is the author's own anchor text.
+  const fragmentLink = target.closest<HTMLAnchorElement>("a[href^='#']");
+  if (fragmentLink !== null) {
+    event.preventDefault();
+    const raw = fragmentLink.getAttribute("href") ?? "#";
+    let id = "";
+    try {
+      id = raw.length > 1 ? decodeURIComponent(raw.slice(1)) : "";
+    } catch {
+      id = raw.slice(1); // malformed percent-encoding: the raw bytes, verbatim
+    }
+    if (id === "") {
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    const destination = document.getElementById(id);
+    if (destination === null) {
+      console.log(
+        `render-surface: fragment link - no element for id ${JSON.stringify(id)}`,
+      );
+      return;
+    }
+    scrollToHeading(destination);
+    return;
+  }
   closeContextMenu();
 
   const findControl = target.closest<HTMLElement>("[data-mv-find]");
