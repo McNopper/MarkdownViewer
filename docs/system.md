@@ -733,7 +733,17 @@ gate's license/dependency mirrors grew by nothing); the watcher, the
 six-command gate and
 every perf/memory threshold are AFFIRMED unchanged (no new number - the
 fetch has no stated budget; if one is wanted it escalates per the bound
-rule).
+rule). **O45/O46's stage dispositions, stated once (AR-7):** every row
+AFFIRMED unchanged - no network (a tooltip, a context menu and an anchor
+jump fetch nothing), no storage, no external-interface growth; the
+payload's optional `anchor` field is shell-to-webview display data (an
+envelope widening, not a message), and the context menu is page-local UI.
+**O47's stage dispositions, stated once (AR-8):** the message count moves
+EIGHT -> NINE (`Forward`, the field-less Back sibling); `TabInfo` gains
+the two depth fields (a widening, not a message); the history leaves the
+shell singleton for PER-TAB stacks (session-only memory - storage
+unchanged, still not a persisted kind); no network, no external-interface
+growth.
 
 ## External interfaces
 

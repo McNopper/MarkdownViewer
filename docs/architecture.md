@@ -1768,6 +1768,91 @@ the six-command gate (counts moved INSIDE command 4 as the route/rewrite
 tests landed), Q-003 re-disposed at requirements (rendering itself stays
 offline).
 
+## Link affordances + the anchor-routing fix (O45 / O46 / the FR-022 defect) - AR-7 at T-136: the marker channel widens; no new crossing
+
+FR-043/FR-044 + the defect disposition price their crossings here; ruled
+in the AR-1/AR-4/AR-5 pattern.
+
+**O45 - THE LINK TOOLTIP (FR-043). NO GRANT NEEDED, AFFIRMED.** The
+popup is page-local display of text the page already holds: the payload
+carries the author's link target verbatim (mdcore emits the `href`; for
+marked links the raw target is recoverable from the marker itself), the
+page sets the native `title` affordance at present. No message, no
+capability, no shell involvement, nothing stored (C-003). The no-path
+bound (AR-5's) holds byte-for-byte: the popup shows the target AS
+WRITTEN - never an absolute path, because the page never learns one.
+Author-title precedence is design's pick (FR-043).
+
+**O46 - THE LINK CONTEXT MENU + THE NEW-TAB CROSSING (FR-044). GRANTED:
+the marker channel (DS-015/W13) gains a second form** - the menu itself
+is no crossing at all, the ask is. The four tests: (a) carrier - the
+context-menu activation is a page event the shell cannot see (no
+navigation is attempted), so the page must ASK; the established
+shell-navigation carrier IS the marker channel (W13 step 3's
+`on_navigation` decision table), and a second marker form
+`/__mv_open_tab/?h=<encoded>` reuses it whole - no message, no
+capability, **the count stands at EIGHT** (protocol surface, the
+mv-asset class); (b) criteria - the form carries only the raw href
+(document text the page already holds; the no-path bound holds - the
+shell resolves against the held document's directory exactly as the
+in-tab form does), the shell enters `run_open` (FR-002's dedupe clause:
+an already-open target activates its tab - never a duplicate), and the
+page-side menu replaces the webview engine's menu over the rendered
+document (the engine's link items act outside the viewer model - the
+owner reported them dead - and its page items are removed by the owner's
+word); no gate command; (iii) one interception branch; (iv) cost: the
+menu + the marker form + the branch + tests.
+
+**THE FR-022 DEFECT FIX (AC-053). GRANTED: the marker's `h` value may
+carry a fragment.** The route splits the decoded href at the first `#` -
+the path part resolves exactly as before; the fragment half crosses to
+the page as **an optional `anchor` field on `DocumentPayload`**
+(`serde(default)` + absent-skip: the O42 `path`-sibling pattern) - an
+ENVELOPE WIDENING, not a message: **the count stands at EIGHT**, and the
+round-trip census stands at **24/12/14** (the anchor rides an existing
+document-payload accept sample; absent = no jump, never an error). The
+page lands on the heading id with its own paginator-aware jump (the
+TOC's scroll machinery - no new UI); a missing id is one log line.
+Same-page `#fragment` links need nothing (the webview scrolls them
+internally; no event is delivered - re-verified live, 2026-12-13); the
+shell's Cancel row for fragments stays as the belt.
+
+**Unchanged:** D1-D7 (no manifest edge), the capability floor (two),
+mdcore (the marker form and the split live in the shell's links module
+and the page - the payload html is untouched), the six-command gate
+(counts move INSIDE commands 2/4 as the units and pins land), Q-003
+(rendering stays offline - a tooltip fetches nothing, a context menu
+fetches nothing, an anchor jump fetches nothing).
+
+## Navigation history (O47 / FR-045) - AR-8: the NINTH message (Forward), the per-tab state widening, the TabInfo depth fields
+
+FR-045 prices its crossings here; ruled in the AR-1/AR-3/AR-4 pattern.
+
+**GRANTED: `WebviewToShell::Forward` joins as the NINTH message.** The
+four tests: (a) carrier - the bridge's chord route exists (Back's,
+AR-3's `Alt+ArrowLeft` precedent) and the page-side button route rides
+DS-007's CustomEvent family; (b) criteria - field-less, the Back sibling
+verbatim (`"forward"`, a bare string on the wire); no path and no
+history entry crosses (the stacks are shell memory per tab; the no-path
+rule holds by construction); no capability entry; **the count stands at
+NINE since AR-8 (O47)** - the dated chain runs five (AR-1, T-039) /
+seven (AR-3, T-079) / eight (AR-4, T-095) / **nine (AR-8, O47)**; the
+round-trip census moves to **25/12/14** (the Forward accept sample
+joins); no gate command; (iii) one dispatch arm, one chord, one menu
+entry, two buttons - one primitive, the close_document family's route
+count; (iv) cost: the variant + the chord + the menu row + the buttons +
+the state stacks + units.
+
+**The TabInfo widening:** `back`/`forward` depths join as REQUIRED u32
+fields (fields, not messages - the visible buttons' enablement is the
+PAGE's data; the native menu's enablement stays shell-side exactly as
+today). **The state widening:** the history leaves the shell singleton -
+each `TabEntry` carries its own back/forward stacks (session-only
+memory, never persisted, never crossing; the storage posture is
+untouched). **Unchanged:** D1-D7 (no manifest edge), the capability
+floor (two), mdcore, the six-command gate (counts move INSIDE commands
+2/4), Q-003 (navigation history is bookkeeping - nothing is fetched).
+
 ## Conformance: how the boundary rules are checked (AC4)
 
 The dependency rules above are worth only what verifies them. Per rule, the

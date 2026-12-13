@@ -44,12 +44,17 @@ use tauri::plugin::{Builder as PluginBuilder, TauriPlugin};
 use tauri::{Manager, Url, Webview, Wry};
 
 use crate::open::drop_intake;
-use crate::pipeline::run_navigate;
+use crate::pipeline::{run_navigate, run_open_with_anchor};
 use crate::state::SharedShellState;
 
 /// The marker path mdcore writes (DS-015):
 /// `"/__mv_open/?h=" + encodeURIComponent(raw_href)`.
 const MARKER_PATH: &str = "/__mv_open/";
+/// AR-7 (FR-044): the tab-marker form — the context menu's "Open in New
+/// Tab" assigns this path (the encoded `h` value rides unchanged); the
+/// decision table routes it into `run_open` (dedupe: FR-002). Protocol
+/// surface, not a message — the count stands at EIGHT.
+const MARKER_TAB_PATH: &str = "/__mv_open_tab/";
 
 /// The marker's query key — mdcore's encoding never emits `&` or `=` raw, so
 /// an intact marker's query is exactly `h=<encoded>`.
@@ -64,8 +69,14 @@ enum Decision {
     /// The app's own document URL (the initial load): the navigation proceeds.
     Allow,
     /// A marker href: the raw href resolved against the held source document's
-    /// directory — gate and re-entry into the one pipeline happen in the glue.
-    OpenLocal(PathBuf),
+    /// directory, plus its fragment half (AR-7's split - `page.md#section`
+    /// resolves the path and carries `section` for the post-paint landing);
+    /// gate and re-entry into the one pipeline happen in the glue.
+    OpenLocal(PathBuf, Option<String>),
+    /// AR-7 (FR-044): the tab-marker form's target - the same resolution, routed
+    /// into `run_open` (FR-002's dedupe: an already-open target activates its
+    /// tab, never a duplicate); the fragment lands with the tab's payload.
+    OpenLocalTab(PathBuf, Option<String>),
     /// An `http(s)` link, a gate-refused local target, or any other scheme:
     /// cancel the navigation and hand the target to the system default.
     OpenExternal(String),
@@ -133,10 +144,11 @@ fn percent_decode(value: &str) -> Option<String> {
 /// application's origin root instead) and a chain that overflows can never
 /// leave the volume. A leading `/` roots at the source directory itself
 /// (requirements folds leading-`/` hrefs into "local hrefs … resolved against
-/// the source document's directory"). `None` = nothing to resolve (invalid
-/// UTF-8 or an empty href) — refused, not guessed.
-fn resolve_href(source_dir: &Path, raw_href: &str) -> Option<PathBuf> {
-    let decoded = percent_decode(raw_href)?;
+/// the source document's directory"). `None` = nothing to resolve (an empty
+/// href) — refused, not guessed. The caller percent-decodes FIRST (AR-7: the
+/// fragment split needs the decoded bytes, and a double decode would corrupt
+/// a literal `%` in a filename), so this walk takes the decoded href.
+fn resolve_href(source_dir: &Path, decoded: &str) -> Option<PathBuf> {
     if decoded.is_empty() {
         return None;
     }
@@ -163,13 +175,36 @@ fn resolve_href(source_dir: &Path, raw_href: &str) -> Option<PathBuf> {
 ///
 /// and every other navigation is decided — the page never navigates away.
 fn route_navigation(url: &Url, source: Option<&Path>) -> Decision {
-    if is_app_origin(url) && url.path() == MARKER_PATH {
+    if is_app_origin(url) && (url.path() == MARKER_PATH || url.path() == MARKER_TAB_PATH) {
+        let new_tab = url.path() == MARKER_TAB_PATH;
         return match (raw_marker_href(url), source.and_then(Path::parent)) {
-            (Some(raw), Some(source_dir)) => match resolve_href(source_dir, raw) {
-                Some(target) => Decision::OpenLocal(target),
-                None => Decision::Cancel,
-            },
-            // No `h`, or no held document to resolve against — the marker
+            (Some(raw), Some(source_dir)) => {
+                // AR-7: percent-decode FIRST, then split at the first `#` -
+                // the fragment never enters the path resolution (the owner's
+                // live repro died at the gate with `other.md#section` as
+                // literal filename bytes). An empty fragment is no fragment.
+                match percent_decode(raw) {
+                    Some(decoded) => {
+                        let (path_part, fragment) = match decoded.split_once('#') {
+                            Some((path, "")) => (path, None),
+                            Some((path, frag)) => (path, Some(frag.to_string())),
+                            None => (decoded.as_str(), None),
+                        };
+                        match resolve_href(source_dir, path_part) {
+                            Some(target) => {
+                                if new_tab {
+                                    Decision::OpenLocalTab(target, fragment)
+                                } else {
+                                    Decision::OpenLocal(target, fragment)
+                                }
+                            }
+                            None => Decision::Cancel,
+                        }
+                    }
+                    None => Decision::Cancel,
+                }
+            }
+            // No `h`, or no held document to resolve against - the marker
             // cannot do its job, so nothing happens (logged by the glue).
             _ => Decision::Cancel,
         };
@@ -251,11 +286,32 @@ fn open_externally(target: &str) {
 /// ride it unchanged). It runs on its own thread exactly like the cold-start
 /// argv intake and the single-instance forward, so the navigation callback
 /// never blocks on read/parse and the state lock is never held across it.
-fn activate_local(webview: &Webview<Wry>, target: PathBuf) {
+fn activate_local(webview: &Webview<Wry>, target: PathBuf, fragment: Option<String>) {
     match local_route(target.clone(), drop_intake(vec![target])) {
         LocalRoute::Reread(accepted) => {
             let app = webview.app_handle().clone();
-            std::thread::spawn(move || run_navigate(&app, &accepted));
+            std::thread::spawn(move || run_navigate(&app, &accepted, fragment.as_deref()));
+        }
+        LocalRoute::External(target) => {
+            eprintln!(
+                "shell: link target refused by the document gate: {}",
+                target.display()
+            );
+            open_externally(&target.to_string_lossy());
+        }
+    }
+}
+
+/// AR-7 (FR-044): the tab-marker form's glue - the SAME gate, then
+/// [`run_open_with_anchor`] (the one open pipeline: FR-002's dedupe clause
+/// activates an already-open target, a fresh one pushes a new tab). Its own
+/// thread for the same reason as [`activate_local`]: the navigation callback
+/// never blocks on read/parse, the state lock is never held across it.
+fn open_local_tab(webview: &Webview<Wry>, target: PathBuf, fragment: Option<String>) {
+    match local_route(target.clone(), drop_intake(vec![target])) {
+        LocalRoute::Reread(accepted) => {
+            let app = webview.app_handle().clone();
+            std::thread::spawn(move || run_open_with_anchor(&app, &accepted, fragment.as_deref()));
         }
         LocalRoute::External(target) => {
             eprintln!(
@@ -301,8 +357,12 @@ fn handle_navigation(webview: &Webview<Wry>, url: &Url) -> bool {
             open_externally(&target);
             false
         }
-        Decision::OpenLocal(target) => {
-            activate_local(webview, target);
+        Decision::OpenLocal(target, fragment) => {
+            activate_local(webview, target, fragment);
+            false
+        }
+        Decision::OpenLocalTab(target, fragment) => {
+            open_local_tab(webview, target, fragment);
             false
         }
     }
@@ -365,9 +425,15 @@ mod tests {
             "no amount of .. can leave the root"
         );
         assert_eq!(resolve_href(source_dir, "").as_deref(), None, "empty href");
+        // AR-7: the percent-decode moved to the ROUTE (the fragment split
+        // needs the decoded bytes first), so the invalid-UTF-8 refusal lives
+        // there now - refused at the decision table, never half-resolved.
         assert_eq!(
-            resolve_href(source_dir, "%C3").as_deref(),
-            None,
+            route_navigation(
+                &url("http://tauri.localhost/__mv_open/?h=%C3"),
+                Some(source_dir)
+            ),
+            Decision::Cancel,
             "invalid UTF-8 is refused, not guessed"
         );
     }
@@ -415,6 +481,40 @@ mod tests {
 
     /// Decision row 1: a same-origin marker resolves against the held source
     /// document's directory and routes to the ONE pipeline (`OpenLocal`).
+    /// AR-7's split: the marker's `h` value may carry a fragment
+    /// (`other.md%23section`) - the PATH resolves without it, the fragment
+    /// is carried for the post-paint landing (the owner's live repro died
+    /// at the gate with the fragment as literal filename bytes); and the
+    /// tab-marker form routes to `OpenLocalTab` (FR-044's new-tab ask).
+    #[test]
+    fn the_marker_routes_relative_links_with_and_without_fragments() {
+        let source = Some(Path::new("/docs/page.md"));
+        assert_eq!(
+            route_navigation(&url("http://tauri.localhost/__mv_open/?h=other.md"), source),
+            Decision::OpenLocal(PathBuf::from("/docs/other.md"), None)
+        );
+        assert_eq!(
+            route_navigation(
+                &url("http://tauri.localhost/__mv_open/?h=other.md%23section"),
+                source
+            ),
+            Decision::OpenLocal(PathBuf::from("/docs/other.md"), Some("section".into()))
+        );
+        assert_eq!(
+            route_navigation(
+                &url("http://tauri.localhost/__mv_open_tab/?h=..%2Fnotes%2Fsibling.md"),
+                source
+            ),
+            Decision::OpenLocalTab(PathBuf::from("/notes/sibling.md"), None)
+        );
+        // The bare tab-marker path (no `h`) still cancels, exactly like the
+        // in-tab form.
+        assert_eq!(
+            route_navigation(&url("http://tauri.localhost/__mv_open_tab/"), source),
+            Decision::Cancel
+        );
+    }
+
     #[test]
     fn a_marker_resolves_against_the_held_document_and_routes_local() {
         let source = Path::new(SOURCE);
@@ -423,7 +523,7 @@ mod tests {
                 &url("http://tauri.localhost/__mv_open/?h=..%2Fother.md"),
                 Some(source)
             ),
-            Decision::OpenLocal(PathBuf::from("/docs/other.md")),
+            Decision::OpenLocal(PathBuf::from("/docs/other.md"), None),
             "../other.md from /docs/notes lands on /docs"
         );
         assert_eq!(
@@ -431,7 +531,7 @@ mod tests {
                 &url("http://tauri.localhost/__mv_open/?h=sibling.md"),
                 Some(source)
             ),
-            Decision::OpenLocal(PathBuf::from("/docs/notes/sibling.md"))
+            Decision::OpenLocal(PathBuf::from("/docs/notes/sibling.md"), None)
         );
     }
 

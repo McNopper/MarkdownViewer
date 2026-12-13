@@ -77,9 +77,29 @@ pub struct TabEntry {
     pub label: String,
     pub watch: Option<WatchHandle>,
     pub payload: Option<RenderPayload>,
+    /// AR-8 (O47, FR-045): the tab's OWN click history - back and forward,
+    /// session-only memory (never persisted, never on the wire - the
+    /// no-path rule holds by construction). Browser transitions: a Note
+    /// navigation pushes the departed document onto `back` and clears
+    /// `forward` (the new-branch rule); a Back/Forward step moves between
+    /// the stacks (Keep mode - stepping never grows the back stack); the
+    /// stacks die with the tab (FR-032's per-tab restatement).
+    pub back: Vec<PathBuf>,
+    pub forward: Vec<PathBuf>,
 }
 
-/// The display label for a tab opened on `path`: the file NAME only — never
+/// AR-8 (O47 / FR-045): where a consumed departure lands on the REACHED
+/// tab - `Back` for a navigation (push back + clear the forward branch,
+/// the browser's new-branch rule), `Forward` for a Back STEP (the stepped-
+/// away document waits on the forward stack) and `Back` for a Forward STEP
+/// (the mirror).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Landing {
+    Back,
+    Forward,
+}
+
+/// The display label for a tab opened on `path`: the file NAME only - never
 /// a directory component, never a path-shaped string (AR-4's ruling 2 bound;
 /// `title()` follows the same rule for the window). A successful open always
 /// names a real file, so the no-name fallback is unreachable in production
@@ -133,23 +153,28 @@ pub enum Staged {
 /// the gate move together atomically.
 ///
 /// Since O36 (DS-028) it also carries the shell's **session memory that
-/// never crosses and never persists**: [`history`](ShellState::history)
-/// (Back's stack, FR-031 — full session depth, no cap, a relaunch starts
-/// empty), the [`drag_over`](ShellState::drag_over) change guard (item 24's
+/// never crosses and never persists**: the
+/// [`drag_over`](ShellState::drag_over) change guard (item 24's
 /// emission optimisation) and the pending-recents-write flag the
-/// presentation seam consumes. None of it ever reaches a payload (C4's
-/// no-path rule: no history field in any message, by construction — the
-/// stack lives here, behind a `Mutex`).
+/// presentation seam consumes - and, since FR-045/O47 (AR-8), the
+/// navigation history lives PER TAB on each [`TabEntry`] (back and forward
+/// stacks; FR-031 as amended), still never reaching a payload (C4's
+/// no-path rule: no history field in any message, by construction - the
+/// stacks live here, behind a `Mutex`).
 #[derive(Debug, Default)]
 pub struct ShellState {
     viewer: ViewerState,
     page_loaded: bool,
     pending: Option<RenderPayload>,
-    /// O36 item 12 / DS-028 (2) — Back's stack: the document being LEFT is
-    /// pushed by [`ShellState::note_departure`] at the intake seam, popped
-    /// by [`ShellState::pop_history`] for a Back step. Session only, never
-    /// persisted, never capped (FR-031's depth rule is the bound).
-    history: Vec<PathBuf>,
+    /// FR-045/O47 - the departure the intake seam noted, CONSUMED by the
+    /// transition that reaches the incoming document's tab (the push target
+    /// is the tab that ends up holding it - known only after the dedupe;
+    /// that is what keeps each tab's stacks its own even when a step's
+    /// target lives in another tab). The landing: `Back` = push the reached
+    /// tab's back stack + CLEAR its forward branch (the browser's
+    /// new-branch rule); `Forward` = push the reached tab's forward stack
+    /// only - stepping must never wipe the branch it stepped into.
+    pending_departure: Option<(PathBuf, Landing)>,
     /// O36 item 24 / DS-027 `drag` — `true` while the shell has announced
     /// `enter` and not yet `leave`: the change guard so repeated
     /// Enter/Leave pairs emit only on a real change (`Drop` forces the
@@ -248,12 +273,18 @@ impl ShellState {
                     label: label_for(&path),
                     watch: None,
                     payload: None,
+                    back: Vec::new(),
+                    forward: Vec::new(),
                 });
                 self.tabs.len() - 1
             }
         };
         let resumed = self.tabs[index].watch.take();
         self.active = index;
+        // FR-045/O47: the intake-noted departure lands on the tab that now
+        // HOLDS the incoming document (known only after the dedupe above) -
+        // a navigation clears that tab's forward branch (the browser rule).
+        self.consume_pending_departure(index);
         self.viewer = ViewerState::Document {
             path: path.clone(),
             watch: carried.or(resumed).or(fresh_watch),
@@ -267,39 +298,91 @@ impl ShellState {
         }
     }
 
-    /// O36 item 12 / DS-028 (2) — the ONE departure rule, at the intake
-    /// seam: push the document being LEFT when one is presented and the
-    /// incoming path is NOT that same document. `incoming: Some(path)` is
+    /// O36 item 12 / DS-028 (2), restated PER TAB by FR-045/O47 (AR-8) - the
+    /// ONE departure rule, at the intake seam: the document being LEFT is
+    /// noted as PENDING when it differs from the incoming path, and the
+    /// transition that reaches the incoming document's tab CONSUMES it
+    /// (landing `Back`: push that tab's back stack, CLEAR its forward
+    /// branch - the browser's new-branch rule). `incoming: Some(path)` is
     /// `run_open`'s call (every route: dialog, argv, drop, link, recents,
-    /// refresh, watcher — a same-path re-read therefore pushes **nothing**,
+    /// refresh, watcher - a same-path re-read therefore notes **nothing**,
     /// which is exactly the rule); `incoming: None` is the rejected-drop
     /// path's call, where no document is incoming but the displayed one is
-    /// still being replaced by the error. Back (Keep mode) and
-    /// `close_document` never call this — "stepping back never grows the
-    /// stack" and "closing … the history survives" (FR-032).
+    /// still being replaced by the error. Back and Forward (Keep mode) and
+    /// `close_document` never call this - "stepping never grows the back
+    /// stack", and a close drops the tab's stacks with its entry (FR-032's
+    /// per-tab restatement).
     pub fn note_departure(&mut self, incoming: Option<&Path>) {
         let Some(current) = self.viewer.current_path() else {
             return; // nothing displayed ⇒ nothing to leave behind
         };
-        if incoming != Some(current) {
-            self.history.push(current.to_path_buf());
+        self.pending_departure = if incoming == Some(current) {
+            None
+        } else {
+            Some((current.to_path_buf(), Landing::Back))
+        };
+    }
+
+    /// FR-045/O47 - the ACTIVE tab's Back depth: the enable flag the menu
+    /// entry and the BUTTON compute ("nothing to step to" ⇒ disabled).
+    /// Zero tabs = zero depth.
+    pub fn back_depth(&self) -> usize {
+        self.tabs.get(self.active).map_or(0, |tab| tab.back.len())
+    }
+
+    /// FR-045/O47 - the ACTIVE tab's Forward depth (the mirror seam).
+    pub fn forward_depth(&self) -> usize {
+        self.tabs
+            .get(self.active)
+            .map_or(0, |tab| tab.forward.len())
+    }
+
+    /// FR-045/O47 - the Back step's stack half: pop the ACTIVE tab's back
+    /// entry and note the CURRENT document as the departure - the
+    /// transition consumes it onto the REACHED tab's forward stack WITHOUT
+    /// clearing (stepping must never wipe the branch it stepped into).
+    /// `None` = nothing to step to (the callers treat it as inert - never
+    /// an error surface, DS-028 (4)'s defensive row).
+    pub fn step_back(&mut self) -> Option<PathBuf> {
+        let entry = self.tabs.get_mut(self.active)?;
+        let target = entry.back.pop()?;
+        self.pending_departure = self
+            .viewer
+            .current_path()
+            .map(|p| (p.to_path_buf(), Landing::Forward));
+        Some(target)
+    }
+
+    /// FR-045/O47 - the Forward step's mirror: pop the ACTIVE tab's forward
+    /// entry and note the CURRENT document as the departure.
+    pub fn step_forward(&mut self) -> Option<PathBuf> {
+        let entry = self.tabs.get_mut(self.active)?;
+        let target = entry.forward.pop()?;
+        self.pending_departure = self
+            .viewer
+            .current_path()
+            .map(|p| (p.to_path_buf(), Landing::Back));
+        Some(target)
+    }
+
+    /// FR-045/O47 - the transition-side consumer: land the noted departure
+    /// on the tab at `index` per its landing (see the field's doc). The
+    /// pending slot always clears - a departure noted and not consumed (a
+    /// failed open with no transition) is dropped, never replayed late.
+    fn consume_pending_departure(&mut self, index: usize) {
+        if let Some((left, landing)) = self.pending_departure.take() {
+            if let Some(entry) = self.tabs.get_mut(index) {
+                match landing {
+                    Landing::Back => {
+                        entry.back.push(left);
+                        entry.forward.clear();
+                    }
+                    Landing::Forward => {
+                        entry.forward.push(left);
+                    }
+                }
+            }
         }
-    }
-
-    /// How many steps Back can take — the enable flag DS-028 (4) computes
-    /// for the menu entry ("Back with an empty history" ⇒ disabled).
-    pub fn history_depth(&self) -> usize {
-        self.history.len()
-    }
-
-    /// O36 item 12's pop: the most recently left document — LIFO, so a Back
-    /// step walks the session chain backwards (FR-031: one step per
-    /// choose, full session depth). Popping records nothing itself (the
-    /// Keep mode inside `pipeline::open_back` runs the open with no
-    /// departure note, so stepping back never grows the stack); an empty
-    /// history hands back `None`, which the callers treat as inert.
-    pub fn pop_history(&mut self) -> Option<PathBuf> {
-        self.history.pop()
     }
 
     /// O36 item 23 / DS-028 (4) — the close transition: the state moves to
@@ -368,6 +451,10 @@ impl ShellState {
                 tab: index as u32,
                 label: tab.label.clone(),
                 active: index == self.active,
+                // AR-8 (O47 / FR-045): the tab's own history depths - the
+                // visible buttons' enablement is the page's data.
+                back: tab.back.len() as u32,
+                forward: tab.forward.len() as u32,
                 // AR-5's bounded grant (O42 / FR-039): the full path as
                 // display text, derived from THIS tab's own state at the
                 // seam - shell-derived, never read back (guard (4)).
@@ -478,6 +565,8 @@ impl ShellState {
                 label: label_for(&path),
                 watch: None,
                 payload: None,
+                back: Vec::new(),
+                forward: Vec::new(),
             });
         }
         let index = self.active.min(self.tabs.len() - 1);
@@ -489,6 +578,8 @@ impl ShellState {
             entry.payload = Some(payload.clone());
         }
         self.active = index;
+        // FR-045/O47: the departure consumption - see `open_succeeded`.
+        self.consume_pending_departure(index);
         self.viewer = ViewerState::Document {
             path: path.clone(),
             watch: fresh_watch,
@@ -640,6 +731,9 @@ impl ShellState {
                 self.tabs[index].watch = Some(watch);
             }
         }
+        // FR-045/O47: the error replaced the displayed document in ITS tab -
+        // the noted departure lands there (a navigation, forward cleared).
+        self.consume_pending_departure(self.active);
         self.viewer = ViewerState::Unreadable { error, retry };
     }
 
@@ -750,6 +844,7 @@ mod tests {
         RenderPayload::Document(ipc_contract::DocumentPayload {
             html: "<p>hi</p>\n".to_string(),
             diagnostics: Vec::new(),
+            anchor: None,
         })
     }
 
@@ -921,7 +1016,7 @@ mod tests {
         state.set_tab_payload(&a, &document_payload());
         assert_eq!(state.tab_count(), 1, "the first open is one tab");
         assert_eq!(state.active_index(), 0);
-        assert_eq!(state.history_depth(), 0, "the first open leaves no history");
+        assert_eq!(state.back_depth(), 0, "the first open leaves no history");
 
         // The intake seam's order (what `run_open_with` runs): note first,
         // then the tab bookkeeping.
@@ -931,25 +1026,30 @@ mod tests {
         assert_eq!(state.tab_count(), 2, "a different path is its own tab");
         assert_eq!(state.active_index(), 1, "the new tab becomes active");
         assert_eq!(
-            state.history_depth(),
+            state.back_depth(),
             1,
-            "an OPEN pushes the document being left (FR-031's rule)"
+            "an OPEN pushes the document being left onto the REACHED tab's \
+             own back stack (FR-031 as amended)"
         );
 
-        // Dedupe: re-opening A activates its EXISTING tab — no duplicate.
+        // Dedupe: re-opening A activates its EXISTING tab - no duplicate.
         state.note_departure(Some(&a));
         state.open_succeeded(a.clone(), None);
         assert_eq!(state.tab_count(), 2, "dedupe: no duplicate tab");
         assert_eq!(state.active_index(), 0, "the repeat path's tab activates");
-        assert_eq!(state.history_depth(), 2);
+        assert_eq!(
+            state.back_depth(),
+            1,
+            "the departure landed on the REACHED tab's own stack (per-tab)"
+        );
 
         // Strip activation: no history push (a click is neither an open nor
         // a link-follow) — and it re-presents the tab's cached payload.
-        let depth = state.history_depth();
+        let depth = state.back_depth();
         let payload = state.activate_tab(1).expect("activate the other tab");
         assert_eq!(state.active_index(), 1);
         assert_eq!(state.current_path().as_deref(), Some(b.as_path()));
-        assert_eq!(state.history_depth(), depth, "activation pushes nothing");
+        assert_eq!(state.back_depth(), depth, "activation pushes nothing");
         assert_eq!(
             payload,
             document_payload(),
@@ -982,9 +1082,10 @@ mod tests {
             "the survivor's own payload is what presents"
         );
         assert_eq!(
-            state.history_depth(),
+            state.back_depth(),
             depth,
-            "closing is display state — the history survives (FR-032)"
+            "closing is display state - the SURVIVOR keeps its own history \
+             (FR-032 restated per tab: the closed tab's stacks died with it)"
         );
 
         // The last tab leaves Empty (FR-032's single-tab case, unchanged).
@@ -1015,6 +1116,7 @@ mod tests {
         let fresh = RenderPayload::Document(ipc_contract::DocumentPayload {
             html: "<p>fresh from disk</p>".to_string(),
             diagnostics: Vec::new(),
+            anchor: None,
         });
         state.set_tab_payload(&a, &fresh);
         assert_eq!(state.active_index(), 1, "the active tab never changes");
@@ -1449,15 +1551,15 @@ mod tests {
     // (item 1) and item 24's drag change guard.
     // ------------------------------------------------------------------
 
-    /// Row 12 pin (a) — the departure rule and the pop, walked as the design
-    /// names it (A → B → Back → Back): the push happens ONLY when a
-    /// document is being left for a DIFFERENT path (a same-path re-read —
-    /// the watcher's refresh — pushes nothing), `pop_history` hands back the
-    /// last left document LIFO and returns `None` at the end of the session
-    /// chain (the inert Back), and `close_document` runs NO note — FR-032:
-    /// "the history survives". The Keep-mode half (a Back step itself never
-    /// pushes) is what this walk proves: after the two Back steps the depth
-    /// is 0, not 1.
+    /// Row 12 pin (a), restated PER TAB by FR-045/O47 - the transitions
+    /// walked as the HTML browser names them (A → B → Back → Forward → new
+    /// branch → the rejected drop → the close): the push happens ONLY when
+    /// a document is being left for a DIFFERENT path (a same-path re-read -
+    /// the watcher's refresh - moves nothing), a navigation CLEARS the
+    /// reached tab's forward branch (the new-branch rule), Back/Forward
+    /// move between the tab's OWN stacks (Keep mode - stepping never grows
+    /// the back stack), and closing the tab drops its stacks (FR-032's
+    /// per-tab restatement).
     #[test]
     fn history_pushes_only_on_a_changed_path_and_back_walks_it_backwards() {
         let (_dir_a, file_a) = temp_doc("history-a");
@@ -1467,70 +1569,120 @@ mod tests {
         // Open A: nothing was displayed, so the intake note pushes nothing.
         state.note_departure(Some(file_a.as_path()));
         state.open_succeeded(file_a.clone(), None);
-        assert_eq!(state.history_depth(), 0, "the first open leaves no history");
+        assert_eq!(state.back_depth(), 0, "the first open leaves no history");
+        assert_eq!(state.forward_depth(), 0);
+        assert_eq!(state.tab_count(), 1);
 
-        // Open B: A is being left ⇒ A is pushed (FR-031: every document
-        // open pushes the document being left).
+        // Open B: A is being left → A is pushed onto the tab's back stack
+        // (FR-031 as amended) and the forward branch clears. A LINK follows
+        // IN PLACE (navigate_active - the tab rewrites, never appends).
         state.note_departure(Some(file_b.as_path()));
-        state.open_succeeded(file_b.clone(), None);
-        assert_eq!(state.history_depth(), 1, "leaving A for B pushes A");
+        state.navigate_active(file_b.clone(), None, &document_payload());
+        assert_eq!(state.tab_count(), 1, "a link navigates the tab in place");
+        assert_eq!(state.back_depth(), 1, "leaving A for B pushes A");
+        assert_eq!(state.forward_depth(), 0);
 
         // The watcher's same-path re-read (Back's pin companion): the SAME
-        // path arriving again pushes nothing — this is why `note_departure`
-        // compares instead of pushing unconditionally.
+        // path arriving again moves nothing - note_departure compares
+        // instead of pushing unconditionally.
         state.note_departure(Some(file_b.as_path()));
         assert_eq!(
-            state.history_depth(),
+            state.back_depth(),
             1,
-            "a same-path refresh pushes nothing (the rule, not a special case)",
+            "a same-path refresh moves no stack (the rule, not a special case)",
         );
 
-        // Back #1: pop A, reopen A in Keep mode (no note) ⇒ depth 0.
-        let target = state.pop_history().expect("one step to take");
+        // Back: B waits on the forward stack, A is displayed (Keep mode - no
+        // note inside the reopen, so the back stack never grows). THE TAB
+        // NAVIGATES IN PLACE - never a new tab (the owner's regression
+        // report), so the tab count stays at one.
+        let target = state.step_back().expect("one step to take");
         assert_eq!(target, file_a, "Back pops the most recently left document");
-        state.open_succeeded(file_a.clone(), None);
+        state.navigate_active(file_a.clone(), None, &document_payload());
         assert_eq!(
-            state.history_depth(),
+            state.tab_count(),
+            1,
+            "a Back step navigates the tab IN PLACE - never a new tab",
+        );
+        assert_eq!(
+            state.back_depth(),
             0,
-            "a Back step never grows the stack (Keep mode: no departure note)",
+            "a Back step never grows the back stack (Keep mode: no departure note)",
+        );
+        assert_eq!(
+            state.forward_depth(),
+            1,
+            "the stepped-away document waits on the forward stack",
         );
 
-        // Back #2: nothing left ⇒ the inert end (FR-031: "no error, no
-        // blank view, nothing moves" — the callers no-op on `None`).
+        // Forward: the mirror - A returns to the back stack, B is displayed,
+        // still in place.
+        let target = state.step_forward().expect("one step forward to take");
+        assert_eq!(target, file_b, "Forward pops the forward stack");
+        state.navigate_active(file_b.clone(), None, &document_payload());
         assert_eq!(
-            state.pop_history(),
-            None,
-            "the walked-out history is inert, never a wrong document",
+            state.tab_count(),
+            1,
+            "a Forward step navigates the tab IN PLACE - never a new tab",
+        );
+        assert_eq!(state.back_depth(), 1, "the Forward step pushed A back");
+        assert_eq!(state.forward_depth(), 0, "the forward stack is spent");
+
+        // The new-branch rule: NEW navigations after the steps clear the
+        // forward branch (the browser forgets the old branch).
+        state.note_departure(Some(file_a.as_path()));
+        state.navigate_active(file_a.clone(), None, &document_payload());
+        state.note_departure(Some(file_b.as_path()));
+        state.navigate_active(file_b.clone(), None, &document_payload());
+        assert_eq!(
+            state.back_depth(),
+            3,
+            "each navigation pushed its departure onto this tab's own stack",
+        );
+        assert_eq!(
+            state.forward_depth(),
+            0,
+            "a new navigation forgets the old forward branch (the browser's rule)",
         );
 
         // A rejected drop notes with NO incoming path: the displayed
-        // document is replaced by the error, so it is a departure too.
-        state.open_succeeded(file_b.clone(), None);
+        // document is replaced by the error, so it is a departure too - the
+        // pending note is consumed by the FAILED transition (the error view
+        // replaces the document in its own tab).
         state.note_departure(None);
+        state.open_failed(
+            ipc_contract::ReadError {
+                kind: ipc_contract::ReadErrorKind::Missing,
+            },
+            None,
+        );
         assert_eq!(
-            state.history_depth(),
-            1,
+            state.back_depth(),
+            4,
             "the rejected-drop path records the document the error replaced",
         );
-
-        // FR-032's aftermath: closing keeps the history — no note, no pop.
+        // stacks (the survivor keeps its own); closing the LAST tab leaves
+        // nothing to step to.
         state.close_document();
         assert_eq!(
-            state.history_depth(),
-            1,
-            "close runs no departure note: the history survives (FR-032)",
+            state.back_depth(),
+            0,
+            "the LAST close leaves no history - the stacks die with the tab \
+             (FR-032 restated per tab: a tab's history is the tab's own)",
         );
+        state.close_document();
+        assert_eq!(state.back_depth(), 0, "the last close leaves no history");
         assert_eq!(
-            state.pop_history().as_deref(),
-            Some(file_b.as_path()),
-            "…so Back from the empty view re-opens the last entry",
+            state.step_back(),
+            None,
+            "the walked-out history is inert, never a wrong document",
         );
 
         let _ = std::fs::remove_dir_all(_dir_a);
         let _ = std::fs::remove_dir_all(_dir_b);
     }
 
-    /// Row 23 pin (b) — the close arm's state half, each observable mapped:
+    /// Row 23 pin (b) - the close arm's state half, each observable mapped:
     /// the watch is DROPPED (a disk edit after the close reaches no
     /// listener — FR-032's strongest observable), the state is `Empty`
     /// (refresh goes silent again, nothing is presented), the block-error
@@ -1568,7 +1720,7 @@ mod tests {
             kind: ipc_contract::BlockKind::Mermaid,
             position: 0,
         });
-        assert_eq!(state.history_depth(), 1);
+        assert_eq!(state.back_depth(), 1);
         assert!(!state.block_errors().is_empty());
 
         // The gate's held-first-payload case: a document payload is staged
@@ -1593,7 +1745,11 @@ mod tests {
         assert!(state.current_path().is_none(), "state is Empty");
         assert_eq!(state.refresh_answer(), RefreshAnswer::NoOp);
         assert!(state.block_errors().is_empty());
-        assert_eq!(state.history_depth(), 1, "history survives the close");
+        assert_eq!(
+            state.back_depth(),
+            0,
+            "the closed tab's stacks died with the entry (FR-032 restated per tab)"
+        );
 
         // The watch really released: after the handle left the state, a disk
         // edit delivers nothing (FR-032: "a change to the closed file must

@@ -250,8 +250,55 @@ export function start(): void {
       });
   });
 
-  // AR-3's granted seventh chord (O36 row 21, FR-032's chord half — GRANTED
-  // at T-079, `26bbdc2`): Ctrl+W — "the family rule Ctrl+O / Ctrl+F already
+  // AR-8's granted NINTH chord (O47 / FR-045): Alt+ArrowRight - the exact
+  // mirror of the Back chord above (Alt held, no Ctrl/Cmd/Shift;
+  // `ArrowRight` is claimed by no other keydown arm), emitting the
+  // field-less `"forward"` the mirror step runs on.
+  window.addEventListener("keydown", (keyboardEvent) => {
+    const forwardChord =
+      keyboardEvent.altKey &&
+      !keyboardEvent.ctrlKey &&
+      !keyboardEvent.metaKey &&
+      !keyboardEvent.shiftKey &&
+      keyboardEvent.key === "ArrowRight";
+    if (!forwardChord) return;
+    keyboardEvent.preventDefault();
+    const message: WebviewToShell = "forward";
+    void emit(WEBVIEW_TO_SHELL, message)
+      .then(() => {
+        console.log("bridge: Alt+ArrowRight chord -> forward emitted");
+      })
+      .catch((error) => {
+        console.error("bridge: Alt+ArrowRight chord emit failed:", error);
+      });
+  });
+
+  // AR-8's navbar BUTTON routes (O47 / FR-045): the navbar's Back/Forward/
+  // Reload buttons dispatch `mv:nav-back` / `mv:nav-forward` /
+  // `mv:nav-reload` (DS-007's CustomEvent pattern, the mv:tab-action
+  // family's fourth use) and this bridge forwards the FIELD-LESS messages -
+  // the same spellings the chords emit (one primitive, three routes).
+  document.addEventListener("mv:nav-back", () => {
+    const message: WebviewToShell = "back";
+    void emit(WEBVIEW_TO_SHELL, message).catch((error) => {
+      console.error("bridge: mv:nav-back emit failed:", error);
+    });
+  });
+  document.addEventListener("mv:nav-forward", () => {
+    const message: WebviewToShell = "forward";
+    void emit(WEBVIEW_TO_SHELL, message).catch((error) => {
+      console.error("bridge: mv:nav-forward emit failed:", error);
+    });
+  });
+  document.addEventListener("mv:nav-reload", () => {
+    const message: WebviewToShell = "refresh";
+    void emit(WEBVIEW_TO_SHELL, message).catch((error) => {
+      console.error("bridge: mv:nav-reload emit failed:", error);
+    });
+  });
+
+  // AR-3's granted seventh chord (O36 row 21, FR-032's chord half - GRANTED
+  // at T-079, `26bbdc2`): Ctrl+W - "the family rule Ctrl+O / Ctrl+F already
   // use" (exactly one of Ctrl/Cmd held, no shift/alt) — emits the FIELD-LESS
   // `CloseDocument` request, wire `"close_document"`. The shell re-runs the
   // same close step File→Close runs: the document closes, the window STAYS

@@ -27,6 +27,11 @@
         --mv-border: #d1d9e0;
         --mv-code-bg: #f6f8fa;
         --mv-link: #0969da;
+        /* O48 (FR-043's visual half): EXTERNAL links (https:, mailto:) wear
+           this tone; local (document-relative) links keep --mv-link. The
+           violet is the palette's own (--mv-hl-title's family) - clearly
+           distinct from the blue at a glance, harmonious with the set. */
+        --mv-link-external: #8250df;
         --mv-badge-bg: #fff1f0;
         --mv-badge-border: #d1242f;
         --mv-badge-text: #a40e26;
@@ -73,6 +78,9 @@
         --mv-border: #30363d;
         --mv-code-bg: #161b22;
         --mv-link: #58a6ff;
+        /* O48: the dark skin's external tone - the violet family, distinct
+           from the blue, same judgment as the bright set. */
+        --mv-link-external: #d2a8ff;
         --mv-badge-bg: #3d1418;
         --mv-badge-border: #f85149;
         --mv-badge-text: #ffb3ad;
@@ -298,6 +306,13 @@
       #mv-document a {
         color: var(--mv-link);
       }
+      /* O48 (FR-043's visual half): EXTERNAL links wear the skin's external
+         tone (render-surface classifies at present: marked = local, scheme
+         = external; fragments stay default). Display-only - nothing is
+         fetched, nothing stored. */
+      #mv-document a.mv-link-external {
+        color: var(--mv-link-external);
+      }
       #mv-document blockquote {
         margin: 0;
         padding: 0 1rem;
@@ -479,10 +494,20 @@
          has no control here since FR-017: the View menu selects (W12), and
          this surface only derives `data-skin` from the media query (W9).
          ------------------------------------------------------------------ */
-      #mv-chrome {
+      /* O47's chrome + tab strip live in ONE sticky top bar (the owner:
+         "the tabs should stay at the top. so if i scroll down, the tabs
+         are always visible") - the wrapper carries the pinning (one unit,
+         no offset math between the two rows) and the opaque page
+         background, so content scrolls beneath it, never through it.
+         Print-hidden with the chrome (the sheet's added selector). */
+      #mv-top {
         position: sticky;
         top: 0;
         z-index: 20;
+        background: var(--mv-bg);
+      }
+      #mv-chrome {
+        position: static;
         display: flex;
         align-items: center;
         gap: 0.75rem;
@@ -914,6 +939,7 @@
           --mv-border: #d1d9e0;
           --mv-code-bg: #f6f8fa;
           --mv-link: #0969da;
+          --mv-link-external: #8250df;
           --mv-badge-bg: #fff1f0;
           --mv-badge-border: #d1242f;
           --mv-badge-text: #a40e26;
@@ -1016,11 +1042,24 @@
          hidden; the skin has no markup here since FR-017 — the native View
          menu is the selector of record (W12), and render-surface derives the
          launch-default `data-skin` from `prefers-color-scheme` (W9 step 1). -->
+    <!-- O47: the sticky top bar - the chrome row and the TAB STRIP stay
+         pinned at the top while the document scrolls (the owner: "the tabs
+         should stay at the top. so if i scroll down, the tabs are always
+         visible"). One wrapper carries the pinning; the fixed TOC drawer
+         is unaffected (sticky ancestors do not break position:fixed). -->
+    <div id="mv-top">
     <header id="mv-chrome">
       <!-- O36 item 10 (DS-029 (1)): the TOC pane's toggle — page-side chrome
            (so FR-017's menu enumeration stays literally complete: no menu
            entry is invented for it), closed by default (`aria-expanded`
            starts false; `body[data-mv-toc]` is absent until the click). -->
+      <!-- O47 (FR-045/AR-8): the navigation buttons - ALWAYS present,
+           depth-disabled from the active tab's TabInfo, acting on it (the
+           owner's "more present" decree). They emit the SAME field-less
+           messages the chords emit (one primitive, three routes). -->
+      <button type="button" id="mv-nav-back" data-mv-nav="back" aria-label="Back" title="Back (Alt+←)">←</button>
+      <button type="button" id="mv-nav-forward" data-mv-nav="forward" aria-label="Forward" title="Forward (Alt+→)">→</button>
+      <button type="button" id="mv-nav-reload" data-mv-nav="reload" aria-label="Reload" title="Reload (F5)">⟳</button>
       <button
         type="button"
         id="mv-toc-toggle"
@@ -1098,6 +1137,7 @@
          strip's clicks emit `mv:tab-action` CustomEvents (DS-007's pattern;
          an ordinal crosses, never a path — AR-4's bound). -->
     <nav id="mv-tabs" hidden aria-label="Open documents"></nav>
+    </div>
 
     <!-- The single DOM copy of the document lives in this element; its
          children are replaced wholesale on every present (FR-002). -->
@@ -1124,6 +1164,10 @@
     <div id="mv-context" hidden>
       <button type="button" data-mv-context="copy-text">Copy</button>
       <button type="button" data-mv-context="select-all">Select All</button>
+      <!-- AR-7 (FR-044): the link row - unhidden by the context-menu
+           handler ONLY over a marked link (render-surface remembers the
+           href and swaps the marker form on click). -->
+      <button type="button" data-mv-context="open-link-tab" hidden>Open in New Tab</button>
     </div>
 
     <!-- The bundled render assets expose the globals render-surface resolves

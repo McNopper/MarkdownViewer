@@ -5255,6 +5255,157 @@ title/scroll untouched) → gate census re-run. `tools/verify.mjs`
 untouched; NO manifest change and NO mirror change (the dependency is
 refused - the manifest grows by no edge).
 
+## DS-035 - link affordances + the anchor-routing fix: the tooltip pass, the viewer context menu, the tab-marker form, the payload anchor (O45 + O46 / FR-043 + FR-044 + AC-053 / AR-7, decided)
+
+**Context.** FR-043/FR-044 state WHAT (hover shows the target; the
+viewer's menu replaces the engine's over the document, with a working
+"Open in New Tab"); the defect disposition states the two dead link
+classes (the owner's live repro: `other.md#section` dies at the gate with
+the fragment in the path bytes). AR-7 granted the shapes (the marker
+channel's second form; the optional payload `anchor`; no message growth).
+This row picks the mechanisms.
+
+### (a) The tooltip pass (FR-043)
+
+- At present, beside the img-rewrite pass: for every `a[href]` WITHOUT a
+  `title` attribute, set `title` = the target as written. For a marked
+  href (`/__mv_open/?h=<encoded>`) the target is
+  `decodeURIComponent(<encoded>)` - the exact inverse of mdcore's
+  `encodeURIComponent` marking (DS-015's contract gains its second
+  sanctioned reader; a malformed decode falls back to the href verbatim).
+  For any other href the value is the href itself. An author title is
+  never overwritten (author intent wins - FR-043).
+- **AMENDED by O48 (2026-12-13, the owner's color ask): the SAME pass
+  classifies every anchor** - marked = local (default link color), a
+  scheme-carrying unmarked href = EXTERNAL (the skin's
+  `--mv-link-external` tone, the palette's violet family; fragments stay
+  default) - and toggles `mv-link-external` accordingly. Display-only;
+  the classification uses the marker/scheme split the page already holds.
+- Broken/foreign forms need nothing: the pass is total, display-only,
+  fetches nothing.
+
+### (b) The viewer context menu + the tab-marker form (FR-044)
+
+- `VIEWER_CONTEXT_MENU` flips to **true** (the O36 row-6 branch-B page
+  menu ships: the owner's decree, 2026-12-13 - the engine menu's items
+  ("save link as", "more tools", "open link in new window") are inert or
+  wrong for a viewer). Over the rendered document: Copy / Select All as
+  built, plus a third row, **"Open in New Tab"**, shown ONLY when the
+  right-click landed on a marked link; every other right-click outside
+  the document is unchanged (the engine menu stays there).
+- The row's activation: the remembered marker href swaps its path prefix
+  - `/__mv_open/?h=` → `/__mv_open_tab/?h=` - and assigns `location.href`;
+  the shell's decision table gains the second path with its own
+  `Decision::OpenLocalTab` arm entering `run_open` (the dedupe clause
+  FR-002: an already-open target activates its tab). Non-marked anchors
+  get no link row (the engine link semantics do not map; FR-044 scopes
+  the ask to navigable document-relative links).
+
+### (c) The anchor-routing fix (AC-053)
+
+- links.rs: the marker arm percent-decodes FIRST, splits at the first
+  `#`, resolves the path part through the same segment walk (`..`
+  fail-closed, leading-`/` roots at the source directory), and carries
+  the fragment half on the decision. `Decision::OpenLocal` widens to
+  `(PathBuf, Option<String>)`; the new tab form is `OpenLocalTab`.
+- pipeline.rs: `run_navigate` (and `run_open` for the tab form) injects
+  the fragment into the Document payload's optional `anchor`; the page
+  consumes it after the post-swap phase (ids attached, pagination
+  settled): `getElementById` + the TOC's paginator-aware scroll - one
+  log line when the id is missing, never an error. Absent anchor = no
+  jump (serde default; every other constructor passes none).
+- Same-page `#fragment` links: NO code (the webview scrolls them
+  internally - live-verified 2026-12-13: no navigation event is even
+  delivered); the Cancel row stays as the belt.
+
+### (d) Pins and counts
+
+NO wire growth beyond the optional field (EIGHT stands; census 24/12/14
+- the anchor rides an existing document accept sample). Pins that move:
+links.rs units (the split: path resolves / fragment carried / never path
+bytes; the tab-marker form; the decode-first order), the render-surface
+source pin (the tooltip pass + the author-title precedence + branch B
+shipping + the link row's marked-only visibility + the prefix swap + the
+payload-anchor jump), the mirror type (`anchor?`), the ipc-contract
+sample. mdcore: untouched.
+
+**Implementation work order (one motion):** `ipc-contract` (the optional
+field + sample) → `links.rs` (split + tab form + units) → `pipeline.rs`
+(fragment injection) → `main.rs` (glue arms + pins) →
+`frontend/contract/messages.ts` (mirror) → `frontend/render-surface`
+(pass + menu + jump) → `frontend/index.html` (the third row) → gate
+census re-run. `tools/verify.mjs` untouched; NO manifest change.
+
+## DS-036 - per-tab navigation history: the stacks, the transitions, the buttons, the ninth message (O47 / FR-045 / AR-8, decided)
+
+**Context.** FR-045 states WHAT (per-tab click history, Back AND
+Forward, the HTML browser behavior, visible buttons in the strip
+chrome); AR-8 granted the crossings (the ninth field-less message; the
+TabInfo depth fields; the per-tab state stacks). This row picks the
+mechanisms.
+
+### (a) The state shape and the transitions
+
+- `TabEntry` gains `back: Vec<PathBuf>` and `forward: Vec<PathBuf>`
+  (session-only memory; the shell singleton's global stack RETIRES).
+  The transitions, in the browser's own order:
+  - **Navigate** (link, dialog, drop, recents - `HistoryMode::Note`):
+    the departing document is pushed onto the ACTIVE tab's back stack
+    and that tab's forward stack is CLEARED (the new-branch rule).
+  - **Back** (`open_back`) and **Forward** (`open_forward`, new): the
+    mirror steps - pop the ACTIVE tab's stack, note the current document
+    as the departure, and navigate THAT TAB IN PLACE
+    (`run_navigate_in_tab`: no departure note, no dedupe - stepping never
+    grows the back stack, never teleports between tabs, and NEVER opens a
+    new one; the owner's regression report named exactly that). The
+    stepped-away document lands on the reached tab's OTHER stack (the
+    pending-departure landing: a Back step fills the forward stack, a
+    Forward step fills the back stack).
+  - **Reload** (same-path re-read): pushes nothing, clears nothing
+    (note_departure's same-path rule, unchanged).
+  - **Switch tab**: no history effect - the depths read the NOW-active
+    tab's stacks (the menu marks and the buttons follow).
+  - **Close tab**: the entry drops, its stacks die with it (FR-032's
+    per-tab restatement); the last-tab close leaves nothing to step to.
+- The dedupe interplay: a step whose target is ALREADY open in another
+  tab activates THAT tab (FR-002's clause, unchanged); the stack updates
+  were applied to the tab the chord left (recorded, not reconciled).
+
+### (b) The affordances - one primitive, three routes (the close_document family)
+
+- The chord: `Alt+ArrowRight` joins `Alt+ArrowLeft` in the bridge -
+  exactly the same modifier discipline (Alt held, no Ctrl/Cmd/Shift,
+  `preventDefault`, unclaimed key).
+- The menu: `File > Forward` beside Back, `MenuItem::with_id("forward",
+  "Forward\tAlt+→")`, depth-disabled by the SAME sync seam (the shell
+  reads `forward_depth()` beside `back_depth()`).
+- The BUTTONS: a Back/Forward pair in the strip chrome (index.html,
+  beside `#mv-tabs`), ALWAYS present, `disabled` bound to the ACTIVE
+  tab's depths delivered on `TabInfo.back`/`TabInfo.forward`; a click
+  dispatches `mv:nav-back`/`mv:nav-forward` CustomEvents (DS-007's
+  pattern); the bridge listens and emits the field-less `"back"`/
+  `"forward"` - the SAME messages the chords emit. One primitive, three
+  routes.
+
+### (c) Pins and counts
+
+The census moves to **25/12/14** (the Forward accept sample). Pins that
+move: the state units (the transition table incl. the forward-clear),
+the route units (back/forward in Keep mode), the mirror (`"forward"` in
+the union + the TabInfo depth fields as numbers), the render-surface
+source pins (the buttons + the dispatch + the depth binding), the menu
+pins (the Forward leaf + its depth enable), the count comments (NINE
+since AR-8 everywhere a live count is stated). mdcore: untouched.
+
+**Implementation work order (one motion):** `ipc-contract` (Forward +
+depths + sample) → `state.rs` (per-tab stacks + transitions) →
+`pipeline.rs` (open_back rework + open_forward + dispatch arm) →
+`main.rs` (menu + chords' arm + count comments + pins) → `bridge.ts`
+(chord + listeners) → `frontend/contract/messages.ts` (mirror) →
+`frontend/render-surface.ts` (buttons + dispatch + depth binding) →
+`frontend/index.html` (the pair) → gate census re-run. `tools/verify.mjs`
+untouched; NO manifest change.
+
 ## O36 mechanism rows (items 1-26)
 
 The O36 round's per-item deliverable: **26 rows, one per pick item**, each

@@ -412,6 +412,10 @@ enum MenuAction {
     Copy,
     FitWidth,
     Back,
+    /// O47 / FR-045 (AR-8): File > Forward - the mirror history step on the
+    /// ACTIVE tab's own forward stack (the chord and the navbar button are
+    /// the other two routes; one primitive).
+    Forward,
     Close,
     Properties,
     Shortcuts,
@@ -443,6 +447,7 @@ fn menu_action(id: &str) -> Option<MenuAction> {
         "copy" => Some(MenuAction::Copy),
         "fit-width" => Some(MenuAction::FitWidth),
         "back" => Some(MenuAction::Back),
+        "forward" => Some(MenuAction::Forward),
         "close" => Some(MenuAction::Close),
         "properties" => Some(MenuAction::Properties),
         "shortcuts" => Some(MenuAction::Shortcuts),
@@ -846,6 +851,12 @@ fn dispatch_menu_action(app: &tauri::AppHandle, action: MenuAction, marks: &View
         // pipeline in Keep mode). Disabled when the history is empty — this
         // arm is the defensive path for a platform dispatching it anyway.
         MenuAction::Back => pipeline::open_back(app),
+        // O47 / FR-045 (AR-8): the Forward MIRROR of the same seam - the
+        // `Alt+ArrowRight` chord, File→Forward and the navbar's Forward
+        // button are ONE implementation, three triggers, on the ACTIVE
+        // tab's own forward stack. Disabled when it is empty - this arm is
+        // the defensive path for a platform dispatching it anyway.
+        MenuAction::Forward => pipeline::open_forward(app),
         // Item 23 → DS-028 (4) + DS-027's `empty` arm: the ONE close step
         // behind File→Close AND the granted `close_document` message (watch
         // released, state → Empty, the empty re-present through the existing
@@ -1206,6 +1217,9 @@ struct FileMenuHandles {
     file: Submenu<tauri::Wry>,
     /// Item 12: enabled iff the history can step (DS-028 (4)'s inert rule).
     back: MenuItem<tauri::Wry>,
+    /// O47 / FR-045 (AR-8): Forward, the mirror entry - enabled iff the
+    /// active tab's forward stack can step.
+    forward: MenuItem<tauri::Wry>,
     /// Item 23: enabled iff a document is presented.
     close: MenuItem<tauri::Wry>,
     /// Item 16: enabled iff a document is presented.
@@ -1241,7 +1255,12 @@ static FILE_MENU: Mutex<Option<FileMenuHandles>> = Mutex::new(None);
 /// never a no-op: "the menu reads true before the owner can click"), and the
 /// recent tail - rebuilt ONLY when the session list actually changed, so an
 /// ordinary re-read or refresh costs nothing beyond the three enable writes.
-fn sync_file_menu(app: &tauri::AppHandle, history_depth: usize, presented: bool) {
+fn sync_file_menu(
+    app: &tauri::AppHandle,
+    back_depth: usize,
+    forward_depth: usize,
+    presented: bool,
+) {
     let mut guard = FILE_MENU.lock().expect("file menu lock poisoned");
     let Some(menu) = guard.as_mut() else {
         // Setup builds the menu before any presentation can run, so this is
@@ -1253,7 +1272,8 @@ fn sync_file_menu(app: &tauri::AppHandle, history_depth: usize, presented: bool)
 
     // The inert entries: Back steps the history, Close/Properties need a
     // presented document (DS-028 (4) — one rule for all three).
-    set_entry_enabled(&menu.back, history_depth > 0, "Back");
+    set_entry_enabled(&menu.back, back_depth > 0, "Back");
+    set_entry_enabled(&menu.forward, forward_depth > 0, "Forward");
     set_entry_enabled(&menu.close, presented, "Close");
     set_entry_enabled(&menu.properties, presented, "Properties");
 
@@ -1389,6 +1409,7 @@ fn build_open_menu(app: &tauri::App, record: &StoredSettings) -> tauri::Result<(
     let file_nav_separator = PredefinedMenuItem::separator(app)?;
     let back_item = MenuItem::with_id(app, "back", "Back\tAlt+←", true, None::<&str>)?;
     let close_item = MenuItem::with_id(app, "close", "Close\tCtrl+W", true, None::<&str>)?;
+    let forward_item = MenuItem::with_id(app, "forward", "Forward\tAlt+→", true, None::<&str>)?;
     let properties_item = MenuItem::with_id(app, "properties", "Properties", true, None::<&str>)?;
     // O43 / FR-040 (DS-033): File → Exit — the APPLICATION route, behind a
     // separator (quit last, separated), label PLAIN (no chord text —
@@ -1406,6 +1427,7 @@ fn build_open_menu(app: &tauri::App, record: &StoredSettings) -> tauri::Result<(
             &reload_item,
             &file_nav_separator,
             &back_item,
+            &forward_item,
             &close_item,
             &properties_item,
             &file_exit_separator,
@@ -1496,6 +1518,7 @@ fn build_open_menu(app: &tauri::App, record: &StoredSettings) -> tauri::Result<(
         .replace(FileMenuHandles {
             file: file_menu,
             back: back_item,
+            forward: forward_item,
             close: close_item,
             properties: properties_item,
             tail_separator: None,
@@ -1507,7 +1530,8 @@ fn build_open_menu(app: &tauri::App, record: &StoredSettings) -> tauri::Result<(
         let guard = shell.inner().lock().expect("shell state lock poisoned");
         sync_file_menu(
             app.handle(),
-            guard.history_depth(),
+            guard.back_depth(),
+            guard.forward_depth(),
             guard.current_path().is_some(),
         );
     }
@@ -2821,6 +2845,44 @@ mod menu_dispatch {
         );
     }
 
+    /// AR-7's webview-side pins (DS-035): the link-tooltip pass, the viewer
+    /// context menu shipping (branch B), the link row's tab-marker swap,
+    /// and the payload-anchor landing - source pins over the ONE surface,
+    /// headless per the row's wording.
+    #[test]
+    fn the_link_affordances_and_the_anchor_landing_are_pinned_in_the_surface_source() {
+        let surface = read_repo_file("../frontend/render-surface/render-surface.ts");
+        assert!(
+            surface.contains("function applyLinkPresentation("),
+            "FR-043 (+ O48's visual half): the link presentation pass exists at the \
+             present seam - tooltips AND the external-link classification",
+        );
+        assert!(
+            surface.contains("\"mv-link-external\"") && surface.contains("href.includes(\"://\")"),
+            "O48: EXTERNAL links (scheme-carrying, unmarked) wear the skin's external \
+             tone; local (marked) links keep the default",
+        );
+        assert!(
+            surface.contains("decodeURIComponent(href.slice"),
+            "FR-043: the marked target is shown DECODED - the verbatim markdown target, \
+             never the marker bytes",
+        );
+        assert!(
+            surface.contains("const VIEWER_CONTEXT_MENU: boolean = true;"),
+            "FR-044: branch B ships - the viewer's menu replaces the engine's over the \
+             document (the owner's removal decree)",
+        );
+        assert!(
+            surface.contains("`/__mv_open_tab/?h=${"),
+            "FR-044: the link row navigates the tab-marker form - the encoded target \
+             rides unchanged",
+        );
+        assert!(
+            surface.contains("function jumpToPayloadAnchor("),
+            "AC-053: the payload's optional anchor lands on the heading after the paint",
+        );
+    }
+
     /// W14 step 4's headless home (design's webview-side row: "headless =
     /// lint/typecheck counted zero with the handler present, plus the
     /// `localStorage` key's presence in the source"): the zoom value lives in
@@ -3487,7 +3549,7 @@ mod o36_shell_pins {
         );
         for seam in [
             "shell.title()",
-            "crate::sync_file_menu(app, menu_depth, menu_presented)",
+            "crate::sync_file_menu(app, menu_back_depth, menu_forward_depth, menu_presented)",
             "shell.take_recent_change()",
             "crate::persist_recent(app)",
         ] {
@@ -3507,8 +3569,9 @@ mod o36_shell_pins {
         }
         assert_eq!(
             source.matches("set_entry_enabled(&menu.").count(),
-            3,
-            "DS-028 (4): exactly three enable writes, all inside the seam",
+            4,
+            "DS-028 (4): exactly four enable writes (Back, Forward, Close, \
+             Properties), all inside the seam",
         );
         assert_eq!(
             source.matches(".set_enabled(").count(),
@@ -3558,13 +3621,29 @@ mod o36_shell_pins {
         // The pipeline/state halves of the same seam: the pop + Keep mode,
         // the close transition, and the departure rule live where the design
         // names them.
-        let open_back = sibling_region("src/pipeline.rs", "pub fn open_back(", "/// O36 item 23");
+        let open_back = sibling_region(
+            "src/pipeline.rs",
+            "pub fn open_back(",
+            "/// AR-8's granted NINTH",
+        );
         assert!(
-            open_back.contains("pop_history()")
-                && open_back.contains("run_open_with(app, &target, HistoryMode::Keep)"),
-            "items 12/13: Back pops the history and runs the ONE pipeline in KEEP mode \
-             (no departure note — stepping back never grows the stack) \
-             (got: {open_back})",
+            open_back.contains("step_back()")
+                && open_back.contains("run_navigate_in_tab(app, &target, None, false)"),
+            "items 12/13 (restated per tab by FR-045/O47): Back pops the ACTIVE tab's own \
+             stack and navigates THAT TAB IN PLACE (never a new tab, never a \
+             sibling teleport; no departure note - stepping back never grows \
+             the back stack) (got: {open_back})",
+        );
+        let open_forward = sibling_region(
+            "src/pipeline.rs",
+            "pub fn open_forward(",
+            "/// AR-4's eighth message's dispatch",
+        );
+        assert!(
+            open_forward.contains("step_forward()")
+                && open_forward.contains("run_navigate_in_tab(app, &target, None, false)"),
+            "O47: Forward is the MIRROR step on the ACTIVE tab's own forward stack \
+             (got: {open_forward})",
         );
         let close = sibling_region(
             "src/pipeline.rs",
@@ -3579,7 +3658,10 @@ mod o36_shell_pins {
         let state = read_repo_file("src/state.rs");
         for seam in [
             "pub fn note_departure(",
-            "pub fn pop_history(",
+            "pub fn step_back(",
+            "pub fn step_forward(",
+            "pub fn back_depth(",
+            "pub fn forward_depth(",
             "pub fn close_document(",
             "settings::note_recent(&path)",
         ] {

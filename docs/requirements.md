@@ -483,7 +483,26 @@ mediated route), and remote image content follows the security setting
 (default blocked; user-disabled = fetched by the OS webview's own stack
 - AR-6a; images only, no script can ever run) - a bounded, user-gated
 exception to the offline
-rule, counted and priced in FR-041/FR-042 for architecture.
+rule, counted and priced in FR-041/FR-042 for architecture. O45 adds one
+display affordance on the links family: resting over a link shows the
+link's target as a popup (FR-043) - the verbatim markdown target, hover
+only, never an absolute path (the no-path rule), the author's own link
+title still winning. O46 adds the LINK ACTIONS family: right-clicking a
+navigable document-relative link offers "Open in New Tab" (FR-044), and
+over the rendered document the VIEWER's context menu replaces the webview
+engine's own menu - whose items ("save link as", "more tools", "open
+link in new window") are engine surface, inert or wrong for a viewer,
+removed by the owner's word. O45/O46 also record the TWO LINK DEFECTS the
+owner's testing exposed in shipped behavior (basis FR-022/FR-031, fixed
+this round under AC-053): same-page `#fragment` links never scrolled (the
+shell cancelled the very navigation that performs the scroll), and
+document-relative links carrying a fragment (`other.md#section`) never
+opened (the fragment rode into the path resolution). O47 adds the
+NAVIGATION family: every tab keeps its OWN click history - Back AND
+Forward, each with chord, File-menu and BUTTON affordances (the owner's
+"more present" decree: a visible Back/Forward button pair in the
+tab-strip chrome) - FR-045 prices Forward as a possible NINTH message
+and the button depths as TabInfo fields for architecture to grant.
 
 ## User Stories
 
@@ -539,9 +558,19 @@ rule, counted and priced in FR-041/FR-042 for architecture.
   recent files, my place in the document — so that nothing in this viewer
   fights what my hands already know. (Source: O36)
 - **US-014:** As a reader with several documents in flight, I want each open
-  document to live in its own tab — keeping my place in each, opening the
-  next file beside the current one instead of over it — so that I can move
+  document to live in its own tab - keeping my place in each, opening the
+  next file beside the current one instead of over it - so that I can move
   between documents without losing where I was. (Source: O41)
+- **US-015:** As a reader checking a link's destination, I want the target to
+  appear when I rest over the link, so that I know where a link leads before
+  following it. (Source: O45)
+- **US-016:** As a reader comparing documents, I want to open a link in a new
+  tab from its right-click menu, so that I keep my place in the current
+  document, like in a web browser. (Source: O46)
+- **US-017:** As a reader following links across documents, I want Back and
+  Forward - with visible buttons - that follow the click history of THE TAB
+  I am in, so that I can retrace and resume my reading path like in an HTML
+  browser. (Source: O47)
 
 ## Functional Requirements
 
@@ -2766,7 +2795,10 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     (a source pin: no content field) and the menu construction builds
     the list; the live click-through legs are owner-run, last stage.
 
-- **FR-031 (back to the previously displayed document).** The File menu
+- **FR-031 (back to the previously displayed document) - AMENDED per tab
+  by FR-045/O47 (2026-12-13): the history is EACH TAB's own (a back and a
+  forward stack per tab; this block's "SESSION's navigation chain"
+  wording reads per tab from FR-045 on).** The File menu
   SHALL carry a **Back** entry: WHEN the user chooses it after this
   session has displayed more than one document, the MarkdownViewer
   SHALL display the previously displayed document — one step per
@@ -3406,6 +3438,106 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     settings record's sixth key with its default (blocked), the route's
     fail-closed/cap units + the render-surface blocked-marker source
     pin, and the mirror/wire round-trip for the setting's persistence.
+
+- **FR-043 (O45):** Resting the pointer over a hyperlink in the rendered
+  document shows the link's target as a popup. The popup text is the
+  target AS WRITTEN in the markdown (document-relative links verbatim,
+  e.g. `concepts/okr.md`; remote and scheme links verbatim, e.g.
+  `https://…`) - never an absolute path (AR-5's no-path bound: the page
+  never learns where the document lives); a link the author gave a title
+  keeps the author's title. Display only: nothing is fetched, nothing
+  stored (C-003).
+  - Source: O45 - "feature: when staying over a link, the link url shout
+    be shown as a popup." (2026-12-13). AMENDED by O48 (2026-12-13):
+    "is it possible, that external links do have a different color
+    compared to the local ones?" - YES, granted: EXTERNAL links (scheme-
+    carrying: https:, mailto:) render in the skin's distinct external tone
+    (a CSS variable per skin; the violet of the palette's own family);
+    local (document-relative) links keep the default link color; same-page
+    fragments stay default too. Display-only at the present seam - the
+    classification uses the marker/scheme split the page already holds;
+    nothing is fetched, nothing stored (C-003).
+  - Oracle: owner-run - hover a document-relative link: the popup shows
+    the markdown target; hover a remote link: the URL; hover a titled
+    link: the author's title; no request is made either way. Headless
+    leg: the render-surface source pin (the title pass exists, decodes
+    the marker target, never overwrites an author title, never sets an
+    absolute path).
+
+- **FR-044 (O46):** Over the rendered document, right-click opens the
+  VIEWER's context menu - Copy, Select All, and, over a navigable
+  document-relative link, **"Open in New Tab"**. The webview engine's own
+  menu is replaced there: its link items ("open link in new window") act
+  outside the viewer model (owner-reported dead), and its page items
+  ("save link as", "more tools") are removed by the owner's word. New-tab
+  semantics: the target opens in a NEW tab - the current tab is preserved
+  with its own history (FR-038's per-tab model); a target already open
+  activates its existing tab (FR-002's dedupe clause). Right-clicks
+  outside the rendered document are unchanged.
+  - Source: O46 - "feature: for a link, right click, open in new tab.
+    similar like in a web browser."; "bug: also, the link is not the html
+    file. it is the markdown link."; "bug: link in neuem fenster öffnen
+    does not work"; "remove: link speichern unrern not needed-";
+    "remove: weieter tools"; "regression: you removed open in new window"
+    - answered 2026-12-13: the engine's "open in new window" never worked
+    for markdown links (dead surface, the reported bug itself); the owner
+    ruled the NEW TAB is the viewer's unit - no multi-window (all
+    2026-12-13).
+  - Oracle: owner-run - right-click a markdown link: exactly the viewer's
+    menu (no engine items); "Open in New Tab" opens the target in a new
+    tab (dedupe on an already-open target); the current tab is unchanged;
+    right-click selected text: Copy/Select All work. Headless legs:
+    links.rs units (the tab-marker form routes to the open-in-new-tab
+    pipeline) + the render-surface source pin (the engine menu suppressed
+    over the document, the link row shown only over navigable links).
+
+- **FR-022/FR-031 defect disposition (owner-reported 2026-12-13, fixed
+  this round, verified by AC-053):** both broken link classes were
+  DEFECTS in shipped behavior, not new asks: same-page `#fragment` links
+  never scrolled (the shell cancelled the navigation that performs the
+  scroll - W13 step 5's platform assumption is wrong on WebView2), and
+  document-relative links carrying a fragment (`other.md#section`) never
+  opened (the fragment entered the path resolution as literal filename
+  bytes). Fixed page-side (fragment jumps) and in the route (fragment
+  split) per AR-7/DS-035.
+
+- **FR-045 (O47: per-tab click history - Back AND Forward, the HTML
+  browser behavior).** Every tab keeps its OWN click history: a BACK
+  stack and a FORWARD stack, session-only, in memory, never persisted
+  (FR-025 untouched), never on the wire (no history field in any message
+  - the no-path rule, by construction). The BEHAVIOR follows HTML
+  browsers (the owner's word): WHEN any navigation opens a different
+  document in a tab (FR-001's routes and FR-022's link-follows), the
+  document being left is pushed onto THAT tab's back stack and its
+  forward stack is CLEARED (the browser's new-branch rule - the old
+  forward branch is gone); WHEN the user steps BACK (File > Back, the
+  Alt+ArrowLeft chord, or the Back BUTTON), the current document moves to
+  the forward stack and the popped entry is displayed (Keep mode -
+  stepping never grows the back stack); WHEN the user steps FORWARD
+  (File > Forward, the Alt+ArrowRight chord, or the Forward BUTTON), the
+  mirror step runs; WHEN the user RELOADS the same document, nothing is
+  pushed and nothing is cleared. The stacks belong to the tab: switching
+  tabs switches history context (each tab resumes its own); closing a tab
+  drops its history (FR-032's "the history survives" clause is RESTATED
+  per tab - quote-old: the session-wide chain survives a close; new: a
+  tab's history is the tab's own and dies with it; a last-tab close
+  leaves nothing to step to). FR-031's History-depth clause is amended to
+  the per-tab form (quote-old: "the SESSION's navigation chain"; new:
+  each tab's own chain - Back pops that tab's stack). The affordances:
+  the File menu's Back/Forward entries (depth-disabled), the
+  Alt+ArrowLeft/Alt+ArrowRight chords, and a VISIBLE Back/Forward BUTTON
+  pair in the tab-strip chrome (the owner's "more present" decree) -
+  always present, disabled at zero depth, acting on the ACTIVE tab; the
+  buttons are page controls emitting the SAME field-less messages the
+  chords emit (one primitive, three routes - the close_document family).
+  - Source: O47 - "feature: the markdown viewer should allow forward and
+    backward navigation, meaning it keeps a click history per tab." +
+    "also, the button should be more present per tab." + "to navigae
+    forward or backward. you can orient the behaviour from html
+    browsers." (2026-12-13).
+  - Pricing: Forward is a NINTH message (field-less, the Back sibling) -
+    priced HERE for architecture to grant (AR-8). The button depths ride
+    TabInfo as fields (a widening, priced for architecture too).
 
 ## Non-Functional Requirements
 

@@ -38,31 +38,24 @@ pub const WEBVIEW_TO_SHELL: &str = "webview-to-shell";
 /// the accepted drag-drop (W11 step 5) — there is exactly one place a document
 /// enters the app (architecture).
 pub fn run_open(app: &AppHandle, path: &Path) {
-    run_open_with(app, path, HistoryMode::Note);
+    run_open_with_anchor(app, path, None);
 }
 
-/// History's intake mode (O36 item 12 / DS-028 (2)) — the ONE difference
-/// between an ordinary open and a Back step:
-///
-/// * [`HistoryMode::Note`] — every ordinary route (dialog, argv, drop, link,
-///   recents, refresh, watcher, the chords' re-runs) notes the departure at
-///   the intake seam: the document being left is pushed, unless the incoming
-///   path is that same document (a same-path re-read pushes nothing).
-/// * [`HistoryMode::Keep`] — the Back step runs the SAME pipeline with the
-///   note switched off, so "stepping back never grows the stack" literally:
-///   `pipeline::open_back` already popped the target, and re-pushing the
-///   document it replaced would grow the chain on every step (row 12's
-///   depth rule).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum HistoryMode {
-    Note,
-    Keep,
+/// AR-7 (FR-044): the anchor-carrying open form - the tab-marker route's
+/// fragment half lands with the opened tab's payload (the page jumps after
+/// the paint; FR-002's dedupe clause still activates an already-open
+/// target). `run_open` (every existing caller) passes none.
+pub fn run_open_with_anchor(app: &AppHandle, path: &Path, anchor: Option<&str>) {
+    run_open_with(app, path, anchor);
 }
 
-/// [`run_open`] over the history mode — the one open pipeline, two intake
-/// policies (design: "the one open pipeline … with a **Keep** history
-/// mode").
-fn run_open_with(app: &AppHandle, path: &Path, history: HistoryMode) {
+/// [`run_open`] over the anchor - the one open pipeline (every route:
+/// dialog, argv, drop, recents, refresh, watcher, the tab-marker route).
+/// The departure note is unconditional here (a same-path re-read pushes
+/// nothing); the HISTORY STEPS do not run this fn at all - they navigate
+/// the tab in place (`run_navigate_in_tab`, FR-045/O47), which is what
+/// keeps "stepping never grows the stacks" literally true.
+fn run_open_with(app: &AppHandle, path: &Path, anchor: Option<&str>) {
     trace(&format!("run_open: entry {}", path.display()));
     let result = open_path(path);
     match result.as_ref() {
@@ -98,7 +91,10 @@ fn run_open_with(app: &AppHandle, path: &Path, history: HistoryMode) {
     } else {
         None
     };
-    let payload = to_payload(result);
+    let mut payload = to_payload(result);
+    if let (Some(anchor), RenderPayload::Document(document)) = (anchor, &mut payload) {
+        document.anchor = Some(anchor.to_string());
+    }
     let tab_payload = payload.clone();
     let unreadable = match &payload {
         RenderPayload::Unreadable(error) => Some(*error),
@@ -111,14 +107,13 @@ fn run_open_with(app: &AppHandle, path: &Path, history: HistoryMode) {
     present(
         app,
         |shell| {
-            // The departure rule at the intake seam (DS-028 (2)): noted
-            // BEFORE the transition, because the transition is what replaces
-            // `current_path`. `Keep` skips it entirely — see
-            // [`HistoryMode`]. It runs for a FAILED open too: the error
+            // The departure rule at the intake seam (DS-028 (2), restated
+            // per tab by FR-045/O47): noted BEFORE the transition, because
+            // the transition is what replaces `current_path`; the departure
+            // is CONSUMED by the transition that reaches the incoming
+            // document's tab. It runs for a FAILED open too: the error
             // replaces the displayed document, so that document was left.
-            if let HistoryMode::Note = history {
-                shell.note_departure(Some(path));
-            }
+            shell.note_departure(Some(path));
             match unreadable {
                 None => {
                     shell.open_succeeded(path.to_path_buf(), watch);
@@ -210,15 +205,38 @@ pub fn open_back(app: &AppHandle) {
     let target = shell_state(app)
         .lock()
         .expect("shell state lock poisoned")
-        .pop_history();
+        .step_back();
     match target {
         Some(target) => {
             trace(&format!("open_back: stepping to {}", target.display()));
-            run_open_with(app, &target, HistoryMode::Keep);
+            run_navigate_in_tab(app, &target, None, false);
         }
         None => {
             trace("open_back: no history to step back to - inert");
             eprintln!("shell: Back requested with an empty history - inert");
+        }
+    }
+}
+
+/// AR-8's granted NINTH message's step (O47 / FR-045): the Forward mirror
+/// of [`open_back`] - the ACTIVE tab's own forward stack pops, the current
+/// document moves to its back stack, and the popped entry runs the SAME one
+/// pipeline in Keep mode. Empty forward stack: the inert end (no-op, never
+/// an error), which the disabled menu entry and the disabled BUTTON
+/// normally prevent.
+pub fn open_forward(app: &AppHandle) {
+    let target = shell_state(app)
+        .lock()
+        .expect("shell state lock poisoned")
+        .step_forward();
+    match target {
+        Some(target) => {
+            trace(&format!("open_forward: stepping to {}", target.display()));
+            run_navigate_in_tab(app, &target, None, false);
+        }
+        None => {
+            trace("open_forward: no history to step forward to - inert");
+            eprintln!("shell: Forward requested with an empty forward stack - inert");
         }
     }
 }
@@ -281,7 +299,7 @@ fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: R
     // cold-start double-click open: the process stayed alive, and the intake
     // trace stopped at `read OK` because BOTH trace points sat behind the
     // block (observed live 2026-11-30).
-    let (staged, recent_changed, title, menu_depth, menu_presented, tabs) = {
+    let (staged, recent_changed, title, menu_back_depth, menu_forward_depth, menu_presented, tabs) = {
         let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
         transition(&mut shell);
         // O44 / FR-041: the asset route's resolve root follows the state the
@@ -305,7 +323,8 @@ fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: R
         // Items 11/12/16/23's menu inputs - snapshotted from the SAME state
         // the title describes (DS-028 (4): "the menu is rebuilt from the
         // state it describes"), written below outside the section.
-        let menu_depth = shell.history_depth();
+        let menu_back_depth = shell.back_depth();
+        let menu_forward_depth = shell.forward_depth();
         let menu_presented = shell.current_path().is_some();
         // DS-028 (3): the insert inside the transition may have changed the
         // recents session copy - take the flag (clearing it) so the record
@@ -319,7 +338,8 @@ fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: R
             shell.stage(payload),
             recent_changed,
             title,
-            menu_depth,
+            menu_back_depth,
+            menu_forward_depth,
             menu_presented,
             tabs,
         )
@@ -338,7 +358,7 @@ fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: R
         // Logged where it happens; no window - no title to set.
         None => eprintln!("shell: set_title({title:?}) skipped: no main window"),
     }
-    crate::sync_file_menu(app, menu_depth, menu_presented);
+    crate::sync_file_menu(app, menu_back_depth, menu_forward_depth, menu_presented);
     if recent_changed {
         crate::persist_recent(app);
     }
@@ -361,15 +381,36 @@ fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: R
 /// (FR-031: a link-follow pushes). A target that is ALREADY open in a tab
 /// degrades to the dedupe open (FR-002's clause — activate that tab, never a
 /// duplicate path in the set).
-pub fn run_navigate(app: &AppHandle, path: &Path) {
-    let known = shell_state(app)
-        .lock()
-        .expect("shell state lock poisoned")
-        .tab_index(path)
-        .is_some();
-    if known {
-        run_open(app, path); // dedupe: activate the existing tab
-        return;
+/// The in-tab link route's placement (FR-038(c)'s navigation class). The
+/// read/parse half is the ONE pipeline's; the state half rewrites the ACTIVE
+/// tab's entry to the target (its old watch released, its new one armed -
+/// DS-031(d)), noting the departure first (FR-031: a link-follow pushes). A
+/// target that is ALREADY open in a tab degrades to the dedupe open
+/// (FR-002's clause - activate that tab, never a duplicate path in the set).
+/// AR-7 (AC-053): the anchor-carrying form - the fragment half of a
+/// `page.md#section` link rides the Document payload's optional `anchor`
+/// field; the page lands on the heading after the paint.
+pub fn run_navigate(app: &AppHandle, path: &Path, anchor: Option<&str>) {
+    run_navigate_in_tab(app, path, anchor, true);
+}
+
+/// The history steps' route (O47 / FR-045): the SAME in-tab navigate, but
+/// NEVER noting a departure (Keep mode - a step must not grow the stacks)
+/// and NEVER deduping (a Back/Forward step rewrites THIS tab in place even
+/// when the target is open in a sibling tab - the browser habit: stepping
+/// never teleports between tabs, and never opens a new one; the owner's
+/// live bug report named exactly that).
+fn run_navigate_in_tab(app: &AppHandle, path: &Path, anchor: Option<&str>, note_departure: bool) {
+    if note_departure {
+        let known = shell_state(app)
+            .lock()
+            .expect("shell state lock poisoned")
+            .tab_index(path)
+            .is_some();
+        if known {
+            run_open(app, path); // dedupe: activate the existing tab
+            return;
+        }
     }
     trace(&format!("run_navigate: entry {}", path.display()));
     let result = open_path(path);
@@ -394,7 +435,10 @@ pub fn run_navigate(app: &AppHandle, path: &Path) {
     } else {
         None
     };
-    let payload = to_payload(result);
+    let mut payload = to_payload(result);
+    if let (Some(anchor), RenderPayload::Document(document)) = (anchor, &mut payload) {
+        document.anchor = Some(anchor.to_string());
+    }
     let tab_payload = payload.clone();
     let unreadable = match &payload {
         RenderPayload::Unreadable(error) => Some(*error),
@@ -404,9 +448,13 @@ pub fn run_navigate(app: &AppHandle, path: &Path) {
     present(
         app,
         |shell| {
-            // FR-031's push rule: a link-follow leaves a document behind —
-            // noted BEFORE the transition rewrites the active entry.
-            shell.note_departure(Some(path));
+            // FR-031's push rule: a link-follow leaves a document behind -
+            // noted BEFORE the transition rewrites the active entry. The
+            // history STEPS (Keep mode) skip the note entirely: stepping
+            // never grows the stacks.
+            if note_departure {
+                shell.note_departure(Some(path));
+            }
             match unreadable {
                 None => shell.navigate_active(path.to_path_buf(), watch, &tab_payload),
                 Some(error) => {
@@ -592,6 +640,11 @@ pub fn handle_webview_message(app: &AppHandle, message: WebviewToShell) {
         // history is the inert end (no-op, never an error — DS-028 (4)'s
         // defensive row), which the disabled menu entry normally prevents.
         WebviewToShell::Back => open_back(app),
+        // AR-8's granted NINTH message (O47 / FR-045) - the Forward mirror:
+        // the `Alt+ArrowRight` chord, File→Forward and the navbar's Forward
+        // button are ONE implementation, three triggers, on the ACTIVE
+        // tab's own forward stack.
+        WebviewToShell::Forward => open_forward(app),
         // AR-3's granted SEVENTH message (T-079) — O36 rows 21/23: the
         // bridge's `Ctrl+W` chord and File→Close route into the SAME
         // `pipeline::close_document` ("TWO routes, ONE ruling" — FR-032:
@@ -1138,6 +1191,7 @@ mod o36_payload_arms {
             payload_label(&RenderPayload::Document(DocumentPayload {
                 html: "<p>hi</p>\n".to_string(),
                 diagnostics: Vec::new(),
+                anchor: None,
             })),
             "document, 10 html bytes",
         );
@@ -1162,6 +1216,8 @@ mod o36_payload_arms {
             tab: 0,
             label: "doc.md".to_string(),
             active: true,
+            back: 0,
+            forward: 0,
             path: Some("doc.md".to_string()),
         }];
         let view = document_view(RenderPayload::Empty, tabs.clone()).view;

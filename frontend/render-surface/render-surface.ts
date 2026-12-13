@@ -288,6 +288,9 @@ export function present(view: RenderView): void {
   }
 
   const currentEpoch = epoch;
+  // AR-7 (AC-053): the payload's optional anchor, captured before the async
+  // tail (the document arm is narrowed here).
+  const payloadAnchor = payload.anchor;
   // The single, whole-document swap (NFR-MEM-001's one DOM copy; FR-002's
   // replace-never-merge: the new document *is* the view).
   root.innerHTML = payload.html;
@@ -363,6 +366,10 @@ export function present(view: RenderView): void {
   // it (the OS webview's own network stack fetches - images are data, no
   // script can ever run).
   applyImagePolicy(root, settings.block_remote_images !== false);
+  // AR-7/O48 (FR-043): the link presentation pass - the target AS WRITTEN
+  // on every anchor without an author title, the external tone on external
+  // links; display only, nothing fetched.
+  applyLinkPresentation(root);
 
   // O36's post-swap phase (rows 14 / 10 / 15 / 9): the heading ids + their
   // `#` copy-link controls attach over the presented DOM beside the
@@ -395,6 +402,9 @@ export function present(view: RenderView): void {
       // pass then records its anchor from the restored position).
       if (root.dataset.layout === undefined) applyPendingRestore();
       invalidate("present");
+      // AR-7 (AC-053): the anchor jump is this delivery's LAST scroll
+      // writer - the explicit link ask wins over the position restore.
+      requestAnimationFrame(() => jumpToPayloadAnchor(payloadAnchor));
     });
   });
 }
@@ -423,9 +433,21 @@ function applyTabs(tabs: readonly TabInfo[] | undefined): void {
   const strip = document.getElementById("mv-tabs");
   if (!strip) {
     // The markup is ours: this means index.html and app.js shipped
-    // mismatched — logged where it happens, never invented.
+    // mismatched - logged where it happens, never invented.
     console.error("render-surface: #mv-tabs missing from the document");
     return;
+  }
+  // O47 (FR-045/AR-8): the navigation BUTTONS follow the ACTIVE tab's own
+  // history depths - always present, disabled at zero (the owner's
+  // "more present" decree; the depths are TabInfo fields, never paths).
+  const activeTab = tabs.find((tab) => tab.active);
+  const navBack = document.getElementById("mv-nav-back");
+  const navForward = document.getElementById("mv-nav-forward");
+  if (navBack instanceof HTMLButtonElement) {
+    navBack.disabled = activeTab === undefined || activeTab.back === 0;
+  }
+  if (navForward instanceof HTMLButtonElement) {
+    navForward.disabled = activeTab === undefined || activeTab.forward === 0;
   }
   const previousActive = lastActiveTab;
   if (previousActive !== null) {
@@ -543,6 +565,53 @@ function applyImagePolicy(root: HTMLElement, blockRemote: boolean): void {
       img.src = `${routeBase}${encodeURI(src)}`;
     }
   }
+}
+
+/** AR-7/O48 (FR-043 + its visual half): the link presentation pass. EVERY
+ *  `a[href]` is classified at present - a marked href is LOCAL (the shell's
+ *  navigation marker), any href carrying a SCHEME (https:, mailto:, …) is
+ *  EXTERNAL and wears the skin's external tone; fragment-only links stay
+ *  default. Every anchor without an author `title` gets the target AS
+ *  WRITTEN as its tooltip: a marked href's raw target is the DECODED `h`
+ *  value (the exact inverse of mdcore's `encodeURIComponent` marking -
+ *  DS-015's contract's second sanctioned reader), any other href shows
+ *  itself. Never an absolute path (the no-path bound), never an overwrite
+ *  of an author title, never a fetch (C-003). */
+function applyLinkPresentation(root: HTMLElement): void {
+  for (const a of Array.from(root.querySelectorAll<HTMLAnchorElement>("a[href]"))) {
+    const href = a.getAttribute("href");
+    if (href === null || href === "") continue;
+    const marked = href.startsWith("/__mv_open/?h=");
+    const external = !marked && (href.includes("://") || href.startsWith("mailto:"));
+    a.classList.toggle("mv-link-external", external);
+    if (a.hasAttribute("title")) continue;
+    if (marked) {
+      try {
+        a.title = decodeURIComponent(href.slice("/__mv_open/?h=".length));
+      } catch {
+        a.title = href; // a malformed marker shows verbatim, never half-decoded
+      }
+      continue;
+    }
+    a.title = href;
+  }
+}
+
+/** AR-7 (AC-053): the payload's optional anchor - the fragment half of a
+ *  `page.md#section` link. One one-shot jump per delivery, AFTER the
+ *  position restore (the explicit link ask is the last scroll writer); a
+ *  missing id is one log line, never an error. The jump rides the TOC's
+ *  paginator-aware scroll (DS-025's page-first rule included). */
+function jumpToPayloadAnchor(anchor: string | undefined): void {
+  if (anchor === undefined || anchor === "") return;
+  const target = document.getElementById(anchor);
+  if (target === null) {
+    console.log(
+      `render-surface: payload anchor - no element for id ${JSON.stringify(anchor)}`,
+    );
+    return;
+  }
+  scrollToHeading(target);
 }
 
 /** The custom protocol's per-platform URL (tauri-2.12.7 app.rs: "macOS, iOS
@@ -2428,21 +2497,37 @@ function applyPendingRestore(): void {
 // default today and needs no code; the probe decides which ships.
 // ---------------------------------------------------------------------------
 
-/** Row 6's branch switch, the row's exact instruction honored: branch B is
- *  code BEHIND the probe, INACTIVE until the probe's answer says the native
- *  menu does not appear — then this one constant flips and B activates
- *  cleanly (nothing else changes). With B off, the engine's menu shows
- *  untouched, which is what lets the probe record the truth: activating B
- *  first would hide the answer the probe exists to read. */
-const VIEWER_CONTEXT_MENU: boolean = false;
+/** Row 6's branch switch - SHIPPED ON by the owner's decree (2026-12-13,
+ *  DS-035 (b)): the engine's default menu items ("save link as", "more
+ *  tools", "open link in new window") are inert or wrong for a viewer, so
+ *  branch B - the viewer's own page-side menu - replaces the engine's menu
+ *  over the rendered document. The probe's original question ("which menu
+ *  carries the guarantee") is superseded by the owner's word; the constant
+ *  stays the ONE switch, so the branch mechanics are unchanged. */
+const VIEWER_CONTEXT_MENU: boolean = true;
 
 let contextMenuElement: HTMLElement | null = null;
+/** AR-7 (FR-044): the marked link the menu was opened over - its href
+ *  bytes, remembered between the context-menu event and the row's click
+ *  (the swap navigates the tab-marker form with the encoded target
+ *  unchanged). Null = the menu opened over non-link text: no link row. */
+let contextLinkHref: string | null = null;
 
 function onDocumentContextMenu(event: MouseEvent): void {
   if (!VIEWER_CONTEXT_MENU) return; // branch A: the engine's own menu shows
   const target = event.target;
   if (!(target instanceof Element)) return;
   if (target.closest(`#${ROOT_ID}`) === null) return; // over the document only
+  // AR-7 (FR-044): the link row joins the menu ONLY over a marked link -
+  // the tab swap needs the marker href; non-marked anchors get no row.
+  const link = target.closest<HTMLAnchorElement>("a[href]");
+  const href = link === null ? null : link.getAttribute("href");
+  contextLinkHref =
+    href !== null && href.startsWith("/__mv_open/?h=") ? href : null;
+  const linkRow = document.querySelector<HTMLButtonElement>(
+    '#mv-context button[data-mv-context="open-link-tab"]',
+  );
+  if (linkRow !== null) linkRow.hidden = contextLinkHref === null;
   // How every engine suppresses its own menu (DOM `contextmenu`
   // cancelation), plus the page-side menu: a positioned `<div>` with plain
   // `button`s Copy and Select All, closed by click-away and Escape, both
@@ -2491,6 +2576,18 @@ function runContextMenuAction(action: string): void {
   }
   if (action === "select-all") {
     selectAllInDocument();
+    return;
+  }
+  if (action === "open-link-tab") {
+    // AR-7 (FR-044): the marker channel's second form - the path prefix
+    // swaps, the encoded target rides unchanged; the shell resolves against
+    // the held document and enters run_open (FR-002's dedupe: an
+    // already-open target activates its tab - never a duplicate).
+    if (contextLinkHref !== null && contextLinkHref.startsWith("/__mv_open/?h=")) {
+      window.location.href =
+        `/__mv_open_tab/?h=${contextLinkHref.slice("/__mv_open/?h=".length)}`;
+    }
+    contextLinkHref = null;
     return;
   }
   console.log(`render-surface: unknown context-menu action ${JSON.stringify(action)}`);
@@ -2670,6 +2767,28 @@ function onDocumentClick(event: MouseEvent): void {
 
 mountFindChrome();
 mountPageChrome();
+// O47 (FR-045/AR-8): the navigation buttons - page controls emitting the
+// SAME field-less messages the chords emit (one primitive, three routes;
+// the bridge forwards mv:nav-* via its DS-007 listeners). Mounted at module
+// load beside the other chrome (design C5's mounting rule); a missing
+// button is a shipped-mismatch log, never an invention.
+{
+  const nav = document.getElementById("mv-nav-back");
+  const fwd = document.getElementById("mv-nav-forward");
+  const reload = document.getElementById("mv-nav-reload");
+  nav?.addEventListener("click", () =>
+    document.dispatchEvent(new CustomEvent("mv:nav-back")),
+  );
+  fwd?.addEventListener("click", () =>
+    document.dispatchEvent(new CustomEvent("mv:nav-forward")),
+  );
+  reload?.addEventListener("click", () =>
+    document.dispatchEvent(new CustomEvent("mv:nav-reload")),
+  );
+  if (nav === null || fwd === null || reload === null) {
+    console.error("render-surface: navbar buttons missing from index.html - navigation unwired");
+  }
+}
 captureEmptyState();
 // DS-025's find integration, pushed into the paginator (it imports nothing,
 // so this module wires its half here): every COMPLETED pass either drops the

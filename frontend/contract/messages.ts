@@ -40,6 +40,10 @@ export interface BlockDiagnostic {
 export interface DocumentPayload {
   html: string;
   diagnostics: BlockDiagnostic[];
+  /** AR-7 (AC-053): the heading id to land on after the paint - the
+   *  fragment half of a `page.md#section` link, split in the shell's
+   *  marker route. Absent = no jump (`skip_serializing_if`). */
+  anchor?: string;
 }
 
 export interface ReadError {
@@ -137,6 +141,11 @@ export interface TabInfo {
   tab: number;
   label: string;
   active: boolean;
+  /** AR-8 (O47 / FR-045): the tab's own history depths - the visible
+   *  Back/Forward BUTTONS' enablement. Required numbers (the shell always
+   *  knows them; 0 = nothing to step to). */
+  back: number;
+  forward: number;
   /** AR-5's bounded grant (T-105, O42 / FR-039): the full path as DISPLAY
    *  text for the hover tooltip. Optional on the wire (absent = no tooltip,
    *  never an error); a present value must be a string or the parse fails
@@ -162,6 +171,7 @@ export type WebviewToShell =
   | { write_clipboard: ClipboardWrite }
   | "open_dialog"
   | "back"
+  | "forward"
   | "close_document"
   | { tab_action: TabAction };
 
@@ -219,11 +229,19 @@ function checkRenderPayload(value: unknown): RenderPayload {
     fail(`render payload must be an object, got ${describe(value)}`);
   }
   if (value.state === "document") {
-    if (!exactKeys(value, ["state", "html", "diagnostics"])) {
-      fail(`document payload must be {state, html, diagnostics}, got ${describe(value)}`);
+    // AR-7: `anchor` is OPTIONAL (absent = no jump) - the ALLOWED key set
+    // grows by one, the required set does not.
+    const keys = Object.keys(value);
+    const required = ["state", "html", "diagnostics"];
+    const allowed = ["state", "html", "diagnostics", "anchor"];
+    if (!required.every((k) => keys.includes(k)) || keys.some((k) => !allowed.includes(k))) {
+      fail(`document payload must be {state, html, diagnostics[, anchor]}, got ${describe(value)}`);
     }
     if (typeof value.html !== "string") {
       fail(`document payload: html must be a string, got ${describe(value.html)}`);
+    }
+    if (value.anchor !== undefined && typeof value.anchor !== "string") {
+      fail(`document payload: anchor must be a string when present, got ${describe(value.anchor)}`);
     }
     if (!Array.isArray(value.diagnostics) || !value.diagnostics.every(checkBlockDiagnostic)) {
       fail(`document payload: diagnostics must be block diagnostics, got ${describe(value.diagnostics)}`);
@@ -320,19 +338,33 @@ function checkTabInfo(value: unknown): TabInfo {
   if (!isRecord(value)) {
     fail(`tab info must be an object, got ${describe(value)}`);
   }
-  const allowed = ["tab", "label", "active", "path"];
+  const allowed = ["tab", "label", "active", "back", "forward", "path"];
   const keys = Object.keys(value);
   if (
     keys.length > allowed.length ||
     keys.some((key) => !allowed.includes(key)) ||
     !Object.prototype.hasOwnProperty.call(value, "tab") ||
     !Object.prototype.hasOwnProperty.call(value, "label") ||
-    !Object.prototype.hasOwnProperty.call(value, "active")
+    !Object.prototype.hasOwnProperty.call(value, "active") ||
+    !Object.prototype.hasOwnProperty.call(value, "back") ||
+    !Object.prototype.hasOwnProperty.call(value, "forward")
   ) {
-    fail(`tab info must be {tab, label, active, path?}, got ${describe(value)}`);
+    fail(`tab info must be {tab, label, active, back, forward, path?}, got ${describe(value)}`);
   }
   if (typeof value.tab !== "number" || !Number.isInteger(value.tab) || value.tab < 0 || value.tab > 0xffffffff) {
     fail(`tab info: tab must be a u32 ordinal, got ${describe(value.tab)}`);
+  }
+  // AR-8 (O47 / FR-045): the history depths - required u32s (the buttons'
+  // enablement data).
+  for (const depth of ["back", "forward"] as const) {
+    if (
+      typeof value[depth] !== "number" ||
+      !Number.isInteger(value[depth]) ||
+      value[depth] < 0 ||
+      value[depth] > 0xffffffff
+    ) {
+      fail(`tab info: ${depth} must be a u32 depth, got ${describe(value[depth])}`);
+    }
   }
   if (typeof value.label !== "string") {
     fail(`tab info: label must be a string, got ${describe(value.label)}`);
@@ -448,7 +480,13 @@ export function parseShellToWebview(value: unknown): ShellToWebview {
  *  ({action, tab}, DS-031(c)). */
 export function parseWebviewToShell(value: unknown): WebviewToShell {
   if (typeof value === "string") {
-    if (value === "refresh" || value === "open_dialog" || value === "back" || value === "close_document") {
+    if (
+      value === "refresh" ||
+      value === "open_dialog" ||
+      value === "back" ||
+      value === "forward" ||
+      value === "close_document"
+    ) {
       return value;
     }
     return fail(`webview-to-shell: unknown message ${describe(value)}`);

@@ -101,6 +101,7 @@ pub fn to_payload(result: Result<RenderedDocument, ReadError>) -> RenderPayload 
                     kind: diagnostic_kind(diagnostic.kind),
                 })
                 .collect(),
+            anchor: None,
         }),
         Err(error) => RenderPayload::Unreadable(error),
     }

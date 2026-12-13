@@ -9,17 +9,19 @@
 //! function (its `to_payload`, part 2b). The crate's manifest declares serde
 //! and nothing else, so D6 stays a reviewable manifest claim.
 //!
-//! **The message set is closed at EIGHT** (architecture's C4 row — three
+//! **The message set is closed at NINE** (architecture's C4 row - three
 //! messages before O8's copy round, four since it, **five since AR-1's grant
 //! (T-039)**: `OpenDialog` is the fifth; DS-009 added `WriteClipboard` as the
-//! fourth — **seven since AR-3's grant (T-079, `26bbdc2`)**: `Back` and
-//! `CloseDocument` are the sixth and seventh — and **eight since AR-4's grant
+//! fourth - **seven since AR-3's grant (T-079, `26bbdc2`)**: `Back` and
+//! `CloseDocument` are the sixth and seventh - **eight since AR-4's grant
 //! (T-095, O41's tab contract)**: `TabAction` is the eighth, the strip's
-//! activate/close ask, payloaded with an ORDINAL only). One event channel per
+//! activate/close ask, payloaded with an ORDINAL only - and **nine since
+//! AR-8's grant (O47, FR-045)**: `Forward` is the ninth, the field-less
+//! Back sibling). One event channel per
 //! direction, and each direction enum *is* the complete set of that
-//! direction. DS-020 widened the `render` message's **shape** — its payload
-//! is now `RenderView` (document + view state) — and added no variant; AR-1,
-//! AR-3 and AR-4 each added one variant, so the count is EIGHT and each
+//! direction. DS-020 widened the `render` message's **shape** - its payload
+//! is now `RenderView` (document + view state) - and added no variant; AR-1,
+//! AR-3, AR-4 and AR-8 each added one variant, so the count is NINE and each
 //! channel still carries exactly the messages listed here:
 //!
 //! ```text
@@ -153,6 +155,15 @@ pub struct ReadError {
 pub struct DocumentPayload {
     pub html: String,
     pub diagnostics: Vec<BlockDiagnostic>,
+    /// AR-7 (the FR-022 defect disposition, AC-053): the heading id to land
+    /// on after the paint - the fragment half of a `page.md#section` link,
+    /// split in the shell's marker route and carried here. Absent = no jump
+    /// (`skip_serializing_if`; `serde(default)` keeps every pre-AR-7 payload
+    /// valid); an id the document lacks is one log line page-side, never an
+    /// error. An envelope widening, not a message - the count stands at
+    /// EIGHT.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchor: Option<String>,
 }
 
 /// What the render channel's `payload` carries — serde-tagged on `state`: the
@@ -360,6 +371,13 @@ pub struct TabInfo {
     pub tab: u32,
     pub label: String,
     pub active: bool,
+    /// AR-8's widening (O47, FR-045): the ACTIVE tab's history depths - the
+    /// visible Back/Forward BUTTONS' enablement is the page's data (the
+    /// native menu's enablement stays shell-side). Required numbers: the
+    /// shell always knows them (0 = nothing to step to). Display data,
+    /// never a path (C4's bound).
+    pub back: u32,
+    pub forward: u32,
     /// AR-5's bounded grant (T-105, O42 / FR-039): the tab's full path as
     /// DISPLAY text for the hover tooltip. `Option` because AR-5's guard is
     /// literal - "optional on the wire (absent = no tooltip text, never an
@@ -421,14 +439,22 @@ pub enum WebviewToShell {
     /// crosses).
     CloseDocument,
     /// AR-4's granted eighth variant (T-095, O41's tab contract): the tab
-    /// strip's ask — activate a tab, or close one from its `×`. Payloaded
+    /// strip's ask - activate a tab, or close one from its `×`. Payloaded
     /// because a background tab must be NAMED: `tab` is the shell-assigned
     /// ORDINAL (the tab's Vec index for the session) and `action` the
-    /// two-value vocabulary — never a path, never content (C4's no-path
+    /// two-value vocabulary - never a path, never content (C4's no-path
     /// bound, AR-4's ruling 2); out-of-range ordinals are logged and
     /// ignored shell-side, and `Close` runs the SAME `close_tab` step
     /// Ctrl+W and File→Close run (one primitive, three routes).
     TabAction(TabAction),
+    /// AR-8's granted NINTH variant (O47, FR-045): field-less, the Back
+    /// sibling - the `Alt+ArrowRight` chord, the File→Forward entry and the
+    /// navbar's Forward button all emit `"forward"` (a bare string on the
+    /// wire, like `Back`) and the shell runs the mirror history step
+    /// (`open_forward`) on the ACTIVE tab's own stacks. No path and no
+    /// history entry crosses (the stacks are shell memory per tab - the
+    /// no-path rule holds by construction), no capability entry.
+    Forward,
 }
 
 #[cfg(test)]
@@ -471,12 +497,12 @@ mod tests {
     // `tab_action`, `text`,
     // `image_png`, `payload`, `view`, `layout`, `zoom`, `action`,
     // `fit_width`, `drag`, `activate`, `close`, `tab`, `tabs`, `label`,
-    // `active`,
+    // `active`, `anchor`,
     // `infinite`, `a4_portrait`, `a4_landscape`, `in`, `state`,
     // `document`, `unreadable`, `empty`, …) is design C4's
     // pinned snake_case.
     // ------------------------------------------------------------------
-    const RENDER_DOCUMENT: &str = r#"{"render":{"payload":{"state":"document","html":"<p>hi</p>\n","diagnostics":[{"block":1,"kind":"unterminated_math"}]},"view":{"layout":"infinite"}}}"#;
+    const RENDER_DOCUMENT: &str = r#"{"render":{"payload":{"state":"document","html":"<p>hi</p>\n","diagnostics":[{"block":1,"kind":"unterminated_math"}],"anchor":"target"},"view":{"layout":"infinite"}}}"#;
     const RENDER_UNREADABLE: &str = r#"{"render":{"payload":{"state":"unreadable","kind":"permission_denied"},"view":{"layout":"infinite"}}}"#;
     /// DS-020's view-only update — the form the layout menu click emits
     /// (W12 step 3b): no payload, the portrait value of O26's widened
@@ -532,20 +558,24 @@ mod tests {
     /// AR-3's granted sixth message (T-079): a bare string on the wire, like
     /// `Refresh` — the field-less `Back` the Alt+← chord emits.
     const BACK: &str = "\"back\"";
-    /// AR-3's granted seventh message (T-079): a bare string on the wire —
+    /// AR-3's granted seventh message (T-079): a bare string on the wire -
     /// the field-less `CloseDocument` the Ctrl+W chord emits.
     const CLOSE_DOCUMENT: &str = "\"close_document\"";
+    /// AR-8's granted ninth message (O47, FR-045): a bare string on the
+    /// wire - the field-less `Forward` the Alt+ArrowRight chord, the
+    /// File→Forward entry and the navbar's Forward button emit.
+    const FORWARD: &str = "\"forward\"";
     /// AR-4's granted eighth message (T-095): an OBJECT form on the wire —
     /// the tab strip's asks, one accept per action value (DS-031(c)).
     const TAB_ACTION_ACTIVATE: &str = r#"{"tab_action":{"action":"activate","tab":1}}"#;
     const TAB_ACTION_CLOSE: &str = r#"{"tab_action":{"action":"close","tab":0}}"#;
     /// AR-4 ruling 1's accept: a STATE delivery carrying the tab list — two
     /// entries, one active, labels as file names (never paths).
-    const RENDER_TABS: &str = r#"{"render":{"payload":{"state":"document","html":"<p>x</p>","diagnostics":[]},"view":{"layout":"infinite"},"tabs":[{"tab":0,"label":"a.md","active":false},{"tab":1,"label":"b.md","active":true}]}}"#;
+    const RENDER_TABS: &str = r#"{"render":{"payload":{"state":"document","html":"<p>x</p>","diagnostics":[]},"view":{"layout":"infinite"},"tabs":[{"tab":0,"label":"a.md","active":false,"back":0,"forward":0},{"tab":1,"label":"b.md","active":true,"back":1,"forward":2}]}}"#;
     /// O42 / AR-5's accept (T-105): the tabs sample's SIBLING carrying the
     /// optional `path` display field (DS-032 (a) - the shell's real shape:
     /// `Some` on every state delivery).
-    const RENDER_TABS_PATH: &str = r#"{"render":{"payload":{"state":"document","html":"<p>x</p>","diagnostics":[]},"view":{"layout":"infinite"},"tabs":[{"tab":0,"label":"a.md","active":false,"path":"docs/notes/a.md"},{"tab":1,"label":"b.md","active":true,"path":"docs/notes/nested/b.md"}]}}"#;
+    const RENDER_TABS_PATH: &str = r#"{"render":{"payload":{"state":"document","html":"<p>x</p>","diagnostics":[]},"view":{"layout":"infinite"},"tabs":[{"tab":0,"label":"a.md","active":false,"back":0,"forward":0,"path":"docs/notes/a.md"},{"tab":1,"label":"b.md","active":true,"back":2,"forward":0,"path":"docs/notes/nested/b.md"}]}}"#;
 
     /// Out-of-contract payloads: unknown message, cross-channel message,
     /// unknown enum arms, wrong payload shape — and, since DS-020, the new
@@ -605,7 +635,7 @@ mod tests {
     /// with both action values (T-095). The arithmetic is DS-027's table
     /// (18 = 13 + 5) plus AR-3's two field-less accepts plus AR-4's two
     /// plus AR-4's one tab-list accept plus O42's one path-sibling accept.
-    const ACCEPT_SAMPLES: [(&str, &str); 24] = [
+    const ACCEPT_SAMPLES: [(&str, &str); 25] = [
         ("shell_to_webview", RENDER_DOCUMENT),
         ("shell_to_webview", RENDER_UNREADABLE),
         ("shell_to_webview", RENDER_EMPTY),
@@ -627,6 +657,7 @@ mod tests {
         ("webview_to_shell", WRITE_IMAGE),
         ("webview_to_shell", OPEN_DIALOG),
         ("webview_to_shell", BACK),
+        ("webview_to_shell", FORWARD),
         ("webview_to_shell", CLOSE_DOCUMENT),
         ("webview_to_shell", TAB_ACTION_ACTIVATE),
         ("webview_to_shell", TAB_ACTION_CLOSE),
@@ -709,6 +740,7 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
             WRITE_IMAGE,
             OPEN_DIALOG,
             BACK,
+            FORWARD,
             CLOSE_DOCUMENT,
             TAB_ACTION_ACTIVATE,
             TAB_ACTION_CLOSE,
@@ -854,7 +886,7 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
             serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
                 panic!("driver output unusable ({error}): {:?}", output.stdout)
             });
-        assert_eq!(summary["accepted"], 24, "{summary}");
+        assert_eq!(summary["accepted"], 25, "{summary}");
         assert_eq!(summary["rejected"], 12, "{summary}");
     }
 }

@@ -142,10 +142,16 @@ dependency trees and also shown in the app's Help → About dialog.
 
 ## Status
 
-**v0.7.0** - the O44 images + security round (local document images render
-through the shell's document-scoped route; a remote-content security
-setting, blocked by default) ships on top of v0.6.0's tab-hover tooltip,
-and every release cut runs the six-command gate on all three platforms
+**v0.8.0** - the navigation round: per-tab click history with Back AND
+Forward (the HTML browser behavior - chords, File-menu entries and
+always-visible navbar buttons; a step never opens a new tab), the
+viewer's own link context menu (Copy / Select All / Open in New Tab -
+the webview engine's inert menu items retired), link hover popups, and
+external links in a distinct color ship on top of v0.7.0's images +
+security round (local document images render through the shell's
+document-scoped route; a remote-content security setting, blocked by
+default; the document-dir resolve fix), and every release cut runs the
+six-command gate on all three platforms
 (ubuntu, windows, macos) in CI; v0.6.0 was the tab tooltip, v0.5.0 the
 tabs round and v0.4.0 the double-click freeze hotfix. Still 0.x software:
 the owner-run acceptance checklist is verified live on a real machine.
