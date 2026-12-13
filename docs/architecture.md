@@ -1684,11 +1684,15 @@ names the two-affordance split. Design's child picks the exact call and
 the menu placement; the implementation child adds the leaf, the arm and
 the pin updates.
 
-## Images + security grant (O44 / FR-041 + FR-042) - AR-6 at T-127: the document-scoped asset route AND the shell-mediated remote fetcher
+## Images + security grant (O44 / FR-041 + FR-042) - AR-6 at T-127, G2
+amended by AR-6a (T-133): the document-scoped asset route and the
+user-gated remote-image carrier
 
 FR-041/FR-042 (requirements, T-123) price TWO crossings for this document:
 the document-scoped read-only asset route (local images), and the
-shell-mediated remote-image fetcher behind the security setting. System's
+remote-image carrier behind the security setting (granted as a
+shell-mediated fetcher; AMENDED BY AR-6a to the OS webview's own network
+stack - no crate). System's
 dispositions (T-125/T-124, quoted in its ledger) name the Network row as
 CONDITIONAL and hand the dependency decision here. Ruled in the
 AR-1/AR-4/AR-5 pattern.
@@ -1707,47 +1711,62 @@ bound, holds byte-for-byte); traversal outside the document tree fails
 closed; no capability entry (the route is framework protocol surface, not
 a `dialog:*`-class permission); NO dependency (the framework provides the
 protocol API - D1 unchanged); no gate command; (iii) one implementation,
-serving local images (and, per G2, vetted remote bytes when the setting
-allows); (iv) cost: the protocol handler + the payload src rewrite +
+serving local images (remote bytes never touch it - AR-6a); (iv) cost: the protocol handler + the payload src rewrite +
 tests. Guards: READ-ONLY (nothing is written, C-003), size-capped,
 document-tree-scoped, fail-closed on traversal, and the route serves only
 while its document is open.
 
-**G2 - THE REMOTE FETCHER (FR-042, when the security setting is
-DISABLED). GRANTED: the shell fetches remote images** - never the page.
+**G2 - THE REMOTE CARRIER (FR-042, when the security setting is
+DISABLED) - AMENDED BY AR-6a (T-133). GRANTED: remote image content
+loads through the OS webview's own network stack when the user allows
+it** - never a page-side fetch API, never a shell HTTP crate.
 The four tests: (a) no existing carrier (the runtime declares no network;
 the page's origin is offline; a page-side fetch would put raw network in
-the least auditable place); (b) criteria - the fetch is shell-mediated
-(the security feature's whole point: the shell vets bytes BEFORE they
-exist anywhere near the page), user-gated by the persisted setting
-(FR-042, default blocked), no capability, **ONE new dependency joins the
-shell's D1 edge: a small blocking HTTP client crate (ureq-class), MIT/Apache-2.0
-dual-licensed, on the approved list - the exact crate is design's pick
-within this class; the manifest edge is named here and the gate's
-license/dependency mirrors check it in one motion**; no gate command;
-(iii) one fetch path serving both local-derivations and remote bytes;
-(iv) cost: the crate + the fetcher + the setting's storage/UX + tests.
-**GUARDS (contract):** images only (the response's content-type must be
-`image/*` - anything else is dropped and logged); SIZE-CAPPED (a hard
-byte cap; larger responses are dropped and logged); redirects constrained
-to http(s) (a redirect to `file:` or any non-http scheme fails closed);
-no credentials, cookies or headers of ours sent; fetched on demand, held
-in MEMORY for the session, never disk-cached; blocked-by-default means
-the fetcher is never invoked while the setting is enabled.
+the least auditable place); (b) criteria - the enforcement is page-side
+(the trusted page strips remote srcs BEFORE they can load - the delivery
+default, secure by default), user-gated by the persisted setting
+(FR-042: disabling it lets the OS WEBVIEW's own network stack fetch the
+image - images are data, no script can run), no capability, **NO new
+dependency: the ureq-class crate is REFUSED on the gate's own ground
+(the rustls stack drags ring/OpenSSL-class licenses off the approved
+mirror; the native-tls alternative breaks the portable Linux/macOS
+story) - the carrier is the OS webview's own network stack, and the
+manifest grows by NO edge**; no gate command;
+(iii) one enforcement path for both classes (strip-while-blocked,
+native-when-allowed);
+(iv) cost: the route + the src rewrite + the setting's storage/UX +
+tests. *(This (b) IS the amended text - AR-6a (T-133, ruled at the
+design round's request) rewrote it in place; AR-6's original
+shell-fetcher wording survives as quoted records in design.md's DS-034
+(b) and in the GUARDS block below.)*
+*GUARDS - superseded with the fetcher by AR-6a (quoted record of the
+original operationalization):* **images only** (the response's
+content-type must be `image/*` - anything else is dropped and logged);
+**SIZE-CAPPED** (a hard byte cap; larger responses are dropped and
+logged); **redirects constrained to http(s)** (a redirect to `file:` or
+any non-http scheme fails closed); **no credentials, cookies or headers
+of ours sent; fetched on demand, held in MEMORY for the session, never
+disk-cached; blocked-by-default means the fetcher is never invoked while
+the setting is enabled.** *The AR-6a guards: while blocked, NO request
+exists to cap or redirect - the strip IS the enforcement; when allowed,
+the fetch is the OS webview's own (its TLS, its sandbox - images are
+data), and the app adds no fetcher, no cache and no headers of its own.*
 
-**(3) The sixth kind + (4) the origin posture.** The settings record
-gains the remote-content choice (persisted, default BLOCKED - the
-storage note is system's, the key is design's). The page's origin stays
-strict: it never loads network content directly - with the setting off
-the shell serves fetched bytes through the same local route (the page
-cannot tell the difference, and script can never run - images are data,
-never code).
+**(3) The sixth kind + (4) the origin posture (amended by AR-6a).** The
+settings record gains the remote-content choice (persisted, default
+BLOCKED - the storage note is system's, the key is design's). The page's
+origin stays strict: it issues no fetch API call ever - while BLOCKED
+(the delivery default) the trusted page strips the remote src BEFORE any
+request can exist; when the user allows, a remote img keeps its NATIVE
+https src and the OS webview fetches it (script can never run - images
+are data, never code).
 
-**Unchanged:** the message count (EIGHT - the route and the fetcher are
+**Unchanged:** the message count (EIGHT - the route and the setting are
 not messages; no ninth anywhere), the capability floor (two), D1-D7
-except the ONE named dependency edge above, mdcore, the six-command gate
-(counts move INSIDE commands 2/4/6 as the crate and tests land), Q-003
-re-disposed at requirements (rendering itself stays offline).
+(AR-6a named NO dependency edge - the manifest grows by nothing), mdcore,
+the six-command gate (counts moved INSIDE command 4 as the route/rewrite
+tests landed), Q-003 re-disposed at requirements (rendering itself stays
+offline).
 
 ## Conformance: how the boundary rules are checked (AC4)
 

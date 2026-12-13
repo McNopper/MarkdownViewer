@@ -728,8 +728,9 @@ default, the carrier AMENDED BY AR-6a to the OS webview's own stack with
 the trusted page stripping blocked content before load); storage
 is AMENDED (the remembered set grows five -> six kinds: the remote-content
 choice; the tab set stays session-only); the STACK row is the ARCHITECTURE
-child's decision (the fetcher's HTTP dependency, if any, lands in the
-gate's license/dependency mirrors); the watcher, the six-command gate and
+child's decision (resolved by AR-6a: NO HTTP dependency - the
+gate's license/dependency mirrors grew by nothing); the watcher, the
+six-command gate and
 every perf/memory threshold are AFFIRMED unchanged (no new number - the
 fetch has no stated budget; if one is wanted it escalates per the bound
 rule).

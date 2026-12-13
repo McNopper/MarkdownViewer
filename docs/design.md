@@ -5160,13 +5160,13 @@ in its round). Requirements' AC-048 owns the quit observables.
 separator in `build_open_menu`, the variant + id map + dispatch arm, and
 the three pin updates. Traceability: FR-040/AC-048, the affirm round.
 
-## DS-034 - document images + the remote-content security setting: the asset route, the fetcher, the setting (O44 / FR-041 + FR-042 / AR-6, decided)
+## DS-034 - document images + the remote-content security setting: the asset route, the remote carrier (AR-6a), the setting (O44 / FR-041 + FR-042 / AR-6 as amended, decided)
 
 **Context.** FR-041/FR-042 state WHAT (local images always; remote per the
-security setting, default blocked, shell-fetched when allowed); AR-6
-granted the shapes (the document-scoped read-only route; the shell-
-mediated capped fetcher; one ureq-class dependency on the shell's D1
-edge; the sixth remembered kind). This row picks the mechanism.
+security setting, default blocked); AR-6 granted the shapes (the
+document-scoped read-only route; the remote carrier - granted
+shell-mediated, AMENDED BY AR-6a to the OS webview's own network stack,
+NO crate; the sixth remembered kind). This row picks the mechanism.
 
 ### (a) The route and the src rewrite
 
@@ -5208,8 +5208,9 @@ edge; the sixth remembered kind). This row picks the mechanism.
   enforcement, at the layer that owns the document. The route (G1)
   serves local bytes; remote bytes never touch it and are never
   disk-cached anywhere.
-- **Blocked default:** with the setting enabled (remotes blocked), the
-  fetcher is never invoked; the `<img>` keeps its alt text and gains a
+- **Blocked default:** with the setting enabled (remotes blocked), no
+  request exists to invoke (the strip precedes any fetch); the `<img>`
+  keeps its alt text and gains a
   `data-mv-blocked` marker (the visible blocked-affordance FR-042 names;
   styling is a one-rule skin variable — design's own sheet).
 
@@ -5242,18 +5243,17 @@ beyond the settings record's own seam (C-003).
 NO wire growth (the setting and the route are shell/protocol surfaces —
 the message count stays EIGHT; the round-trip set is unchanged at 24/12/14).
 Pins that move: a route unit (traversal fail-closed, size cap, 404), a
-fetcher unit (caps, content-type, redirect rule, gated-never-invoked),
-a render-surface source pin (the src rewrite + title/alt handling), the
+render-surface source pin (the src rewrite + the blocked marker + the
+allow passthrough + title/alt handling), the
 menu pins (the new checkable entry joins the drawing/label/id pins).
 mdcore: untouched (the author's src survives in the payload).
 
-**Implementation work order (one motion):** `main.rs` (protocol handler +
-fetcher + menu entry + arm + settings key) → `settings.rs` (sixth key) →
-`Cargo.toml`/`src-tauri/Cargo.toml` (ureq + its license into the mirrors)
-→ `frontend/render-surface` (src rewrite + blocked marker + title/scroll
-untouched) → gate census re-run. `tools/verify.mjs` untouched; the deny
-mirrors gain ureq's license automatically (Apache-2.0/MIT is on the
-approved list).
+**Implementation work order (one motion, AR-6a-shaped):** `main.rs`
+(protocol handler + menu entry + arm + settings key) → `settings.rs`
+(sixth key) → `frontend/render-surface` (src rewrite + blocked marker +
+title/scroll untouched) → gate census re-run. `tools/verify.mjs`
+untouched; NO manifest change and NO mirror change (the dependency is
+refused - the manifest grows by no edge).
 
 ## O36 mechanism rows (items 1-26)
 

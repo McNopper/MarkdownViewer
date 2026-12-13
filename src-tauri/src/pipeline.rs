@@ -285,10 +285,17 @@ fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: R
         let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
         transition(&mut shell);
         // O44 / FR-041: the asset route's resolve root follows the state the
-        // transition just produced (presented document -> its directory;
-        // close -> nothing). A plain PathBuf swap inside the section - the
-        // freeze discipline (the handler reads it OFF the UI thread).
-        crate::assets::set_current_document_dir(shell.current_path().as_deref());
+        // transition just produced - the PARENT of the presented document
+        // (current_path names the FILE; the route resolves names against its
+        // directory). Close/unreadable -> None -> the route fail-closes. A
+        // plain Option swap inside the section - the freeze discipline (the
+        // handler reads it OFF the UI thread).
+        crate::assets::set_current_document_dir(
+            shell
+                .current_path()
+                .as_deref()
+                .and_then(std::path::Path::parent),
+        );
         // Item 1 - `shell.title()` -> `Window::set_title`: NAME out to the
         // title bar, derived from state (row 1). Captured BEFORE `stage`,
         // so a held first payload still titles; the write itself happens

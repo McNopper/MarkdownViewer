@@ -29,9 +29,9 @@ use tauri::UriSchemeResponder;
 /// (b), not a performance envelope.
 pub const MAX_ASSET_BYTES: u64 = 10 * 1024 * 1024;
 
-/// The CURRENTLY OPEN document's directory — the route's resolve root,
+/// The CURRENTLY OPEN document's DIRECTORY — the route's resolve root,
 /// mirrored at the presentation seam (`pipeline::present`, inside the
-/// freeze-fix's lock section: a plain PathBuf swap, released with the
+/// freeze-fix's lock section: a plain Option swap, released with the
 /// section like the title/menu snapshots). `None` ⇔ nothing open ⇔ the
 /// route serves nothing.
 static CURRENT_DOCUMENT_DIR: RwLock<Option<PathBuf>> = RwLock::new(None);
@@ -219,6 +219,21 @@ mod tests {
         let doc = dir.join("doc.md");
         let inner = dir.join("sub").join("inner.png");
         (dir, doc, inner)
+    }
+
+    /// FR-041 / AR-6: the asset route serves relative names (including
+    /// subdirectories like `images/…`) against the DOCUMENT DIRECTORY —
+    /// and never against the document's file path (the live defect the
+    /// owner hit: `README.md\images\…`).
+    #[test]
+    fn the_route_serves_subdirectory_names_against_the_document_directory() {
+        let (dir, _doc, _inner) = temp_tree("subname");
+        set_current_document_dir(Some(&dir));
+        let served = read_asset_capped(
+            &resolve_document_asset("sub/inner.png").expect("a subdirectory name resolves"),
+        )
+        .expect("the resolved file reads");
+        assert_eq!(served, b"png", "the image bytes are served by name");
     }
 
     /// FR-041 / AR-6 (G1): the route serves names INSIDE the open

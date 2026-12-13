@@ -3469,6 +3469,14 @@ mod o36_shell_pins {
              cross-thread set_title (capture@{capture_at}, stage@{stage_at}, \
              apply@{apply_at}, arms@{arms_at})",
         );
+        // O44 / AR-6: the asset route's resolve root is the DOCUMENT
+        // DIRECTORY (the parent of the presented file), never the file
+        // itself - the live defect behind "README.md\images\...".
+        assert!(
+            present.contains("as_deref()\n                .and_then(std::path::Path::parent)"),
+            "the asset route resolves against the document's PARENT directory \
+             (the seam feeds the dir, never the file)",
+        );
         for seam in [
             "shell.title()",
             "crate::sync_file_menu(app, menu_depth, menu_presented)",

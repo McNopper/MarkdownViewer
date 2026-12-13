@@ -393,7 +393,8 @@ requirement here. *Superseded in part by O44 - quoted old -> new:*
 "document-relative images" deferred and "remote embeds ... offline stays
 decided" both MOVE: FR-041 renders local document images ALWAYS, and
 FR-042 makes remote image content follow the security setting (blocked by
-default; fetched shell-side when the user disables it). The REST of the
+default; fetched by the OS webview's own stack when the user disables it
+- AR-6a). The REST of the
 list stands deferred: raw-HTML sanitization, the extra bundled mermaid
 families, diff fences, admonitions, KaTeX mhchem - and remote content of
 any kind other than images (scripts, frames, documents) stays REJECTED. Two entries of that list have since come in through their
@@ -479,8 +480,9 @@ keyed (the page still never stores a path), a bounded widening of the
 path rule rather than a new capability - C-003 stands. O44 adds the
 IMAGES family: document images render (local always, via the shell-
 mediated route), and remote image content follows the security setting
-(default blocked; user-disabled = fetched shell-side, images only, no
-script can ever run) - a bounded, user-gated exception to the offline
+(default blocked; user-disabled = fetched by the OS webview's own stack
+- AR-6a; images only, no script can ever run) - a bounded, user-gated
+exception to the offline
 rule, counted and priced in FR-041/FR-042 for architecture.
 
 ## User Stories
@@ -3401,9 +3403,9 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     with a remote image shows the blocked indication and no request for
     it is made; toggle off + reload: the remote image renders; toggle on
     + relaunch: blocked again (the choice survived). Headless legs: the
-    settings record's sixth key with its default (blocked), the fetcher
-    caps as units (size, content-type, redirect), and the mirror/wire
-    round-trip for the setting's persistence.
+    settings record's sixth key with its default (blocked), the route's
+    fail-closed/cap units + the render-surface blocked-marker source
+    pin, and the mirror/wire round-trip for the setting's persistence.
 
 ## Non-Functional Requirements
 
@@ -4463,13 +4465,13 @@ execute earlier.
 - **AC-050 (FR-042):** Given the security setting ENABLED (the delivery
   default), When a document with a REMOTE image is opened, Then the
   blocked-affordance shows and no request for it is made; When the user
-  disables the setting, Then the remote image renders (fetched
-  shell-side); Given the setting DISABLED and the app relaunched, Then it
-  stays disabled (the sixth remembered kind); Given it re-enabled and
-  relaunched, Then remote images are blocked again; Headless legs: the
-  settings record's sixth key + its default, the fetcher caps as units
-  (size cap, image content-type, redirect rule), and the mirror/wire
-  round-trip for the persistence. Owner-run legs, last stage - the
+  disables the setting, Then the remote image renders (fetched by the OS
+  webview's own stack - AR-6a); Given the setting DISABLED and the app
+  relaunched, Then it stays disabled (the sixth remembered kind); Given
+  it re-enabled and relaunched, Then remote images are blocked again;
+  Headless legs: the settings record's sixth key + its default, the
+  route's fail-closed/cap units + the render-surface blocked-marker
+  source pin, and the mirror/wire round-trip for the persistence. Owner-run legs, last stage - the
   executable is never agent-run.
 
 ## Open Questions
@@ -4492,8 +4494,9 @@ Not requirements — undecidable at this stage or deliberately left for the owne
   mermaid/math/highlight assets remain bundled and nothing in the RENDER
   pipeline fetches - with the ONE bounded exception the owner ordered
   (O44): remote IMAGE content follows the user's security setting
-  (FR-042, blocked by default, fetched shell-side when disabled, images
-  only, capped, no script). The exception is a content feature, not a
+  (FR-042, blocked by default, fetched by the OS webview's own stack
+  when disabled - AR-6a, images only, no script). The exception is a
+  content feature, not a
   rendering dependency.
 - **Q-004:** Which Markdown dialect/fidelity is expected (plain CommonMark vs
   GitHub-flavoured with task lists, strikethrough, footnotes)? The owner did not
