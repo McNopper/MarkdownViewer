@@ -1787,8 +1787,12 @@ mod menu_dispatch {
 
     fn read_repo_file(relative: &str) -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(relative);
+        // Line-ending-immune by construction: a fresh clone on Windows
+        // checks out CRLF (autocrlf), this repo stores LF - a needle that
+        // spans a line must match EITHER tree (the v0.7.0 CI catch).
         std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+            .replace("\r\n", "\n")
     }
 
     /// This file's source **before the first `#[cfg(test)]`** — the code the
@@ -3190,8 +3194,12 @@ mod o36_shell_pins {
 
     fn read_repo_file(relative: &str) -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(relative);
+        // Line-ending-immune by construction: a fresh clone on Windows
+        // checks out CRLF (autocrlf), this repo stores LF - a needle that
+        // spans a line must match EITHER tree (the v0.7.0 CI catch).
         std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+            .replace("\r\n", "\n")
     }
 
     /// `main.rs`'s source before the first `#[cfg(test)]` — the code the app
