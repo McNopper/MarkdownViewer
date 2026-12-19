@@ -221,12 +221,23 @@ mod tests {
         (dir, doc, inner)
     }
 
+    /// The route's resolve root is a process-global (the production seam) -
+    /// the tests that set it SERIALIZE on this lock. The macOS CI run caught
+    /// two of them racing it (one test's assertion saw the OTHER test's
+    /// temp tree in the global); poisoned locks re-enter so one panicking
+    /// test never blocks the rest.
+    fn route_test_lock() -> std::sync::MutexGuard<'static, ()> {
+        static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        LOCK.lock().unwrap_or_else(|poison| poison.into_inner())
+    }
+
     /// FR-041 / AR-6: the asset route serves relative names (including
     /// subdirectories like `images/…`) against the DOCUMENT DIRECTORY —
     /// and never against the document's file path (the live defect the
     /// owner hit: `README.md\images\…`).
     #[test]
     fn the_route_serves_subdirectory_names_against_the_document_directory() {
+        let _route = route_test_lock();
         let (dir, _doc, _inner) = temp_tree("subname");
         set_current_document_dir(Some(&dir));
         let served = read_asset_capped(
@@ -242,6 +253,7 @@ mod tests {
     /// fail-closed (AC-049's traversal leg).
     #[test]
     fn the_asset_route_serves_within_the_tree_and_fails_closed() {
+        let _route = route_test_lock();
         let (dir, _doc, inner) = temp_tree("route");
         set_current_document_dir(Some(&dir));
 
@@ -298,6 +310,7 @@ mod tests {
     /// without being read (the SECURity cap from DS-034 (b)).
     #[test]
     fn oversized_assets_are_refused_without_a_read() {
+        let _route = route_test_lock();
         let (dir, _doc, big) = temp_tree("cap");
         std::fs::write(&big, vec![0u8; (MAX_ASSET_BYTES + 1) as usize]).expect("big temp file");
         set_current_document_dir(Some(&dir));
