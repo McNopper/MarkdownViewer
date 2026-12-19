@@ -503,6 +503,13 @@ Forward, each with chord, File-menu and BUTTON affordances (the owner's
 "more present" decree: a visible Back/Forward button pair in the
 tab-strip chrome) - FR-045 prices Forward as a possible NINTH message
 and the button depths as TabInfo fields for architecture to grant.
+O49 adds the MERMAID FILE FORMATS: `.mmd` and `.mermaid` files open
+directly and render as the ONE diagram they are (FR-046) - the accepted
+set of FR-001/FR-015 is amended to three extensions, and the build
+plane's association script registers all three. Source: the Mermaid
+ecosystem's integration convention (the owner's link,
+"Building an Integration - File extensions: .mmd or .mermaid; MIME type:
+text/vnd.mermaid").
 
 ## User Stories
 
@@ -3539,6 +3546,33 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     priced HERE for architecture to grant (AR-8). The button depths ride
     TabInfo as fields (a widening, priced for architecture too).
 
+- **FR-046 (O49: the Mermaid file formats - `.mmd` / `.mermaid` open
+  directly).** The accepted document set is AMENDED from `.md` alone to
+  **`.md`, `.mmd` and `.mermaid`** (case-insensitive parity unchanged -
+  FR-015's "the dialog's filter and the drop cannot disagree" rule holds
+  for all three). A `.mmd`/`.mermaid` file is ONE Mermaid diagram (the
+  ecosystem's integration convention): WHEN opened by any route (File ->
+  Open, drag-and-drop, the argument line, the OS association), the
+  viewer renders its content as that single diagram - the same rendered
+  diagram the fenced blocks already show, badged by FR-007's containment
+  when the source does not parse. Everything downstream is unchanged and
+  extension-agnostic: tabs, the per-tab history, the reading-position
+  store, the watcher, Properties, the recents list. The build plane's
+  association scripts (`registration/register.ps1` /
+  `unregister.ps1`) register all THREE extensions as Open-with
+  candidates (FR-010's shape unchanged: the default handler stays the
+  user's OS designation).
+  - Source: O49 - "Make sure, .mermaid or .mmd can be directly opened as
+    well." + the Mermaid ecosystem page's "Building an Integration -
+    File extensions: .mmd or .mermaid; MIME type: text/vnd.mermaid"
+    (2026-12-19).
+  - Oracle: owner-run - double-click a `.mmd` and a `.mermaid` file:
+    the diagram renders; a broken one badges at its block; tabs/history
+    behave as for `.md`. Headless legs: the mdcore wrap unit (the fence
+    survives a backtick run in the source), the accepted-set unit +
+    case-parity pin for all three extensions, the filter pin, the
+    register/unregister mirror-pair probe (AC-015's family).
+
 ## Non-Functional Requirements
 
 Only the qualities the owner named matter here: speed (dominant), cross-platform
@@ -4605,6 +4639,64 @@ execute earlier.
   route's fail-closed/cap units + the render-surface blocked-marker
   source pin, and the mirror/wire round-trip for the persistence. Owner-run legs, last stage - the
   executable is never agent-run.
+- **AC-051 (FR-043, O45):** Given a rendered document with a
+  document-relative link, When the pointer rests over it, Then the popup
+  shows the target verbatim; Given a link the author titled, Then the
+  popup shows the author's title; no absolute path ever appears; no
+  request is made. Headless leg: the render-surface source pin (the
+  title pass, the marker decode, the author-title precedence). Owner-run
+  leg, last stage - the executable is never agent-run.
+- **AC-052 (FR-044, O46):** Given a document-relative link, When
+  right-clicked, Then the viewer's menu shows Copy / Select All /
+  "Open in New Tab" and NO engine item (no save-as, no more-tools, no
+  open-in-new-window); When activated, Then the target opens in a new
+  tab - or activates the already-open tab (dedupe) - and the current tab
+  keeps its place; Given a right-click over non-link text, Then
+  Copy/Select All work; Given a right-click outside the rendered
+  document, Then the behavior is unchanged. Headless legs: links.rs
+  units (tab-marker routing) + the render-surface source pin. Owner-run
+  legs, last stage - the executable is never agent-run.
+- **AC-053 (the FR-022/FR-031 defect disposition):** Given a same-page
+  `#fragment` link, When clicked, Then the view jumps to that heading
+  (paginated or continuous) with no reload and no re-render; Given a
+  document-relative link WITH a fragment (`other.md#section`), When
+  clicked, Then the target document opens in-tab (FR-031's history push)
+  and the view lands on that heading; Given `href="#"`, Then the view
+  returns to the top. Headless legs: links.rs units (the fragment split:
+  the path resolves, the fragment is carried, never path bytes) + the
+  round-trip mirror (the optional payload field) + the render-surface
+  source pin (the fragment-click branch, the payload-anchor jump).
+  Owner-run leg, last stage - the executable is never agent-run.
+- **AC-054 (FR-045, O47):** Given a tab that followed two links, When
+  Back runs twice (chord, menu, or button), Then the two departed
+  documents return in order; When Forward runs, Then the step forward
+  returns; When a NEW navigation follows a Back, Then the forward branch
+  is forgotten (the browser's new-branch rule); Given a same-document
+  reload, Then neither stack moves; Given two tabs with independent
+  histories, When the user switches tabs, Then each tab's Back/Forward
+  depths follow ITS OWN history; Given a tab closed, Then its history is
+  gone; and a step NEVER opens a new tab (the tab navigates in place).
+  Headless legs: the state units (the transition walk), the route units,
+  the mirror round-trip (25/12/14). Owner-run legs, last stage - the
+  executable is never agent-run.
+- **AC-055 (FR-045's buttons, O47):** Given the tab strip, Then the
+  Back/Forward button pair is PRESENT at all times; When the active
+  tab's stacks are empty, Then the matching button is disabled; When a
+  step is available, Then it enables; When clicked, Then the same
+  navigation runs as the chord (one primitive, three routes). Headless
+  legs: the markup + wiring source pins (render-surface), the TabInfo
+  depth fields in the mirror. Owner-run leg, last stage - the executable
+  is never agent-run.
+- **AC-056 (FR-046, O49):** Given a `.mmd` or `.mermaid` file, When
+  opened by ANY route (File -> Open, drop, argument line, OS
+  association), Then it renders as the ONE diagram it contains; Given a
+  broken one, Then FR-007's block badge shows, never a crash; Given
+  `report.MD` / `report.MMD` casing variants, Then the accepted set
+  matches the dialog filter (FR-015's parity); tabs, history, positions
+  and the watcher behave as for `.md`. Headless legs: the mdcore wrap
+  unit (fence safety), the accepted-set + case-parity unit, the filter
+  pin, the register/unregister mirror-pair probe. Owner-run legs, last
+  stage - the executable is never agent-run.
 
 ## Open Questions
 

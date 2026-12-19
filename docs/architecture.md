@@ -1768,6 +1768,20 @@ the six-command gate (counts moved INSIDE command 4 as the route/rewrite
 tests landed), Q-003 re-disposed at requirements (rendering itself stays
 offline).
 
+## The Mermaid file formats (O49 / FR-046) - AR-9: NO GRANT NEEDED, AFFIRMED
+
+`.mmd`/`.mermaid` open directly (the ecosystem convention: "File
+extensions: .mmd or .mermaid; MIME type: text/vnd.mermaid"). Nothing
+crosses: the accepted set (the drop gate + the dialog filter) is
+internal shell surface, the association stays build-plane material (the
+runtime boundary holds - the app registers nothing), and mdcore gains
+ONE pure entry (`render_mermaid_document`: the file's content IS one
+diagram - a str->str wrap over the existing pipeline, D2 unchanged:
+pulldown + std only). The message count, the capability floor, the gate
+commands and every D-rule stand; the no-path rule is untouched (a
+diagram file carries no path semantics beyond the open). D1's manifest
+edge set unchanged.
+
 ## Link affordances + the anchor-routing fix (O45 / O46 / the FR-022 defect) - AR-7 at T-136: the marker channel widens; no new crossing
 
 FR-043/FR-044 + the defect disposition price their crossings here; ruled

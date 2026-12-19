@@ -50,13 +50,16 @@ New-Item -Path "$ProgIdKey\shell\open\command" -Force | Out-Null
 Set-Item -Path "$ProgIdKey\shell\open\command" -Value $Command
 Write-Host "registered: $ProgIdKey"
 
-# 2) The .md extension lists the ProgId as an Open-with candidate.
-#    (Only our value is added; the extension's default value is untouched —
+# 2) Each extension lists the ProgId as an Open-with candidate - the accepted
+#    document set since O49/FR-046: .md, .mmd, .mermaid.
+#    (Only our value is added; the extension's default value is untouched -
 #    designating the default handler is the user's OS action.)
-$ExtOpenWith = "HKCU:\Software\Classes\.md\OpenWithProgids"
-New-Item -Path $ExtOpenWith -Force | Out-Null
-New-ItemProperty -Path $ExtOpenWith -Name $ProgId -PropertyType String -Value "" -Force | Out-Null
-Write-Host "registered: $ExtOpenWith [$ProgId]"
+foreach ($Ext in @(".md", ".mmd", ".mermaid")) {
+    $ExtOpenWith = "HKCU:\Software\Classes\$Ext\OpenWithProgids"
+    New-Item -Path $ExtOpenWith -Force | Out-Null
+    New-ItemProperty -Path $ExtOpenWith -Name $ProgId -PropertyType String -Value "" -Force | Out-Null
+    Write-Host "registered: $ExtOpenWith [$ProgId]"
+}
 
 Write-Host ""
 Write-Host "Done. Make MarkdownViewer the default via: Settings > Default apps (or right-click > Open with > Always)."

@@ -743,7 +743,11 @@ EIGHT -> NINE (`Forward`, the field-less Back sibling); `TabInfo` gains
 the two depth fields (a widening, not a message); the history leaves the
 shell singleton for PER-TAB stacks (session-only memory - storage
 unchanged, still not a persisted kind); no network, no external-interface
-growth.
+growth. **O49's stage dispositions, stated once (AR-9):** every row
+AFFIRMED unchanged - the accepted document set grows to three extensions
+(`.md`/`.mmd`/`.mermaid`) and the build plane's association registers
+them (external-interface shape unchanged: one ProgId, the default stays
+the user's); no network, no storage, no message, no capability growth.
 
 ## External interfaces
 

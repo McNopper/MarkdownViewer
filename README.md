@@ -1,6 +1,7 @@
 # MarkdownViewer
 
-A fast, fully offline desktop viewer for local Markdown (`.md`) files.
+A fast, fully offline desktop viewer for local Markdown (`.md`) and Mermaid
+diagram (`.mmd` / `.mermaid`) files.
 
 ## What it is
 
@@ -26,10 +27,10 @@ What it does:
 
 - **Open files** three ways: File → Open… (or Ctrl+O) with the native file
   dialog, drag-and-drop onto the window, or — once the association is
-  registered — double-clicking a `.md` file: run `registration/register.ps1`
-  to make `.md` right-click open in MarkdownViewer (a build-plane script the
-  owner runs — the running app never does this itself; no installer is
-  involved)
+  registered — double-clicking a document: run `registration/register.ps1`
+  to make the file types right-click open in MarkdownViewer (a build-plane
+  script the owner runs - the running app never does this itself; no
+  installer is involved)
 - **Find in page** — a find bar searches the open document
 - **Skins** — dark, bright, or follow the system setting; the choice is
   remembered across launches
@@ -39,6 +40,21 @@ What it does:
   your recent files
 
 One source tree targets **Windows, Linux and macOS**.
+
+## Supported files
+
+| Extension | What opens |
+|---|---|
+| `.md` | **Markdown documents** — the full viewer: GitHub-flavoured Markdown + footnotes, ` ```mermaid ` fences, `$…$` / `$$…$$` math |
+| `.mmd`, `.mermaid` | **Mermaid diagram files** — the ecosystem's standard extensions (see [Building an Integration](https://mermaid.js.org/ecosystem/integrations-community.html#building-an-integration)); rendered as the ONE diagram the file contains |
+
+Extensions match case-insensitively (`REPORT.MD` opens), every route
+treats them identically (File → Open…, drag-and-drop, the argument line,
+the OS association), and `registration/register.ps1` registers all three
+as Open-with candidates — the OS default handler stays yours to
+designate. Everything else about a document behaves the same whatever
+its extension: tabs, the per-tab back/forward history, reading
+positions, the file watcher.
 
 ## Build
 

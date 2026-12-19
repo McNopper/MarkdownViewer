@@ -1114,9 +1114,10 @@ fn open_file_dialog(app: &tauri::AppHandle) {
     let app = app.clone();
     app.dialog()
         .file()
-        // FR-001: the dialog filters on `*.md`. Cancelling it (None)
+        // FR-001, amended by FR-046 (O49): the dialog filters the accepted
+        // document set - `*.md`, `*.mmd`, `*.mermaid`. Cancelling it (None)
         // changes nothing (W3 step 2).
-        .add_filter("Markdown", &["md"])
+        .add_filter("Markdown", &["md", "mmd", "mermaid"])
         .pick_file(move |selection| match selection {
             None => {}
             Some(file_path) => match file_path {

@@ -5406,6 +5406,57 @@ depths + sample) → `state.rs` (per-tab stacks + transitions) →
 `frontend/index.html` (the pair) → gate census re-run. `tools/verify.mjs`
 untouched; NO manifest change.
 
+## DS-037 - the Mermaid file formats: the wrap, the dispatch, the accepted set, the association (O49 / FR-046 / AR-9, decided)
+
+**Context.** FR-046 states WHAT (`.mmd`/`.mermaid` open directly and
+render as the one diagram they are - the ecosystem's integration
+convention); AR-9 affirmed (no crossing: the accepted set is internal,
+the association is build-plane). This row picks the mechanisms.
+
+### (a) The wrap - mdcore owns the format semantics
+
+`mdcore` gains one pure entry beside `render_document`:
+**`render_mermaid_document(source) -> RenderedDocument`** - the file's
+content IS one diagram, so it renders as a single mermaid block: the
+source is wrapped in a ```` ```mermaid ```` fence and delegated to the
+same pipeline. The fence is sized defensively (one wider than the
+longest backtick run inside the source), so a diagram containing
+backticks can never break out. D2 unchanged (pulldown + std only); the
+badging/containment flow (FR-007) works untouched - a broken `.mmd`
+badges at its block exactly like a broken fence.
+
+### (b) The dispatch and the accepted set - the shell
+
+`open_path` selects the entry BY EXTENSION after the unchanged
+read/UTF-8 decode: `.mmd`/`.mermaid` → `render_mermaid_document`,
+anything else → `render_document`. The accepted set (drop_intake's
+gate + the dialog filter) grows to the three extensions with
+FR-015's case-parity rule preserved (the pin moves from one extension
+to all three). Everything downstream - tabs, per-tab history,
+reading positions (digest-keyed), the watcher, Properties, recents -
+is extension-agnostic: untouched.
+
+### (c) The association - the build plane
+
+`registration/register.ps1` / `unregister.ps1` gain the two extensions
+in the same OpenWithProgids shape (one ProgId, three extensions; the
+default handler stays the user's OS designation - FR-010 unchanged).
+The mirror pair stays exact; the AC-015 family probe covers the new
+lines.
+
+### (d) Pins and counts
+
+Pins that move: the mdcore wrap unit (the fence safety + the one-block
+render), the accepted-set + case-parity unit (three extensions), the
+dialog filter pin, the register/unregister mirror probe. NO wire growth
+(EIGHT stands; census 25/12/14), no manifest change, mdcore's dependency
+set untouched.
+
+**Implementation work order (one motion):** `mdcore` (the entry + the
+unit) → `open.rs` (the dispatch + the gate) → `main.rs` (the filter) →
+`registration/*.ps1` (the extensions) → pins → gate. `tools/verify.mjs`
+untouched.
+
 ## O36 mechanism rows (items 1-26)
 
 The O36 round's per-item deliverable: **26 rows, one per pick item**, each

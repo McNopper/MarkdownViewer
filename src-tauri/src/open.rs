@@ -22,7 +22,20 @@ pub fn open_path(path: &Path) -> Result<RenderedDocument, ReadError> {
     let source = String::from_utf8(bytes).map_err(|_| ReadError {
         kind: ReadErrorKind::NotTextFile,
     })?;
-    Ok(mdcore::render_document(&source))
+    // O49 / FR-046: the Mermaid file formats (`.mmd` / `.mermaid`) render as
+    // the ONE diagram they are; `.md` and everything else the gate admitted
+    // renders as markdown. The format semantics live in mdcore (the wrap);
+    // this dispatch is extension selection only.
+    let document = match path.extension().and_then(|extension| extension.to_str()) {
+        Some(extension)
+            if extension.eq_ignore_ascii_case("mmd")
+                || extension.eq_ignore_ascii_case("mermaid") =>
+        {
+            mdcore::render_mermaid_document(&source)
+        }
+        _ => mdcore::render_document(&source),
+    };
+    Ok(document)
 }
 
 /// Map an I/O failure to FR-006's contract kind (design C4's `ReadErrorKind`).
@@ -73,11 +86,16 @@ pub fn drop_intake(paths: Vec<PathBuf>) -> Result<PathBuf, ReadError> {
     if path.is_dir() {
         return Err(not_a_document());
     }
-    // The dialog's accepted set, restated case-insensitively (see above).
+    // The dialog's accepted set, restated case-insensitively (see above) -
+    // three extensions since O49/FR-046 (`.md`, `.mmd`, `.mermaid`).
     let accepted = path
         .extension()
         .and_then(|extension| extension.to_str())
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("md"));
+        .is_some_and(|extension| {
+            extension.eq_ignore_ascii_case("md")
+                || extension.eq_ignore_ascii_case("mmd")
+                || extension.eq_ignore_ascii_case("mermaid")
+        });
     if !accepted {
         return Err(not_a_document());
     }
@@ -296,10 +314,30 @@ mod tests {
         );
 
         // Case folding must not widen the set: an extension that merely ends
-        // in "md" is not the dialog's `*.md` either.
+        // in "md" is not the dialog's `*.md` either; and the O49 formats ride
+        // the same parity (`REPORT.MMD` / `report.MERMAID` accepted, casing
+        // variants of a near-miss extension stay out).
         let near_miss = drop_intake(vec![upper.path.with_file_name("report.mdx")])
             .expect_err("x.mdx is outside the dialog's *.md set as well");
         assert_eq!(near_miss.kind, ReadErrorKind::NotTextFile);
+        let upper_mmd = TempFile::with_name(
+            &format!("mv-drop-upper-{}.MMD", std::process::id()),
+            b"graph TD;\n",
+        );
+        assert_eq!(
+            drop_intake(vec![upper_mmd.path.clone()])
+                .expect("MMD opens through the dialog, so the drop accepts it too"),
+            upper_mmd.path,
+        );
+        let upper_mermaid = TempFile::with_name(
+            &format!("mv-drop-upper-{}.MERMAID", std::process::id()),
+            b"graph TD;\n",
+        );
+        assert_eq!(
+            drop_intake(vec![upper_mermaid.path.clone()])
+                .expect("MERMAID opens through the dialog, so the drop accepts it too"),
+            upper_mermaid.path,
+        );
     }
 
     /// Count check before any read (W11 step 3): both paths are *missing*, so

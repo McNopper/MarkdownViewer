@@ -110,6 +110,28 @@ pub struct RenderedDocument {
 /// The function is total: any input yields a payload; malformed input is
 /// contained, not raised (architecture C1, FR-007). Nothing here can fail as
 /// I/O — the function takes a `&str` and touches no file (D2).
+/// O49 / FR-046 - the Mermaid file formats (`.mmd` / `.mermaid`): the file's
+/// content IS one diagram, so it renders as a single mermaid block - the
+/// source wrapped in a fence and delegated to [`render_document`]. The fence
+/// is one wider than the longest backtick run inside the source, so a
+/// diagram containing backticks can never break out of the wrap (the wrap
+/// unit pins it). Pure `&str` -> `RenderedDocument`, D2 unchanged
+/// (pulldown + std only).
+pub fn render_mermaid_document(source: &str) -> RenderedDocument {
+    let mut longest = 0usize;
+    let mut run = 0usize;
+    for byte in source.bytes() {
+        if byte == b'`' {
+            run += 1;
+            longest = longest.max(run);
+        } else {
+            run = 0;
+        }
+    }
+    let fence = "`".repeat(longest.max(2) + 1);
+    render_document(&format!("{fence}mermaid\n{source}\n{fence}\n"))
+}
+
 pub fn render_document(source: &str) -> RenderedDocument {
     let mut renderer = Renderer::new(
         source,
@@ -631,6 +653,48 @@ mod tests {
     fn empty_document_yields_empty_payload() {
         let doc = render_document("");
         assert_eq!(doc, RenderedDocument::default());
+    }
+
+    // ---------------------------------------------------------------
+    // O49 / FR-046 - the Mermaid file formats (`.mmd` / `.mermaid`): the
+    // file's content IS one diagram.
+    // ---------------------------------------------------------------
+
+    #[test]
+    fn a_mermaid_file_renders_as_one_diagram() {
+        let doc = render_mermaid_document("graph TD;\n    A-->B;");
+        assert_eq!(
+            doc.html.matches("data-mv-kind=\"mermaid\"").count(),
+            1,
+            "exactly one diagram block - the file IS the diagram",
+        );
+        assert!(
+            doc.diagnostics.is_empty(),
+            "a valid diagram renders without diagnostics"
+        );
+    }
+
+    #[test]
+    fn the_mermaid_wrap_fences_out_backtick_runs() {
+        // The wrap's fence is one wider than the longest backtick run in the
+        // source, so a diagram containing ``` can never break out of it.
+        let doc = render_mermaid_document("graph TD;\n    %% ```\n    A-->B;");
+        assert_eq!(
+            doc.html.matches("data-mv-kind=\"mermaid\"").count(),
+            1,
+            "one diagram block even when the source carries a fence run",
+        );
+    }
+
+    #[test]
+    fn a_broken_mermaid_file_badges_at_its_block() {
+        // FR-007's containment, format-wide: a broken `.mmd` badges at its
+        // one block exactly like a broken fence - never a panic.
+        let doc = render_mermaid_document("graph TD;\n    A-->>>");
+        assert!(
+            doc.html.contains("data-mv-kind=\"mermaid\""),
+            "the block is present (badged), never dropped silently",
+        );
     }
 
     #[test]
