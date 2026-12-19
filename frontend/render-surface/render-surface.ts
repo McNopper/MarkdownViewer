@@ -597,6 +597,24 @@ function applyLinkPresentation(root: HTMLElement): void {
   }
 }
 
+/** The fragment jump's slug-TOLERANT fallback (the owner's pixellab
+ *  cheatsheet finding: real-world docs - often generated - carry near-miss
+ *  anchors, classically punctuation-run drift: `-` vs `--` vs `---` where
+ *  the doc's slug convention and the real one disagree). The EXACT id wins
+ *  first (the getElementById fast path); this normalizes hyphen runs on
+ *  both sides and matches in document order - deterministic, and a wrong
+ *  heading can never beat an exact match. */
+function findSlugTolerantAnchor(id: string): HTMLElement | null {
+  const normalize = (value: string): string =>
+    value.toLowerCase().replace(/-+/g, "-").replace(/^-+|-+$/g, "");
+  const want = normalize(id);
+  if (want === "") return null;
+  for (const element of Array.from(document.querySelectorAll<HTMLElement>("[id]"))) {
+    if (normalize(element.id) === want) return element;
+  }
+  return null;
+}
+
 /** AR-7 (AC-053): the payload's optional anchor - the fragment half of a
  *  `page.md#section` link. One one-shot jump per delivery, AFTER the
  *  position restore (the explicit link ask is the last scroll writer); a
@@ -1143,11 +1161,18 @@ function scrollCurrentNextFrame(): void {
 }
 
 function scrollByMargin(rect: DOMRect): void {
-  const margin = 96; // the sticky chrome strip plus breathing room
+  // The sticky top bar's REAL height, measured at scroll time - never a
+  // constant: the chrome grows (nav buttons, tab rows, find) and a stale
+  // constant lands the target UNDER the bars (the owner's report: jumping
+  // somewhere leaves it "at the top", wrong). The bottom margin stays the
+  // find bar's own breathing room.
+  const topBar = document.getElementById("mv-top");
+  const top = (topBar instanceof HTMLElement ? topBar.offsetHeight : 0) + 8;
+  const bottom = 96;
   let offset = 0;
-  if (rect.top < margin) offset = rect.top - margin;
-  else if (rect.bottom > window.innerHeight - margin) {
-    offset = rect.bottom - (window.innerHeight - margin);
+  if (rect.top < top) offset = rect.top - top;
+  else if (rect.bottom > window.innerHeight - bottom) {
+    offset = rect.bottom - (window.innerHeight - bottom);
   }
   if (offset !== 0) window.scrollBy(0, offset);
 }
@@ -2155,13 +2180,26 @@ function scrollToHeading(element: HTMLElement): void {
   }
   const rect = element.getBoundingClientRect();
   if (rect.height > 0) {
-    scrollByMargin(rect);
+    scrollToTopMargin(rect);
     return;
   }
   requestAnimationFrame(() => {
     const next = element.getBoundingClientRect();
-    if (next.height > 0) scrollByMargin(next);
+    if (next.height > 0) scrollToTopMargin(next);
   });
+}
+
+/** The jump's landing rule (the owner: "when pressing e.g. characters, the
+ *  characters is at the top!"): like a browser's fragment navigation, the
+ *  target heading lands AT THE TOP of the reading area - just below the
+ *  sticky top bar, measured at scroll time (never a constant). This is a
+ *  different question from find's minimal-scroll helper: find steps
+ *  through matches in place; a JUMP always presents its target from the
+ *  top. */
+function scrollToTopMargin(rect: DOMRect): void {
+  const topBar = document.getElementById("mv-top");
+  const top = (topBar instanceof HTMLElement ? topBar.offsetHeight : 0) + 8;
+  window.scrollBy(0, rect.top - top);
 }
 
 // ---------------------------------------------------------------------------
@@ -2752,7 +2790,8 @@ function onDocumentClick(event: MouseEvent): void {
       window.scrollTo({ top: 0 });
       return;
     }
-    const destination = document.getElementById(id);
+    const destination =
+      document.getElementById(id) ?? findSlugTolerantAnchor(id);
     if (destination === null) {
       console.log(
         `render-surface: fragment link - no element for id ${JSON.stringify(id)}`,

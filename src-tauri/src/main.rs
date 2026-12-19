@@ -149,6 +149,16 @@ fn main() {
         // W2 step 9).
         .on_page_load(|window, _payload| {
             flush_pending_after_page_load(window.app_handle());
+            // FR-017's skin pin, RE-APPLIED at page load (the owner's
+            // restart report: the pin applied in setup lands BEFORE the
+            // window shows, and the show-time frame paint leaves the title
+            // bar with the wrong coloring - the manual skin switch worked
+            // because it hits a VISIBLE window). Idempotent; the stored
+            // record is the truth either way.
+            pin_theme(
+                window.app_handle(),
+                settings::view_settings(window.app_handle()).skin,
+            );
         })
         // W11 steps 1–2 (FR-015, architecture AD-009): the native drag-drop
         // gesture arrives shell-side — `dragDropEnabled` stays at its default
@@ -2884,6 +2894,12 @@ mod menu_dispatch {
         assert!(
             surface.contains("katex.render(formula,") && !surface.contains("katex.render(source,"),
             "KaTeX renders the STRIPPED formula, never the raw placeholder source",
+        );
+        assert!(
+            surface.contains("findSlugTolerantAnchor")
+                && surface.contains(r#"replace(/-+/g, "-")"#),
+            "the fragment jump forgives slug drift (punctuation-run differences) - \
+             exact ids win first, then the normalized match",
         );
         assert!(
             surface.contains("decodeURIComponent(href.slice"),

@@ -158,23 +158,24 @@ dependency trees and also shown in the app's Help → About dialog.
 
 ## Status
 
-**v0.9.0** - the feature-release from the dependency round: **mermaid
-13** opens whole new diagram families (Agentflow, Architecture, Block,
-C4, Kanban, Mindmaps, Treemap and more) alongside the classic ones, and
-**KaTeX 0.19** renders math again and better - the round's root-cause
-find: the math arm passed the raw placeholder source (delimiters
-included, by design for Copy) to KaTeX, which every version rejects;
-the render now strips one wrapper pair, and the regression net (an
-mdcore unit + gate source pins) keeps it fixed. The tree also carries
-tauri 2.13.1, notify 9, esbuild 0.28 and ESLint 10, the serde_json
-advisory fixes, and a smoke corpus (`mv-corpus`) covering markdown,
-diagrams and formulas - on top of v0.8.1's patched release (the Mermaid
-file formats - `.mmd` / `.mermaid` open directly - and the same-page
-anchor fix) and v0.8.0's navigation round: per-tab click history with
-Back AND Forward (the HTML browser behavior), the viewer's own link
-context menu (Copy / Select All / Open in New Tab), link hover popups,
-and external links in a distinct color; v0.7.0 was the images + security
-round, and every release cut runs
+**v0.9.1** - the patched release: jumps land **at the top** (the browser's
+own behavior - a link, TOC entry or anchor presents its target at the
+top of the reading area, below the measured sticky bars, instead of the
+old minimal scroll), the window bar keeps the stored skin's coloring
+after a restart (the startup theme pin is re-applied once the window is
+on screen), and fragment links forgive slug drift (punctuation-run
+differences in real-world documents) - on top of v0.9.0's feature
+release: **mermaid 13** opens whole new diagram families (Agentflow,
+Architecture, Block, C4, Kanban, Mindmaps, Treemap and more) alongside
+the classic ones, and **KaTeX 0.19** with the math render fixed (the
+root-cause find: the raw placeholder source reached KaTeX unstripped;
+the regression net keeps it fixed). The tree also carries tauri 2.13.1,
+notify 9, esbuild 0.28 and ESLint 10, the serde_json advisory fixes,
+and a smoke corpus (`mv-corpus`) covering markdown, diagrams and
+formulas; v0.8.1 was the Mermaid file formats + the same-page anchor
+fix, v0.8.0 the navigation round (per-tab Back/Forward history, the
+link context menu), v0.7.0 the images + security round, and every
+release cut runs
 the six-command gate on all three platforms
 six-command gate on all three platforms
 (ubuntu, windows, macos) in CI; v0.6.0 was the tab tooltip, v0.5.0 the
