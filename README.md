@@ -158,13 +158,18 @@ dependency trees and also shown in the app's Help → About dialog.
 
 ## Status
 
-**v0.8.0** - the navigation round: per-tab click history with Back AND
-Forward (the HTML browser behavior - chords, File-menu entries and
-always-visible navbar buttons; a step never opens a new tab), the
-viewer's own link context menu (Copy / Select All / Open in New Tab -
-the webview engine's inert menu items retired), link hover popups, and
-external links in a distinct color ship on top of v0.7.0's images +
-security round (local document images render through the shell's
+**v0.8.1** - the patched release: `.mmd` / `.mermaid` open directly (the
+Mermaid file formats - the ecosystem's standard extensions), the
+same-page anchor fix (in-page jumps through the paginator-aware scroll),
+and the dependency tree patched (the serde_json advisories, the yanked
+crates, the cross-spawn critical; the KaTeX/mermaid majors recommended
+in the review) - on top of v0.8.0's navigation round: per-tab click
+history with Back AND Forward (the HTML browser behavior - chords,
+File-menu entries and always-visible navbar buttons; a step never opens
+a new tab), the viewer's own link context menu (Copy / Select All /
+Open in New Tab - the webview engine's inert menu items retired), link
+hover popups, and external links in a distinct color; v0.7.0 was the
+images + security round (local document images render through the shell's
 document-scoped route; a remote-content security setting, blocked by
 default; the document-dir resolve fix), and every release cut runs the
 six-command gate on all three platforms
