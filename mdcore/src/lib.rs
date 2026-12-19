@@ -674,6 +674,41 @@ mod tests {
         );
     }
 
+    /// The math PLACEHOLDER's source-shape contract (FR-013(iii)): the
+    /// attribute carries the ORIGINAL markup - the `$`/`$$` delimiters
+    /// INCLUDED - because the copy affordance copies it verbatim. The
+    /// surface's render arm is what strips one wrapper pair before KaTeX
+    /// (every KaTeX version rejects `$` inside math mode); this unit is the
+    /// regression pin for the SHAPE that made that strip necessary - if
+    /// this ever starts emitting stripped sources, the copy affordance
+    /// loses the original markup and the surface's strip must move with it.
+    #[test]
+    fn a_math_placeholder_keeps_the_original_markup_for_copy() {
+        let doc = render_document("Math $E = mc^2$ here.\n\n$$\\int_0^1 x$$\n");
+        assert!(
+            doc.html.contains("data-mv-source=\"$E = mc^2$\""),
+            "the INLINE placeholder's source is the original markup, delimiters \
+             included (got: {})",
+            doc.html,
+        );
+        assert!(
+            doc.html.contains("data-mv-source=\"$$\\int_0^1 x$$\""),
+            "the DISPLAY placeholder's source is the original markup, delimiters \
+             included (got: {})",
+            doc.html,
+        );
+        assert_eq!(
+            doc.html.matches("data-mv-kind=\"math_inline\"").count(),
+            1,
+            "exactly one inline placeholder",
+        );
+        assert_eq!(
+            doc.html.matches("data-mv-kind=\"math_display\"").count(),
+            1,
+            "exactly one display placeholder",
+        );
+    }
+
     #[test]
     fn the_mermaid_wrap_fences_out_backtick_runs() {
         // The wrap's fence is one wider than the longest backtick run in the

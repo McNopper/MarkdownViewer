@@ -158,20 +158,24 @@ dependency trees and also shown in the app's Help → About dialog.
 
 ## Status
 
-**v0.8.1** - the patched release: `.mmd` / `.mermaid` open directly (the
-Mermaid file formats - the ecosystem's standard extensions), the
-same-page anchor fix (in-page jumps through the paginator-aware scroll),
-and the dependency tree patched (the serde_json advisories, the yanked
-crates, the cross-spawn critical; the KaTeX/mermaid majors recommended
-in the review) - on top of v0.8.0's navigation round: per-tab click
-history with Back AND Forward (the HTML browser behavior - chords,
-File-menu entries and always-visible navbar buttons; a step never opens
-a new tab), the viewer's own link context menu (Copy / Select All /
-Open in New Tab - the webview engine's inert menu items retired), link
-hover popups, and external links in a distinct color; v0.7.0 was the
-images + security round (local document images render through the shell's
-document-scoped route; a remote-content security setting, blocked by
-default; the document-dir resolve fix), and every release cut runs the
+**v0.9.0** - the feature-release from the dependency round: **mermaid
+13** opens whole new diagram families (Agentflow, Architecture, Block,
+C4, Kanban, Mindmaps, Treemap and more) alongside the classic ones, and
+**KaTeX 0.19** renders math again and better - the round's root-cause
+find: the math arm passed the raw placeholder source (delimiters
+included, by design for Copy) to KaTeX, which every version rejects;
+the render now strips one wrapper pair, and the regression net (an
+mdcore unit + gate source pins) keeps it fixed. The tree also carries
+tauri 2.13.1, notify 9, esbuild 0.28 and ESLint 10, the serde_json
+advisory fixes, and a smoke corpus (`mv-corpus`) covering markdown,
+diagrams and formulas - on top of v0.8.1's patched release (the Mermaid
+file formats - `.mmd` / `.mermaid` open directly - and the same-page
+anchor fix) and v0.8.0's navigation round: per-tab click history with
+Back AND Forward (the HTML browser behavior), the viewer's own link
+context menu (Copy / Select All / Open in New Tab), link hover popups,
+and external links in a distinct color; v0.7.0 was the images + security
+round, and every release cut runs
+the six-command gate on all three platforms
 six-command gate on all three platforms
 (ubuntu, windows, macos) in CI; v0.6.0 was the tab tooltip, v0.5.0 the
 tabs round and v0.4.0 the double-click freeze hotfix. Still 0.x software:

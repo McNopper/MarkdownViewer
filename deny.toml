@@ -105,7 +105,9 @@ skip = [
     { crate = "toml_edit@0.19.15", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.25.21+spec-1.1.0 kept" },
     { crate = "toml_edit@0.20.2", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.25.21+spec-1.1.0 kept" },
     { crate = "web_atoms@0.2.6", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.3.0 kept" },
-    { crate = "windows-sys@0.45.0", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.61.2 kept" },
+    { crate = "windows-link@0.2.1", reason = "unavoidable transitive duplicate of the Tauri 2.13 dependency tree (2026-12-19 update); newer 0.101.0 kept" },
+    { crate = "windows-sys@0.45.0", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 0.101.0 kept" },
+    { crate = "windows-sys@0.61.2", reason = "unavoidable transitive duplicate of the Tauri 2.13 dependency tree (2026-12-19 update); newer 0.101.0 kept" },
     { crate = "winnow@0.5.40", reason = "unavoidable transitive duplicate of the Tauri 2 dependency tree; newer 1.0.5 kept" },
 ]
 skip-tree = []

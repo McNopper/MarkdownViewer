@@ -11,4 +11,4 @@ publish = false
 description = "Debounced watcher for the currently open path (architecture component C2)."
 
 [dependencies]
-notify = "8"
+notify = "9"

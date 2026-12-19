@@ -2868,6 +2868,23 @@ mod menu_dispatch {
             "FR-045's same-page half: fragment links jump IN THE PAGE through the \
              paginator-aware scroll (never a native fragment navigation)",
         );
+        // The math render's DELIMITER STRIP (the regression this pin exists
+        // for): `data-mv-source` carries the ORIGINAL markup with its `$`/
+        // `$$` delimiters (mdcore's copy contract - FR-013(iii)), and KaTeX
+        // (every version) rejects `$` inside math mode - so the render arm
+        // MUST strip one wrapper pair before katex.render. A "simplification"
+        // that passes `source` through unstripped fails HERE, at the gate,
+        // instead of silently badging every formula in the app.
+        assert!(
+            surface.contains(r#"source.replace(/^\$\$([\s\S]*)\$\$$/, "$1")"#)
+                && surface.contains(r#"source.replace(/^\$([\s\S]*)\$$/, "$1")"#),
+            "the math arm strips one delimiter pair (display $$..$$ and inline $..$) \
+             before KaTeX - the copy attribute keeps the original markup",
+        );
+        assert!(
+            surface.contains("katex.render(formula,") && !surface.contains("katex.render(source,"),
+            "KaTeX renders the STRIPPED formula, never the raw placeholder source",
+        );
         assert!(
             surface.contains("decodeURIComponent(href.slice"),
             "FR-043: the marked target is shown DECODED - the verbatim markdown target, \

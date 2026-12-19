@@ -669,8 +669,17 @@ async function resolveBlock(
     }
     if (currentEpoch !== epoch) return;
     // display math is a <span> (mdcore cannot emit a <div> in an inline
-    // context) — displayMode plus the surface's CSS makes it block-level.
-    katex.render(source, slot, {
+    // context) - displayMode plus the surface's CSS makes it block-level.
+    // FR-013(iii)'s contract: `data-mv-source` is the ORIGINAL markup -
+    // delimiters INCLUDED (the copy affordance copies it verbatim). The
+    // RENDER takes the INNER expression: one wrapper pair (`$..$` /
+    // `$$..$$`) stripped here, because KaTeX (every version) rejects `$`
+    // inside math mode ("Can't use function '$' in math mode").
+    const formula =
+      kind === "math_display"
+        ? source.replace(/^\$\$([\s\S]*)\$\$$/, "$1")
+        : source.replace(/^\$([\s\S]*)\$$/, "$1");
+    katex.render(formula, slot, {
       throwOnError: true,
       displayMode: kind === "math_display",
     });
@@ -2733,7 +2742,7 @@ function onDocumentClick(event: MouseEvent): void {
   if (fragmentLink !== null) {
     event.preventDefault();
     const raw = fragmentLink.getAttribute("href") ?? "#";
-    let id = "";
+    let id: string;
     try {
       id = raw.length > 1 ? decodeURIComponent(raw.slice(1)) : "";
     } catch {
