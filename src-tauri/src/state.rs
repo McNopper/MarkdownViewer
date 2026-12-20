@@ -1,6 +1,7 @@
 //! `ViewerState` and the shell-internal presentation gate (design C3 /
 //! DS-005; W1 step 3, W2 steps 5–6, W4, W6(a)).
 
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -181,8 +182,8 @@ pub struct ShellState {
     /// `leave`, row 24).
     drag_over: bool,
     /// Set by [`ShellState::open_succeeded`] when the recents session copy
-    /// actually changed (DS-028 (3)'s write-on-change); taken — and thereby
-    /// cleared — by the presentation seam (`pipeline::present`) so the
+    /// actually changed (DS-028 (3)'s write-on-change); taken - and thereby
+    /// cleared - by the presentation seam (`pipeline::present`) so the
     /// record is written once per real change, never per re-read.
     recent_change: bool,
     /// FR-038(a) / DS-031(a) — the open tabs in strip order. The ORDINAL is
@@ -194,6 +195,17 @@ pub struct ShellState {
     /// The active tab's index; the value 0 is meaningful only while
     /// `tabs` is non-empty.
     active: usize,
+    /// AR-10 / P1's browser-parity keys — the CLOSED-TAB stack: the
+    /// most recently closed tabs' paths, newest first, bounded to ten
+    /// (the browser's own "reopen closed tab" memory). Pure shell memory
+    /// (C4's no-path rule holds by construction — nothing here ever
+    /// crosses), pushed by [`ShellState::close_tab`] on EVERY close route
+    /// (the strip's `×`, Ctrl+W and File→Close run the one primitive) and
+    /// popped by [`ShellState::reopen_last_closed`]. Dedupe note: a reopen
+    /// goes through the one open pipeline, whose activate-if-open rule can
+    /// consume a stale entry without showing it; that is the browser's own
+    /// behavior and never an error.
+    closed_tabs: VecDeque<PathBuf>,
 }
 
 /// What a `Refresh` re-derives from the stored state alone — the state-
@@ -616,7 +628,15 @@ impl ShellState {
             self.current_payload()
         };
         let next = next?;
-        // Mutate. The active close drops `viewer` — and with it the ACTIVE
+        // AR-10 / P1: note the closed tab's path on the CLOSED-TAB
+        // stack BEFORE the entry goes - every close route runs through here
+        // (the primitive's three routes), so reopen memory is route-complete.
+        // Bounded to ten: the oldest drop is the browser's own forgetting.
+        self.closed_tabs.push_front(self.tabs[index].path.clone());
+        if self.closed_tabs.len() > 10 {
+            self.closed_tabs.pop_back();
+        }
+        // Mutate. The active close drops `viewer` - and with it the ACTIVE
         // tab's handle (released here); a background close leaves `viewer`
         // (and its handle) untouched.
         if was_active {
@@ -639,7 +659,83 @@ impl ShellState {
         }
     }
 
-    /// O36 item 1 / DS-028 (1) — the window title, derived from state at the
+    /// AR-11 / P1 item 3 (FR-048) - the lazy session leg: a lazily restored
+    /// tab has no payload yet, so its activation is a READ target (the
+    /// caller runs the one open pipeline on the path: the dedupe fills and
+    /// activates it). `None` for a tab that exists with a payload, or one
+    /// that does not exist.
+    pub fn tab_read_target(&self, index: usize) -> Option<PathBuf> {
+        let tab = self.tabs.get(index)?;
+        if tab.payload.is_some() {
+            return None;
+        }
+        Some(tab.path.clone())
+    }
+
+    /// AR-11 / P1 item 3 (FR-048) - the launch restore: the session's tabs
+    /// return LAZY (payload-less, no watch - nothing reads and nothing
+    /// watches until a tab is first activated). A seed, not a mutation: no
+    /// `session_change` (setup writes nothing). The active index clamps to
+    /// the list; an empty list is the plain first launch.
+    pub fn restore_session(&mut self, tabs: Vec<String>, active: usize) {
+        self.tabs = tabs
+            .iter()
+            .map(|entry| {
+                let path = PathBuf::from(entry);
+                TabEntry {
+                    label: label_for(&path),
+                    path,
+                    watch: None,
+                    payload: None,
+                    back: Vec::new(),
+                    forward: Vec::new(),
+                }
+            })
+            .collect();
+        self.active = if self.tabs.is_empty() {
+            0
+        } else {
+            active.min(self.tabs.len() - 1)
+        };
+        self.viewer = ViewerState::Empty;
+    }
+
+    /// AR-11 / P1 item 3: the ACTIVE tab's path at restore - the one the
+    /// launch reads immediately (the daily-driver view is the last
+    /// session's active document); with an argv document the caller
+    /// prefers that and this tab stays lazy.
+    pub fn session_active_path(&self) -> Option<PathBuf> {
+        self.tabs.get(self.active).map(|tab| tab.path.clone())
+    }
+
+    /// AR-11 / P1 item 3: the session snapshot - paths in strip order (the
+    /// `recent` precedent: lossy strings, never content) plus the active
+    /// index, what the record's session key carries. The seam composes it
+    /// on every delivery and `settings::set_session`'s own compare is the
+    /// write-on-change gate (no flag can miss a mutator).
+    pub fn session_snapshot(&self) -> (Vec<String>, usize) {
+        (
+            self.tabs
+                .iter()
+                .map(|tab| tab.path.to_string_lossy().into_owned())
+                .collect(),
+            self.active,
+        )
+    }
+
+    /// AR-10 / P1's browser-parity keys - pop the CLOSED-TAB stack:
+    /// the most recently closed path, or `None` when nothing was closed yet
+    /// (the caller's inert end: logged, no-op, never an error - the same
+    /// defensive row `Back`'s empty history walks). The path goes back
+    /// through the ONE open pipeline (`run_open`), so an already-open target
+    /// activates its tab and a stale entry is consumed silently - never a
+    /// duplicate, never a fabrication. Repeated pops walk the stack back
+    /// through earlier closes (the browser's "reopen closed tab" repeat).
+    pub fn reopen_last_closed(&mut self) -> Option<PathBuf> {
+        self.closed_tabs.pop_front()
+    }
+
+    /// O36 item 1 / DS-028 (1) - the window title, derived from state at the
     /// presentation seam: `Document { path }` ⇒ `"{file_name} - APP_TITLE"`
     /// (the file **name** only — never the full path: NAME out to the title
     /// bar, never the path into the webview), `Empty` **and** `Unreadable` ⇒
@@ -1093,6 +1189,127 @@ mod tests {
         assert_eq!(last, RenderPayload::Empty);
         assert_eq!(state.tab_count(), 0);
         assert!(state.current_path().is_none());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// AR-11 / P1 item 3 (FR-048): the lazy session restore - the tabs
+    /// come back in strip order WITHOUT payloads or watches (nothing reads
+    /// and nothing watches until a tab is first activated), the active
+    /// index clamps to the list, the snapshot round-trips, and a
+    /// payload-less tab is a READ target while a filled one is not.
+    #[test]
+    fn session_restore_is_lazy_and_an_unread_tab_is_a_read_target() {
+        let (dir, a) = temp_doc("session");
+        let b = dir.join("b.md");
+        std::fs::write(&b, "# b\n").expect("b temp file");
+        let mut state = ShellState::default();
+        state.restore_session(
+            vec![
+                a.to_string_lossy().into_owned(),
+                b.to_string_lossy().into_owned(),
+            ],
+            7, // out of range: clamps to the last tab
+        );
+        assert_eq!(state.tab_count(), 2);
+        assert_eq!(
+            state.active_index(),
+            1,
+            "the active index clamps to the list"
+        );
+        assert_eq!(
+            state.session_snapshot(),
+            (
+                vec![
+                    a.to_string_lossy().into_owned(),
+                    b.to_string_lossy().into_owned()
+                ],
+                1
+            ),
+            "the snapshot is what the record's session key carries",
+        );
+        assert_eq!(state.session_active_path().as_deref(), Some(b.as_path()));
+        // Lazy: each unread tab is a read target; the out-of-range one is not.
+        assert_eq!(state.tab_read_target(0).as_deref(), Some(a.as_path()));
+        assert_eq!(
+            state.tab_read_target(5),
+            None,
+            "out of range is never a target"
+        );
+        // A fill (the open pipeline's landing) retires the read target.
+        state.open_succeeded(a.clone(), None);
+        state.set_tab_payload(&a, &document_payload());
+        assert_eq!(
+            state.tab_read_target(0),
+            None,
+            "a filled tab is never a read target",
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// AR-10 / P1's browser-parity keys - the CLOSED-TAB stack (the
+    /// `Ctrl+Shift+T` chord's shell memory): every close pushes its path
+    /// (the one primitive's three routes all run through `close_tab`), the
+    /// pop is NEWEST first (the browser's "reopen closed tab" walks back
+    /// through the closes), the stack is bounded to ten (the oldest is
+    /// forgotten), and an empty pop is `None` - the inert end, never an
+    /// error. The paths cross nothing (C4: the stack is shell memory).
+    #[test]
+    fn closed_tabs_pop_newest_first_stay_bounded_and_inert_when_empty() {
+        let (dir, a) = temp_doc("reopen");
+        let b = dir.join("b.md");
+        std::fs::write(&b, "# b\n").expect("b temp file");
+
+        let mut state = ShellState::default();
+        assert_eq!(
+            state.reopen_last_closed(),
+            None,
+            "nothing closed yet: the inert end, not an error"
+        );
+
+        state.open_succeeded(a.clone(), None);
+        state.set_tab_payload(&a, &document_payload());
+        state.open_succeeded(b.clone(), None);
+        state.set_tab_payload(&b, &document_payload());
+        // Close b (the active tab) then a: the LAST close pops first.
+        state.close_tab(1).expect("close b");
+        state.close_tab(0).expect("close a");
+        assert_eq!(state.tab_count(), 0);
+        assert_eq!(
+            state.reopen_last_closed().as_deref(),
+            Some(a.as_path()),
+            "the newest close pops first"
+        );
+        assert_eq!(state.reopen_last_closed().as_deref(), Some(b.as_path()));
+        assert_eq!(
+            state.reopen_last_closed(),
+            None,
+            "the stack drains to the inert end"
+        );
+
+        // The bound: twelve closes keep the newest ten.
+        let mut state = ShellState::default();
+        for index in 0..12 {
+            let path = dir.join(format!("t{index}.md"));
+            std::fs::write(&path, "# t\n").expect("t temp file");
+            state.open_succeeded(path.clone(), None);
+            state.set_tab_payload(&path, &document_payload());
+            state.close_tab(0).expect("close");
+        }
+        let mut popped = 0;
+        let mut first = None;
+        while let Some(path) = state.reopen_last_closed() {
+            if first.is_none() {
+                first = Some(path);
+            }
+            popped += 1;
+        }
+        assert_eq!(popped, 10, "the stack is bounded to ten closes");
+        assert_eq!(
+            first.as_deref(),
+            Some(dir.join("t11.md").as_path()),
+            "the NEWEST close is what a reopen finds"
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }

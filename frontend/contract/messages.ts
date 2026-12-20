@@ -157,14 +157,17 @@ export interface TabInfo {
  *  DS-020 (`RenderView`); the variant count did not move. */
 export type ShellToWebview = { render: RenderView };
 
-/** The `webview-to-shell` channel — closed at eight since AR-4's grant
- *  (T-095): `block_error` / `write_clipboard` / `tab_action` are the object
+/** The `webview-to-shell` channel — closed at ten since AR-10's grant
+ *  (T-167): `block_error` / `write_clipboard` / `tab_action` are the object
  *  forms, and the
  *  bare strings are `refresh` (F5/Ctrl+R/startup), `open_dialog` (AR-1's
  *  field-less fifth), `back` (AR-3's sixth — the Alt+← chord) and
  *  `close_document` (AR-3's seventh — the Ctrl+W chord); `tab_action`
  *  (AR-4's eighth — the strip's `{action, tab}`) joins as the first
- *  payloaded ask since `write_clipboard`. */
+ *  payloaded ask since `write_clipboard`, `forward` (AR-8's ninth — the
+ *  Alt+ArrowRight chord) and `reopen_closed_tab` (AR-10's tenth — the
+ *  Ctrl+Shift+T chord, browser parity: "reopen closed tab") are the
+ *  field-less siblings of `back`. */
 export type WebviewToShell =
   | "refresh"
   | { block_error: BlockError }
@@ -173,6 +176,7 @@ export type WebviewToShell =
   | "back"
   | "forward"
   | "close_document"
+  | "reopen_closed_tab"
   | { tab_action: TabAction };
 
 function fail(message: string): never {
@@ -472,10 +476,12 @@ export function parseShellToWebview(value: unknown): ShellToWebview {
 }
 
 /** Parse one `webview-to-shell` payload; throws on anything off-contract.
- *  The four bare strings are `refresh` (F5/Ctrl+R/startup), `open_dialog`
+ *  The five bare strings are `refresh` (F5/Ctrl+R/startup), `open_dialog`
  *  (AR-1's field-less Ctrl+O request) and — since AR-3's grant (T-079) —
  *  `back` (the field-less Alt+← request) and `close_document` (the
- *  field-less Ctrl+W request); the object forms add `block_error`,
+ *  field-less Ctrl+W request), plus — since AR-10's grant (T-167) —
+ *  `reopen_closed_tab` (the field-less Ctrl+Shift+T request, the browser's
+ *  "reopen closed tab"); the object forms add `block_error`,
  *  `write_clipboard` and — since AR-4's grant (T-095) — `tab_action`
  *  ({action, tab}, DS-031(c)). */
 export function parseWebviewToShell(value: unknown): WebviewToShell {
@@ -485,7 +491,8 @@ export function parseWebviewToShell(value: unknown): WebviewToShell {
       value === "open_dialog" ||
       value === "back" ||
       value === "forward" ||
-      value === "close_document"
+      value === "close_document" ||
+      value === "reopen_closed_tab"
     ) {
       return value;
     }

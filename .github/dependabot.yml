@@ -1,0 +1,22 @@
+# P1 item 4 (FR-049) - the embedding freshness SLA's automation leg: the
+# established solution (GitHub's built-in dependency PRs; no external
+# service, nothing published anywhere - the give-back rule stands). npm
+# bumps weekly (the bundled engines' home: mermaid, katex, highlight.js),
+# Cargo monthly; every PR runs the six-command CI before it can merge, and
+# the release cadence stays the owner's (the SLA's merge half).
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: ["minor", "patch"]
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5

@@ -8,7 +8,7 @@
 - **Related:** `docs/requirements.md`, `docs/system.md`, `docs/architecture.md`,
   `docs/design.md` — the authoritative V-pipeline definitions. This file links,
   never restates; where it and a stage document disagree, the stage document
-  wins for its field, and the current ticket (harness store) wins for scope.
+  wins for its field, and `ROADMAP.md` (the only tracker) wins for scope.
 
 ## This repository's home
 
@@ -111,35 +111,20 @@ mirror). **Dependency rules D1–D7 are default-deny and live in
   global identifiers (`__TAURI__`, `__TAURI_INTERNALS__`, the `window.`- and
   `globalThis.`-qualified forms) are banned outright — pinned by a command-4
   config-pin test and the command-5 lint rules.
-- **Workflow/tickets** live in the **Hephaestus harness store** — the
-  `markdownviewer` project inside the Hephaestus repository (public:
-  `github.com/McNopper/Hephaestus`; on the owner's machine the sibling
-  checkout `../Hephaestus` carries `.harness/tasks/markdownviewer/`), **not in
-  this repository** - and the repository's own `opencode.json` wires the
-  `tasks` MCP server for sessions opened here with paths relative to that
-  sibling checkout, so ticket tools load per-project with no machine-global
-  MCP entry involved - the store is the single blackboard:
-  claim → record artifacts → evidence comment → `in-review`. Never rewrite the
-  closed `docs/` from a worker ticket. No `git commit` from workers; the
-  coordinator commits milestones.
-- **A clone WITHOUT the sibling has no ticket tools.** The `tasks` server's
-  command is the sibling-relative path above, so in a MarkdownViewer-only
-  checkout it fails to connect (visible in `/mcps`) and sessions carry no
-  `task_*` tools - build, the six-command gate, CI and the docs are
-  unaffected (zero Hephaestus references in the tooling), ticket work is
-  simply unavailable and an agent should say so rather than work around it.
-  Full workflow: check out the public `github.com/McNopper/Hephaestus` as
-  `../Hephaestus` - the existing wiring then works with no config change.
-- **Harness machinery lives in the harness repo** (owner placement rule,
-  2026-11-30): the coordination agents (`reviewer`, `executor`,
-  `orchestrator`, …), the V-workflow skills (`software-*`,
-  `test-software-*`, `project-manager-*`) and the ticker live in
-  `../Hephaestus`'s `.opencode/` — **nothing is copied into this
-  repository**. Sessions opened here carry this project's own config only
-  (this file + the `tasks` server above); work needing a harness agent is
-  either run from the harness checkout or dispatched with its full contract
-  in the prompt. A MarkdownViewer-specific agent or skill — if one is ever
-  needed — belongs **here**, under this repository's `.opencode/`.
+- **Workflow/tracking** is `ROADMAP.md` alone (owner, 2026-12-20: "for now
+  on, you work with a markdown roadmap only" and "any dependency on
+  Hephaestus and the .harness we remove"). There is **no ticket store, no
+  ticket MCP, and no harness checkout** - the roadmap carries the decided
+  work, its Purpose lines (C-008) and the delivery log (the evidence
+  trail). Never rewrite the closed `docs/` from a work item. No `git
+  commit` from workers; the coordinator commits milestones.
+- **No harness machinery exists here** (owner, 2026-12-20: "any dependency
+  on Hephaestus and the .harness we remove"). Coordination agents,
+  V-workflow skills and tickers are NOT part of this repository and no
+  checkout is expected - sessions carry this project's own config only
+  (this file + `ROADMAP.md`). A MarkdownViewer-specific agent or skill,
+  if one is ever needed, belongs **here**, under this repository's
+  `.opencode/`.
 
 ## THE VERIFICATION GATE
 

@@ -1,10 +1,18 @@
 [package]
 name = "mdcore"
-description = "Pure Markdown render core (architecture component C1) — no files, no windows, no Tauri (D2)."
+description = "Pure Markdown render core: CommonMark + GFM + math + mermaid-marking in, self-contained HTML out. No files, no windows, no Tauri (pulldown-cmark + std only) - the render core MarkdownViewer gives back (C-007)."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish = false
+# P2 item 2 (the give-back map's mdcore row): crates.io-READY - prepared
+# and packaged, published NOWHERE until the owner says so (the roadmap's
+# rule). `cargo package` / `cargo publish --dry-run` are the proof; no
+# publish ever runs from this tree.
+publish = true
+repository = "https://github.com/McNopper/MarkdownViewer"
+readme = "README.md"
+keywords = ["markdown", "commonmark", "katex", "mermaid", "html"]
+categories = ["parser-implementations", "text-processing"]
 
 [dependencies]
 pulldown-cmark = "0.13"

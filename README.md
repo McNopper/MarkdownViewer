@@ -11,9 +11,17 @@ of raw source text. It is built with **Tauri 2**: a small Rust shell that hosts
 your operating system's own web view, so no browser engine ships with the app
 and it starts quickly.
 
-It is a **viewer only** — no editing, no saving, no sync. Documents are opened
+It is a **viewer only** - no editing, no saving, no sync. Documents are opened
 read-only, and at runtime the app has **zero network access**: nothing is
 fetched, ever.
+
+**Purpose before output.** In the age of AI, producing output is easy -
+outcome and value are the hard parts. Every addition to this viewer is
+judged by the outcome it serves against the mission above, never by how
+easy it is to make; and the architecture stays **modular on purpose** -
+the render core, the wire contract, the watcher, the offline asset
+bundler and the gate are extractable, publishable open-source pieces, so
+the community can reuse them (constraints C-007 / C-008).
 
 What it renders:
 
@@ -157,6 +165,21 @@ Third-party dependencies and their licenses are listed in
 dependency trees and also shown in the app's Help → About dialog.
 
 ## Status
+
+**v0.10.0** - the community-give-back round, all tiers green (209 tests,
+the six-command gate counted-zero): **P0** - the link-safety gate (a
+document can never become a launchpad), the CSP + hostile-content
+fixture (author raw HTML escapes, tested), the fidelity trio (GitHub
+alerts, YAML front matter, `\(...\)` / `\[...\]` math) and lazy mermaid
+(diagrams never cost a diagram-less document); **P1** - the
+browser-parity keys (middle-click / Ctrl+click, Ctrl+Tab, Ctrl+Shift+T),
+the diagram lightbox + dark diagrams, session + window-geometry
+restore, and the embedding freshness SLA with the engine versions in
+About; **P2** - the give-back prep, prepared and published NOWHERE (the
+offline-embed npm package, the `mdcore` crate + headless CLI, the
+counted-zero gate + corpus). Two owner-reported defects root-caused and
+fixed along the way (the black-and-white diagrams; the super-small
+window). Below, the v0.9.x trail:
 
 **v0.9.1** - the patched release: jumps land **at the top** (the browser's
 own behavior - a link, TOC entry or anchor presents its target at the

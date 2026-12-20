@@ -1867,6 +1867,30 @@ untouched). **Unchanged:** D1-D7 (no manifest edge), the capability
 floor (two), mdcore, the six-command gate (counts move INSIDE commands
 2/4), Q-003 (navigation history is bookkeeping - nothing is fetched).
 
+## Modularity as purpose (O50 / C-007) - the give-back map
+
+The owner's directive (2026-12-20): "our architecture should be modular.
+that we can give things back to the community." The D-rules already
+enforce the separations that make this possible - **C-007 records them
+as a product goal, not hygiene**. The give-back map (which module is
+publishable as what):
+
+| Module (component) | Publishable as | What makes it extractable |
+|---|---|---|
+| **mdcore** (C1, the render core) | a crates.io crate: markdown + math + mermaid-marking in, self-contained HTML out | D2: pulldown-cmark + std ONLY - no Tauri, no filesystem, no path knowledge |
+| **ipc-contract** (C4, the wire types) | a tiny serde-types crate | D6: types only, serde only, no behavior |
+| **watcher** (C2) | a debounced file-watch crate | its own crate already; one dependency class (notify) |
+| **the offline asset bundler** (`tools/build-frontend.mjs`) | an npm package: ship mermaid + KaTeX + highlight.js fully OFFLINE in any app | standalone Node script; no project coupling |
+| **the verification gate** (`tools/verify.mjs`) | an npm package: the six-command counted-zero gate | standalone driver + config files |
+| **the fixtures/corpus** (`tools/gen-fixtures.mjs`, `mv-corpus`) | shared test corpora | plain generators + markdown files |
+
+**The guardrail (C-008's companion):** future work SHALL NOT blur these
+boundaries - no framework imports into mdcore, no path knowledge in
+ipc-contract, no behavior in the contract crate. The community-give-back
+research round's ADD list is judged against this map: a feature that
+lands INSIDE an extractable module strengthens the give-back; a feature
+that couples them weakens it.
+
 ## Conformance: how the boundary rules are checked (AC4)
 
 The dependency rules above are worth only what verifies them. Per rule, the

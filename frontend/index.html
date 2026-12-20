@@ -78,6 +78,13 @@
         --mv-border: #30363d;
         --mv-code-bg: #161b22;
         --mv-link: #58a6ff;
+        /* P1 item 2 (FR-047): the figure canvas follows the diagram THEME -
+           mermaid's dark theme assumes a dark ground (its pale edges and
+           arrowheads vanish on a light one - the live capture proved it),
+           so the canvas joins the dark palette at the theme's own
+           background (#333 - mermaid's dark `background`). The light skins
+           keep the fixed light canvas watch item (a) ruled. */
+        --mv-figure-canvas: #333333;
         /* O48: the dark skin's external tone - the violet family, distinct
            from the blue, same judgment as the bright set. */
         --mv-link-external: #d2a8ff;
@@ -312,6 +319,31 @@
          fetched, nothing stored. */
       #mv-document a.mv-link-external {
         color: var(--mv-link-external);
+      }
+
+      /* P0 / the fidelity trio - GitHub alerts (pulldown's markdown-alert-*
+         classes, the established solution): the tinted panel + title look,
+         one rule per class - CSS only, no script. */
+      blockquote[class^="markdown-alert-"] {
+        border-left: 4px solid;
+        padding: 0.6rem 1rem;
+        margin: 1rem 0;
+        border-radius: 4px;
+      }
+      blockquote.markdown-alert-note { border-color: #4f8cc9; background: rgba(79,140,201,0.12); }
+      blockquote.markdown-alert-tip { border-color: #3f9d63; background: rgba(63,157,99,0.12); }
+      blockquote.markdown-alert-important { border-color: #9a67cf; background: rgba(154,103,207,0.12); }
+      blockquote.markdown-alert-warning { border-color: #c9933f; background: rgba(201,147,63,0.12); }
+      blockquote.markdown-alert-caution { border-color: #c9574f; background: rgba(201,87,79,0.12); }
+      blockquote.markdown-alert-note::before { content: "Note"; }
+      blockquote.markdown-alert-tip::before { content: "Tip"; }
+      blockquote.markdown-alert-important::before { content: "Important"; }
+      blockquote.markdown-alert-warning::before { content: "Warning"; }
+      blockquote.markdown-alert-caution::before { content: "Caution"; }
+      blockquote[class^="markdown-alert-"]::before {
+        display: block;
+        font-weight: 700;
+        margin-bottom: 0.4rem;
       }
       #mv-document blockquote {
         margin: 0;
@@ -717,6 +749,74 @@
         background: var(--mv-code-bg);
       }
 
+      /* P1 item 2 - the diagram viewer (zoom/pan): the established
+         lightbox shell - a modal stage over everything (z above the
+         context menu), the figure positioned by JS transform
+         (transform-origin 0 0 so the zoom-to-cursor math is plain
+         translate-scale), skin-neutral chrome (a dark scrim reads over
+         both skins; the figure carries its own pixels). */
+      #mv-diagram-viewer {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        /* `position: fixed` above would otherwise defeat the UA's [hidden]
+           only if display were set - it is not; the guard is the sibling
+           rule below, kept for the same reason #mv-context keeps one. */
+      }
+      #mv-diagram-viewer[hidden] {
+        display: none;
+      }
+      #mv-diagram-viewer .mv-diagram-stage {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        background: rgb(0 0 0 / 78%);
+        cursor: grab;
+        touch-action: none;
+      }
+      #mv-diagram-viewer .mv-diagram-stage:active {
+        cursor: grabbing;
+      }
+      #mv-diagram-viewer .mv-diagram-figure {
+        position: absolute;
+        top: 0;
+        left: 0;
+        transform-origin: 0 0;
+        will-change: transform;
+      }
+      #mv-diagram-viewer .mv-diagram-figure svg {
+        display: block;
+        background: var(--mv-figure-canvas);
+        border-radius: 4px;
+      }
+      #mv-diagram-viewer .mv-diagram-close {
+        position: absolute;
+        top: 0.7rem;
+        right: 0.9rem;
+        width: 2.2rem;
+        height: 2.2rem;
+        border: none;
+        border-radius: 6px;
+        background: rgb(255 255 255 / 14%);
+        color: #fff;
+        font-size: 1.3rem;
+        line-height: 1;
+        cursor: pointer;
+      }
+      #mv-diagram-viewer .mv-diagram-close:hover {
+        background: rgb(255 255 255 / 26%);
+      }
+      #mv-diagram-viewer .mv-diagram-hint {
+        position: absolute;
+        bottom: 0.8rem;
+        left: 50%;
+        transform: translateX(-50%);
+        color: rgb(255 255 255 / 72%);
+        font-size: 0.85rem;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+
       /* The `#mv-skins` button row and its rules left this sheet under
          FR-017 — the View menu is the skin selector now (W12/DS-014); the
          header keeps only the find bar. */
@@ -914,7 +1014,8 @@
         .mv-copy-chip,
         #mv-toc,
         #mv-tabs,
-        #mv-context {
+        #mv-context,
+        #mv-diagram-viewer {
           display: none !important;
         }
 
@@ -938,6 +1039,7 @@
           --mv-muted: #59636e;
           --mv-border: #d1d9e0;
           --mv-code-bg: #f6f8fa;
+          --mv-figure-canvas: #f6f8fa;
           --mv-link: #0969da;
           --mv-link-external: #8250df;
           --mv-badge-bg: #fff1f0;
@@ -1170,12 +1272,24 @@
       <button type="button" data-mv-context="open-link-tab" hidden>Open in New Tab</button>
     </div>
 
+    <!-- P1 item 2 - the diagram viewer (zoom/pan): static chrome like the
+         context menu (hidden by default; the surface's click arm opens it
+         with a CLONE of the clicked figure - the document keeps its own).
+         The stage is the scrim AND the pan surface; the button and the
+         hint sit above it and never start a drag. -->
+    <div id="mv-diagram-viewer" hidden>
+      <div class="mv-diagram-stage">
+        <div class="mv-diagram-figure"></div>
+      </div>
+      <button type="button" class="mv-diagram-close" aria-label="Close diagram viewer">&times;</button>
+      <div class="mv-diagram-hint">Scroll to zoom &middot; Drag to pan &middot; Esc to close</div>
+    </div>
+
     <!-- The bundled render assets expose the globals render-surface resolves
          against (window.mermaid / window.katex from the vendored UMD builds,
          window.hljs from FR-023's engine — all pinned offline by the build)
          before the module entry runs; the module entry then starts the
          bridge, which subscribes the shell's channel. -->
-    <script src="./assets/mermaid.min.js"></script>
     <script src="./assets/katex.min.js"></script>
     <script src="./assets/highlight.min.js"></script>
     <script type="module" src="./assets/app.js"></script>

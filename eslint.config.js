@@ -40,6 +40,7 @@ export default [
       "gate-logs/**",
       "fixtures/**",
       "frontend/assets/**",
+      "packages/offline-embed/assets/**",
     ],
   },
   js.configs.recommended,
@@ -109,7 +110,7 @@ export default [
     },
   },
   {
-    files: ["tools/**/*.mjs"],
+    files: ["tools/**/*.mjs", "packages/**/*.mjs"],
     languageOptions: {
       globals: {
         Buffer: "readonly",

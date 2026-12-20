@@ -60,6 +60,20 @@ use crate::Skin;
 /// nothing else).
 const RECORD_FILE: &str = "view-settings.json";
 
+/// P1 item 3 (AR-11 / FR-048) - the window geometry restore payload:
+/// position + client size in PHYSICAL pixels (what the user set, DPI and
+/// all) plus the maximized flag. Five numbers, never paths, never content.
+/// The restore clamps to the current monitor (a saved rect from a
+/// disconnected monitor must never park the window off-screen).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowGeometry {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub maximized: bool,
+}
+
 /// DS-020's shell-owned record, widened by O36 (DS-028 (3) / item 11) —
 /// "the ONE source of truth for the … menu-marked values" plus the recent
 /// list: enum strings and PATHS, never document content, never window
@@ -76,28 +90,52 @@ pub struct StoredSettings {
     /// make the whole record unwritable), most-recent first, at most
     /// [`RECENT_CAP`] entries, never content.
     pub recent: Vec<String>,
-    /// O44 / FR-042 — the remote-content security setting, the SIXTH
+    /// O44 / FR-042 - the remote-content security setting, the SIXTH
     /// remembered kind (FR-025's widening): `false` (the delivery default,
     /// secure by default) = REMOTE IMAGES BLOCKED; `true` = remote images
     /// fetched shell-side and rendered. A bool that crosses nothing and
-    /// keys nothing — display policy only (AR-6's guard (1)). The READ
+    /// keys nothing - display policy only (AR-6's guard (1)). The READ
     /// side treats an absent key as the default (the parse below; a
     /// pre-O44 record reads fine, DS-028 (3)'s rule).
     pub remote_images: bool,
+    /// P1 item 3 (FR-048) - the window geometry restore payload. `None` =
+    /// nothing to restore (a pre-P1 record reads the absent key as none;
+    /// DS-028 (3)'s "old records read fine" rule). The one record's
+    /// widening by the owner's roadmap row ("session + window-geometry
+    /// restore ... state stays in the config dir").
+    pub geometry: Option<WindowGeometry>,
+    /// P1 item 3 (FR-048) - the session restore: the open tabs' PATHS in
+    /// strip order (lossy strings - the `recent` precedent: paths and
+    /// never content, C-003's fence kept), empty = nothing to restore.
+    /// The tabs come back LAZY (payload-less): the active one reads at
+    /// launch, the rest fill on first activation.
+    pub session_tabs: Vec<String>,
+    /// P1 item 3 (FR-048) - the session's active index (clamped to the
+    /// list at restore; written only beside a non-empty session).
+    pub session_active: usize,
 }
 
 impl StoredSettings {
     /// W17 step 1/6's launch defaults (FR-025): system skin, infinite
-    /// layout — what an absent, unreadable or malformed record reads, and
+    /// layout - what an absent, unreadable or malformed record reads, and
     /// what the marks are built from on a first launch. An empty recent
-    /// list is the first-launch case (nothing opened yet).
+    /// list is the first-launch case (nothing opened yet); no geometry and
+    /// an empty session are the first-launch / pre-P1 case (FR-048).
     pub const LAUNCH_DEFAULT: StoredSettings = StoredSettings {
         skin: Skin::System,
         layout: LayoutMode::Infinite,
         recent: Vec::new(),
         remote_images: false,
+        geometry: None,
+        session_tabs: Vec::new(),
+        session_active: 0,
     };
 }
+
+/// P1 item 3's bound - the session restore's cap (20 tabs, this stage's
+/// figure, the `RECENT_CAP` precedent): the record never holds more
+/// however it was composed; a bigger session restores its FIRST 20.
+pub const SESSION_CAP: usize = 20;
 
 /// Item 11's bound — **cap 10, this stage's figure** (FR-030 delegates it:
 /// "a fixed small bound is the requirement, and this document invents no
@@ -165,6 +203,67 @@ static RECENT: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// both seams — the fetcher's gate never holds the state lock).
 static REMOTE_IMAGES: Mutex<bool> = Mutex::new(false);
 
+/// P1 item 3 (FR-048) - the geometry session copy: the window-event saves
+/// write it, every record compose reads it (`session_side`). `None` until
+/// the first save or seed.
+static GEOMETRY: Mutex<Option<WindowGeometry>> = Mutex::new(None);
+
+/// P1 item 3 (FR-048) - the session restore's copy (paths in strip order +
+/// the active index). The `recent` rule one key wider: a skin/layout write
+/// composes through [`session_side`] and can never drop the session back
+/// out of the record.
+static SESSION: Mutex<SessionCopy> = Mutex::new(SessionCopy::EMPTY);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SessionCopy {
+    tabs: Vec<String>,
+    active: usize,
+}
+
+impl SessionCopy {
+    const EMPTY: SessionCopy = SessionCopy {
+        tabs: Vec::new(),
+        active: 0,
+    };
+}
+
+/// P1 item 3's compose helper - the session-side half of every record
+/// write (geometry + session), one helper so no compose site can forget a
+/// key. The policy fields carry the LAUNCH_DEFAULT values: every compose
+/// site writes those explicitly and spreads this for the rest.
+pub fn session_side() -> StoredSettings {
+    let geometry = *GEOMETRY.lock().expect("geometry lock poisoned");
+    let session = SESSION.lock().expect("session lock poisoned").clone();
+    StoredSettings {
+        geometry,
+        session_tabs: session.tabs,
+        session_active: session.active,
+        ..StoredSettings::LAUNCH_DEFAULT
+    }
+}
+
+/// P1 item 3: the geometry session copy moves FIRST (the window moved
+/// either way), then the caller composes and writes (the O44 pattern's
+/// failure row: a failed write leaves the session correct and the record
+/// at whatever was last written).
+pub fn set_geometry(geometry: WindowGeometry) {
+    *GEOMETRY.lock().expect("geometry lock poisoned") = Some(geometry);
+}
+
+/// P1 item 3: the session copy's write-on-change seam (the `note_recent`
+/// pattern) - returns whether the copy ACTUALLY changed, which is what the
+/// presentation seam's record write keys off. Capped here (SESSION_CAP)
+/// however composed; an out-of-range active index clamps to the last tab.
+pub fn set_session(tabs: Vec<String>, active: usize) -> bool {
+    let mut session = SESSION.lock().expect("session lock poisoned");
+    let mut tabs = tabs;
+    tabs.truncate(SESSION_CAP);
+    let active = active.min(tabs.len().saturating_sub(1));
+    let changed = session.tabs != tabs || session.active != active;
+    *session = SessionCopy { tabs, active };
+    changed
+}
+
 /// W17 step 2's session seed — the record read at setup becomes the
 /// session's current skin AND (since item 11) the session's recent list —
 /// no write happens here (setup writes nothing; only a menu SELECT or a new
@@ -174,6 +273,14 @@ pub fn seed(record: &StoredSettings) {
     *CURRENT_SKIN.lock().expect("current skin lock poisoned") = record.skin;
     *RECENT.lock().expect("recent list lock poisoned") = record.recent.clone();
     *REMOTE_IMAGES.lock().expect("remote images lock poisoned") = record.remote_images;
+    // P1 item 3: the session-side copies seed too - a menu or tab write
+    // right after setup composes from the copies, and an unseeded copy
+    // would drop the record's own geometry/session back out of it.
+    *GEOMETRY.lock().expect("geometry lock poisoned") = record.geometry;
+    *SESSION.lock().expect("session lock poisoned") = SessionCopy {
+        tabs: record.session_tabs.clone(),
+        active: record.session_active,
+    };
     crate::assets::set_remote_allowed(record.remote_images);
 }
 
@@ -332,11 +439,54 @@ fn parse_record(text: &str) -> Option<StoredSettings> {
         None => false,
         Some(key) => key.as_bool()?,
     };
+    // P1 item 3 (FR-048): the geometry key is READ-side optional (a pre-P1
+    // record has none and restores nothing - never malformed). A present
+    // key that is not the five-value object fails the whole record like
+    // any other malformed shape (no half-recovery).
+    let geometry = match value.get("geometry") {
+        None => None,
+        Some(key) => {
+            let x = key.get("x")?.as_i64()? as i32;
+            let y = key.get("y")?.as_i64()? as i32;
+            let width = key.get("width")?.as_u64()? as u32;
+            let height = key.get("height")?.as_u64()? as u32;
+            let maximized = key.get("maximized")?.as_bool()?;
+            Some(WindowGeometry {
+                x,
+                y,
+                width,
+                height,
+                maximized,
+            })
+        }
+    };
+    // P1 item 3: the session keys are READ-side optional (a pre-P1 record
+    // has none and restores nothing); a present `session` that is not an
+    // array of strings, or a present `session_active` that is not a whole
+    // number, fails the whole record like any other malformed shape.
+    let session_tabs = match value.get("session") {
+        None => Vec::new(),
+        Some(key) => {
+            let items = key.as_array()?;
+            let mut paths = Vec::with_capacity(items.len());
+            for item in items {
+                paths.push(item.as_str()?.to_string());
+            }
+            paths
+        }
+    };
+    let session_active = match value.get("session_active") {
+        None => 0,
+        Some(key) => key.as_u64()? as usize,
+    };
     Some(StoredSettings {
         skin,
         layout,
         recent,
         remote_images,
+        geometry,
+        session_tabs,
+        session_active,
     })
 }
 
@@ -362,6 +512,26 @@ fn write_record(path: &Path, record: StoredSettings) -> Result<(), SettingsError
         recent.truncate(RECENT_CAP);
         value["recent"] =
             serde_json::Value::Array(recent.into_iter().map(serde_json::Value::String).collect());
+    }
+    // P1 item 3 (FR-048): the geometry key only when something is stored
+    // (the `recent` emission rule), and the session keys only beside a
+    // non-empty session - a pre-P1-shape record stays byte-for-byte the
+    // same for a pre-P1-shape session.
+    if let Some(geometry) = record.geometry {
+        value["geometry"] = serde_json::json!({
+            "x": geometry.x,
+            "y": geometry.y,
+            "width": geometry.width,
+            "height": geometry.height,
+            "maximized": geometry.maximized,
+        });
+    }
+    if !record.session_tabs.is_empty() {
+        let mut tabs = record.session_tabs;
+        tabs.truncate(SESSION_CAP);
+        value["session_active"] = serde_json::json!(record.session_active.min(tabs.len() - 1));
+        value["session"] =
+            serde_json::Value::Array(tabs.into_iter().map(serde_json::Value::String).collect());
     }
     let text = serde_json::to_string_pretty(&value).map_err(SettingsError::Encode)?;
     if let Some(dir) = path.parent() {
@@ -467,6 +637,7 @@ mod tests {
                     layout,
                     recent: Vec::new(),
                     remote_images: false,
+                    ..StoredSettings::LAUNCH_DEFAULT
                 };
 
                 write_record(&path, record.clone()).expect("write succeeds on a fresh temp dir");
@@ -503,6 +674,96 @@ mod tests {
                 cleanup(&path);
             }
         }
+    }
+
+    /// AR-11 / P1 item 3 (FR-048): the geometry key round-trips (five
+    /// numbers, maximized as a flag), appears ONLY when something is stored
+    /// (the `recent` emission rule), and an absent key reads as nothing to
+    /// restore - a pre-P1 record reads fine (DS-028 (3)'s rule).
+    #[test]
+    fn record_round_trips_the_geometry_and_emits_it_only_when_stored() {
+        let path = temp_record("geometry");
+        let record = StoredSettings {
+            skin: Skin::Dark,
+            layout: LayoutMode::Infinite,
+            geometry: Some(WindowGeometry {
+                x: 120,
+                y: -40,
+                width: 1280,
+                height: 800,
+                maximized: true,
+            }),
+            ..StoredSettings::LAUNCH_DEFAULT
+        };
+        write_record(&path, record.clone()).expect("write succeeds on a fresh temp dir");
+        assert_eq!(
+            read_record(&path),
+            record,
+            "geometry write read round-trips"
+        );
+        let mut none = record;
+        none.geometry = None;
+        write_record(&path, none.clone()).expect("rewrite succeeds");
+        let text = std::fs::read_to_string(&path).expect("record readable");
+        let value: serde_json::Value = serde_json::from_str(&text).expect("record is JSON");
+        assert!(
+            value.get("geometry").is_none(),
+            "the geometry key appears only when something is stored",
+        );
+        assert_eq!(read_record(&path), none);
+        cleanup(&path);
+    }
+
+    /// AR-11 / P1 item 3 (FR-048): the session keys round-trip (paths in
+    /// strip order + the active index), emit only beside a non-empty
+    /// session, an absent key reads as nothing to restore, and the WRITE
+    /// caps the list at SESSION_CAP however it was composed (the
+    /// RECENT_CAP precedent).
+    #[test]
+    fn record_round_trips_the_session_and_caps_it_on_write() {
+        let path = temp_record("session");
+        let record = StoredSettings {
+            skin: Skin::Bright,
+            layout: LayoutMode::A4Portrait,
+            session_tabs: vec!["C:/docs/a.md".to_string(), "C:/docs/b.md".to_string()],
+            session_active: 1,
+            ..StoredSettings::LAUNCH_DEFAULT
+        };
+        write_record(&path, record.clone()).expect("write succeeds on a fresh temp dir");
+        assert_eq!(
+            read_record(&path),
+            record,
+            "the session write read round-trips"
+        );
+        // The cap on write: 25 compose fine, the file and the read hold 20.
+        let mut over = record.clone();
+        over.session_tabs = (0..25).map(|i| format!("doc-{i}.md")).collect();
+        over.session_active = 24;
+        write_record(&path, over).expect("second write succeeds");
+        let capped = read_record(&path);
+        assert_eq!(
+            capped.session_tabs.len(),
+            SESSION_CAP,
+            "the write caps the list"
+        );
+        assert_eq!(
+            capped.session_active,
+            SESSION_CAP - 1,
+            "an out-of-range active clamps to the last kept tab",
+        );
+        // Empty session -> neither key (the pre-P1 shape stays byte-stable).
+        let mut empty = record;
+        empty.session_tabs = Vec::new();
+        empty.session_active = 0;
+        write_record(&path, empty.clone()).expect("third write succeeds");
+        let text = std::fs::read_to_string(&path).expect("record readable");
+        let value: serde_json::Value = serde_json::from_str(&text).expect("record is JSON");
+        assert!(
+            value.get("session").is_none() && value.get("session_active").is_none(),
+            "the session keys appear only beside a non-empty session",
+        );
+        assert_eq!(read_record(&path), empty);
+        cleanup(&path);
     }
 
     /// W17 step 1, absent half: no file ⇒ the launch defaults — system skin,
@@ -587,6 +848,7 @@ mod tests {
                 layout: LayoutMode::A4Portrait,
                 recent: Vec::new(), // a pre-O36 record carries no `recent` key at all
                 remote_images: false, // a pre-O44 record carries no `remote_images` key
+                ..StoredSettings::LAUNCH_DEFAULT  // and no P1 geometry/session keys
             },
             "a pre-O26 record restores its stored mode as A4Portrait (the one A4 that existed)",
         );
@@ -642,6 +904,7 @@ mod tests {
             layout: LayoutMode::A4Portrait,
             recent: Vec::new(),
             remote_images: true,
+            ..StoredSettings::LAUNCH_DEFAULT
         });
         assert_eq!(current_skin(), Skin::Bright);
         assert!(
@@ -683,6 +946,7 @@ mod tests {
                 "C:/docs/a.md".to_string(),
             ],
             remote_images: false,
+            ..StoredSettings::LAUNCH_DEFAULT
         };
         write_record(&path, record.clone()).expect("write succeeds on a fresh temp dir");
         let read = read_record(&path);
@@ -714,6 +978,7 @@ mod tests {
             layout: LayoutMode::Infinite,
             recent: Vec::new(),
             remote_images: false,
+            ..StoredSettings::LAUNCH_DEFAULT
         };
         for index in 0..12 {
             over.recent.push(format!("doc-{index}.md"));

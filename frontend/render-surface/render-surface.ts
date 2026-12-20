@@ -426,10 +426,16 @@ export function present(view: RenderView): void {
 let lastActiveTab: number | null = null;
 let pendingTabRestore: number | null = null;
 const tabScrollOffsets = new Map<number, number>();
+/** P1's browser-parity keys: the shell's tab list as last delivered - the
+ *  ordinals and strip order the Ctrl+Tab cycle walks (display data only,
+ *  the same `TabInfo[]` the strip renders from; AR-4's bound: never a
+ *  path). Empty until the first state delivery. */
+let lastTabs: readonly TabInfo[] = [];
 
 /** Render the shell's tab list into `#mv-tabs` and wire the strip's clicks. */
 function applyTabs(tabs: readonly TabInfo[] | undefined): void {
   if (tabs === undefined) return; // a one-shot view-only emission: no state
+  lastTabs = tabs;
   const strip = document.getElementById("mv-tabs");
   if (!strip) {
     // The markup is ours: this means index.html and app.js shipped
@@ -527,6 +533,85 @@ function applyTabs(tabs: readonly TabInfo[] | undefined): void {
  *  unchanged — this module still imports nothing but the mirror (D4). */
 function dispatchTabAction(action: TabAction["action"], tab: number): void {
   document.dispatchEvent(new CustomEvent<TabAction>("mv:tab-action", { detail: { action, tab } }));
+}
+
+/** P1's browser-parity keys: Ctrl+Tab / Ctrl+Shift+Tab cycle the open
+ *  documents exactly as browsers cycle tabs - next / previous in strip
+ *  order, wrapping, through the SAME `mv:tab-action` path the strip's
+ *  clicks take (the crossing stays `tab_action`, AR-4's bound intact: the
+ *  target is a display ordinal, never a path). Fewer than two tabs: no-op
+ *  (browsers do nothing either). Separate listener from
+ *  `onDocumentKeyDown` (which consumes ONLY find/zoom/print) - one chord
+ *  family per arm, no keydown matching two handlers: `Tab` is claimed by
+ *  no other arm (the find box's Tab is plain Tab - no Ctrl - and never
+ *  arrives here). */
+function onTabCycleKeydown(event: KeyboardEvent): void {
+  const cycleChord =
+    (event.ctrlKey !== event.metaKey) &&
+    !event.altKey &&
+    event.key === "Tab";
+  if (!cycleChord) return;
+  if (lastTabs.length < 2) return;
+  event.preventDefault();
+  const step = event.shiftKey ? -1 : 1;
+  const activeIndex = lastTabs.findIndex((tab) => tab.active);
+  const from = activeIndex === -1 ? 0 : activeIndex;
+  const target = lastTabs[(from + step + lastTabs.length) % lastTabs.length];
+  if (target === undefined) return;
+  dispatchTabAction("activate", target.tab);
+}
+
+/** P1's browser-parity keys: middle-click or Ctrl/Cmd+click a document
+ *  link opens it in a NEW TAB - the exact marker swap the context row's
+ *  "Open in New Tab" runs (`/__mv_open/?h=` -> `/__mv_open_tab/?h=`, the
+ *  encoded target rides unchanged; AR-7's channel). Document links only
+ *  (the marker family): fragment links keep the in-page jump and external
+ *  links keep their gate route (FR-022's one-handoff rule), and an
+ *  already-open target ACTIVATES its tab by FR-002's dedupe - the tab
+ *  contract's invariant bounds browser parity here, recorded as such. */
+function swapMarkedLinkToNewTab(link: HTMLAnchorElement): boolean {
+  const href = link.getAttribute("href");
+  if (href === null || !href.startsWith("/__mv_open/?h=")) return false;
+  window.location.href =
+    `/__mv_open_tab/?h=${href.slice("/__mv_open/?h=".length)}`;
+  return true;
+}
+
+/** The Ctrl/Cmd+click half of the gesture family - its own listener beside
+ *  the delegated click handler, owning ONLY the marked-link swap (design
+ *  C5's mounting rule: one behavior per arm). Everything else falls
+ *  through: fragment links keep `onDocumentClick`'s in-page jump even
+ *  when modified (recorded bound - the tab contract's FR-002 dedupe
+ *  forbids a second tab of the SAME document, so the browser's "new tab
+ *  at this anchor" has no tab to open), external links keep the plain
+ *  click route through the link-safety gate (FR-022's one handoff). */
+function onLinkGestureClick(event: MouseEvent): void {
+  if (!event.ctrlKey && !event.metaKey) return;
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const link = target.closest<HTMLAnchorElement>("a[href]");
+  if (link === null) return;
+  if (swapMarkedLinkToNewTab(link)) {
+    event.preventDefault();
+  }
+}
+
+/** The middle-click half - `auxclick` is the modern event for non-primary
+ *  buttons and does not collide with `click` (which fires for the primary
+ *  button only). Same swap as the Ctrl+click half; preventDefault keeps
+ *  the webview's own middle-click behavior (autoscroll / new window)
+ *  out of it entirely. */
+function onDocumentAuxClick(event: MouseEvent): void {
+  if (event.button !== 1) return;
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const link = target.closest<HTMLAnchorElement>("a[href]");
+  if (link === null) return;
+  event.preventDefault();
+  if (swapMarkedLinkToNewTab(link)) return;
+  // Non-marked links: the same bound as the click half - fragments stay
+  // in-page (their jump is the click handler's, on the primary button),
+  // external links keep the click route.
 }
 
 // ---------------------------------------------------------------------------
@@ -656,6 +741,29 @@ document.addEventListener(
   true,
 );
 
+/** Fill one mermaid slot with a fresh render - the ONE fill path (P1 item
+ *  2): the initial resolution and the dark-retheme pass share it, so the
+ *  copy corners return identically (attachCopyControl is the same call)
+ *  and the settle re-frames sheets either way. */
+async function fillMermaid(
+  slot: HTMLElement,
+  source: string,
+  block: BlockId,
+  currentEpoch: number,
+): Promise<void> {
+  const svg = await renderDiagram(source, block);
+  if (currentEpoch !== epoch) return; // a newer document owns this block
+  slot.innerHTML = svg;
+  // W8 step 2: the diagram's copy affordance, on the resolved figure
+  // (the payload is the SVG now in this block - the source attribute is
+  // never touched, so no mermaid source can reach the clipboard).
+  attachCopyControl(slot, "mermaid");
+  // DS-025 step 7: an async settle re-frames an A4 document's sheets -
+  // coalesced (a burst of settles causes ONE trailing pass, never one
+  // per block); in infinite mode `invalidate` schedules nothing.
+  invalidate("settle");
+}
+
 /** Resolve one placeholder; every failure ends in that block's badge. */
 async function resolveBlock(
   slot: HTMLElement,
@@ -667,17 +775,7 @@ async function resolveBlock(
 ): Promise<void> {
   try {
     if (kind === "mermaid") {
-      const svg = await renderDiagram(source, block);
-      if (currentEpoch !== epoch) return; // a newer document owns this block
-      slot.innerHTML = svg;
-      // W8 step 2: the diagram's copy affordance, on the resolved figure
-      // (the payload is the SVG now in this block — the source attribute is
-      // never touched, so no mermaid source can reach the clipboard).
-      attachCopyControl(slot, kind);
-      // DS-025 step 7: an async settle re-frames an A4 document's sheets —
-      // coalesced (a burst of settles causes ONE trailing pass, never one
-      // per block); in infinite mode `invalidate` schedules nothing.
-      invalidate("settle");
+      await fillMermaid(slot, source, block, currentEpoch);
       return;
     }
 
@@ -692,7 +790,9 @@ async function resolveBlock(
     // delimiters INCLUDED (the copy affordance copies it verbatim). The
     // RENDER takes the INNER expression: one wrapper pair (`$..$` /
     // `$$..$$`) stripped here, because KaTeX (every version) rejects `$`
-    // inside math mode ("Can't use function '$' in math mode").
+    // inside math mode. The BACKSLASH forms (`\(..\)`, `\[..\]`) never
+    // reach here: mdcore normalizes them to the canonical form before
+    // parse (the established practice - see normalize_backslash_math).
     const formula =
       kind === "math_display"
         ? source.replace(/^\$\$([\s\S]*)\$\$$/, "$1")
@@ -719,17 +819,88 @@ async function resolveBlock(
   }
 }
 
-/** Render one mermaid diagram to its SVG string (mermaid's own judgement —
+/** P0 / lazy mermaid (the established solution: dynamic injection on first
+ *  use - C-009's research step). The 2.6 MB engine is parsed ONLY by
+ *  documents that actually contain diagrams; a text or math document never
+ *  pays for it. The promise is the single-flight: many blocks, one
+ *  injection; a load failure rejects and the caller's per-block badge
+ *  containment (FR-007) handles it exactly like a render failure. */
+let mermaidLoading: Promise<NonNullable<typeof window.mermaid>> | null = null;
+function ensureMermaid(): Promise<NonNullable<typeof window.mermaid>> {
+  if (window.mermaid !== undefined) {
+    return Promise.resolve(window.mermaid);
+  }
+  mermaidLoading ??= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "./assets/mermaid.min.js";
+    script.onload = () => {
+      const mermaid = window.mermaid;
+      if (!mermaid) {
+        reject(new Error("mermaid asset loaded but no global"));
+        return;
+      }
+      // The explicit, rendering-only initialization (W1 step 4's rule,
+      // moved from launch to first use - the engine does not exist before
+      // a diagram asks for it).
+      mermaid.initialize({ startOnLoad: false });
+      resolve(mermaid);
+    };
+    script.onerror = () => reject(new Error("mermaid asset failed to load"));
+    document.head.append(script);
+  });
+  return mermaidLoading;
+}
+
+/** The render queue (the established pattern - mermaid.render is NOT
+ *  reentrant: its temp-element machinery collides across concurrent calls
+ *  and the diagrams corrupt each other). Lazy loading made the collision
+ *  certain (every block resumes in one batch after the engine arrives);
+ *  serializing fixes the class - a failed render never blocks the queue. */
+let mermaidQueue: Promise<unknown> = Promise.resolve();
+
+/** P1 item 2's dark diagrams - mermaid's OWN dark theme (the established
+ *  solution: the engine ships `theme: "dark"`, C-009's research step), the
+ *  one per-render config call below reads the effective skin at RENDER
+ *  time, so a skin flip mid-batch still lands every diagram right. */
+function diagramTheme(): "dark" | "default" {
+  return document.documentElement.dataset.skin === "dark" ? "dark" : "default";
+}
+
+/** Render one mermaid diagram to its SVG string (mermaid's own judgement -
  *  mdcore cannot parse mermaid syntax, design C1: "only mermaid.js in the
  *  webview can judge it"). */
-async function renderDiagram(source: string, block: BlockId): Promise<string> {
-  const mermaid = window.mermaid;
-  if (!mermaid) {
-    throw new Error("mermaid asset missing from the bundle");
+function renderDiagram(source: string, block: BlockId): Promise<string> {
+  const queued = mermaidQueue.then(async () => {
+    const mermaid = await ensureMermaid();
+    // The theme is re-asserted per render (mermaid's documented theming
+    // mechanism: initialize-then-render) - default under every other skin
+    // (FR-014's figure-pixels rule kept for the light skins).
+    mermaid.initialize({ startOnLoad: false, theme: diagramTheme() });
+    diagramAttempts += 1;
+    const result = await mermaid.render(`mv-diagram-${block}-${diagramAttempts}`, source);
+    return typeof result === "string" ? result : result.svg;
+  });
+  mermaidQueue = queued.catch(() => undefined);
+  return queued;
+}
+
+/** P1 item 2: a skin flip re-renders every FILLED diagram through the same
+ *  queue and the same fill path - dark skin gets mermaid's dark theme,
+ *  bright skins get the default back. Badged blocks are no longer in the
+ *  DOM (replaceWithBadge swapped the slot) and re-render nothing; a block
+ *  still queued re-renders with the theme its eventual render reads. */
+function rethemeDiagrams(): void {
+  const root = document.getElementById(ROOT_ID);
+  if (root === null) return;
+  for (const slot of root.querySelectorAll<HTMLElement>(
+    `div[data-mv-kind="mermaid"][data-mv-source]`,
+  )) {
+    const source = slot.getAttribute("data-mv-source");
+    const block = Number(slot.dataset.mvBlock);
+    if (source === null || !Number.isInteger(block)) continue;
+    if (slot.querySelector("svg") === null) continue; // never filled: nothing to re-theme
+    void fillMermaid(slot, source, block, epoch);
   }
-  diagramAttempts += 1;
-  const result = await mermaid.render(`mv-diagram-${block}-${diagramAttempts}`, source);
-  return typeof result === "string" ? result : result.svg;
 }
 
 /** Replace a slot in place with its badge (FR-007: the indication sits where
@@ -802,6 +973,12 @@ function applySkin(skin: EffectiveSkin): void {
  *  ever holding a choice of its own. */
 function onSystemColorSchemeChange(): void {
   applySkin(deriveSkin());
+  // P1 item 2 (2026-12-20): the skin flip re-themes the diagrams (mermaid's
+  // own dark theme under dark - the established solution) and closes the
+  // diagram viewer: its clone carries the old theme's pixels, and a modal
+  // is not something a skin flip should outlive.
+  rethemeDiagrams();
+  closeDiagramViewer();
 }
 
 // ---------------------------------------------------------------------------
@@ -2641,6 +2818,180 @@ function runContextMenuAction(action: string): void {
 }
 
 // ---------------------------------------------------------------------------
+// P1 item 2 - the DIAGRAM VIEWER (zoom/pan). The established lightbox
+// pattern (a modal stage holding the figure, wheel-zoom toward the cursor,
+// drag-pan, Esc/scrim to close - the drawio/Typora preview family; C-009's
+// research step recorded: `panzoom` and `medium-zoom` exist and are
+// established, but the modal shell is ours either way and the transform
+// math is elementary, so NO dependency joins the bundle for it). The
+// figure is a CLONE of the rendered SVG - the document's own figure keeps
+// its copy corners and its pixels untouched; the clone is chrome state,
+// nothing crosses (no message, no capability), and a skin flip closes it
+// (`onSystemColorSchemeChange`) because its pixels are the old theme's.
+// ---------------------------------------------------------------------------
+
+let viewerScale = 1;
+let viewerX = 0;
+let viewerY = 0;
+let viewerDrag: { id: number; x: number; y: number } | null = null;
+
+function diagramViewerParts(): {
+  viewer: HTMLElement;
+  stage: HTMLElement;
+  figure: HTMLElement;
+} | null {
+  const viewer = document.getElementById("mv-diagram-viewer");
+  const stage = viewer?.querySelector<HTMLElement>(".mv-diagram-stage") ?? null;
+  const figure = viewer?.querySelector<HTMLElement>(".mv-diagram-figure") ?? null;
+  if (viewer === null || stage === null || figure === null) return null;
+  return { viewer, stage, figure };
+}
+
+function applyViewerTransform(figure: HTMLElement): void {
+  figure.style.transform =
+    `translate(${viewerX}px, ${viewerY}px) scale(${viewerScale})`;
+}
+
+/** Fit the figure to the stage, centered, never upscaled past 1:1 (a small
+ *  diagram does not get blurry) - the one fit path (open + reset share it). */
+function fitViewerFigure(
+  parts: { stage: HTMLElement; figure: HTMLElement },
+  box: { w: number; h: number },
+): void {
+  const fit = Math.min(
+    parts.stage.clientWidth / box.w,
+    parts.stage.clientHeight / box.h,
+    1,
+  );
+  viewerScale = fit;
+  viewerX = (parts.stage.clientWidth - box.w * fit) / 2;
+  viewerY = (parts.stage.clientHeight - box.h * fit) / 2;
+  applyViewerTransform(parts.figure);
+}
+
+/** Open the viewer on one rendered diagram: the figure CLONE is pinned to
+ *  its viewBox size (deterministic, whatever the document's CSS scaled it
+ *  to on screen - the clone is vector, so every zoom step stays crisp). */
+function openDiagramViewer(slot: HTMLElement): void {
+  const parts = diagramViewerParts();
+  const svg = slot.querySelector("svg");
+  if (parts === null || svg === null) return;
+  const vb =
+    svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width > 0
+      ? svg.viewBox.baseVal
+      : null;
+  const rect = svg.getBoundingClientRect();
+  const box = { w: vb ? vb.width : rect.width, h: vb ? vb.height : rect.height };
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute("width", String(box.w));
+  clone.setAttribute("height", String(box.h));
+  clone.style.setProperty("max-width", "none");
+  parts.figure.replaceChildren(clone);
+  parts.viewer.hidden = false;
+  fitViewerFigure(parts, box);
+}
+
+function closeDiagramViewer(): void {
+  const parts = diagramViewerParts();
+  if (parts === null || parts.viewer.hidden) return;
+  parts.viewer.hidden = true;
+  parts.figure.replaceChildren();
+  viewerDrag = null;
+}
+
+/** Wheel = zoom toward the cursor (the lightbox convention): the scale
+ *  factor is exponential (a smooth, unit-independent step), the translate
+ *  adjusts so the point under the cursor stays put. `stopPropagation`
+ *  keeps the page-zoom's Ctrl+wheel arm from acting behind the modal. */
+function onViewerWheel(event: WheelEvent): void {
+  const parts = diagramViewerParts();
+  if (parts === null || parts.viewer.hidden) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const factor = Math.exp(-event.deltaY * 0.0015);
+  const next = Math.min(Math.max(viewerScale * factor, 0.1), 12);
+  const rect = parts.stage.getBoundingClientRect();
+  const cx = event.clientX - rect.left;
+  const cy = event.clientY - rect.top;
+  viewerX = cx - (cx - viewerX) * (next / viewerScale);
+  viewerY = cy - (cy - viewerY) * (next / viewerScale);
+  viewerScale = next;
+  applyViewerTransform(parts.figure);
+}
+
+/** Drag = pan (pointer capture keeps the drag alive outside the stage).
+ *  The close button and the hint never start a drag. */
+function onViewerPointerDown(event: PointerEvent): void {
+  if (event.button !== 0) return;
+  const parts = diagramViewerParts();
+  if (parts === null || parts.viewer.hidden) return;
+  if ((event.target instanceof Element) && event.target.closest("button") !== null) return;
+  viewerDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  parts.stage.setPointerCapture(event.pointerId);
+}
+
+function onViewerPointerMove(event: PointerEvent): void {
+  const drag = viewerDrag;
+  if (drag === null || event.pointerId !== drag.id) return;
+  const parts = diagramViewerParts();
+  if (parts === null) return;
+  viewerX += event.clientX - drag.x;
+  viewerY += event.clientY - drag.y;
+  drag.x = event.clientX;
+  drag.y = event.clientY;
+  applyViewerTransform(parts.figure);
+}
+
+function onViewerPointerUp(event: PointerEvent): void {
+  const drag = viewerDrag;
+  if (drag === null || event.pointerId !== drag.id) return;
+  viewerDrag = null;
+  const parts = diagramViewerParts();
+  parts?.stage.releasePointerCapture(event.pointerId);
+}
+
+/** Double-click = back to fit (the lightbox convention's reset). */
+function onViewerDoubleClick(): void {
+  const parts = diagramViewerParts();
+  if (parts === null || parts.viewer.hidden) return;
+  const svg = parts.figure.querySelector("svg");
+  if (svg === null) return;
+  const vb =
+    svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width > 0
+      ? svg.viewBox.baseVal
+      : null;
+  const rect = svg.getBoundingClientRect();
+  fitViewerFigure(parts, {
+    w: vb ? vb.width : rect.width,
+    h: vb ? vb.height : rect.height,
+  });
+}
+
+/** The scrim half of the close routes: a click ON THE STAGE ITSELF (not
+ *  the figure riding on it) closes; `detail >= 2` is the double-click's
+ *  second click - the reset owns it, never the close. */
+function onViewerStageClick(event: MouseEvent): void {
+  const parts = diagramViewerParts();
+  if (parts === null || parts.viewer.hidden) return;
+  if (event.target !== parts.stage) return;
+  if (event.detail >= 2) return;
+  closeDiagramViewer();
+}
+
+/** The viewer's Escape - its own capture-phase listener (the context
+ *  menu's own seam rule: "while the overlay is open the press belongs to
+ *  the overlay"), so the same keydown never also closes the find bar or
+ *  reaches the fullscreen reflex behind the modal. */
+function onViewerKeydown(event: KeyboardEvent): void {
+  const parts = diagramViewerParts();
+  if (parts === null || parts.viewer.hidden) return;
+  if (event.key !== "Escape") return;
+  closeDiagramViewer();
+  event.stopPropagation();
+  event.preventDefault();
+}
+
+// ---------------------------------------------------------------------------
 // Mounting (design C5): the module registers its handlers at load — the
 // entry script's import of `present` is what loads this module, so the
 // chrome and the launch-default skin derivation exist before any document
@@ -2840,6 +3191,22 @@ function onDocumentClick(event: MouseEvent): void {
       return;
     }
     void copyFrom(copyControl);
+    return;
+  }
+
+  // P1 item 2: a click on a rendered diagram opens the zoom/pan viewer -
+  // the established lightbox gesture. The copy corners above own their
+  // clicks (they return first), a selection drag opens nothing (the
+  // browser's own selection wins), and the figure's own pixels stay
+  // untouched (the viewer CLONES the SVG - the document keeps its figure,
+  // its corners and its geometry).
+  const diagram = target.closest<HTMLElement>('div[data-mv-kind="mermaid"]');
+  if (diagram !== null && diagram.querySelector("svg") !== null) {
+    const selection = window.getSelection();
+    if (selection === null || selection.isCollapsed) {
+      openDiagramViewer(diagram);
+      return;
+    }
   }
 }
 
@@ -2895,6 +3262,31 @@ zoomPercent = restoreZoom();
 applyZoom();
 document.addEventListener("keydown", onDocumentKeyDown);
 document.addEventListener("click", onDocumentClick);
+// P1's browser-parity keys (AR-10's family): the Ctrl+Tab cycle (its own
+// arm - `Tab` is claimed by no other keydown handler) and the link gesture
+// pair (Ctrl/Cmd+click on `click`, middle-click on `auxclick` - the modern
+// non-primary-button event, which never collides with `click`). All three
+// merge into the existing marker/CustomEvent seams - no new crossing.
+document.addEventListener("keydown", onTabCycleKeydown);
+document.addEventListener("click", onLinkGestureClick);
+document.addEventListener("auxclick", onDocumentAuxClick);
+// P1 item 2 (the diagram viewer): its capture-phase Escape (the context
+// menu's seam rule - while the overlay is open the press belongs to it)
+// plus the stage's own wheel/pointer/dblclick arms on the static markup.
+document.addEventListener("keydown", onViewerKeydown, true);
+{
+  const parts = diagramViewerParts();
+  parts?.stage.addEventListener("wheel", onViewerWheel, { passive: false });
+  parts?.stage.addEventListener("pointerdown", onViewerPointerDown);
+  parts?.stage.addEventListener("pointermove", onViewerPointerMove);
+  parts?.stage.addEventListener("pointerup", onViewerPointerUp);
+  parts?.stage.addEventListener("pointercancel", onViewerPointerUp);
+  parts?.stage.addEventListener("click", onViewerStageClick);
+  parts?.stage.addEventListener("dblclick", onViewerDoubleClick);
+  parts?.viewer
+    .querySelector<HTMLButtonElement>("button")
+    ?.addEventListener("click", closeDiagramViewer);
+}
 // O36 item 6, branch B: the delegated `contextmenu` listener (row 6's seam,
 // "beside `onDocumentClick`") — with `VIEWER_CONTEXT_MENU` false (the
 // shipped default) it is a pass-through and the ENGINE's menu shows.
@@ -2906,9 +3298,11 @@ window.addEventListener("scroll", onScrollRedraw, { passive: true });
 // step; the design's documented 100-unit accumulation fallback ships only if
 // a target's probe shows it bursts). Plain wheel never reaches here (the
 // guard returns untouched, so scrolling is untouched). Registered in
-// render-surface's module-load listener block exactly as row 7's seam says —
-// no shell involvement, and no `wheel` handler exists anywhere else in
-// `frontend/` (row 7 pin (b)).
+// render-surface's module-load listener block exactly as row 7's seam says -
+// no shell involvement, and this stays the only PAGE-level `wheel` handler
+// in `frontend/` (row 7 pin (b)) - the diagram viewer's modal wheel arm
+// (P1 item 2, 2026-12-20) is scoped to its own stage and stops propagation
+// before this arm can see it.
 window.addEventListener(
   "wheel",
   (event) => {
@@ -2939,8 +3333,8 @@ darkScheme.addEventListener("change", onSystemColorSchemeChange);
 // writes no storage for the skin (its input stays the media query alone).
 applySkin(deriveSkin());
 
-// The launch default: an explicit, rendering-only mermaid initialization —
-// no auto-run of any document class (our placeholders are data-attribute
-// driven), defaults otherwise (W1 step 4: chrome and defaults exist before
-// any document does).
-window.mermaid?.initialize({ startOnLoad: false });
+// The launch default: mermaid no longer initializes at launch - P0's lazy
+// load (ensureMermaid) injects and initializes the engine on the FIRST
+// diagram, so a document without diagrams never parses the 2.6 MB engine
+// (the owner's roadmap: "fast to launch"). KaTeX and highlight.js stay
+// launch-loaded (small, and math/code are the common case).

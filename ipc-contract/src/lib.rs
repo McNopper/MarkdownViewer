@@ -1,6 +1,6 @@
-//! ipc-contract — the eight messages crossing the shell ⇄ webview boundary
+//! ipc-contract — the ten messages crossing the shell ⇄ webview boundary
 //! (architecture component C4; design DS-003, DS-009, DS-027, DS-031 and
-//! AR-1/AR-3/AR-4).
+//! AR-1/AR-3/AR-4/AR-8/AR-10).
 //!
 //! **Types only, serde only, no behavior (D6).** Nothing else lives here: no
 //! mapping function, no reference to mdcore — DS-001's payload-in-contract
@@ -400,17 +400,20 @@ pub enum ShellToWebview {
     Render(RenderView),
 }
 
-/// The `webview-to-shell` channel — the eight messages: the explicit
+/// The `webview-to-shell` channel — nine of the ten messages (the shell's
+/// `render` completes the set): the explicit
 /// re-open — the user's F5/Ctrl+R **or** the bridge's post-subscription
 /// startup request (design C3's presentation gate fix; same variant, same
 /// wire spelling), FR-007's block-error report, O8's fourth crossing message
 /// (DS-009), — since AR-1's grant (T-039) — the field-less fifth
 /// `OpenDialog` FR-001's keyboard route emits, — since AR-3's grant
 /// (T-079, `26bbdc2`) — the field-less sixth `Back` (FR-031's Alt+← chord)
-/// and seventh `CloseDocument` (FR-032's Ctrl+W chord), and — since AR-4's
+/// and seventh `CloseDocument` (FR-032's Ctrl+W chord), — since AR-4's
 /// grant (T-095, O41's tab contract) — the eighth `TabAction` (the strip's
-/// activate/close ask, DS-031(c)'s spelling). Closed set: eight
-/// messages, no ninth message exists.
+/// activate/close ask, DS-031(c)'s spelling), — since AR-8's grant (O47,
+/// FR-045) — the field-less ninth `Forward`, and — since AR-10's grant
+/// (P1's browser-parity keys) — the field-less tenth `ReopenClosedTab`.
+/// Closed set: ten messages, no eleventh message exists.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WebviewToShell {
@@ -455,6 +458,17 @@ pub enum WebviewToShell {
     /// history entry crosses (the stacks are shell memory per tab - the
     /// no-path rule holds by construction), no capability entry.
     Forward,
+    /// AR-10's granted TENTH variant (P1's browser-parity keys):
+    /// field-less, the `Back`/`Forward` family's third - the `Ctrl+Shift+T`
+    /// chord emits `"reopen_closed_tab"` (a bare string on the wire) and the
+    /// shell re-opens the most recently closed tab through the ONE open
+    /// pipeline (`run_open` - so an already-open target activates its tab,
+    /// never a duplicate). The closed-tab stack is shell memory (paths never
+    /// cross - C4's no-path rule holds by construction), and an empty stack
+    /// is the inert end: logged, no-op, never an error (the same defensive
+    /// row `Back`'s empty history walks). Browser parity: "reopen closed
+    /// tab" repeats - each press pops the next-most-recent close.
+    ReopenClosedTab,
 }
 
 #[cfg(test)]
@@ -465,27 +479,30 @@ mod tests {
     // ------------------------------------------------------------------
     // The canonical sample set — design's Verifiability round-trip row, as
     // re-based by AR-1's grant (T-039), by DS-027's O36 widening (T-078),
-    // by AR-3's grant (T-079) and by AR-4's grant (T-095): architecture's
-    // C4 conformance row pins "all
-    // eight messages",
-    // webview→shell's nine accepts (the four of DS-020's round unchanged —
+    // by AR-3's grant (T-079), by AR-4's grant (T-095), by AR-8's grant
+    // (O47) and by AR-10's grant (P1): architecture's C4 conformance row
+    // pins "all ten messages",
+    // webview→shell's eleven accepts (the four of DS-020's round unchanged —
     // `refresh`, `block_error`, `write_clipboard` with both `text` and
     // `image_png` — plus `"open_dialog"`, AR-1's field-less fifth, plus
     // `"back"` and `"close_document"`, AR-3's field-less sixth/seventh, plus
     // `tab_action` with both action values, AR-4's object-form eighth (T-095),
-    // shell→webview's thirteen on the render wire — `payload: Some` over all
+    // `forward`, AR-8's field-less ninth (O47), and `reopen_closed_tab`,
+    // AR-10's field-less tenth (P1),
+    // shell→webview's fifteen on the render wire - `payload: Some` over all
     // three `RenderPayload` arms (the crate's own "plus both `RenderPayload`
     // arms" rule, now spent by DS-027's `empty` third arm), the `payload:
     // None` view-only update, its `a4_landscape` twin (every layout value
     // crosses byte-exactly once), DS-022's zoom-carrying view-only form and
     // DS-027's seven one-shot field forms (`action` ×3, `fit_width` ×2,
-    // `drag` ×2) - **twenty-four accepts** = DS-027's endpoint **18 accepts**
+    // `drag` ×2) - **twenty-six accepts** = DS-027's endpoint **18 accepts**
     // (13 shell→webview + 5 webview→shell, its exact table arithmetic)
     // **plus AR-3's two field-less accepts** (design: "the 18 / 10 / 12
     // endpoint plus the two field-less accepts that round adds") **plus
     // AR-4's two `tab_action` accepts and its tab-list state accept**
     // (T-095) **plus O42's `path`-sibling tabs accept** (AR-5, T-105: 15
-    // shell→webview + 9 webview→shell = 24), with
+    // shell→webview + 9 webview→shell = 24) plus AR-8's one (`forward`)
+    // plus AR-10's one (`reopen_closed_tab`) = 26, with
     // **twelve Node rejects / fourteen Rust closed-set asserts** below (the
     // endpoint of DS-023 (e) + DS-027's one motion: three one-shot-field
     // vocabulary rejects join the seven, and AR-4's `action` vocabulary
@@ -565,6 +582,10 @@ mod tests {
     /// wire - the field-less `Forward` the Alt+ArrowRight chord, the
     /// File→Forward entry and the navbar's Forward button emit.
     const FORWARD: &str = "\"forward\"";
+    /// AR-10's granted tenth message (P1's browser-parity keys, T-167): a
+    /// bare string on the wire - the field-less `ReopenClosedTab` the
+    /// Ctrl+Shift+T chord emits (browser parity: "reopen closed tab").
+    const REOPEN_CLOSED_TAB: &str = "\"reopen_closed_tab\"";
     /// AR-4's granted eighth message (T-095): an OBJECT form on the wire —
     /// the tab strip's asks, one accept per action value (DS-031(c)).
     const TAB_ACTION_ACTIVATE: &str = r#"{"tab_action":{"action":"activate","tab":1}}"#;
@@ -626,16 +647,19 @@ mod tests {
     const BAD_TABS: &str =
         r#"{"render":{"payload":null,"view":{"layout":"infinite"},"tabs":[{"tab":0}]}}"#;
 
-    /// Twenty-four accepts: fifteen shell→webview on the render wire (all three
+    /// Twenty-six accepts: fifteen shell→webview on the render wire (all three
     /// `RenderPayload` arms, the view-only update, its landscape twin, DS-022's
     /// zoom form, DS-027's seven one-shot field forms, AR-4's tab-list
-    /// state delivery and O42's `path`-sibling tabs delivery) and the nine
+    /// state delivery and O42's `path`-sibling tabs delivery) and the eleven
     /// webview→shell samples — the five unchanged ones plus AR-3's granted
     /// `back` / `close_document` (T-079) plus AR-4's granted `tab_action`
-    /// with both action values (T-095). The arithmetic is DS-027's table
-    /// (18 = 13 + 5) plus AR-3's two field-less accepts plus AR-4's two
-    /// plus AR-4's one tab-list accept plus O42's one path-sibling accept.
-    const ACCEPT_SAMPLES: [(&str, &str); 25] = [
+    /// with both action values (T-095) plus AR-8's granted `forward` (O47)
+    /// plus AR-10's granted `reopen_closed_tab` (P1). The arithmetic is
+    /// DS-027's table (18 = 13 + 5) plus AR-3's two field-less accepts plus
+    /// AR-4's two plus AR-4's one tab-list accept plus O42's one
+    /// path-sibling accept plus AR-8's one plus AR-10's one field-less
+    /// accept.
+    const ACCEPT_SAMPLES: [(&str, &str); 26] = [
         ("shell_to_webview", RENDER_DOCUMENT),
         ("shell_to_webview", RENDER_UNREADABLE),
         ("shell_to_webview", RENDER_EMPTY),
@@ -661,6 +685,7 @@ mod tests {
         ("webview_to_shell", CLOSE_DOCUMENT),
         ("webview_to_shell", TAB_ACTION_ACTIVATE),
         ("webview_to_shell", TAB_ACTION_CLOSE),
+        ("webview_to_shell", REOPEN_CLOSED_TAB),
     ];
 
     /// The Node side of architecture's C4 row: parse each payload with the
@@ -708,10 +733,10 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
     /// plus DS-027's seven one-shot field forms on the render side, both
     /// `ClipboardWrite` variants, AR-1's `open_dialog`, AR-3's
     /// `back` / `close_document` and AR-4's `tab_action` (both action
-    /// values) on the other - twenty-four accepts, eight
+    /// values) on the other - twenty-six accepts, ten
     /// messages (AR-1's grant, T-039; AR-3's, T-079; AR-4's, T-095).
     #[test]
-    fn all_eight_messages_round_trip_on_the_rust_side() {
+    fn all_ten_messages_round_trip_on_the_rust_side() {
         for sample in [
             RENDER_DOCUMENT,
             RENDER_UNREADABLE,
@@ -744,6 +769,7 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
             CLOSE_DOCUMENT,
             TAB_ACTION_ACTIVATE,
             TAB_ACTION_CLOSE,
+            REOPEN_CLOSED_TAB,
         ] {
             let message: WebviewToShell =
                 serde_json::from_str(sample).expect("webview-to-shell sample must parse");
@@ -798,7 +824,7 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
 
     /// C4 conformance, mirror half (architecture's conformance table row):
     /// the SAME payloads the Rust side parsed are handed to the TypeScript
-    /// mirror under Node - twenty-four accepts must parse and re-serialize
+    /// mirror under Node - twenty-six accepts must parse and re-serialize
     /// byte-identically, twelve out-of-contract payloads must be rejected
     /// (AR-1's grant adds the `open_dialog` accept; DS-022 adds the zoom
     /// accept + the `view.zoom` reject; DS-023 adds the landscape accept +
@@ -886,7 +912,7 @@ process.stdout.write(JSON.stringify({ accepted, rejected }));
             serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
                 panic!("driver output unusable ({error}): {:?}", output.stdout)
             });
-        assert_eq!(summary["accepted"], 25, "{summary}");
+        assert_eq!(summary["accepted"], 26, "{summary}");
         assert_eq!(summary["rejected"], 12, "{summary}");
     }
 }

@@ -1,0 +1,199 @@
+# Changelog
+
+All notable changes to MarkdownViewer, newest first. Versions follow
+[Semantic Versioning](https://semver.org/); each release is a portable
+one-file build per platform (`npx tauri build`, no installer - O32).
+
+## [0.10.0] - 2026-12-20
+
+The community-give-back round: P0 (security, fidelity, speed), P1 (the
+browser experience) and P2 (the give-back prep) shipped sequentially per
+the decided roadmap (`ROADMAP.md` carries the Purpose lines and the
+delivery log).
+
+### Added
+
+- **Link-safety gate** (P0): `http(s)` opens in the default browser as
+  always; `javascript:`/`data:`/`vbscript:`/`blob:`/`about:`/`view-source:`/
+  `file:`/`search-ms:` are refused; every other scheme and every
+  non-markdown local target needs a native Ok/Cancel confirmation before
+  the OS handler sees it (fail-closed).
+- **CSP + hostile-content fixture** (P0): a Content Security Policy in
+  `tauri.conf.json` (verbatim - `dangerousDisableAssetCspModification`,
+  so mermaid's inline SVG styles keep working) and `testdata/hostile-html.md`
+  proving author raw HTML renders as escaped text, never live markup.
+- **Fidelity trio** (P0): GitHub alerts (`[!NOTE]`...`[!CAUTION]` as
+  tinted panels), YAML front matter as GitHub's key/value table, and
+  `\(...\)` / `\[...\]` math delimiters (normalized before parse).
+- **Lazy mermaid** (P0): the diagram engine loads on first use, never at
+  launch - a document without diagrams never parses it; renders are
+  serialized (`mermaid.render` is not reentrant).
+- **Browser-parity keys** (P1): middle-click / Ctrl+click opens a link in
+  a new tab; Ctrl+Tab / Ctrl+Shift+Tab cycle tabs; Ctrl+Shift+T reopens
+  the last closed tab (the tenth wire message, `reopen_closed_tab`, with
+  a bounded closed-tab stack).
+- **Diagram zoom/pan + dark diagrams** (P1): clicking a diagram opens a
+  lightbox (wheel zoom to cursor, drag pan, double-click reset, Esc
+  close); dark skin renders diagrams with mermaid's dark theme on a
+  matching dark canvas; light skins unchanged.
+- **Session + window-geometry restore** (P1): reopen the app and the
+  workspace is as it was - tabs return lazily (the active one reads at
+  once), the window returns where it was (clamped to the current
+  monitor); state stays in the one config-dir record.
+- **Embedding freshness SLA + versions in About** (P1): the dialog names
+  the bundled engines' versions (generated from the locked tree); the SLA
+  runs on three legs (visibility, Dependabot automation, the weekly
+  `npm outdated` runbook + the release-cut rule).
+- **The give-back prep** (P2, prepared and published NOWHERE): the
+  offline-embed npm package (mermaid + KaTeX + highlight.js fully
+  offline + licenses + a checksummed manifest + a copy API), the `mdcore`
+  crate as crates.io-ready (registry metadata + a headless CLI), and the
+  counted-zero gate as reusable tooling (`@mcnopper/verify-gate`, the
+  config-driven doctrine + a CC0 synthetic corpus).
+
+### Fixed
+
+- **The black-and-white diagrams** (owner-reported): two root causes -
+  `mermaid.render` is not reentrant (serialized now) and Tauri's CSP
+  asset-modification invalidates `'unsafe-inline'` (the CSP ships
+  verbatim; pinned by a config test).
+- **The super-small window** (owner-reported): the window's create-time
+  events could persist a pre-restore rect - the geometry saver arms only
+  after the restore applies now, pre-layout captures never save, and a
+  sub-minimum stored size keeps the config default (heals a corrupt
+  record).
+
+### Changed
+
+- The bundle identifier is `com.github.mcnopper.markdownviewer` (the
+  public GitHub identity; the settings record moves with it).
+- Work tracking moved from the owner's local ticket store into this
+  repository: `ROADMAP.md` (decisions + delivery log) and
+  `docs/history.md` (the development chronology).
+
+## [0.9.1] - 2026-12-20
+
+### Fixed
+
+- Jumps land at the top of the reading area below the measured sticky
+  bars (the browser's own behavior).
+- The window bar keeps the stored skin's coloring after a restart.
+- Fragment links forgive slug drift (punctuation-run differences).
+
+## [0.9.0] - 2026-12-19
+
+### Added
+
+- Mermaid 13: whole new diagram families (Agentflow, Architecture, Block,
+  C4, Kanban, Mindmaps, Treemap and more).
+
+### Fixed
+
+- KaTeX 0.19 with the math render fixed (the render arm passed the raw
+  placeholder source - delimiters included, by design for Copy - to KaTeX,
+  which rejects it; the render now strips one wrapper pair).
+
+### Changed
+
+- The regression net (mdcore copy-contract unit + gate source pins);
+  tauri 2.13.1 / notify 9 / esbuild 0.28 / ESLint 10; the smoke corpus.
+
+## [0.8.1] - 2026-12-11
+
+### Added
+
+- `.mmd` / `.mermaid` files open directly (the Mermaid file formats -
+  the ecosystem's standard extensions).
+
+### Fixed
+
+- Same-page anchors jump in the page (the paginator-aware scroll).
+- Dependency tree patched (serde_json advisories RUSTSEC-2026-0649/0650/
+  0659, the yanked serde/sha2/pin-project-lite crates, the cross-spawn
+  critical; npm in-range bug-fix bumps).
+
+## [0.8.0] - 2026-12-01
+
+### Added
+
+- Per-tab Back/Forward navigation history (chords, File-menu entries,
+  always-visible navbar buttons; a step never opens a new tab).
+- The viewer's link context menu (Copy / Select All / Open in New Tab).
+- Link hover popups; external links in a distinct color.
+
+### Fixed
+
+- Relative+anchor links land on their section; same-page anchors.
+
+## [0.7.0] - 2026-12-01
+
+### Added
+
+- File > Exit (O43).
+- Document images with the remote-content security setting (O44, FR-042):
+  remote images are off by default and gated by one explicit setting.
+
+### Fixed
+
+- The asset route resolves against the document's directory (the
+  owner-reported missing-image defect).
+- The double-click cold-start freeze (the state lock is never held across
+  cross-thread UI writes).
+- Source-pin line-ending immunity (a CRLF checkout stays green).
+
+## [0.6.0] - 2026-11-30
+
+### Added
+
+- Tab-hover tooltip with the full path (O42, FR-039).
+
+## [0.5.0] - 2026-11-30
+
+### Added
+
+- Tabs end to end (O41, FR-038): multiple open documents, the tab strip,
+  activate/close, per-tab watches.
+
+## [0.4.0] - 2026-11-29
+
+### Fixed
+
+- The double-click cold-start freeze (hotfix; see 0.7.0 for the follow-up).
+- About tells the truth about the version.
+
+## [0.3.0] - 2026-11-29
+
+### Fixed
+
+- Watcher: macOS event-order tests (re-key removal + the setup-race drain);
+  the macOS path-form defect (absolute() resolves directories).
+
+### Changed
+
+- CI: macOS joins the gate matrix; gate-logs upload on every run.
+
+## [0.2.0] - 2026-11-28
+
+The first stable cut of the O1..O40 owner arc: the six-command
+verification gate (counted-zero), the O8 feature set (find-in-page,
+dark/bright/system skins, copy-out), the packaging gate and the
+`.md` association scripts.
+
+## [0.1.0] - 2026-11-28
+
+The scaffold release: Tauri 2 shell, mdcore render core, the watcher,
+the ipc-contract, the frontend render-surface/bridge, the offline asset
+bundling (mermaid + KaTeX + highlight.js) and the six-command gate.
+
+[0.10.0]: https://github.com/McNopper/MarkdownViewer/compare/v0.9.1...v0.10.0
+[0.9.1]: https://github.com/McNopper/MarkdownViewer/compare/v0.9.0...v0.9.1
+[0.9.0]: https://github.com/McNopper/MarkdownViewer/compare/v0.8.1...v0.9.0
+[0.8.1]: https://github.com/McNopper/MarkdownViewer/compare/v0.8.0...v0.8.1
+[0.8.0]: https://github.com/McNopper/MarkdownViewer/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/McNopper/MarkdownViewer/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/McNopper/MarkdownViewer/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/McNopper/MarkdownViewer/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/McNopper/MarkdownViewer/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/McNopper/MarkdownViewer/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/McNopper/MarkdownViewer/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/McNopper/MarkdownViewer/compare/acceptance-candidate...v0.1.0

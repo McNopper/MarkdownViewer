@@ -1,0 +1,36 @@
+{
+  "name": "@mcnopper/verify-gate",
+  "version": "0.1.0",
+  "description": "The counted-zero verification gate as reusable tooling: a config-driven step runner with per-tool counting rules, no message-text suppression, an iff-exit verdict, and an optional offline npm license inventory. MarkdownViewer's give-back (C-007) - prepared for the community, published nowhere until the owner says so.",
+  "license": "MIT",
+  "type": "module",
+  "main": "verify.mjs",
+  "exports": {
+    ".": "./verify.mjs"
+  },
+  "bin": {
+    "verify-gate": "./verify.mjs"
+  },
+  "files": [
+    "verify.mjs",
+    "gate.config.example.json",
+    "corpus/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "verification",
+    "gate",
+    "counted-zero",
+    "quality",
+    "lint",
+    "offline"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/McNopper/MarkdownViewer"
+  }
+}

@@ -218,13 +218,34 @@ function sectionEntries(entries) {
 // the dialog readable; nothing else may vary between runs.
 export function renderCredits() {
   const version = readJson(TAURI_CONF).version;
+  // P1 item 4 (FR-049): the BUNDLED ENGINES line - the versions of the
+  // offline-embedded assets (the freshness SLA's subject), read from the
+  // same locked tree as everything below and placed at the TOP of the
+  // dialog where trust looks first: "always current embeddings" made
+  // VISIBLE (no updater by purpose - the version line is the promise's
+  // face). Deterministic like the rest: the locks decide, so re-runs are
+  // byte-identical and gate step 6's compare keeps it honest.
+  const prod = npmEntries(false);
+  const dev = npmEntries(true);
+  const engines = ["mermaid", "katex", "highlight.js"].map((name) => {
+    const entry =
+      prod.find((candidate) => candidate.name === name) ??
+      dev.find((candidate) => candidate.name === name);
+    if (!entry) {
+      throw new Error(
+        `the bundled engine \`${name}\` is missing from the locked tree - the About line cannot name it`,
+      );
+    }
+    return `${entry.name} ${entry.version}`;
+  });
   const lines = [
-    `MarkdownViewer ${version} — a cross-platform Markdown viewer.`,
-    // O35 (the owner's credits: Norbert Nopper) — a STATIC line of the output
+    `MarkdownViewer ${version} - a cross-platform Markdown viewer.`,
+    // O35 (the owner's credits: Norbert Nopper) - a STATIC line of the output
     // structure, never an input, so no manifest edit can drop it and every
     // regeneration re-emits it. Labeled, it reads as an entry of its own in
     // the About dialog: identity line, author, then what the list is.
     "Author: Norbert Nopper",
+    `Bundled engines: ${engines.join(", ")}`,
     "Third-party components and their licenses, from the locked tree.",
     "",
     "npm",

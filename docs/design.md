@@ -2386,11 +2386,27 @@ canvas**, because:
   no canvas; if a fixture run shows any KaTeX element rendering in a fixed
   dark color, the identical fixed-canvas rule applies to the formula block —
   same mechanism, no new scope, settled in the same place (C5's figure rule).
-- *Nothing escalates:* the fence stays as written — architecture's watch
+- *Nothing escalates:* the fence stays as written - architecture's watch
   text routes escalation only if the fence itself would have to move, and it
   does not.
 
-## DS-013 — native title-bar theming: watch item (b) DECIDED — deferred, with reason
+**Superseded in part (P1 item 2, 2026-12-20 - the owner's roadmap row,
+FR-047):** the "fixed canvas" call stays the rule for the LIGHT skins, but
+the dark skin now re-themes the diagrams with mermaid's own dark theme AND
+pairs them with a matching dark canvas ("dark diagrams ... dark skin
+becomes consistent" is the stated outcome, and FR-014's diagram-pixels
+fence is amended for dark only). The live capture proved the pairing is
+not cosmetic: a dark theme's pale edges vanish on a light ground - exactly
+this item's own "cost with no fix" trap, reversed. The mechanism grows
+from this stage's own family: the surface reads the effective skin at
+render time (mermaid's `theme: "dark"` / `default` - the established
+solution, the engine ships it), a skin flip re-renders the filled figures
+through the one fill path, and `--mv-figure-canvas` joins the dark palette
+(print re-forces it bright with the rest, the anti-drift pin intact). The
+same round adds the diagram viewer (zoom/pan - the established lightbox
+pattern), FR-047's first clause; both are page-side, nothing crosses.
+
+## DS-013 - native title-bar theming: watch item (b) DECIDED - deferred, with reason
 
 **The call: out of scope this round; deferred to the owner with its costs
 named.** In the order it resolves:

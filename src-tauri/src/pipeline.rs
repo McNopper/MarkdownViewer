@@ -299,7 +299,16 @@ fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: R
     // cold-start double-click open: the process stayed alive, and the intake
     // trace stopped at `read OK` because BOTH trace points sat behind the
     // block (observed live 2026-11-30).
-    let (staged, recent_changed, title, menu_back_depth, menu_forward_depth, menu_presented, tabs) = {
+    let (
+        staged,
+        recent_changed,
+        title,
+        menu_back_depth,
+        menu_forward_depth,
+        menu_presented,
+        tabs,
+        session,
+    ) = {
         let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
         transition(&mut shell);
         // O44 / FR-041: the asset route's resolve root follows the state the
@@ -331,9 +340,13 @@ fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: R
         // write below happens once per real change.
         let recent_changed = shell.take_recent_change();
         // AR-4 ruling 1 (O41): the TAB LIST for this state delivery,
-        // snapshotted from the same state the title describes — the page can
+        // snapshotted from the same state the title describes - the page can
         // never receive a strip the shell disagrees with.
         let tabs = shell.tab_infos();
+        // AR-11 / P1 item 3 (FR-048): the session snapshot (paths + active),
+        // the same in-lock capture discipline - the record's session key is
+        // composed from it below, outside the section.
+        let session = shell.session_snapshot();
         (
             shell.stage(payload),
             recent_changed,
@@ -342,6 +355,7 @@ fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: R
             menu_forward_depth,
             menu_presented,
             tabs,
+            session,
         )
     };
     // No state lock is held from here: the cross-thread UI writes may wait
@@ -359,7 +373,11 @@ fn present(app: &AppHandle, transition: impl FnOnce(&mut ShellState), payload: R
         None => eprintln!("shell: set_title({title:?}) skipped: no main window"),
     }
     crate::sync_file_menu(app, menu_back_depth, menu_forward_depth, menu_presented);
-    if recent_changed {
+    // AR-11 / P1 item 3: the session copy moves first (its own compare is
+    // the write-on-change gate - no flag can miss a mutator), and either
+    // change composes ONE record write carrying every key.
+    let session_changed = crate::settings::set_session(session.0, session.1);
+    if recent_changed || session_changed {
         crate::persist_recent(app);
     }
     match staged {
@@ -651,14 +669,44 @@ pub fn handle_webview_message(app: &AppHandle, message: WebviewToShell) {
         // the DOCUMENT closes, the window stays; nothing about the window
         // crosses, so the field-less variant cannot mean quit).
         WebviewToShell::CloseDocument => close_document(app),
-        // AR-4's granted EIGHTH message (T-095, O41's tab contract) — the
+        // AR-4's granted EIGHTH message (T-095, O41's tab contract) - the
         // strip's ask: activate or close the NAMED tab (the payload is an
-        // ordinal, never a path — C4's no-path bound as AR-4 wrote it).
+        // ordinal, never a path - C4's no-path bound as AR-4 wrote it).
         // [`tab_action`] validates against the live set, runs the SAME state
         // primitives the menu routes use, and answers through the one
         // `render` message (tab list + active flag + content in one
-        // delivery — the strip's single truth).
+        // delivery - the strip's single truth).
         WebviewToShell::TabAction(action) => tab_action(app, action),
+        // AR-9's granted TENTH message (P1's browser-parity keys, T-167) -
+        // the browser's "reopen closed tab": the field-less `Ctrl+Shift+T`
+        // chord pops the shell's CLOSED-TAB stack and runs the ONE open
+        // pipeline on the result (dedupe: an already-open target activates
+        // its tab). An empty stack is the inert end - logged here, no-op,
+        // never an error (the `Back` arm's own defensive row).
+        WebviewToShell::ReopenClosedTab => reopen_closed_tab(app),
+    }
+}
+
+/// AR-9's tenth message's dispatch (P1's browser-parity keys, T-167): pop
+/// the closed-tab stack and re-open through `run_open` (the same pipeline
+/// every open route enters - so the dedupe rule applies unchanged). The
+/// empty-stack outcome is LOGGED and inert (the repo's non-success rule);
+/// the pop itself is state-only and crosses nothing (C4's no-path rule:
+/// the stack is shell memory).
+pub fn reopen_closed_tab(app: &AppHandle) {
+    let popped = {
+        let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
+        shell.reopen_last_closed()
+    };
+    match popped {
+        Some(path) => {
+            trace(&format!("reopen_closed_tab: re-opening {}", path.display()));
+            run_open(app, &path);
+        }
+        None => {
+            trace("reopen_closed_tab: no closed tab to reopen (inert)");
+            eprintln!("shell: reopen_closed_tab with an empty closed-tab stack - ignored");
+        }
     }
 }
 
@@ -671,16 +719,28 @@ pub fn handle_webview_message(app: &AppHandle, message: WebviewToShell) {
 pub fn tab_action(app: &AppHandle, action: &ipc_contract::TabAction) {
     use ipc_contract::TabActionKind;
     let index = action.tab as usize;
-    let outcome = {
+    let (outcome, read_target) = {
         let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
-        match action.action {
+        let outcome = match action.action {
             TabActionKind::Activate => shell.activate_tab(index),
             TabActionKind::Close => shell.close_tab(index),
-        }
+        };
+        // AR-11 / P1 item 3 (FR-048): a lazily restored session tab has no
+        // payload yet - its activation is a READ target, never an inert
+        // end (the payload never left the disk).
+        let read_target = match action.action {
+            TabActionKind::Activate if outcome.is_none() => shell.tab_read_target(index),
+            TabActionKind::Activate => None,
+            TabActionKind::Close => None,
+        };
+        (outcome, read_target)
     };
-    match outcome {
-        Some(payload) => present(app, |_shell| {}, payload),
-        None => {
+    match (outcome, read_target) {
+        (Some(payload), _) => present(app, |_shell| {}, payload),
+        // The lazy session leg: the ONE open pipeline reads the file - the
+        // dedupe fills and activates this very tab (never a duplicate).
+        (None, Some(path)) => run_open(app, &path),
+        (None, None) => {
             trace(&format!(
                 "tab_action: {:?} {index} inert (ignored)",
                 action.action
@@ -691,6 +751,20 @@ pub fn tab_action(app: &AppHandle, action: &ipc_contract::TabAction) {
             );
         }
     }
+}
+
+/// AR-11 / P1 item 3 (FR-048): the session restore's state half - the tabs
+/// land LAZY (payload-less) and the active tab's path answers to the
+/// caller, which reads it through the one open pipeline (the daily-driver
+/// view). The state lock lives here (the freeze discipline's module).
+pub fn restore_session(
+    app: &AppHandle,
+    tabs: Vec<String>,
+    active: usize,
+) -> Option<std::path::PathBuf> {
+    let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
+    shell.restore_session(tabs, active);
+    shell.session_active_path()
 }
 
 /// The page-load hook's half of the presentation gate: hand the held first
@@ -1157,7 +1231,7 @@ mod trace_destination {
             region.contains(r#"std::env::temp_dir().join("markdownviewer-drop-trace.log")"#),
             "trace_file keeps the platform temp default"
         );
-        for banned in [r#"C:\"#, "is_dir()", "coordinator", "HephaestusTest"] {
+        for banned in [r#"C:\"#, "is_dir()", "coordinator", r#"Temp\"#] {
             assert!(
                 !region.contains(banned),
                 "trace_file must not carry `{banned}` (machine-specific preference): {region}"

@@ -510,6 +510,22 @@ plane's association script registers all three. Source: the Mermaid
 ecosystem's integration convention (the owner's link,
 "Building an Integration - File extensions: .mmd or .mermaid; MIME type:
 text/vnd.mermaid").
+O50 and O51 (owner directives, 2026-12-20) state the PURPOSE the work
+is judged by, both recorded as constraints (C-007, C-008): the
+architecture SHALL stay modular so its parts can be given back to the
+community (O50: "our architecture should be modular. that we can give
+things back to the community."), and every addition SHALL be justified
+by outcome and value against the mission - never by the ease of
+producing it (O51: "in the age of AI, output is easy. However, outcome
+and value, this is challenging. So, the purpose needs to be noted.").
+O52 (owner directive, 2026-12-20, later the same day) supersedes O31's
+store-placement decision: "for now on, you work with a markdown roadmap
+only" and "goal is, that any dependency on Hephaestus and the .harness
+we remove." Work is tracked in this repository's `ROADMAP.md` alone -
+no ticket store, no ticket tooling, no harness checkout; what the
+harness store held that matters (the decision trail and the per-item
+evidence) moves into repository markdown. O31's proof-of-concept
+rationale is history; the dependency is what goes.
 
 ## User Stories
 
@@ -3573,6 +3589,115 @@ sentence it distills) and **Oracle** (the observable pass/fail check).
     case-parity pin for all three extensions, the filter pin, the
     register/unregister mirror-pair probe (AC-015's family).
 
+- **FR-022 amendment (P0, the link-safety gate).** The "external
+  default" is amended: `http(s)` targets open in the default browser as
+  ever; script- and data-carrying schemes (`javascript:`, `data:`,
+  `vbscript:`, `blob:`, `about:`, `view-source:`, `file:`, `search-ms:`)
+  are REFUSED (cancelled and logged - no handler ever sees them); every
+  other scheme (`mailto:`, `ms-settings:`, unknown) and every
+  gate-refused local target (a link to `setup.bat` and friends) is
+  CONFIRMED in a native dialog before the OS handler is reached - a
+  document can never silently launch anything.
+  - Purpose (C-008's line): trust - everyone who opens documents from
+    the internet; a README must never become a launchpad.
+  - Oracle: the `link_safety` unit (the scheme table, pinned) + owner-run:
+    click a `setup.bat` link - the confirm appears; Cancel - nothing
+    happens; an `https:` link - the browser opens as ever.
+
+- **FR-047 (P1 item 2: diagram zoom/pan + dark diagrams).** A rendered
+  diagram is inspectable and legible in every skin:
+  1. **Zoom/pan** - clicking a rendered diagram opens a modal viewer
+     holding the figure: the wheel zooms toward the cursor, dragging pans,
+     double-click returns to fit, and Esc / the scrim / the close button
+     dismiss (Esc belongs to the viewer while it is open). The document's
+     own figure keeps its pixels, its copy corners and its geometry - the
+     viewer shows a CLONE; nothing crosses (no message, no capability).
+  2. **Dark diagrams** - under the dark skin the diagrams render with
+     mermaid's own dark theme (the engine ships it) AND on a matching
+     dark figure canvas (the theme's own `#333` ground - a live capture
+     proved dark-theme edges vanish on a light one); the light skins keep
+     the default theme and the fixed light `--mv-figure-canvas` exactly
+     as ruled. This AMENDS FR-014's diagram-pixels fence ("not re-themed")
+     and design's watch item (a) "fixed canvas" call for the dark skin
+     only - the owner's roadmap row supersedes both (both stay the rule
+     for the light skins), because "dark skin becomes consistent" is the
+     stated outcome. A skin flip re-renders the filled diagrams and closes
+     the viewer (its clone carries the old theme's pixels).
+  - Purpose (C-008's line): big architecture diagrams become readable
+    (zoom/pan), and the dark skin becomes consistent - for everyone
+    reading large documents at night.
+  - Source: the decided roadmap (owner, 2026-12-20, P1 row 2 - "Big
+    architecture diagrams become readable; dark skin becomes consistent").
+  - Oracle: owner-run - click a large diagram: the viewer opens fit;
+    scroll: zoom follows the cursor; drag: pans; double-click: fit again;
+    Esc: closes. Switch to dark: diagrams render dark (mermaid's theme);
+    back to bright: default again. Headless legs: the
+    `the_diagram_viewer_and_the_dark_retheme_are_pinned` source pins (the
+    viewer's arms, the one fill path, the theme-at-render derivation, the
+    skin-flip retheme, the print-hide).
+
+- **FR-048 (P1 item 3: session + window-geometry restore).** The
+  application remembers the daily-driver's state across launches, and the
+  state stays in the ONE config-dir record (`view-settings.json`):
+  1. **Window geometry** - position, client size (physical pixels) and the
+     maximized flag save on move/resize (throttled to one write per second)
+     and flush at close and at File->Exit; the launch restores them,
+     clamped to the current monitor so a saved rect from a disconnected
+     monitor can never park the window off-screen.
+  2. **Session** - the open tabs (paths, strip order) and the active index
+     save on every tab-shape change (the record's write-on-change seam);
+     the launch restores them LAZY: the tabs return payload-less (nothing
+     reads and nothing watches until a tab is first activated, and
+     activation of an unread tab runs the one open pipeline), the active
+     one reads at once, and an argv document still wins the launch (the
+     session's active is the fallback). Cap 20 tabs (this stage's figure,
+     the recents cap's precedent).
+  This AMENDS the old "no window geometry, no window state" fence
+  (FR-025/FR-030/SW-007's wording) and the tab model's "the tab set never
+  persists" line (FR-038(b)) - the owner's roadmap row supersedes them
+  ("state stays in the config dir"); the C-003 fence is UNCHANGED: paths
+  and five numbers, never document content, never file bytes.
+  - Purpose (C-008's line): daily-driver comfort - reopen the app and the
+    workspace is as it was, for everyone who reads across sessions.
+  - Source: the decided roadmap (owner, 2026-12-20, P1 row 3 - "Session +
+    window-geometry restore | Daily-driver comfort; state stays in the
+    config dir").
+  - Oracle: owner-run - open two documents, close the app, relaunch: both
+    tabs return with the active one shown; move/resize the window, close,
+    relaunch: the window is where it was (a maximized window relaunches
+    maximized). Headless legs: the record round-trip units (geometry /
+    session / caps / emission rules / pre-P1 records read fine), the lazy
+    restore + read-target state units, the geometry-clamp unit, and the
+    `the_session_and_geometry_wiring_is_pinned` source pins.
+
+- **FR-049 (P1 item 4: embedding freshness SLA + versions in About).**
+  "Always current embeddings" is a PROMISE, not luck (the no-updater rule
+  stands - freshness is the substitute):
+  1. **Versions in About** - the dialog names the bundled engines'
+     versions (`Bundled engines: mermaid X, katex Y, highlight.js Z`) at
+     its top, GENERATED from the locked tree by `tools/gen-credits.mjs` -
+     the version shown IS the version the lock resolved (command 6's
+     regenerate-and-compare keeps the two identical), never a hardcoded
+     hope.
+  2. **Freshness SLA** - three named legs (system.md's gate section owns
+     the full wording): the visibility above; automation
+     (`.github/dependabot.yml`, the established solution - GitHub's
+     built-in dependency PRs, each gated by the six-command CI); and the
+     online runbook cadence - `npm outdated` joins the weekly run, and at
+     every release cut the bundled engines SHALL be current or the gap
+     SHALL carry a written per-engine rationale (a gap older than one
+     release cycle escalates to the owner).
+  - Purpose (C-008's line): trust - the offline bundle is visibly and
+    verifiably current, for everyone reading documents on the viewer.
+  - Source: the decided roadmap (owner, 2026-12-20, P1 row 4 - "Embedding
+    freshness SLA + versions in About | Trust").
+  - Oracle: owner-run - Help -> About: the dialog's top line names the
+    three engines with their versions, matching `package-lock.json`.
+    Headless legs: the `bundled_engine_versions_are_pinned_in_the_credits`
+    pin (the generator's line + the locked versions + the throw-on-missing)
+    and gate step 6's credits freshness compare (a stale or drifted line
+    fails the gate).
+
 ## Non-Functional Requirements
 
 Only the qualities the owner named matter here: speed (dominant), cross-platform
@@ -3884,6 +4009,60 @@ proposals, each defensible from the constraints stated alongside it.
 
 Assumptions (reasonable defaults taken from the owner's text; challenged in
 *Open questions* where they matter):
+- **C-007 (modular for community give-back).** The architecture SHALL stay
+  **modular so that its parts can be given back to the community**: the
+  render core, the wire contract, the file watcher, the offline asset
+  bundling, the verification gate and the test corpus are to remain
+  extractable and publishable as standalone open-source components. Two
+  things are fixed here, both from O50's one sentence: a **purpose** -
+  the module boundaries are not hygiene alone but a product goal (others
+  can reuse the parts) - and a **guardrail** - future work SHALL NOT blur
+  the boundaries that make extraction possible (no framework imports into
+  the pure core, no path knowledge in the wire types, no behavior in the
+  contract crate - the D2/D6 rules serve this goal literally).
+
+  Read as a constraint, not a functional requirement: it governs how the
+  software is SHAPED (its architecture), not what it does at runtime -
+  the same class of rule as C-001 and C-006. Its deliverable clause is
+  the architecture stage's: the modularity map (which module is
+  publishable as what) belongs in docs/architecture.md beside the D-rules,
+  and the community-give-back research round's ADD list is judged against
+  it.
+
+
+- **C-008 (purpose before output).** Every addition to this product SHALL
+  be justified by the **outcome and value** it delivers against the
+  stated mission - never by the ease of producing it. Two things are
+  fixed here, both from O51's one sentence: the AI-era reading - that
+  producing output (code, features, pages of documentation) is now
+  cheap, so producibility is NOT a reason to build - and the decision
+  rule - every roadmap item, requirement and refinement records **what
+  outcome it serves and for whom**, and an item whose purpose cannot be
+  stated is not added ("if the changes are minimal, we use it" applies
+  to HOW, never to WHETHER).
+
+  Read as a constraint on selection, not on behavior: it governs which
+  requirements enter this document and which roadmap items ship - the
+  same class as C-007, and the companion to it (C-007 says what the
+  architecture must keep possible; C-008 says why anything exists at
+  all). Its Oracle: every new FR/roadmap item carries a Purpose line
+  (outcome + beneficiary) - a missing Purpose line is a failed review.
+
+- **C-009 (established solutions first).** Before implementing anything of
+  our own, the work SHALL research whether an **established solution
+  already exists** - a library, a crate, an upstream feature flag, a
+  documented pattern - and ADOPT it where it does. Custom implementation
+  happens only where no established solution fits the mission. Owner,
+  2026-12-20: "before implementing, research if already an established
+  solution already exists." / "before we implement something on our own."
+
+  Read as a constraint on how work STARTS, the companion to C-008 (which
+  asks WHETHER, this asks HOW): the research step precedes design and
+  implementation, and the evidence ("no established solution exists,
+  because ...") is recorded with the item's Purpose line. The P0
+  round's own proof: GitHub alerts and YAML front matter turned out to
+  be pulldown-cmark feature flags (ENABLE_GFM / metadata blocks) - adopt,
+  do not rebuild.
 
 - **A-001:** Input documents are local files on the user's machine, in Markdown.
   (Source: O1 — "open a file, render it".)

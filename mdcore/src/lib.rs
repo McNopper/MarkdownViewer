@@ -57,6 +57,7 @@ use std::collections::VecDeque;
 use std::ops::Range;
 
 use pulldown_cmark::{html, CodeBlockKind, CowStr, Event, Options, Parser, Tag, TagEnd};
+use std::borrow::Cow;
 
 /// Document-order id of a marked block (design C1: `BlockId = u32`).
 pub type BlockId = u32;
@@ -132,7 +133,88 @@ pub fn render_mermaid_document(source: &str) -> RenderedDocument {
     render_document(&format!("{fence}mermaid\n{source}\n{fence}\n"))
 }
 
+/// P0 / the fidelity trio - the backslash math delimiters (`\(..\)`, `\[..\]`,
+/// the LaTeX / AI-paste convention): normalized to the canonical `$..$` /
+/// `$$..$$` BEFORE parse. This is the established practice (VS Code's math
+/// extensions normalize the same way), and it is the ROBUST choice here:
+/// pulldown-cmark CONSUMES the escape backslashes (`\(` arrives as a text
+/// event starting at `(`), so post-parse detection cannot see the pair -
+/// while the parse-level math engine then handles cross-inline formulas, the
+/// `$` diagnostics and the whole math pipeline unchanged. Fenced code blocks
+/// and inline code spans are SKIPPED - their bytes stay literal (no code
+/// text can be corrupted). std-only (D2). Bound recorded: a formula's copy
+/// source is the CANONICAL `$..$` form after normalization.
+fn normalize_backslash_math(source: &str) -> Cow<'_, str> {
+    if !source.contains("\\(") && !source.contains("\\[") {
+        return Cow::Borrowed(source);
+    }
+    let mut out = String::with_capacity(source.len());
+    let mut in_fence = false;
+    for line in source.split_inclusive('\n') {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            in_fence = !in_fence;
+            out.push_str(line);
+            continue;
+        }
+        if in_fence {
+            out.push_str(line);
+            continue;
+        }
+        let mut in_code = false;
+        let bytes = line.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'`' => {
+                    // an inline code span: copy the run and the span verbatim
+                    let run_start = i;
+                    while i < bytes.len() && bytes[i] == b'`' {
+                        i += 1;
+                    }
+                    out.push_str(&line[run_start..i]);
+                    in_code = !in_code;
+                }
+                b'\\' if !in_code => {
+                    let next = bytes.get(i + 1).copied();
+                    match next {
+                        Some(b'(') | Some(b')') => {
+                            out.push('$');
+                            i += 2;
+                        }
+                        Some(b'[') | Some(b']') => {
+                            out.push_str("$$");
+                            i += 2;
+                        }
+                        Some(other) => {
+                            out.push('\\');
+                            out.push(other as char);
+                            i += 2;
+                        }
+                        None => {
+                            out.push('\\');
+                            i += 1;
+                        }
+                    }
+                }
+                _ => {
+                    // copy the UTF-8 char verbatim
+                    let start = i;
+                    i += 1;
+                    while i < bytes.len() && (bytes[i] & 0xC0) == 0x80 {
+                        i += 1;
+                    }
+                    out.push_str(&line[start..i]);
+                }
+            }
+        }
+    }
+    Cow::Owned(out)
+}
+
 pub fn render_document(source: &str) -> RenderedDocument {
+    let normalized = normalize_backslash_math(source);
+    let source = normalized.as_ref();
     let mut renderer = Renderer::new(
         source,
         Parser::new_ext(source, options()).into_offset_iter(),
@@ -153,9 +235,13 @@ pub fn render_document(source: &str) -> RenderedDocument {
 
 /// Q-004's decided dialect set — GFM tables, strikethrough and task lists,
 /// plus footnotes and `$…$`/`$$…$$` math (SW-002 / Q-004 name exactly this
-/// enumeration). `ENABLE_GFM` (blockquote alert tags) is deliberately off:
-/// it adds a construct no requirement names (Q-006 discipline — no invented
-/// scope), and everything Q-004 lists is already covered by the flags below.
+/// enumeration). Since the P0 fidelity round (the owner's roadmap,
+/// 2026-12-20) `ENABLE_GFM` is ON: the flag carries EXACTLY the blockquote
+/// alert tags (`[!NOTE]`/`[!TIP]`/`[!IMPORTANT]`/`[!WARNING]`/`[!CAUTION]` —
+/// the pulldown-cmark docs name nothing else behind it), and real-world and
+/// AI-written documents start with them. `ENABLE_YAML_STYLE_METADATA_BLOCKS`
+/// joins for the front-matter table (GitHub's own rendering). Both are
+/// ADOPTED upstream solutions (C-009: established solutions first).
 fn options() -> Options {
     let mut options = Options::empty();
     options.insert(Options::ENABLE_TABLES);
@@ -163,7 +249,47 @@ fn options() -> Options {
     options.insert(Options::ENABLE_TASKLISTS);
     options.insert(Options::ENABLE_FOOTNOTES);
     options.insert(Options::ENABLE_MATH);
+    options.insert(Options::ENABLE_GFM);
+    options.insert(Options::ENABLE_YAML_STYLE_METADATA_BLOCKS);
     options
+}
+
+/// P0 / the fidelity trio - YAML front matter's established rendering
+/// (GitHub's own): a two-column key/value table. std-only by D2 (no YAML
+/// crate may enter mdcore): simple `key: value` lines become rows; a line
+/// without a separator carries its text in the value column; empty lines
+/// and `#` comments are skipped. Cell text is escaped (the same discipline
+/// as author HTML - nothing in this table is ever live markup).
+fn metadata_table(content: &str) -> String {
+    fn escape_into(out: &mut String, text: &str) {
+        for ch in text.chars() {
+            match ch {
+                '&' => out.push_str("&amp;"),
+                '<' => out.push_str("&lt;"),
+                '>' => out.push_str("&gt;"),
+                '"' => out.push_str("&quot;"),
+                other => out.push(other),
+            }
+        }
+    }
+    let mut out = String::with_capacity(content.len() * 2 + 96);
+    out.push_str(
+        "<table class=\"mv-metadata\"><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody>",
+    );
+    for line in content.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (key, value) = line.split_once(':').unwrap_or((line, ""));
+        out.push_str("<tr><td>");
+        escape_into(&mut out, key.trim());
+        out.push_str("</td><td>");
+        escape_into(&mut out, value.trim());
+        out.push_str("</td></tr>");
+    }
+    out.push_str("</tbody></table>");
+    out
 }
 
 /// The event-stream transform: one pass over pulldown-cmark's offset iterator
@@ -183,6 +309,11 @@ struct Renderer<'src, I> {
     /// Events produced while splitting one `Text` event (prefix / placeholder /
     /// suffix), drained on the following `next()` calls.
     pending: VecDeque<Event<'src>>,
+    /// P0 / the fidelity trio: the YAML front matter's raw content, captured
+    /// between `MetadataBlock` boundaries and re-emitted as GitHub's
+    /// key/value table (never as body text - the parser would otherwise
+    /// drop the block silently).
+    metadata: Option<String>,
     blocks: Vec<BlockMark>,
     diagnostics: Vec<Diagnostic>,
     next_id: BlockId,
@@ -199,6 +330,7 @@ where
             in_plain_code_block: false,
             last_replaced: None,
             pending: VecDeque::new(),
+            metadata: None,
             blocks: Vec::new(),
             diagnostics: Vec::new(),
             next_id: 0,
@@ -352,6 +484,19 @@ where
         loop {
             let (event, range) = self.inner.next()?;
             match event {
+                // P0 / the fidelity trio - YAML front matter (the established
+                // solution: pulldown's metadata block, rendered as GitHub's
+                // key/value table): the block is CONSUMED here - its Start and
+                // End never reach push_html, its lines are captured, and the
+                // table is emitted as OUR html at the End position.
+                Event::Start(Tag::MetadataBlock(_)) => {
+                    self.metadata = Some(String::new());
+                    continue;
+                }
+                Event::End(TagEnd::MetadataBlock(_)) => {
+                    let content = self.metadata.take().unwrap_or_default();
+                    return Some(Event::Html(metadata_table(&content).into()));
+                }
                 Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info)))
                     if info.split_whitespace().next() == Some("mermaid") =>
                 {
@@ -365,6 +510,14 @@ where
                     self.in_plain_code_block = false;
                     return Some(event);
                 }
+                Event::Text(text) if self.metadata.is_some() => {
+                    // Inside a front-matter block: capture verbatim, never
+                    // math-scanned, never body text.
+                    if let Some(buffer) = self.metadata.as_mut() {
+                        buffer.push_str(&text);
+                    }
+                    continue;
+                }
                 Event::Text(text) if !self.in_plain_code_block => {
                     if let Some(event) = self.text_event(text, range) {
                         return Some(event);
@@ -376,6 +529,17 @@ where
                 }
                 Event::DisplayMath(_) => {
                     return Some(self.math_placeholder(BlockKind::MathDisplay, range));
+                }
+                // P0 / the hostile fixture: AUTHOR raw HTML never reaches the
+                // DOM as live markup - block AND inline classes alike become
+                // TEXT, which push_html escapes. OUR placeholder events are
+                // constructed in the arms above (and queued in `pending`) and
+                // stay raw HTML - the seam that tells the two apart is exactly
+                // this match. (The probe that caught the gap: inline raw HTML
+                // arrives as `Event::InlineHtml`, a DIFFERENT variant from the
+                // block `Event::Html` - both must land here.)
+                Event::Html(html) | Event::InlineHtml(html) => {
+                    return Some(Event::Text(html));
                 }
                 // W13 step 2 / DS-015: classify at render — every href with no
                 // scheme that is not fragment-only and not protocol-relative is
@@ -674,14 +838,114 @@ mod tests {
         );
     }
 
-    /// The math PLACEHOLDER's source-shape contract (FR-013(iii)): the
-    /// attribute carries the ORIGINAL markup - the `$`/`$$` delimiters
-    /// INCLUDED - because the copy affordance copies it verbatim. The
-    /// surface's render arm is what strips one wrapper pair before KaTeX
-    /// (every KaTeX version rejects `$` inside math mode); this unit is the
-    /// regression pin for the SHAPE that made that strip necessary - if
-    /// this ever starts emitting stripped sources, the copy affordance
-    /// loses the original markup and the surface's strip must move with it.
+    /// P0 / the fidelity trio - GitHub alerts (the established solution:
+    /// pulldown's ENABLE_GFM, its own markdown-alert-* classes).
+    #[test]
+    fn github_alerts_render_with_the_alert_classes() {
+        let doc = render_document("> [!NOTE]\n> Remember this.\n\n> [!CAUTION]\n> Careful.\n");
+        assert!(
+            doc.html.contains("markdown-alert-note"),
+            "a [!NOTE] blockquote carries the alert class (got: {})",
+            doc.html,
+        );
+        assert!(
+            doc.html.contains("markdown-alert-caution"),
+            "a [!CAUTION] blockquote carries the alert class (got: {})",
+            doc.html,
+        );
+        assert!(
+            !doc.html.contains("[!NOTE]"),
+            "the marker itself is consumed by the parser, never rendered",
+        );
+    }
+
+    /// P0 / the fidelity trio - YAML front matter (the established solution:
+    /// pulldown's metadata block, rendered as GitHub's key/value table).
+    #[test]
+    fn front_matter_renders_as_a_key_value_table() {
+        let doc = render_document("---\ntitle: The doc\nstatus: draft\n---\n\nBody text.\n");
+        assert!(
+            doc.html.contains("mv-metadata"),
+            "the front matter becomes a table, not body text (got: {})",
+            doc.html,
+        );
+        assert!(
+            doc.html.contains("<td>title</td>") && doc.html.contains("<td>The doc</td>"),
+            "key and value land in the table cells (got: {})",
+            doc.html,
+        );
+        assert!(
+            doc.html.contains("Body text."),
+            "the document body renders after the table (got: {})",
+            doc.html,
+        );
+    }
+
+    /// P0 / the fidelity trio - the backslash math delimiters (the AI-paste
+    /// convention): `\(..\)` / `\[..\]` open math exactly like `$`/`$$`;
+    /// the copy contract keeps the delimiters as written.
+    #[test]
+    fn backslash_math_delimiters_open_math() {
+        let doc = render_document("Mass \\(E = mc^2\\) here.\n\n\\[x = y\\]\n");
+        assert_eq!(
+            doc.html.matches("data-mv-kind=\"math_inline\"").count(),
+            1,
+            "\\(..\\) opens INLINE math (got: {})",
+            doc.html,
+        );
+        assert_eq!(
+            doc.html.matches("data-mv-kind=\"math_display\"").count(),
+            1,
+            "\\[..\\] opens DISPLAY math (got: {})",
+            doc.html,
+        );
+        assert!(
+            doc.html.contains("data-mv-source=\"$E = mc^2$\""),
+            "the normalizer's canonical form is the copy source (the recorded \
+             bound of this class) (got: {})",
+            doc.html,
+        );
+    }
+
+    #[test]
+    fn author_raw_html_is_escaped_never_live() {
+        let doc = render_document(
+            "<script>window.__pwned = true;</script>\n\n<img src=\"x\" onerror=\"pwn()\">\n\n<iframe src=\"https://x\"></iframe>\n",
+        );
+        assert!(
+            !doc.html.contains("<script"),
+            "no live script tag may ever reach the html (got: {})",
+            doc.html,
+        );
+        assert!(
+            !doc.html.contains("<iframe"),
+            "no live iframe may ever reach the html (got: {})",
+            doc.html,
+        );
+        assert!(
+            !doc.html.contains("<img"),
+            "no live img tag (with its onerror) may reach the html (got: {})",
+            doc.html,
+        );
+        // ESCAPED, not dropped: the markup's text survives as text - the
+        // reader sees what the author wrote, and nothing executes.
+        assert!(
+            doc.html.contains("&lt;script&gt;"),
+            "the author's markup is escaped into text, not silently dropped \
+             (got: {})",
+            doc.html,
+        );
+        // The INLINE class too (the probe's lesson: inline raw HTML arrives
+        // as `Event::InlineHtml`, a different variant - the gap that let a
+        // live `<script>` through mid-paragraph).
+        let inline = render_document("Script tag: <script>window.__pwned = true;</script>\n");
+        assert!(
+            !inline.html.contains("<script") && inline.html.contains("&lt;script&gt;"),
+            "INLINE raw HTML is escaped exactly like the block class (got: {})",
+            inline.html,
+        );
+    }
+
     #[test]
     fn a_math_placeholder_keeps_the_original_markup_for_copy() {
         let doc = render_document("Math $E = mc^2$ here.\n\n$$\\int_0^1 x$$\n");

@@ -489,8 +489,32 @@ core" phrase pointed at without existing — is now stated, exactly:
   8.74.0 with the reviewed `BlueOak-1.0.0` admission below and the moderate
   count went **7 → 0**.
 
+**Embedding freshness SLA (P1 item 4 / FR-049, 2026-12-20) - "always current
+embeddings" as a PROMISE, not luck (no updater by purpose).** The subject is
+the bundled runtime assets - `mermaid`, `katex`, `highlight.js` - whose
+versions are now **named at the top of About** (`Bundled engines: ...`,
+generated from the locked tree by `tools/gen-credits.mjs` and kept honest by
+command 6's regenerate-and-compare: the version the dialog shows IS the
+version the lock resolved, never a hope). The promise has three named legs:
+
+- **Visibility (shipped):** the About line above - the shipped truth, in the
+  dialog, on every platform build.
+- **Automation (shipped):** `.github/dependabot.yml` - the established
+  solution (GitHub's built-in dependency PRs; no external service, nothing
+  published) - bumps npm weekly and Cargo monthly, each PR gated by the
+  six-command CI before it can merge.
+- **Cadence + verdict (runbook, online - the advisory scan's sibling):**
+  `npm outdated` joins the weekly online run; at **every release cut** the
+  bundled engines SHALL be at the ecosystem's current stable or the gap
+  SHALL carry a written, per-engine rationale in the release notes (the
+  same written-acceptance discipline as the advisory floor). A gap older
+  than one release cycle escalates to the owner - freshness drifts only by
+  decision, never by neglect. (Re-evaluation note, 2026-12-20: the known
+  accepted `katex` advisory `GHSA-238p-pmpm-9mq7` above is **discharged**
+  by the 0.19.1 bump of v0.9.0 - the fix landed in 0.18.2.)
+
 **No suppression rule (NFR-QA-001):** the counting driver has **no
-message-text allow-list** — a diagnostic is never ignored by content. The only
+message-text allow-list** - a diagnostic is never ignored by content. The only
 exclusions are *path scopes declared up front* in the tool configs: vendored
 third-party assets (`mermaid.min.js`, `katex/…` dist files copied by the
 build) and `node_modules/` are third-party code, never project lint targets —

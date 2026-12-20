@@ -1,0 +1,37 @@
+{
+  "name": "@mcnopper/offline-embed",
+  "version": "0.1.0",
+  "description": "Ship mermaid + KaTeX + highlight.js fully offline in any app: the pinned dists, their licenses, a version manifest with checksums, and a tiny copy API. Prepared for the community (MarkdownViewer's give-back, C-007) - published nowhere until the owner says so.",
+  "license": "MIT",
+  "type": "module",
+  "main": "embed.mjs",
+  "exports": {
+    ".": "./embed.mjs"
+  },
+  "bin": {
+    "offline-embed": "./embed.mjs"
+  },
+  "files": [
+    "embed.mjs",
+    "assets/",
+    "manifest.json",
+    "NOTICE.md",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "mermaid",
+    "katex",
+    "highlight.js",
+    "offline",
+    "embed",
+    "vendor"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/McNopper/MarkdownViewer"
+  }
+}

@@ -273,6 +273,31 @@ export function start(): void {
       });
   });
 
+  // AR-9's granted TENTH chord (P1's browser-parity keys, T-167):
+  // Ctrl+Shift+T - the browser's "reopen closed tab", the exact family rule
+  // Ctrl+O / Ctrl+W use (exactly one of Ctrl/Cmd held) plus Shift. Emits the
+  // field-less `"reopen_closed_tab"`; the shell pops its CLOSED-TAB stack
+  // (its own memory - no path crosses, C4) and runs the one open pipeline.
+  // `t` is claimed by no other keydown arm, so no keydown matches two
+  // handlers; the empty-stack press is the shell's logged no-op.
+  window.addEventListener("keydown", (keyboardEvent) => {
+    const reopenChord =
+      (keyboardEvent.ctrlKey !== keyboardEvent.metaKey) &&
+      keyboardEvent.shiftKey &&
+      !keyboardEvent.altKey &&
+      keyboardEvent.key.toLowerCase() === "t";
+    if (!reopenChord) return;
+    keyboardEvent.preventDefault();
+    const message: WebviewToShell = "reopen_closed_tab";
+    void emit(WEBVIEW_TO_SHELL, message)
+      .then(() => {
+        console.log("bridge: Ctrl+Shift+T chord -> reopen_closed_tab emitted");
+      })
+      .catch((error) => {
+        console.error("bridge: Ctrl+Shift+T chord emit failed:", error);
+      });
+  });
+
   // AR-8's navbar BUTTON routes (O47 / FR-045): the navbar's Back/Forward/
   // Reload buttons dispatch `mv:nav-back` / `mv:nav-forward` /
   // `mv:nav-reload` (DS-007's CustomEvent pattern, the mv:tab-action

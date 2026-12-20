@@ -42,6 +42,7 @@ use std::process::Command;
 use ipc_contract::ReadError;
 use tauri::plugin::{Builder as PluginBuilder, TauriPlugin};
 use tauri::{Manager, Url, Webview, Wry};
+use tauri_plugin_dialog::DialogExt;
 
 use crate::open::drop_intake;
 use crate::pipeline::{run_navigate, run_open_with_anchor};
@@ -277,6 +278,56 @@ fn open_externally(target: &str) {
     }
 }
 
+/// P0 / the link-safety gate (the owner's roadmap decision, 2026-12-20;
+/// the research round's finding: a document link could launch
+/// `setup.bat` / `ms-settings:` / `file://host/share` with no prompt).
+/// What a DOCUMENT link may do, classified PURE over the URL so the
+/// units pin the table:
+///
+/// * `Browser` - `http`/`https`: the default browser, exactly as FR-022
+///   always did (external links are the viewer's one outbound surface).
+/// * `Refuse` - script- and data-carrying schemes (`javascript:`,
+///   `data:`, `vbscript:`, `blob:`, `about:`, `view-source:`, `file:`,
+///   `search-ms:`): no handler ever sees them; the click is cancelled and
+///   logged (browsers block the same class).
+/// * `Confirm` - everything else (`mailto:`, `ms-settings:`, unknown
+///   custom schemes) and every gate-refused local target: one native
+///   question before the OS handler is ever reached.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LinkSafety {
+    Browser,
+    Confirm,
+    Refuse,
+}
+
+pub(crate) fn link_safety(url: &Url) -> LinkSafety {
+    match url.scheme() {
+        "http" | "https" => LinkSafety::Browser,
+        "javascript" | "data" | "vbscript" | "blob" | "about" | "view-source" | "file"
+        | "search-ms" => LinkSafety::Refuse,
+        _ => LinkSafety::Confirm,
+    }
+}
+
+/// The confirm step (P0): one native question before the OS handler ever
+/// sees a non-document target. OK -> [`open_externally`]; Cancel ->
+/// nothing happens (the document stays displayed; the click is refused
+/// and logged - every non-success outcome is logged where it happens).
+fn confirm_then_open(app: tauri::AppHandle, target: String, why: &str) {
+    let question = format!("{why}\n\nOpen it?\n\n{target}");
+    app.dialog()
+        .message(question)
+        .title("Open this target?")
+        .buttons(tauri_plugin_dialog::MessageDialogButtons::OkCancel)
+        .show(move |confirmed| {
+            if confirmed {
+                open_externally(&target);
+            } else {
+                eprintln!("shell: external open of {target:?} refused by the user");
+            }
+        });
+}
+
 /// W13 step 3's local branch: gate the target **like W11's drop** (a file,
 /// `.md` — [`drop_intake`], not a second gate), then pass or fall to the
 /// external default.
@@ -297,7 +348,16 @@ fn activate_local(webview: &Webview<Wry>, target: PathBuf, fragment: Option<Stri
                 "shell: link target refused by the document gate: {}",
                 target.display()
             );
-            open_externally(&target.to_string_lossy());
+            // P0 / the link-safety gate: a gate-refused local target is NOT
+            // a document - it is never silently launched (the `setup.bat`
+            // hole from the research round); one confirm, then the OS
+            // handler - or a refusal.
+            let app = webview.app_handle().clone();
+            confirm_then_open(
+                app,
+                target.to_string_lossy().into_owned(),
+                "This link points at a file that is not a markdown document:",
+            );
         }
     }
 }
@@ -318,7 +378,16 @@ fn open_local_tab(webview: &Webview<Wry>, target: PathBuf, fragment: Option<Stri
                 "shell: link target refused by the document gate: {}",
                 target.display()
             );
-            open_externally(&target.to_string_lossy());
+            // P0 / the link-safety gate: a gate-refused local target is NOT
+            // a document - it is never silently launched (the `setup.bat`
+            // hole from the research round); one confirm, then the OS
+            // handler - or a refusal.
+            let app = webview.app_handle().clone();
+            confirm_then_open(
+                app,
+                target.to_string_lossy().into_owned(),
+                "This link points at a file that is not a markdown document:",
+            );
         }
     }
 }
@@ -354,7 +423,25 @@ fn handle_navigation(webview: &Webview<Wry>, url: &Url) -> bool {
             false
         }
         Decision::OpenExternal(target) => {
-            open_externally(&target);
+            // P0 / the link-safety gate: the URL's scheme decides - http(s)
+            // opens the browser as ever; script/data schemes are REFUSED;
+            // anything else is confirmed first (never silently handed over).
+            match link_safety(url) {
+                LinkSafety::Browser => {
+                    open_externally(&target);
+                }
+                LinkSafety::Confirm => {
+                    let app = webview.app_handle().clone();
+                    confirm_then_open(
+                        app,
+                        target,
+                        "This link wants to open a target outside the viewer:",
+                    );
+                }
+                LinkSafety::Refuse => {
+                    eprintln!("shell: link refused by the link-safety gate: {url}");
+                }
+            }
             false
         }
         Decision::OpenLocal(target, fragment) => {
@@ -486,6 +573,29 @@ mod tests {
     /// is carried for the post-paint landing (the owner's live repro died
     /// at the gate with the fragment as literal filename bytes); and the
     /// tab-marker form routes to `OpenLocalTab` (FR-044's new-tab ask).
+    /// P0 / the link-safety gate (the owner's roadmap decision, 2026-12-20):
+    /// the scheme classification table, pinned as a pure function -
+    /// http(s) opens the browser as FR-022 always did, the script/data
+    /// class is REFUSED outright (no handler ever sees it), and everything
+    /// else is CONFIRMED before any OS handler is reached. The
+    /// `setup.bat`-class hole from the research round closes here.
+    #[test]
+    fn the_link_safety_gate_classifies_every_scheme_class() {
+        let classify = |u: &str| link_safety(&url(u));
+        assert_eq!(classify("https://example.com/doc"), LinkSafety::Browser);
+        assert_eq!(classify("http://example.com/"), LinkSafety::Browser);
+        assert_eq!(classify("javascript:alert(1)"), LinkSafety::Refuse);
+        assert_eq!(classify("data:text/html,x"), LinkSafety::Refuse);
+        assert_eq!(classify("vbscript:x"), LinkSafety::Refuse);
+        assert_eq!(
+            classify("file:///C:/Windows/System32/calc.exe"),
+            LinkSafety::Refuse
+        );
+        assert_eq!(classify("mailto:a@b.c"), LinkSafety::Confirm);
+        assert_eq!(classify("ms-settings:display"), LinkSafety::Confirm);
+        assert_eq!(classify("weird-unknown:thing"), LinkSafety::Confirm);
+    }
+
     #[test]
     fn the_marker_routes_relative_links_with_and_without_fragments() {
         let source = Some(Path::new("/docs/page.md"));

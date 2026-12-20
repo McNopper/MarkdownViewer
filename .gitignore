@@ -46,3 +46,11 @@ npm-debug.log*
 
 # Editor settings: the repo carries none; a local one is noise here
 .vscode/
+
+# P2 item 1 - the offline-embed package's GENERATED parts (assets,
+# manifest, notices): build products of tools/gen-offline-embed.mjs from
+# the locked tree (the gen-credits precedent - assembled at pack time,
+# never committed).
+packages/offline-embed/assets/
+packages/offline-embed/manifest.json
+packages/offline-embed/NOTICE.md

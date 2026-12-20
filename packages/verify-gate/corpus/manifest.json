@@ -1,0 +1,11 @@
+{
+  "$comment": "The known-answer set - every file synthetic (CC0-1.0, see LICENSE), each exercising one contract class of a Markdown pipeline. Stable names: a consumer pins against these.",
+  "files": [
+    { "path": "plain.md", "exercises": "headings, emphasis, inline code, lists, tables, links" },
+    { "path": "math.md", "exercises": "$..$ inline, $$..$$ display, \\(..\\) and \\[..\\] (the LaTeX forms)" },
+    { "path": "mermaid.md", "exercises": "fenced mermaid blocks (flowchart + sequence) as placeholders" },
+    { "path": "alerts.md", "exercises": "the five GitHub alerts (NOTE/TIP/IMPORTANT/WARNING/CAUTION)" },
+    { "path": "frontmatter.md", "exercises": "YAML front matter as the key/value table + body after" },
+    { "path": "hostile.md", "exercises": "author raw HTML escapes (script/img-onerror/iframe) and javascript:/data: links refuse" }
+  ]
+}

@@ -136,9 +136,20 @@ fn main() {
             settings::seed(&stored); // the session's skin + recents copy (O36 item 11) for the write halves
             build_open_menu(app, &stored)?; // both mark sets from the record
             pipeline::seed_layout(stored.layout); // the first render stamps the stored layout (T-037's hand-off)
-            pin_theme(app.handle(), stored.skin); // the stored pin — System included (None = follow the OS)
+            pin_theme(app.handle(), stored.skin); // the stored pin - System included (None = follow the OS)
+                                                  // AR-11 / P1 item 3 (FR-048): the stored geometry applies
+                                                  // shell-side (clamped to the current monitor) and the session
+                                                  // returns LAZY - the tabs land payload-less and the ACTIVE
+                                                  // one's path reads next (the daily-driver view; with an argv
+                                                  // document that one wins and the session's active stays lazy).
+            apply_window_geometry(app.handle(), &stored);
             listen_to_webview(app)?;
-            launch_from_cold_argv(app, document);
+            let session_active = restore_session(app.handle(), &stored);
+            launch_from_cold_argv(app, document.or(session_active));
+            // AR-11 / P1 item 3's ARM gate (the owner's small-window
+            // report): geometry saves start only now - the create-time and
+            // restore-time events above must never persist.
+            GEOMETRY_ARMED.store(true, std::sync::atomic::Ordering::Relaxed);
             Ok(())
         })
         // The presentation gate's FIRST half (design C3): Tauri events are
@@ -258,6 +269,15 @@ fn main() {
             // fixed point, so no event can start a loop; no message crosses.
             if let tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Moved(_) = event {
                 sync_menu_bar(window);
+                // AR-11 / P1 item 3 (FR-048): the geometry's throttled
+                // save - at most one record write per second while the
+                // window moves (a drag fires these at event rate).
+                save_geometry(window, false);
+            }
+            // AR-11 / P1 item 3: the close-side FLUSH - the last move
+            // before the window goes is never lost to the throttle.
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                save_geometry(window, true);
             }
         })
         .run(tauri::generate_context!())
@@ -785,6 +805,7 @@ fn dispatch_menu_action(app: &tauri::AppHandle, action: MenuAction, marks: &View
                 layout: pipeline::current_layout(),
                 recent: settings::recent(),
                 remote_images: settings::remote_images(),
+                ..settings::session_side()
             };
             persist_view_settings(app, record);
             pin_theme(app, skin);
@@ -803,6 +824,7 @@ fn dispatch_menu_action(app: &tauri::AppHandle, action: MenuAction, marks: &View
                 layout,
                 recent: settings::recent(),
                 remote_images: settings::remote_images(),
+                ..settings::session_side()
             };
             persist_view_settings(app, record);
             pipeline::select_layout(app, layout);
@@ -880,11 +902,18 @@ fn dispatch_menu_action(app: &tauri::AppHandle, action: MenuAction, marks: &View
         MenuAction::Shortcuts => show_shortcuts(app),
         // O43 / FR-040 — File → Exit: quit the application (DS-033's arm).
         // The shell's own edge: the process exits cleanly with code 0, the
-        // window closes with it, and nothing is written here (C-003 — the
-        // view-settings record's writes already happened at their own
-        // seams). No message, no capability, no dependency — and no
+        // window closes with it. AR-11 / P1 item 3 (FR-048) amends the old
+        // "nothing is written here": the geometry FLUSHES at exit (the
+        // record's key is current when the process leaves) - the record's
+        // other writes already happened at their own seams (C-003). No
+        // message, no capability, no dependency — and no
         // document state gates it: quitting is not document-gated.
-        MenuAction::Exit => app.exit(0),
+        MenuAction::Exit => {
+            if let Some(webview) = app.get_webview_window("main") {
+                save_geometry(&webview.as_ref().window(), true);
+            }
+            app.exit(0)
+        }
         // O44 / FR-042 — the View menu's security toggle: the mark's NEW
         // state IS the blocked state (checked = block). The session copy
         // and the record move together (the sixth remembered kind), the
@@ -901,6 +930,7 @@ fn dispatch_menu_action(app: &tauri::AppHandle, action: MenuAction, marks: &View
                 layout: pipeline::current_layout(),
                 recent: settings::recent(),
                 remote_images: settings::remote_images(),
+                ..settings::session_side()
             };
             persist_view_settings(app, record);
             pipeline::represent_active(app);
@@ -934,6 +964,158 @@ fn persist_view_settings(app: &tauri::AppHandle, record: StoredSettings) {
     if let Err(error) = settings::store_view_settings(app, record) {
         eprintln!("shell: cannot store the view settings: {error}");
     }
+}
+
+// ---------------------------------------------------------------------------
+// AR-11 / P1 item 3 (FR-048) - the window geometry's save side: the
+// `Resized`/`Moved` window events capture position + client size + the
+// maximized flag into the settings session copy and write the record
+// THROTTLED (at most one write per second - a drag fires these at event
+// rate); `CloseRequested` and File->Exit FLUSH so the last move before an
+// exit is never lost. The write is the record's own compose (every key),
+// the same logged motion every selection uses. Shell-side method calls -
+// no capability grows (DS-013's set_theme precedent).
+// ---------------------------------------------------------------------------
+
+/// The save throttle's last-write clock (epoch millis; 0 = never).
+static LAST_GEOMETRY_SAVE_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// The saver's ARM gate (the owner's 2026-12-20 small-window report): the
+/// window's create-time events fire BEFORE setup's restore (tauri builds
+/// the config windows first), so a save could capture the pre-restore,
+/// pre-layout rect - and the 1 s throttle then suppressed the corrected
+/// save. The saver arms only AFTER the restore has applied; a late
+/// delivered create-event after arming still saves the LIVE (restored)
+/// rect, which is correct.
+static GEOMETRY_ARMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Capture the window's geometry in PHYSICAL pixels (what the user set -
+/// the restore clamps to the current monitor, so a DPI change cannot lose
+/// the window) plus the maximized flag.
+fn capture_geometry(window: &tauri::Window) -> settings::WindowGeometry {
+    let position = window
+        .outer_position()
+        .unwrap_or(tauri::PhysicalPosition::new(0, 0));
+    let size = window
+        .inner_size()
+        .unwrap_or(tauri::PhysicalSize::new(800, 600));
+    settings::WindowGeometry {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
+        maximized: window.is_maximized().unwrap_or(false),
+    }
+}
+
+/// Save the geometry - throttled (`force` flushes, the exit paths). The
+/// session copy moves first (O44's failure-row pattern), then the composed
+/// record writes; an `Err` is a log line, never a surface. Pre-restore
+/// events never save (the ARM gate) and pre-layout garbage never persists
+/// (the size floor: a sub-200x150 rect is window noise, not a choice).
+fn save_geometry(window: &tauri::Window, force: bool) {
+    if !GEOMETRY_ARMED.load(std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    let geometry = capture_geometry(window);
+    if geometry.width < 200 || geometry.height < 150 {
+        return; // pre-layout noise: never persist it
+    }
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_millis() as u64)
+        .unwrap_or(0);
+    let last = LAST_GEOMETRY_SAVE_MS.load(std::sync::atomic::Ordering::Relaxed);
+    if !force && now_ms.saturating_sub(last) < 1000 {
+        return;
+    }
+    LAST_GEOMETRY_SAVE_MS.store(now_ms, std::sync::atomic::Ordering::Relaxed);
+    settings::set_geometry(geometry);
+    let record = settings::StoredSettings {
+        skin: settings::current_skin(),
+        layout: pipeline::current_layout(),
+        recent: settings::recent(),
+        remote_images: settings::remote_images(),
+        ..settings::session_side()
+    };
+    if let Err(error) = settings::store_view_settings(window.app_handle(), record) {
+        eprintln!("shell: cannot store the window geometry: {error}");
+    }
+}
+
+/// The restore clamp (P1 item 3): keep the window REACHABLE on the current
+/// monitor - an axis keeps at least an 80 px strip of the window inside the
+/// monitor's extent. A window larger than the monitor lands with that strip
+/// visible (the manual max/min order avoids `clamp`'s panic on a reversed
+/// range). Pure: the unit below pins the four interesting shapes.
+fn clamp_axis(value: i32, size: u32, min: i32, extent: u32) -> i32 {
+    let low = min - size as i32 + 80;
+    let high = min + extent as i32 - 80;
+    value.max(low).min(high)
+}
+
+/// AR-11 / P1 item 3: the stored geometry at launch - applied shell-side
+/// (plain method calls; no capability, DS-013's precedent), clamped to the
+/// CURRENT monitor so a saved rect from a disconnected monitor can never
+/// park the window off-screen. Size first, then position, then the
+/// maximized flag (the restore rect survives un-maximizing).
+fn apply_window_geometry(app: &tauri::AppHandle, stored: &StoredSettings) {
+    let Some(geometry) = stored.geometry else {
+        return;
+    };
+    let Some(webview) = app.get_webview_window("main") else {
+        return;
+    };
+    let window = webview.as_ref().window();
+    let monitor = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .map(|monitor| {
+            let position = monitor.position();
+            let size = monitor.size();
+            (position.x, position.y, size.width, size.height)
+        })
+        .unwrap_or((0, 0, u32::MAX, u32::MAX));
+    let (mx, my, mw, mh) = monitor;
+    let x = clamp_axis(geometry.x, geometry.width, mx, mw);
+    let y = clamp_axis(geometry.y, geometry.height, my, mh);
+    // The small-window heal (the owner's report): a stored size below a
+    // usable minimum is noise, not a choice - the SIZE is skipped (the
+    // config default stands) while the position still applies. This also
+    // heals a record corrupted by the pre-restore save class.
+    if geometry.width >= 400 && geometry.height >= 300 {
+        if let Err(error) =
+            window.set_size(tauri::PhysicalSize::new(geometry.width, geometry.height))
+        {
+            eprintln!("shell: geometry restore set_size failed: {error}");
+        }
+    } else {
+        eprintln!(
+            "shell: stored window size {}x{} below the usable minimum - keeping the default",
+            geometry.width, geometry.height
+        );
+    }
+    if let Err(error) = window.set_position(tauri::PhysicalPosition::new(x, y)) {
+        eprintln!("shell: geometry restore set_position failed: {error}");
+    }
+    if geometry.maximized {
+        if let Err(error) = window.maximize() {
+            eprintln!("shell: geometry restore maximize failed: {error}");
+        }
+    }
+}
+
+/// AR-11 / P1 item 3 (FR-048): the session restore at cold start - the
+/// tabs return LAZY (payload-less), and the ACTIVE one's path is what the
+/// launch reads next: the daily-driver view is the last session's active
+/// document; with an argv document the caller prefers that one and this
+/// tab stays lazy until visited (the `tab_action` read leg).
+fn restore_session(app: &tauri::AppHandle, stored: &StoredSettings) -> Option<PathBuf> {
+    if stored.session_tabs.is_empty() {
+        return None;
+    }
+    pipeline::restore_session(app, stored.session_tabs.clone(), stored.session_active)
 }
 
 /// DS-026 / W10 step 4a — the fullscreen MENU-BAR sync: a **stateless ACTION
@@ -1059,11 +1241,13 @@ const CREDITS: &str = include_str!("../credits.txt");
 ///   FR-017/FR-013(i) require to be named (Ctrl+A / Ctrl+C — listed because
 ///   they ACT, through the webview's native selection copy, which no
 ///   frontend handler intercepts);
-/// * **truth** — only routes that act IN THIS BUILD. The two granted chords
-///   (`Alt+←` → Back, `Ctrl+W` → Close document — AR-3, T-079, `26bbdc2`,
-///   arms shipped in the bridge) join exactly because they now exist:
-///   FR-034's rule is "the entry grows when the grants land", and before
-///   that landing the same truth floor kept them OUT.
+/// * **truth** - only routes that act IN THIS BUILD. The granted chords
+///   (`Alt+←` → Back, `Alt+→` → Forward, `Ctrl+W` → Close document,
+///   `Ctrl+Tab`/`Ctrl+Shift+Tab` → tab cycle, `Ctrl+Shift+T` → reopen -
+///   AR-3, AR-8, AR-10, arms shipped in the bridge and the surface) join
+///   exactly because they now exist: FR-034's rule is "the entry grows
+///   when the grants land", and before each landing the same truth floor
+///   kept it OUT.
 ///
 /// The wordings are this stage's ("wording and layout are design's");
 /// `main.rs`'s dialog pin enumerates the floor lines against this constant.
@@ -1088,6 +1272,10 @@ Ctrl+Home / Ctrl+End — Document start / end
 Ctrl+A — Select the whole document (the webview's native route)
 Ctrl+C — Copy the selection (the webview's native route)
 Alt+← — Back to the previously displayed document
+Alt+→ — Forward to the next displayed document
+Ctrl+Tab / Ctrl+Shift+Tab — Next / previous tab
+Ctrl+Shift+T — Reopen the last closed tab
+Middle-click / Ctrl+click — Open a link in a new tab
 Ctrl+W — Close the document (the window stays open)";
 
 /// W12 step 3e / W18 step 4 (O27 → DS-024): `Help → About` routes to the
@@ -1353,6 +1541,7 @@ fn persist_recent(app: &tauri::AppHandle) {
         layout: pipeline::current_layout(),
         recent: settings::recent(),
         remote_images: settings::remote_images(),
+        ..settings::session_side()
     };
     persist_view_settings(app, record);
 }
@@ -1695,6 +1884,49 @@ mod config_pin {
             "the workspace manifest must state version = \"{tauri_version}\" so Cargo, \
              npm and the About dialog tell the same version (tauri.conf: {tauri_version}, \
              package.json: {package_version})",
+        );
+    }
+
+    /// The CSP's two halves, pinned together (P0 item 4's lesson, the
+    /// black-and-white diagrams root cause): Tauri's CSP asset-modification
+    /// appends hashes to `style-src`, which INVALIDATES `'unsafe-inline'` per
+    /// spec — and mermaid injects its theme CSS *inside* each SVG, so the
+    /// diagrams rendered as unstyled black/white blobs. The fix is the
+    /// VERBATIM CSP (`dangerousDisableAssetCspModification: true`), which is
+    /// safe here because `withGlobalTauri: false` means Tauri injects no
+    /// script needing a hash. The second half is the security floor: the
+    /// directives themselves stay exactly as P0-2 set them — disabling the
+    /// asset modification must never weaken the policy.
+    #[test]
+    fn the_csp_is_verbatim_and_its_security_directives_stay() {
+        let config = read_json_config("tauri.conf.json");
+        let security = &config["app"]["security"];
+        assert_eq!(
+            security.get("dangerousDisableAssetCspModification"),
+            Some(&Value::Bool(true)),
+            "the CSP must be VERBATIM (no Tauri hash injection): the hashes \
+             invalidate 'unsafe-inline', which mermaid's inline SVG styles \
+             need (the black-and-white-diagram regression)",
+        );
+        let csp = security
+            .get("csp")
+            .and_then(Value::as_str)
+            .expect("tauri.conf.json must carry a csp string");
+        for directive in [
+            "script-src 'self'",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'none'",
+        ] {
+            assert!(
+                csp.contains(directive),
+                "the security floor must stay in the CSP: {directive} (got: {csp})",
+            );
+        }
+        assert!(
+            csp.contains("style-src 'self' 'unsafe-inline'"),
+            "style-src keeps 'unsafe-inline' - mermaid's SVG theme CSS is \
+             inline (got: {csp})",
         );
     }
 
@@ -2051,6 +2283,7 @@ mod menu_dispatch {
                 layout: default.layout,
                 recent: default.recent.clone(),
                 remote_images: default.remote_images,
+                ..settings::StoredSettings::LAUNCH_DEFAULT
             };
             for skin in Skin::ALL {
                 assert_eq!(
@@ -2111,6 +2344,7 @@ mod menu_dispatch {
                 layout: stored,
                 recent: default.recent.clone(),
                 remote_images: default.remote_images,
+                ..settings::StoredSettings::LAUNCH_DEFAULT
             };
             for layout in LAYOUTS {
                 assert_eq!(
@@ -2788,12 +3022,23 @@ mod menu_dispatch {
         let seed_layout = setup
             .find("pipeline::seed_layout(stored.layout)")
             .expect("T-037's hand-off: the record seeds the shell's current layout");
+        // AR-11 / P1 item 3 (FR-048): the geometry applies shell-side and
+        // the session restores lazily - both BEFORE the first possible
+        // render, and the argv document still wins the launch (the
+        // session's active path is the fallback).
+        let geometry = setup
+            .find("apply_window_geometry(app.handle(), &stored)")
+            .expect("P1 item 3: the stored geometry applies at setup");
+        let session = setup
+            .find("restore_session(app.handle(), &stored)")
+            .expect("P1 item 3: the session restores at setup");
         let launch = setup
-            .find("launch_from_cold_argv(app, document)")
-            .expect("setup cold-starts the argv intake");
+            .find("launch_from_cold_argv(app, document.or(session_active))")
+            .expect("setup cold-starts the argv intake (the session's active is the fallback)");
         assert!(
-            pin < launch && seed_layout < launch,
-            "marks, pin and the seeded layout all land before the first possible render",
+            pin < launch && seed_layout < launch && geometry < launch && session < launch,
+            "marks, pin, the seeded layout, the geometry and the session all land before \
+             the first possible render",
         );
     }
 
@@ -2891,6 +3136,42 @@ mod menu_dispatch {
             "the math arm strips one delimiter pair (display $$..$$ and inline $..$) \
              before KaTeX - the copy attribute keeps the original markup",
         );
+        {
+            // The BACKSLASH forms live in mdcore now (the established
+            // practice: normalize before parse - the parser CONSUMES the
+            // escape backslashes, so post-parse detection cannot see the
+            // pair). The pin follows the behavior to its home.
+            let core = read_repo_file("../mdcore/src/lib.rs");
+            assert!(
+                core.contains("fn normalize_backslash_math(")
+                    && core.contains("Some(b'(') | Some(b')')"),
+                "the backslash math delimiters (\\(..\\) / \\[..\\]) are normalized \
+                 in mdcore before parse (C-009's established solution)",
+            );
+        }
+        // P0 item 4 - lazy mermaid: the engine is NOT a launch script (the
+        // 2.6 MB parse is owed only by documents that contain diagrams), and
+        // the surface injects it on first use.
+        assert!(
+            surface.contains("function ensureMermaid(")
+                && surface.contains("script.src = \"./assets/mermaid.min.js\""),
+            "the mermaid engine is injected on first use (the established lazy \
+             pattern), never loaded at launch",
+        );
+        assert!(
+            surface.contains("let mermaidQueue: Promise<unknown>")
+                && surface.contains("mermaidQueue.then("),
+            "mermaid renders are SERIALIZED (the established pattern - render is \
+             not reentrant; concurrent calls corrupt each other's diagrams)",
+        );
+        {
+            let html = read_repo_file("../frontend/index.html");
+            assert!(
+                !html.contains("assets/mermaid.min.js"),
+                "index.html carries NO static mermaid script tag (the lazy-load \
+                 contract: a diagram-less document never parses the engine)",
+            );
+        }
         assert!(
             surface.contains("katex.render(formula,") && !surface.contains("katex.render(source,"),
             "KaTeX renders the STRIPPED formula, never the raw placeholder source",
@@ -3843,9 +4124,13 @@ mod o36_shell_pins {
             // design's option above the floor, taken: they ACT).
             "Ctrl+A — Select the whole document",
             "Ctrl+C — Copy the selection",
-            // The GRANTED pair — listed because the arms SHIP (FR-034's
+            // The GRANTED set - listed because the arms SHIP (FR-034's
             // truth floor: "the entry grows when the grants land").
             "Alt+← — Back to the previously displayed document",
+            "Alt+→ — Forward to the next displayed document",
+            "Ctrl+Tab / Ctrl+Shift+Tab — Next / previous tab",
+            "Ctrl+Shift+T — Reopen the last closed tab",
+            "Middle-click / Ctrl+click — Open a link in a new tab",
             "Ctrl+W — Close the document (the window stays open)",
         ] {
             assert!(
@@ -3855,11 +4140,15 @@ mod o36_shell_pins {
             );
         }
 
-        // Truth half: the arms the two granted lines advertise exist.
+        // Truth half: the arms the granted lines advertise exist.
         let bridge = read_repo_file("../frontend/bridge/bridge.ts");
         assert!(
             bridge.contains("backChord") && bridge.contains("\"back\""),
             "item 17 truth: the Alt+← line advertises a shipping bridge arm (`back`)",
+        );
+        assert!(
+            bridge.contains("forwardChord") && bridge.contains("\"forward\""),
+            "item 17 truth: the Alt+→ line advertises a shipping bridge arm (`forward`)",
         );
         assert!(
             bridge.contains("closeChord") && bridge.contains("\"close_document\""),
@@ -3867,13 +4156,346 @@ mod o36_shell_pins {
              (`close_document`)",
         );
         assert!(
+            bridge.contains("reopenChord") && bridge.contains("\"reopen_closed_tab\""),
+            "item 17 truth: the Ctrl+Shift+T line advertises a shipping bridge arm \
+             (`reopen_closed_tab`)",
+        );
+        {
+            // The two surface-side arms: the Ctrl+Tab cycle (its own keydown
+            // arm dispatching the existing TabAction) and the link gesture
+            // family (the marker swap) - both in render-surface, not the
+            // bridge (the tab ordinals and the links live there).
+            let surface = read_repo_file("../frontend/render-surface/render-surface.ts");
+            assert!(
+                surface.contains("onTabCycleKeydown") && surface.contains("dispatchTabAction"),
+                "item 17 truth: the Ctrl+Tab line advertises a shipping surface arm \
+                 (the tab cycle through `mv:tab-action`)",
+            );
+            assert!(
+                surface.contains("swapMarkedLinkToNewTab")
+                    && surface.contains("onDocumentAuxClick"),
+                "item 17 truth: the middle-click / Ctrl+click line advertises shipping \
+                 surface arms (the marker swap on both gesture routes)",
+            );
+        }
+        assert!(
             menu_labels_source_has("back", "\"Back\\tAlt+←\"")
                 && menu_labels_source_has("close", "\"Close\\tCtrl+W\""),
             "FR-017's half of the same truth: the two entries carry the chords as label text",
         );
     }
 
-    /// Item 18 — Fit Width: the dispatch flips the shell's SESSION flag,
+    /// P1 item 2 (the roadmap's diagram zoom/pan + dark diagrams): the
+    /// diagram viewer's arms and the dark-retheme wiring - source pins over
+    /// the surface and the static chrome, headless like its siblings.
+    #[test]
+    fn the_diagram_viewer_and_the_dark_retheme_are_pinned() {
+        let surface = read_repo_file("../frontend/render-surface/render-surface.ts");
+        // The zoom/pan viewer (the established lightbox pattern): open on a
+        // rendered diagram (the figure CLONE - the document keeps its own),
+        // wheel-zoom toward the cursor, drag-pan, double-click reset, and
+        // the close routes (the capture-phase Esc, the scrim, the button).
+        for needle in [
+            "function openDiagramViewer(",
+            "function fitViewerFigure(",
+            "function onViewerWheel(",
+            "function onViewerPointerDown(",
+            "function onViewerDoubleClick(",
+            "function onViewerKeydown(",
+            "function closeDiagramViewer(",
+            "event.stopPropagation()",
+        ] {
+            assert!(
+                surface.contains(needle),
+                "P1 item 2: the diagram viewer's arm `{needle}` ships in the surface",
+            );
+        }
+        // The dark diagrams (mermaid's own `theme: "dark"` - the established
+        // solution): the theme is read at RENDER time from the effective
+        // skin, and a skin flip re-renders every filled diagram through the
+        // ONE fill path (fillMermaid: resolveBlock and rethemeDiagrams share
+        // it, so the copy corners return identically either way).
+        assert!(
+            surface.contains("mermaid.initialize({ startOnLoad: false, theme: diagramTheme() })")
+                && surface.contains("dataset.skin === \"dark\" ? \"dark\" : \"default\""),
+            "P1 item 2: the mermaid theme derives from the effective skin at render time",
+        );
+        assert!(
+            surface.matches("fillMermaid(").count() >= 3,
+            "P1 item 2: ONE fill path (the definition plus the resolve and retheme call sites)",
+        );
+        let flip = region(
+            &surface,
+            "function onSystemColorSchemeChange(",
+            "a lazily built, single-copy",
+        );
+        assert!(
+            flip.contains("rethemeDiagrams();") && flip.contains("closeDiagramViewer();"),
+            "P1 item 2: the skin flip re-themes the diagrams and closes the viewer \
+             (its clone carries the old theme's pixels)",
+        );
+        // The static chrome (the context-menu family) and its print-hide.
+        let html = read_repo_file("../frontend/index.html");
+        assert!(
+            html.contains("id=\"mv-diagram-viewer\"")
+                && html.contains("mv-diagram-stage")
+                && html.contains("mv-diagram-figure"),
+            "P1 item 2: the viewer's static chrome exists",
+        );
+        let print = region(&html, "@media print {", "[data-skin=\"dark\"]");
+        assert!(
+            print.contains("#mv-diagram-viewer"),
+            "P1 item 2: the viewer never prints (FR-020's hide list grows with the chrome)",
+        );
+    }
+
+    /// AR-11 / P1 item 3 (FR-048): the restore clamp keeps a strip of the
+    /// window inside the monitor - an on-screen rect stays exactly where
+    /// the user put it, far-off rects clamp to reachability, and a window
+    /// larger than the monitor lands with its strip visible (the manual
+    /// max/min order is what keeps the reversed range from panicking).
+    #[test]
+    fn the_geometry_clamp_keeps_the_window_reachable() {
+        assert_eq!(super::clamp_axis(500, 800, 0, 1920), 500, "on-screen stays");
+        assert_eq!(
+            super::clamp_axis(-5000, 800, 0, 1920),
+            -720,
+            "far left clamps"
+        );
+        assert_eq!(
+            super::clamp_axis(9000, 800, 0, 1920),
+            1840,
+            "far right clamps"
+        );
+        assert_eq!(
+            super::clamp_axis(-9000, 4000, 0, 1920),
+            -3920,
+            "an oversized window keeps its strip reachable",
+        );
+    }
+
+    /// AR-11 / P1 item 3 (FR-048): the session + geometry wiring - the
+    /// save sides (the throttled window-event save, the two exit flushes),
+    /// the restore sides (setup applies the geometry, restores the session
+    /// lazily, and prefers the argv document) and the ONE compose (every
+    /// record write carries every key through `session_side`).
+    #[test]
+    fn the_session_and_geometry_wiring_is_pinned() {
+        let source = read_repo_file("src/main.rs");
+        for needle in [
+            "save_geometry(window, false)",
+            "save_geometry(window, true)",
+            "save_geometry(&webview.as_ref().window(), true)",
+            "apply_window_geometry(app.handle(), &stored)",
+            "document.or(session_active)",
+            // The small-window fix (the owner's 2026-12-20 report): the
+            // saver arms after the restore, pre-layout noise never saves,
+            // and a sub-minimum stored size keeps the config default.
+            "GEOMETRY_ARMED.store(true",
+            "geometry.width < 200 || geometry.height < 150",
+            "geometry.width >= 400 && geometry.height >= 300",
+        ] {
+            assert!(
+                source.contains(needle),
+                "P1 item 3: the wiring needle `{needle}` ships in main.rs",
+            );
+        }
+        let pipeline = read_repo_file("src/pipeline.rs");
+        assert!(
+            pipeline.contains("shell.session_snapshot()")
+                && pipeline.contains("settings::set_session"),
+            "P1 item 3: the seam captures the session in-lock and the copy's \
+             compare is the write-on-change gate",
+        );
+        assert!(
+            pipeline.contains("shell.tab_read_target(index)")
+                && pipeline.contains("run_open(app, &path)"),
+            "P1 item 3: the lazy tab activation reads through the ONE open pipeline",
+        );
+        let settings = read_repo_file("src/settings.rs");
+        assert!(
+            settings.contains("pub fn session_side(")
+                && settings.contains("\"geometry\"")
+                && settings.contains("\"session\""),
+            "P1 item 3: the one compose carries geometry + session into every write",
+        );
+    }
+
+    /// AR-11 / P1 item 4 (FR-049): the About versions are the LOCKED
+    /// versions - the generated credits line names the three bundled
+    /// engines with exactly the versions the resolved lock carries (the
+    /// promise's face: what the dialog shows IS what ships), and the
+    /// generator derives them from the tree and refuses to render without
+    /// one (never a hardcoded version, never a silent gap).
+    #[test]
+    fn bundled_engine_versions_are_pinned_in_the_credits() {
+        let credits = read_repo_file("credits.txt");
+        assert!(
+            credits.starts_with("MarkdownViewer ") && credits.contains("Bundled engines: mermaid "),
+            "FR-049: About names the bundled engines at its top",
+        );
+        let lock: serde_json::Value = serde_json::from_str(&read_repo_file("../package-lock.json"))
+            .expect("package-lock.json is JSON");
+        for engine in ["mermaid", "katex", "highlight.js"] {
+            let version = lock["packages"][&format!("node_modules/{engine}")]["version"]
+                .as_str()
+                .unwrap_or_else(|| panic!("the lock resolves {engine}"));
+            assert!(
+                credits.contains(&format!("{engine} {version}")),
+                "FR-049: About's {engine} version is the locked one ({version})",
+            );
+        }
+        let generator = read_repo_file("../tools/gen-credits.mjs");
+        assert!(
+            generator.contains("\"mermaid\", \"katex\", \"highlight.js\"")
+                && generator.contains("is missing from the locked tree"),
+            "FR-049: the generator derives the line from the tree and refuses to \
+             render without an engine (never a hardcoded version)",
+        );
+    }
+
+    /// AR-11 / P2 item 1 (the give-back map's offline-bundler row, C-007):
+    /// the npm-ready offline-embed package is PINNED - the trio it ships,
+    /// the locked-tree-only rule (no network, never "latest"), the
+    /// deterministic manifest with checksums, and the copy API/CLI both
+    /// present. Generated parts stay build products (gitignored).
+    #[test]
+    fn the_offline_embed_package_is_pinned() {
+        let package = read_repo_file("../packages/offline-embed/package.json");
+        assert!(
+            package.contains("\"@mcnopper/offline-embed\"")
+                && package.contains("\"embed.mjs\"")
+                && package.contains("\"manifest.json\"")
+                && package.contains("\"NOTICE.md\""),
+            "P2 item 1: the package names itself and ships the API + manifest + notices",
+        );
+        let embed = read_repo_file("../packages/offline-embed/embed.mjs");
+        assert!(
+            embed.contains("export function copyEmbed(")
+                && embed.contains("export function manifest(")
+                && embed.contains("process.argv[2]"),
+            "P2 item 1: the copy API and the CLI both ship (the invoked-vs-imported split)",
+        );
+        let generator = read_repo_file("../tools/gen-offline-embed.mjs");
+        assert!(
+            generator.contains("\"mermaid\", license: \"MIT\"")
+                && generator.contains("node_modules")
+                && generator.contains("sha256")
+                && generator.contains("resolveDir: repoRoot"),
+            "P2 item 1: the assembler reads the LOCKED tree only and checksums \
+             every shipped file (the SLA's downstream face)",
+        );
+        // The generated parts are build products, never content.
+        let gitignore = read_repo_file("../.gitignore");
+        for entry in [
+            "packages/offline-embed/assets/",
+            "packages/offline-embed/manifest.json",
+            "packages/offline-embed/NOTICE.md",
+        ] {
+            assert!(
+                gitignore.contains(entry),
+                "P2 item 1: `{entry}` is a build product, not a committed file",
+            );
+        }
+    }
+
+    /// AR-11 / P2 item 2 (the give-back map's mdcore row, C-007): the
+    /// crate is crates.io-READY - the metadata a registry demands, the
+    /// headless CLI (the thinnest wrapper, std-only args - the dependency
+    /// tree stays pulldown-cmark alone), and the readiness markers. The
+    /// proof runs outside the gate: `cargo package` verifies the .crate
+    /// compiles standalone and `cargo publish --dry-run` reaches the
+    /// upload step and aborts (prepared, published NOWHERE - the rule).
+    #[test]
+    fn the_mdcore_crate_is_crates_io_ready() {
+        let manifest = read_repo_file("../mdcore/Cargo.toml");
+        assert!(
+            manifest.contains("publish = true")
+                && manifest.contains("repository = \"https://github.com/McNopper/MarkdownViewer\"")
+                && manifest.contains("readme = \"README.md\"")
+                && manifest.contains("keywords")
+                && manifest.contains("categories"),
+            "P2 item 2: the manifest carries the registry's demanded metadata",
+        );
+        let deps = manifest
+            .split("[dependencies]")
+            .nth(1)
+            .expect("the manifest carries a dependencies section");
+        assert!(
+            deps.contains("pulldown-cmark") && !deps.contains("clap") && !deps.contains("serde"),
+            "P2 item 2: the dependency tree stays pulldown-cmark + std (D2) - \
+             the CLI adds no parsing dependency",
+        );
+        let cli = read_repo_file("../mdcore/src/main.rs");
+        assert!(
+            cli.contains("fn parse_args(")
+                && cli.contains("fn wrap_page(")
+                && cli.contains("render_document")
+                && cli.contains("render_mermaid_document"),
+            "P2 item 2: the headless CLI wraps both render entry points",
+        );
+        let readme = read_repo_file("../mdcore/README.md");
+        assert!(
+            readme.contains("render_document") && readme.contains("mdcore --fragment"),
+            "P2 item 2: the crate README shows the library and the CLI",
+        );
+    }
+
+    /// AR-11 / P2 item 3 (the give-back map's verification-gate row,
+    /// C-007): the counted-zero gate is reusable tooling - the doctrine
+    /// (no message-text suppression, the iff-exit verdict, the
+    /// safety-floor), the config-driven steps, the license inventory that
+    /// counts BY LICENSE VALUE with the project's approved list (never a
+    /// policy in the driver), and the licence-scrubbed corpus (CC0,
+    /// synthetic only).
+    #[test]
+    fn the_verify_gate_package_is_pinned() {
+        let driver = read_repo_file("../packages/verify-gate/verify.mjs");
+        for needle in [
+            "export const counters",
+            "export function runGate",
+            "export function npmLicenseInventory",
+            "// The safety floor",
+            "no message-text suppression",
+            "config.approvedLicenses",
+        ] {
+            assert!(
+                driver.contains(needle),
+                "P2 item 3: the gate driver's doctrine needle `{needle}` ships",
+            );
+        }
+        assert!(
+            driver.contains("a diagnostic is never ignored by CONTENT")
+                && driver.contains("counted zero/zero must never pass"),
+            "P2 item 3: the doctrine's two absolutes are stated in the driver itself",
+        );
+        let config = read_repo_file("../packages/verify-gate/gate.config.example.json");
+        assert!(
+            config.contains("\"approvedLicenses\"") && config.contains("\"count\": \""),
+            "P2 item 3: the steps and the license policy are CONFIG, not code",
+        );
+        let corpus_license = read_repo_file("../packages/verify-gate/corpus/LICENSE");
+        assert!(
+            corpus_license.contains("CC0 1.0") && corpus_license.contains("SYNTHETIC"),
+            "P2 item 3: the corpus is licence-scrubbed (CC0) and synthetic-only",
+        );
+        let corpus_manifest = read_repo_file("../packages/verify-gate/corpus/manifest.json");
+        for name in [
+            "plain.md",
+            "math.md",
+            "mermaid.md",
+            "alerts.md",
+            "frontmatter.md",
+            "hostile.md",
+        ] {
+            assert!(
+                corpus_manifest.contains(name),
+                "P2 item 3: the corpus manifest names `{name}` (the known-answer set)",
+            );
+        }
+    }
+
+    /// Item 18 - Fit Width: the dispatch flips the shell's SESSION flag,
     /// moves the mark to match, emits the EXPLICIT `on`/`off` command, and
     /// writes NOTHING (FR-035(d): no record key, session-only on both
     /// sides); the build mark starts FALSE (O26's default stays the default
@@ -4061,11 +4683,17 @@ mod o36_shell_pins {
             "AR-3's seventh: the `close_document` message and File→Close are \
              ONE implementation",
         );
+        assert!(
+            pipeline.contains("WebviewToShell::ReopenClosedTab => reopen_closed_tab(app)"),
+            "AR-10's tenth: the `reopen_closed_tab` message runs the closed-tab \
+             stack's one pop-and-open arm",
+        );
 
-        // Closed-set arm completeness: all eight-message/seven-variant
+        // Closed-set arm completeness: all nine webview→shell variant
         // dispatch arms are matched, none
         // skipped with a wildcard (T-079's pin-table row for this file,
-        // extended by AR-4's `TabAction`, T-095).
+        // extended by AR-4's `TabAction` (T-095), AR-8's `Forward` (O47)
+        // and AR-10's `ReopenClosedTab` (P1)).
         let dispatch = region(
             &pipeline,
             "pub fn handle_webview_message(",
@@ -4079,10 +4707,12 @@ mod o36_shell_pins {
             "Back",
             "CloseDocument",
             "TabAction",
+            "Forward",
+            "ReopenClosedTab",
         ] {
             assert!(
                 dispatch.contains(&format!("WebviewToShell::{variant}")),
-                "the eight-message dispatch must carry the `{variant}` arm \
+                "the ten-message dispatch must carry the `{variant}` arm \
                  (T-079's five→seven flip for pipeline.rs; AR-4's seven→eight, T-095)",
             );
         }

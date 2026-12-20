@@ -1,0 +1,38 @@
+{
+  "$comment": "verify-gate's config schema (see README.md): steps run in order; each names its COUNTING RULE (fmt | clippy | build | test | eslint | deny | exit); `inventory: true` adds the offline npm license inventory to that step (never a separate command), counting against `approvedLicenses` - the project's policy, read here, never hardcoded in the driver.",
+  "approvedLicenses": [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "BSD-2-Clause",
+    "0BSD",
+    "Zlib",
+    "ISC",
+    "MPL-2.0",
+    "CC0-1.0",
+    "MIT-0",
+    "Unlicense",
+    "Unicode-3.0",
+    "Python-2.0",
+    "BlueOak-1.0.0",
+    "CC-BY-4.0"
+  ],
+  "steps": [
+    { "id": "1-fmt", "command": "cargo fmt --all -- --check", "count": "fmt" },
+    {
+      "id": "2-clippy",
+      "command": "cargo clippy --workspace --all-targets --all-features -- -D warnings",
+      "count": "clippy"
+    },
+    { "id": "3-build", "command": "cargo build --release --workspace", "count": "build" },
+    { "id": "4-test", "command": "cargo test --workspace", "count": "test" },
+    { "id": "5-lint", "command": "npx eslint . --max-warnings=0", "count": "eslint" },
+    {
+      "id": "6-supply-chain",
+      "command": "cargo deny check licenses bans sources",
+      "count": "deny",
+      "inventory": true
+    }
+  ]
+}
