@@ -4,6 +4,17 @@ All notable changes to MarkdownViewer, newest first. Versions follow
 [Semantic Versioning](https://semver.org/); each release is a portable
 one-file build per platform (`npx tauri build`, no installer - O32).
 
+## [0.10.3] - 2026-12-20
+
+### Fixed
+
+- **The window bar ignored the dark skin** (owner-reported, "still there"
+  after the 0.9.1 attempt): a same-value `set_theme` is a no-op in tao,
+  so the startup re-pin never repainted the title bar the show-time paint
+  left wrong - while the manual skin switch worked because it CHANGES the
+  value. Every theme pin now routes through a change (`None` first, then
+  the target), so the frame repaints on launch, restart and switch alike.
+
 ## [0.10.2] - 2026-12-20
 
 ### Changed
@@ -210,6 +221,7 @@ The scaffold release: Tauri 2 shell, mdcore render core, the watcher,
 the ipc-contract, the frontend render-surface/bridge, the offline asset
 bundling (mermaid + KaTeX + highlight.js) and the six-command gate.
 
+[0.10.3]: https://github.com/McNopper/MarkdownViewer/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/McNopper/MarkdownViewer/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/McNopper/MarkdownViewer/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/McNopper/MarkdownViewer/compare/v0.9.1...v0.10.0

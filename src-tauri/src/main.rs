@@ -753,7 +753,20 @@ fn pin_theme(app: &tauri::AppHandle, skin: Skin) {
         eprintln!("shell: set_theme({}) skipped: no main window", skin.label());
         return;
     };
-    if let Err(error) = window.set_theme(skin.theme_pin()) {
+    // The REPAINT FORCE (the owner's persistent title-bar glitch,
+    // 2026-12-20: "the glitch with the windows bar and the dark skin is
+    // still there"): a same-value `set_theme` is a no-op in tao, so the
+    // startup re-pin never repainted the title bar the show-time paint
+    // left wrong - while the manual skin switch works because it CHANGES
+    // the value. Route every pin through a change: `None` (follow the
+    // system) first, then the target - the second call always differs
+    // from the first, so the frame repaints. A `None` skin stays one call
+    // (it wants None anyway).
+    let target = skin.theme_pin();
+    if target.is_some() {
+        let _ = window.set_theme(None);
+    }
+    if let Err(error) = window.set_theme(target) {
         eprintln!("shell: set_theme({}) failed: {error}", skin.label());
     }
 }
@@ -2562,8 +2575,19 @@ mod menu_dispatch {
         assert!(
             source.contains("window.set_theme("),
             "DS-013/DS-014: the skin arm pins the theme with a Rust-side `set_theme` \
-             call — a plain method invocation needs no capability, so the floor stays \
+             call - a plain method invocation needs no capability, so the floor stays \
              exactly its two entries",
+        );
+        // The REPAINT FORCE (the owner's persistent title-bar glitch,
+        // 2026-12-20): every pin routes through a CHANGE (None first, then
+        // the target) - a same-value `set_theme` is a no-op, so the startup
+        // re-pin never repainted the title bar the show-time paint left
+        // wrong, while the manual skin switch works because it changes the
+        // value.
+        assert!(
+            source.contains("window.set_theme(None)") && source.contains("if target.is_some()"),
+            "the theme pin forces a repaint by routing through a change (the \
+             title-bar glitch's fix - the owner's 2026-12-20 report)",
         );
     }
 
