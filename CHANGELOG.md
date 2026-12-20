@@ -4,6 +4,17 @@ All notable changes to MarkdownViewer, newest first. Versions follow
 [Semantic Versioning](https://semver.org/); each release is a portable
 one-file build per platform (`npx tauri build`, no installer - O32).
 
+## [0.10.1] - 2026-12-20
+
+### Fixed
+
+- **The Contents bar had no reachable close** (owner-reported): an open
+  TOC drawer covered its own toggle - the only close route - leaving no
+  way out. The drawer now carries its own close: an × button in its
+  reserved top band and Esc (the overlay seam rule, "while the overlay
+  is open the press belongs to the overlay"), both landing on one
+  idempotent close primitive beside the toggle.
+
 ## [0.10.0] - 2026-12-20
 
 The community-give-back round: P0 (security, fidelity, speed), P1 (the
@@ -185,6 +196,7 @@ The scaffold release: Tauri 2 shell, mdcore render core, the watcher,
 the ipc-contract, the frontend render-surface/bridge, the offline asset
 bundling (mermaid + KaTeX + highlight.js) and the six-command gate.
 
+[0.10.1]: https://github.com/McNopper/MarkdownViewer/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/McNopper/MarkdownViewer/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/McNopper/MarkdownViewer/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/McNopper/MarkdownViewer/compare/v0.8.1...v0.9.0

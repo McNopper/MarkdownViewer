@@ -1,4 +1,4 @@
-MarkdownViewer 0.10.0 - a cross-platform Markdown viewer.
+MarkdownViewer 0.10.1 - a cross-platform Markdown viewer.
 Author: Norbert Nopper
 Bundled engines: mermaid 13.0.0, katex 0.19.1, highlight.js 11.13.0
 Third-party components and their licenses, from the locked tree.

@@ -677,6 +677,28 @@
       body[data-mv-toc] #mv-document {
         margin-left: 16rem;
       }
+      /* The drawer's OWN close (the owner's 2026-12-20 report: an open
+         overlay with no reachable close is a trap - the Contents button
+         is the toggle, and a drawer that covers its own toggle has no
+         exit). The x sits in the drawer's reserved top band, always
+         reachable, and Esc closes too (the overlay seam chain). */
+      .mv-toc-close {
+        position: absolute;
+        top: 0.55rem;
+        right: 0.75rem;
+        width: 1.9rem;
+        height: 1.9rem;
+        border: none;
+        border-radius: 5px;
+        background: var(--mv-border);
+        color: var(--mv-text);
+        font-size: 1.15rem;
+        line-height: 1;
+        cursor: pointer;
+      }
+      .mv-toc-close:hover {
+        background: var(--mv-bg);
+      }
       #mv-toc-filter {
         font: inherit;
         width: 100%;
@@ -1224,6 +1246,14 @@
          with item 25's filter at its head. Static markup, wired at module
          load; print-hidden by the sheet's one added selector. -->
     <aside id="mv-toc" aria-label="Table of contents">
+      <button
+        type="button"
+        class="mv-toc-close"
+        data-mv-toc-close
+        aria-label="Close the table of contents"
+      >
+        &times;
+      </button>
       <input
         id="mv-toc-filter"
         type="search"

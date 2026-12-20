@@ -2311,6 +2311,31 @@ function toggleToc(): void {
   chrome.toggle.setAttribute("aria-expanded", String(open));
 }
 
+/** The drawer's OWN close (the owner's 2026-12-20 report: an open overlay
+ *  with no reachable close is a trap - the toggle it covers cannot be its
+ *  only exit). The one close primitive: the x button and Esc both land
+ *  here; a close of an already-closed drawer is a no-op (idempotent). */
+function closeToc(): void {
+  const chrome = tocChrome;
+  if (chrome === null) return;
+  if (!document.body.hasAttribute("data-mv-toc")) return;
+  document.body.removeAttribute("data-mv-toc");
+  chrome.toggle.setAttribute("aria-expanded", "false");
+}
+
+/** The drawer's Esc - its own capture-phase listener (the diagram
+ *  viewer's seam rule: "while the overlay is open the press belongs to
+ *  the overlay"), registered after the viewer's so the modal wins if
+ *  both are open; the find bar and the fullscreen reflex never see this
+ *  press. */
+function onTocKeydown(event: KeyboardEvent): void {
+  if (!document.body.hasAttribute("data-mv-toc")) return;
+  if (event.key !== "Escape") return;
+  closeToc();
+  event.stopPropagation();
+  event.preventDefault();
+}
+
 /** Choose a TOC entry — TWO paths to the same heading, each using the
  *  mechanism its requirement fixed (DS-029 (2)): the plain list selection
  *  stays ELEMENT-VIEW (FR-029's variant — never ids), while a choice made
@@ -3162,11 +3187,18 @@ function onDocumentClick(event: MouseEvent): void {
     return;
   }
 
-  // The TOC toggle (row 10) and its entries (rows 10/25) — the delegated
+  // The TOC toggle (row 10) and its entries (rows 10/25) - the delegated
   // click handling joins this handler's family (row 9's seam wording).
   const tocToggle = target.closest("[data-mv-toc-toggle]");
   if (tocToggle !== null) {
     toggleToc();
+    return;
+  }
+  // The drawer's own close (the x) - the owner's 2026-12-20 report: an
+  // open overlay needs a close that is always reachable.
+  const tocClose = target.closest("[data-mv-toc-close]");
+  if (tocClose !== null) {
+    closeToc();
     return;
   }
   const tocEntry = target.closest<HTMLElement>("[data-mv-toc-index]");
@@ -3274,6 +3306,11 @@ document.addEventListener("auxclick", onDocumentAuxClick);
 // menu's seam rule - while the overlay is open the press belongs to it)
 // plus the stage's own wheel/pointer/dblclick arms on the static markup.
 document.addEventListener("keydown", onViewerKeydown, true);
+// The Contents drawer's Esc (the owner's no-reachable-close report): its
+// own capture-phase arm, registered AFTER the viewer's so the modal wins
+// if both are open - the same "while the overlay is open the press belongs
+// to the overlay" seam rule.
+document.addEventListener("keydown", onTocKeydown, true);
 {
   const parts = diagramViewerParts();
   parts?.stage.addEventListener("wheel", onViewerWheel, { passive: false });

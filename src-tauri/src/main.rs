@@ -4495,6 +4495,58 @@ mod o36_shell_pins {
         }
     }
 
+    /// The Contents bar (the TOC drawer), verified OFFLINE (the owner's
+    /// 2026-12-20 ask - synthetic GUI input races the live machine, so the
+    /// contract is pinned headless): ONE body attribute drives BOTH the
+    /// drawer's translate-in and the document's push; the toggle flips it
+    /// BOTH ways (extend and close), the drawer is hidden by default, and
+    /// the markup + click wiring exist. The owner-run leg is one click
+    /// (Contents) and one more (again) on a quiet machine.
+    #[test]
+    fn the_contents_bar_opens_and_closes_is_pinned() {
+        let surface = read_repo_file("../frontend/render-surface/render-surface.ts");
+        assert!(
+            surface.contains("function toggleToc(")
+                && surface.contains("document.body.setAttribute(\"data-mv-toc\", \"\")")
+                && surface.contains("document.body.removeAttribute(\"data-mv-toc\")"),
+            "the toggle EXTENDS (sets the attribute) and CLOSES (removes it) - \
+             both halves in the one function",
+        );
+        assert!(
+            surface.contains("const tocToggle = target.closest(\"[data-mv-toc-toggle]\")")
+                && surface.contains("toggleToc()"),
+            "the Contents button's click route reaches the toggle (the delegation seam)",
+        );
+        // The owner's 2026-12-20 no-reachable-close report: the drawer's
+        // OWN close routes - the x button and Esc, both landing on the one
+        // close primitive.
+        assert!(
+            surface.contains("function closeToc(")
+                && surface.contains("closeToc();")
+                && surface.contains("function onTocKeydown(")
+                && surface.contains("document.addEventListener(\"keydown\", onTocKeydown, true)"),
+            "the drawer closes its own way: the x branch, the Esc capture arm, \
+             and one idempotent close primitive behind both",
+        );
+        let html = read_repo_file("../frontend/index.html");
+        assert!(
+            html.contains("#mv-toc {")
+                && html.contains("body[data-mv-toc] #mv-toc")
+                && html.contains("body[data-mv-toc] #mv-document"),
+            "the drawer is gated on the attribute: hidden by default (the \
+             translate-away rule), extended under the attribute, and the \
+             document pushes with it",
+        );
+        assert!(
+            html.contains("transform: translateX(-100%)")
+                && html.contains("transform: translateX(0)")
+                && html.contains("id=\"mv-toc\"")
+                && html.contains("data-mv-toc-close"),
+            "the closed default, the open position, the drawer markup and its \
+             own close button all ship",
+        );
+    }
+
     /// Item 18 - Fit Width: the dispatch flips the shell's SESSION flag,
     /// moves the mark to match, emits the EXPLICIT `on`/`off` command, and
     /// writes NOTHING (FR-035(d): no record key, session-only on both
