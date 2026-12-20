@@ -4505,6 +4505,7 @@ mod o36_shell_pins {
     #[test]
     fn the_contents_bar_opens_and_closes_is_pinned() {
         let surface = read_repo_file("../frontend/render-surface/render-surface.ts");
+        let html = read_repo_file("../frontend/index.html");
         assert!(
             surface.contains("function toggleToc(")
                 && surface.contains("document.body.setAttribute(\"data-mv-toc\", \"\")")
@@ -4517,33 +4518,50 @@ mod o36_shell_pins {
                 && surface.contains("toggleToc()"),
             "the Contents button's click route reaches the toggle (the delegation seam)",
         );
-        // The owner's 2026-12-20 no-reachable-close report: the drawer's
-        // OWN close routes - the x button and Esc, both landing on the one
-        // close primitive.
+        // The owner's 2026-12-20 rulings: the panel closes its own way -
+        // the toggle (always reachable, the panel being below the menu bar)
+        // and Esc - and NO close button rides the panel itself.
         assert!(
             surface.contains("function closeToc(")
-                && surface.contains("closeToc();")
                 && surface.contains("function onTocKeydown(")
-                && surface.contains("document.addEventListener(\"keydown\", onTocKeydown, true)"),
-            "the drawer closes its own way: the x branch, the Esc capture arm, \
-             and one idempotent close primitive behind both",
+                && surface.contains("document.addEventListener(\"keydown\", onTocKeydown, true)")
+                && !html.contains("data-mv-toc-close"),
+            "the close routes are the toggle and Esc; the panel carries no \
+             close button (the owner's ruling)",
         );
-        let html = read_repo_file("../frontend/index.html");
         assert!(
             html.contains("#mv-toc {")
                 && html.contains("body[data-mv-toc] #mv-toc")
                 && html.contains("body[data-mv-toc] #mv-document"),
-            "the drawer is gated on the attribute: hidden by default (the \
+            "the panel is gated on the attribute: hidden by default (the \
              translate-away rule), extended under the attribute, and the \
-             document pushes with it",
+             document sits NEXT to it (the push), never covered",
         );
         assert!(
             html.contains("transform: translateX(-100%)")
                 && html.contains("transform: translateX(0)")
-                && html.contains("id=\"mv-toc\"")
-                && html.contains("data-mv-toc-close"),
-            "the closed default, the open position, the drawer markup and its \
-             own close button all ship",
+                && html.contains("id=\"mv-toc\""),
+            "the closed default, the open position and the panel markup all ship",
+        );
+        // The owner's same-report rulings: a LEFT PANEL below the chrome
+        // (the tabs and navbar stay visible), never an overlay - it starts
+        // below the MEASURED top bar (observed, never constant).
+        assert!(
+            html.contains("top: var(--mv-top-height, 0)")
+                && surface.contains("new ResizeObserver(publishTopBarHeight)")
+                && surface.contains("\"--mv-top-height\""),
+            "the panel sits below the measured top bar (a ResizeObserver keeps \
+             the variable current) - beside the document, under the chrome",
+        );
+        // The owner: "the contents is per markdown" - the list re-derives
+        // from the PRESENTED document on every delivery (a tab switch can
+        // never show a stale list), and the empty case renders empty.
+        assert!(
+            surface.contains("function deriveToc(root: HTMLElement)")
+                && surface.matches("deriveToc(root)").count() >= 2
+                && surface.contains("tocEntries = entries"),
+            "the contents is PER DOCUMENT: derived from the presented root on \
+             every delivery, never a global or stale list",
         );
     }
 

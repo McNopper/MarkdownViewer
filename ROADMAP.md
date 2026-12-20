@@ -226,6 +226,16 @@ tests (153 + 28 mdcore + 12 + 3), six commands PASS 0/0 counted.
 
 ### P1 COMPLETE (4/4). P2 - the give-back prep (prepared, published NOWHERE):
 
+**Owner live-testing round (2026-12-20, after v0.10.0):** three reported
+defects/design rulings, all root-caused and fixed - the black-and-white
+diagrams (P0's mermaid round), the super-small window (the pre-restore
+geometry capture), and the Contents bar (first a trap - an overlay with
+no reachable close; then ruled: a LEFT PANEL below the measured top bar,
+beside the document, per-document, no close button - the toggle closes
+it, Esc too). Shipped as `v0.10.1` (the close route) and `v0.10.2` (the
+panel ruling); each pinned (`the_contents_bar_opens_and_closes_is_pinned`,
+the geometry wiring pins).
+
 1. **Offline-embed npm-ready package** (done, 2026-12-20) -
    `packages/offline-embed/` (`@mcnopper/offline-embed` 0.1.0): the
    pinned offline dists of mermaid + KaTeX + highlight.js, their license

@@ -2311,10 +2311,11 @@ function toggleToc(): void {
   chrome.toggle.setAttribute("aria-expanded", String(open));
 }
 
-/** The drawer's OWN close (the owner's 2026-12-20 report: an open overlay
- *  with no reachable close is a trap - the toggle it covers cannot be its
- *  only exit). The one close primitive: the x button and Esc both land
- *  here; a close of an already-closed drawer is a no-op (idempotent). */
+/** The drawer's close primitive (idempotent): Esc lands here, and a close
+ *  of an already-closed panel is a no-op. The OWNER's ruling (2026-12-20):
+ *  the panel sits below the menu bar, so the Contents toggle - the button
+ *  that opens it - is always reachable and IS the close route; no close
+ *  button rides the panel itself. */
 function closeToc(): void {
   const chrome = tocChrome;
   if (chrome === null) return;
@@ -3189,16 +3190,11 @@ function onDocumentClick(event: MouseEvent): void {
 
   // The TOC toggle (row 10) and its entries (rows 10/25) - the delegated
   // click handling joins this handler's family (row 9's seam wording).
+  // The toggle IS the close route (the owner's ruling: the panel sits
+  // below the menu bar, so the button that opens it always reaches it).
   const tocToggle = target.closest("[data-mv-toc-toggle]");
   if (tocToggle !== null) {
     toggleToc();
-    return;
-  }
-  // The drawer's own close (the x) - the owner's 2026-12-20 report: an
-  // open overlay needs a close that is always reachable.
-  const tocClose = target.closest("[data-mv-toc-close]");
-  if (tocClose !== null) {
-    closeToc();
     return;
   }
   const tocEntry = target.closest<HTMLElement>("[data-mv-toc-index]");
@@ -3311,6 +3307,25 @@ document.addEventListener("keydown", onViewerKeydown, true);
 // if both are open - the same "while the overlay is open the press belongs
 // to the overlay" seam rule.
 document.addEventListener("keydown", onTocKeydown, true);
+// The left panel's exact top (the owner's 2026-12-20 ruling: the Contents
+// bar is a PANEL below the bars, never an overlay over them): the bars
+// grow (nav buttons, tab rows, find), so the height is OBSERVED, never a
+// constant - the rule the jump landing follows, generalized to the panel.
+// ResizeObserver is the established API; it feeds the CSS variable the
+// panel's `top` reads.
+{
+  const topBar = document.getElementById("mv-top");
+  if (topBar !== null) {
+    const publishTopBarHeight = (): void => {
+      document.documentElement.style.setProperty(
+        "--mv-top-height",
+        `${topBar.offsetHeight}px`,
+      );
+    };
+    publishTopBarHeight();
+    new ResizeObserver(publishTopBarHeight).observe(topBar);
+  }
+}
 {
   const parts = diagramViewerParts();
   parts?.stage.addEventListener("wheel", onViewerWheel, { passive: false });

@@ -656,11 +656,16 @@
          ------------------------------------------------------------------ */
       #mv-toc {
         position: fixed;
-        top: 0;
+        /* The LEFT PANEL, not an overlay (the owner's 2026-12-20 ruling):
+           it starts exactly below the measured top bar (the ResizeObserver
+           keeps `--mv-top-height` current - the bars grow, so a constant
+           would lie), so it never covers the navbar or the menu bar. The
+           document beside it is pushed (margin-left below), never covered. */
+        top: var(--mv-top-height, 0);
         left: 0;
         bottom: 0;
         width: 16rem;
-        padding: 3rem 0.75rem 1rem;
+        padding: 1rem 0.75rem;
         overflow-y: auto;
         background: var(--mv-code-bg);
         border-right: 1px solid var(--mv-border);
@@ -676,28 +681,6 @@
       }
       body[data-mv-toc] #mv-document {
         margin-left: 16rem;
-      }
-      /* The drawer's OWN close (the owner's 2026-12-20 report: an open
-         overlay with no reachable close is a trap - the Contents button
-         is the toggle, and a drawer that covers its own toggle has no
-         exit). The x sits in the drawer's reserved top band, always
-         reachable, and Esc closes too (the overlay seam chain). */
-      .mv-toc-close {
-        position: absolute;
-        top: 0.55rem;
-        right: 0.75rem;
-        width: 1.9rem;
-        height: 1.9rem;
-        border: none;
-        border-radius: 5px;
-        background: var(--mv-border);
-        color: var(--mv-text);
-        font-size: 1.15rem;
-        line-height: 1;
-        cursor: pointer;
-      }
-      .mv-toc-close:hover {
-        background: var(--mv-bg);
       }
       #mv-toc-filter {
         font: inherit;
@@ -1246,14 +1229,6 @@
          with item 25's filter at its head. Static markup, wired at module
          load; print-hidden by the sheet's one added selector. -->
     <aside id="mv-toc" aria-label="Table of contents">
-      <button
-        type="button"
-        class="mv-toc-close"
-        data-mv-toc-close
-        aria-label="Close the table of contents"
-      >
-        &times;
-      </button>
       <input
         id="mv-toc-filter"
         type="search"

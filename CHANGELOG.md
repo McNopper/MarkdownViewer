@@ -4,6 +4,20 @@ All notable changes to MarkdownViewer, newest first. Versions follow
 [Semantic Versioning](https://semver.org/); each release is a portable
 one-file build per platform (`npx tauri build`, no installer - O32).
 
+## [0.10.2] - 2026-12-20
+
+### Changed
+
+- **The Contents bar is a left panel, not an overlay** (owner-ruled, live
+  testing): it sits below the measured top bar - the tabs and navbar stay
+  visible (a ResizeObserver keeps the measurement exact, the bars grow) -
+  and the rendered document sits BESIDE it (pushed, never covered). The
+  contents is per document: the list re-derives from the presented
+  document on every delivery, so a tab switch never shows a stale list.
+  The panel carries no close button (the owner's ruling): the Contents
+  toggle - always reachable now - closes it, and Esc closes it too (the
+  × added in 0.10.1 is retired by this ruling).
+
 ## [0.10.1] - 2026-12-20
 
 ### Fixed
@@ -196,6 +210,7 @@ The scaffold release: Tauri 2 shell, mdcore render core, the watcher,
 the ipc-contract, the frontend render-surface/bridge, the offline asset
 bundling (mermaid + KaTeX + highlight.js) and the six-command gate.
 
+[0.10.2]: https://github.com/McNopper/MarkdownViewer/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/McNopper/MarkdownViewer/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/McNopper/MarkdownViewer/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/McNopper/MarkdownViewer/compare/v0.9.0...v0.9.1
