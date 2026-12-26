@@ -162,14 +162,11 @@ fn main() {
             flush_pending_after_page_load(window.app_handle());
             // FR-017's skin pin, RE-APPLIED at page load (the owner's
             // restart report: the pin applied in setup lands BEFORE the
-            // window shows, and the show-time frame paint leaves the title
-            // bar with the wrong coloring - the manual skin switch worked
-            // because it hits a VISIBLE window). Idempotent; the stored
-            // record is the truth either way.
-            pin_theme(
-                window.app_handle(),
-                settings::view_settings(window.app_handle()).skin,
-            );
+            // window's first composed frame, and that frame paint can leave
+            // the title bar stale). Reads the SESSION copy seeded at setup
+            // (never a second disk read of the record, and never stale if a
+            // menu selection happened while the page was loading).
+            pin_theme(window.app_handle(), settings::current_skin());
         })
         // W11 steps 1–2 (FR-015, architecture AD-009): the native drag-drop
         // gesture arrives shell-side — `dragDropEnabled` stays at its default
@@ -753,21 +750,102 @@ fn pin_theme(app: &tauri::AppHandle, skin: Skin) {
         eprintln!("shell: set_theme({}) skipped: no main window", skin.label());
         return;
     };
-    // The REPAINT FORCE (the owner's persistent title-bar glitch,
-    // 2026-12-20: "the glitch with the windows bar and the dark skin is
-    // still there"): a same-value `set_theme` is a no-op in tao, so the
-    // startup re-pin never repainted the title bar the show-time paint
-    // left wrong - while the manual skin switch works because it CHANGES
-    // the value. Route every pin through a change: `None` (follow the
-    // system) first, then the target - the second call always differs
-    // from the first, so the frame repaints. A `None` skin stays one call
-    // (it wants None anyway).
+    // ONE `set_theme` to the target, never `None` first: `set_theme(None)`
+    // immediately followed by `set_theme(Some(...))` writes opposite
+    // `DWMWA_USE_IMMERSIVE_DARK_MODE` values microseconds apart with no DWM
+    // composition flush between them (DWM coalesces the pair and leaves a
+    // stale caption background brush - measured on this reference machine:
+    // 5/10 dark restarts painted a pale caption with white text while the
+    // attribute read 1) AND queues two `ThemeChanged` events that push two
+    // `SetPreferredColorScheme` values into WebView2 (flipping the page's
+    // media query twice on every pin, re-theming diagrams twice).
     let target = skin.theme_pin();
-    if target.is_some() {
-        let _ = window.set_theme(None);
-    }
     if let Err(error) = window.set_theme(target) {
         eprintln!("shell: set_theme({}) failed: {error}", skin.label());
+        return;
+    }
+    // Windows caption brush refresh through REAL frame boundaries: write
+    // the opposite attribute value, let DWM compose and flush a frame
+    // (`DwmFlush` blocks until DWM has consumed the batch - measured ~16 ms
+    // per flush, ~32 ms total), then write the target and flush again.
+    // Measured 6/6 heal on stuck captions at 0 ms sleep and 8/8 with 80 ms;
+    // same-value `DWM20` writes and `RedrawWindow`/`WM_NCPAINT` healed 0/8.
+    // Tao's `preferred_theme`/`current_theme` stay at `target` - the value
+    // written last IS `target`'s dark flag, so tao and DWM never desync.
+    #[cfg(windows)]
+    if let Some(values) = caption_dwm_values(skin) {
+        refresh_caption_frame(&window, values);
+    }
+}
+
+/// The `(opposite, target)` values of `DWMWA_USE_IMMERSIVE_DARK_MODE` (20)
+/// that frame-separate a caption brush rebuild: `(0, 1)` for Dark (set
+/// light first, then dark), `(1, 0)` for Bright. `System` (`None`) returns
+/// `None` - it follows the OS via tao's single `set_theme(None)` rather than
+/// being forced through explicit values.
+#[cfg(any(windows, test))]
+fn caption_dwm_values(skin: Skin) -> Option<(u32, u32)> {
+    match skin {
+        Skin::Dark => Some((0, 1)),
+        Skin::Bright => Some((1, 0)),
+        Skin::System => None,
+    }
+}
+
+/// Public `dwmapi` calls only (no crate dependency, no shell-manifest edge,
+/// so D1's crate list is untouched; `hwnd` is the window's live Win32 handle
+/// from Tauri). Writes the opposite `DWMWA_USE_IMMERSIVE_DARK_MODE` value
+/// with a DWM frame flush between the two writes so DWM cannot coalesce
+/// them, ending on `values.1` (the target).
+#[cfg(windows)]
+fn refresh_caption_frame(window: &tauri::WebviewWindow, values: (u32, u32)) {
+    #[link(name = "dwmapi")]
+    extern "system" {
+        #[link_name = "DwmSetWindowAttribute"]
+        fn dwm_set_window_attribute(
+            hwnd: *mut std::ffi::c_void,
+            attr: u32,
+            value: *const u32,
+            cb: u32,
+        ) -> i32;
+        #[link_name = "DwmFlush"]
+        fn dwm_flush();
+    }
+    const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
+    let Ok(hwnd) = window.hwnd() else {
+        eprintln!("shell: caption DWM refresh skipped: window handle unavailable");
+        return;
+    };
+    let raw = hwnd.0 as isize as *mut std::ffi::c_void;
+    let cb = std::mem::size_of::<u32>() as u32;
+    // SAFETY: `raw` is a live window HWND owned by this process on this
+    // thread; `&opposite`/`&target` point to live local `u32`s for `cb` bytes;
+    // `DwmFlush` takes no pointers and blocks until DWM consumes the batch.
+    unsafe {
+        let opposite = values.0;
+        if dwm_set_window_attribute(
+            raw,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            &opposite as *const u32,
+            cb,
+        ) != 0
+        {
+            eprintln!("shell: caption DWM refresh opposite write failed (0x80070057-family HRESULT non-zero)");
+            return;
+        }
+        dwm_flush();
+        let target = values.1;
+        if dwm_set_window_attribute(
+            raw,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            &target as *const u32,
+            cb,
+        ) != 0
+        {
+            eprintln!("shell: caption DWM refresh target write failed (HRESULT non-zero)");
+            return;
+        }
+        dwm_flush();
     }
 }
 
@@ -1346,8 +1424,9 @@ fn open_file_dialog(app: &tauri::AppHandle) {
 /// metadata call, never a write) and NOTHING crosses (FR-033's path
 /// boundary, literally: the shell shows the NAME in a NATIVE dialog, never
 /// in a payload). The timestamp is **local time at second precision**,
-/// formatted with `chrono` so it matches what the filesystem reports on any
-/// machine (DS-028's stated reason for taking the dependency).
+/// formatted with `jiff` so it matches what the filesystem reports on any
+/// machine (DS-028's timezone-aware formatter; `jiff` replaces `chrono` under
+/// RUSTSEC-2026-0543 - `jiff` is that advisory's recommended alternative).
 ///
 /// Failures follow the design's error rows, each logged where it happens:
 /// no document presented (the menu entry is disabled — this is the
@@ -1357,6 +1436,25 @@ fn open_file_dialog(app: &tauri::AppHandle) {
 /// edge no requirement covers; no modified time ⇒ same (the floor is a
 /// displayed document's three FACTS — a partial dialog would lie by
 /// omission).
+/// Formats a `SystemTime` in the given time zone at `%Y-%m-%d %H:%M:%S`
+/// (`jiff`, maintained replacement for unmaintained `chrono` per
+/// RUSTSEC-2026-0543). Pure conversion so tests pin exact zone math.
+fn format_timestamp_in_zone(
+    modified: std::time::SystemTime,
+    tz: jiff::tz::TimeZone,
+) -> Result<String, String> {
+    let ts = jiff::Timestamp::try_from(modified).map_err(|error| error.to_string())?;
+    Ok(ts
+        .to_zoned_datetime(tz)
+        .strftime("%Y-%m-%d %H:%M:%S")
+        .to_string())
+}
+
+/// Local system time formatting at second precision for the Properties dialog.
+fn format_local_timestamp(modified: std::time::SystemTime) -> Result<String, String> {
+    format_timestamp_in_zone(modified, jiff::tz::TimeZone::system())
+}
+
 fn show_properties(app: &tauri::AppHandle) {
     let Some(path) = shell_document_path(app) else {
         eprintln!("shell: Properties requested with no document presented - inert");
@@ -1380,9 +1478,13 @@ fn show_properties(app: &tauri::AppHandle) {
         );
         return;
     };
-    let modified = chrono::DateTime::<chrono::Local>::from(modified)
-        .format("%Y-%m-%d %H:%M:%S")
-        .to_string();
+    let modified = match format_local_timestamp(modified) {
+        Ok(text) => text,
+        Err(error) => {
+            eprintln!("shell: Properties cannot format modified time: {error}");
+            return;
+        }
+    };
     let bytes = metadata.len();
     let kib = bytes as f64 / 1024.0;
     // FR-033's floor, this stage's formatting: the byte count is the primary
@@ -2243,6 +2345,128 @@ mod menu_dispatch {
         );
     }
 
+    #[test]
+    fn fnv1a64_limb_math_matches_bigint_reference_and_known_vectors() {
+        let surface = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../frontend/render-surface/render-surface.ts"),
+        )
+        .expect("render-surface.ts readable")
+        .replace("\r\n", "\n");
+        let start = surface
+            .find("function fnv1a64(")
+            .expect("fnv1a64 defined in render-surface.ts");
+        let tail = &surface[start..];
+        let end = tail.find("\n}\n").expect("fnv1a64 ends at top-level brace") + 3;
+        let fn_src = &tail[..end];
+        // Independent oracle in the test script: direct BigInt FNV-1a loop,
+        // run over fixed vectors + deterministic pseudo-random byte arrays,
+        // plus a negative control proving the comparator rejects a mismatch.
+        let script = format!(
+            r#"
+const fnSrc = {};
+const impl = new Function(
+  fnSrc
+    .replace("function fnv1a64(bytes: Uint8Array): string", "function fnv1a64(bytes)")
+    .replaceAll("(bytes[at] ?? 0)", "bytes[at]") + "\nreturn fnv1a64;"
+)();
+const OFF = 0xcbf29ce484222325n, PRIME = 0x100000001b3n, MASK = 0xffffffffffffffffn;
+function fnvBigInt(bytes) {{
+  let h = OFF;
+  for (let i = 0; i < bytes.length; i++) {{ h ^= BigInt(bytes[i]); h = (h * PRIME) & MASK; }}
+  return h.toString(16).padStart(16, "0");
+}}
+const checks = [
+  new Uint8Array(0),
+  new TextEncoder().encode("a"),
+  new TextEncoder().encode("foobar"),
+  new TextEncoder().encode("hello world"),
+];
+let seed = 0x12345678;
+const next = () => {{ seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed >>> 0; }};
+for (let t = 0; t < 60; t++) {{
+  const n = 1 + (next() % 70000);
+  const b = new Uint8Array(n);
+  for (let i = 0; i < n; i++) b[i] = next() & 0xff;
+  checks.push(b);
+}}
+for (const b of checks) {{
+  const got = impl(b), want = fnvBigInt(b);
+  if (got !== want) {{ console.error("MISMATCH len=" + b.length + " got=" + got + " want=" + want); process.exit(1); }}
+}}
+// Negative control: the comparison itself rejects a wrong result.
+const wrong = impl(new TextEncoder().encode("b"));
+const right = fnvBigInt(new TextEncoder().encode("a"));
+if (wrong !== right) {{
+  // Expected: wrong hash differs from right reference - negative control passes.
+}} else {{
+  console.error("NEGATIVE CONTROL FAILED: wrong hash equalled right reference");
+  process.exit(2);
+}}
+"#,
+            serde_json::to_string(fn_src).expect("fn source JSON string"),
+        );
+        let output = std::process::Command::new("node")
+            .args(["-e", &script])
+            .output()
+            .expect("node must be on PATH - a documented gate prerequisite (system.md)");
+        assert!(
+            output.status.success(),
+            "fnv1a64 limb/BigInt equivalence failed: {}",
+            String::from_utf8_lossy(&output.stderr),
+        );
+    }
+
+    #[test]
+    fn local_timestamp_formats_at_second_precision_in_the_given_zone() {
+        // UNIX_EPOCH exact anchors (zero ambiguity in expected strings).
+        assert_eq!(
+            super::format_timestamp_in_zone(
+                std::time::SystemTime::UNIX_EPOCH,
+                jiff::tz::TimeZone::UTC
+            ),
+            Ok("1970-01-01 00:00:00".to_string()),
+        );
+        assert_eq!(
+            super::format_timestamp_in_zone(
+                std::time::SystemTime::UNIX_EPOCH,
+                jiff::tz::TimeZone::fixed(jiff::tz::offset(-5)),
+            ),
+            Ok("1969-12-31 19:00:00".to_string()),
+            "negative UTC offset crosses midnight backward correctly",
+        );
+        assert_eq!(
+            super::format_timestamp_in_zone(
+                std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_millis(987),
+                jiff::tz::TimeZone::fixed(jiff::tz::offset(2)),
+            ),
+            Ok("1970-01-01 02:00:00".to_string()),
+            "sub-second precision is dropped (second precision contract), +02:00 offset applied",
+        );
+        let local = super::format_local_timestamp(std::time::SystemTime::UNIX_EPOCH)
+            .expect("system time zone formats epoch");
+        assert_eq!(local.len(), 19, "YYYY-MM-DD HH:MM:SS is 19 chars: {local}");
+    }
+
+    #[test]
+    fn caption_dwm_values_map_explicit_skins_and_leave_system_to_os() {
+        assert_eq!(
+            super::caption_dwm_values(Skin::Dark),
+            Some((0, 1)),
+            "Dark: opposite (0) write then target (1) write, frame-flushed between",
+        );
+        assert_eq!(
+            super::caption_dwm_values(Skin::Bright),
+            Some((1, 0)),
+            "Bright: opposite (1) write then target (0) write, frame-flushed between",
+        );
+        assert_eq!(
+            super::caption_dwm_values(Skin::System),
+            None,
+            "System follows the OS via set_theme(None) - never forced through explicit DWM values",
+        );
+    }
+
     /// W12 step 3's mark state machine: exactly the chosen entry reads
     /// checked (this Tauri ships no radio type — the handler keeps the three
     /// exclusive itself), for every one of the three possible choices.
@@ -2578,16 +2802,27 @@ mod menu_dispatch {
              call - a plain method invocation needs no capability, so the floor stays \
              exactly its two entries",
         );
-        // The REPAINT FORCE (the owner's persistent title-bar glitch,
-        // 2026-12-20): every pin routes through a CHANGE (None first, then
-        // the target) - a same-value `set_theme` is a no-op, so the startup
-        // re-pin never repainted the title bar the show-time paint left
-        // wrong, while the manual skin switch works because it changes the
-        // value.
+        // The caption frame mechanism (the owner's persistent title-bar
+        // glitch, root-caused 2026-12-26): ONE `set_theme` to the target (no
+        // unflushed `None` cycle) plus, on Windows, the DWM frame-flushed
+        // `DWMWA_USE_IMMERSIVE_DARK_MODE` opposite/target refresh.
+        let pin_fn = source
+            .split("fn pin_theme(")
+            .nth(1)
+            .and_then(|tail| tail.split("\nfn ").next())
+            .expect("pin_theme function body present");
         assert!(
-            source.contains("window.set_theme(None)") && source.contains("if target.is_some()"),
-            "the theme pin forces a repaint by routing through a change (the \
-             title-bar glitch's fix - the owner's 2026-12-20 report)",
+            pin_fn.contains("window.set_theme(target)") && !pin_fn.contains("window.set_theme(None)"),
+            "pin_theme calls window.set_theme exactly once for the target (no unflushed None cycle)",
+        );
+        assert!(
+            pin_fn.contains("caption_dwm_values(skin)")
+                && pin_fn.contains("refresh_caption_frame(&window, values)"),
+            "pin_theme applies the Windows caption DWM frame-flushed refresh",
+        );
+        assert!(
+            source.contains("DwmFlush") && source.contains("DwmSetWindowAttribute") && source.contains("dwm_flush();"),
+            "the Windows caption refresh links public dwmapi DwmSetWindowAttribute + DwmFlush (no new crate edge)",
         );
     }
 
@@ -3194,6 +3429,16 @@ mod menu_dispatch {
                 !html.contains("assets/mermaid.min.js"),
                 "index.html carries NO static mermaid script tag (the lazy-load \
                  contract: a diagram-less document never parses the engine)",
+            );
+            assert!(
+                !html.contains("assets/katex.min.js") && html.contains("katex.min.css"),
+                "index.html carries NO static katex.min.js script tag (lazy JS on first \
+                 math block) while katex.min.css stays linked for math layout",
+            );
+            assert!(
+                surface.contains("function ensureKatex(")
+                    && surface.contains("script.src = \"./assets/katex.min.js\""),
+                "KaTeX JS is injected on first math block through one single-flight helper",
             );
         }
         assert!(
@@ -4066,7 +4311,7 @@ mod o36_shell_pins {
         let properties = region(&source, "fn show_properties", "fn show_shortcuts");
         for required in [
             "std::fs::metadata(&path)",
-            "chrono::DateTime::<chrono::Local>::from(modified)",
+            "format_local_timestamp(modified)",
             ".title(\"Properties\")",
             ".show(|_| {})",
         ] {
@@ -4109,9 +4354,9 @@ mod o36_shell_pins {
 
         let manifest = read_repo_file("Cargo.toml");
         assert!(
-            manifest.contains("chrono"),
-            "row 16 pin (c): chrono must be a declared direct dependency of src-tauri \
-             (gate 6 keeps credits.txt honest about it)",
+            manifest.contains("jiff =") && !manifest.contains("\nchrono ="),
+            "row 16 pin (c): maintained jiff is a declared direct dependency of src-tauri \
+             (chrono retired under RUSTSEC-2026-0543; gate 6 keeps credits.txt honest)",
         );
     }
 

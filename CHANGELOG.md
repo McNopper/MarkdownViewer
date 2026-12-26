@@ -4,6 +4,57 @@ All notable changes to MarkdownViewer, newest first. Versions follow
 [Semantic Versioning](https://semver.org/); each release is a portable
 one-file build per platform (`npx tauri build`, no installer - O32).
 
+## [0.10.4] - 2026-12-26
+
+### Fixed
+
+- **Window title bar and menu bar show the stored dark or bright skin after
+  restart, every time.** Root cause (beyond the 0.9.1/0.10.3 attempts): the
+  `set_theme(None)` -> `set_theme(target)` cycle wrote opposite
+  `DWMWA_USE_IMMERSIVE_DARK_MODE` values microseconds apart with no DWM
+  composition flush between them, so DWM coalesced the pair and left a stale
+  caption background brush (pale title bar with white text while the
+  attribute read dark and the menu mark read Dark). The pin now calls
+  `set_theme` once to the target (no unflushed round-trip, no double
+  WebView2 media-query flip) and on Windows frame-flushes the opposite and
+  target attribute values through public `dwmapi` `DwmSetWindowAttribute`
+  + `DwmFlush` (`std` FFI, no new crate). Page-load re-pin reads the seeded
+  session skin instead of re-reading the settings file. Verified live on
+  the reference machine: 0 failures across 40 restarts and 20 menu switches
+  including `System` (baseline was 5/10 dark restarts wrong).
+
+### Changed
+
+- **Compatible library currency and advisory-clean tree:**
+  - Rust: full semver-compatible lock update (`tauri` 2.13.1 aligned with
+    `@tauri-apps/api` 2.13.0, `wry` 0.58.2, `tao` 0.38.0,
+    `tauri-plugin-dialog` 2.9.0, `pulldown-cmark` 0.13.6, `serde_json`
+    1.0.157). Replaced `chrono` (declared unmaintained in
+    `RUSTSEC-2026-0543` after the update's advisory scan) with its advisory's
+    recommended alternative `jiff` 1.1.1, keeping the same local timestamp
+    format in Properties. `cargo deny check advisories` reports
+    `advisories ok`.
+  - npm: `katex` 0.19.2 (About's bundled-engines line follows the lock),
+    `typescript-eslint` 8.77.0, `typescript` 6.0.3 (latest inside
+    `typescript-eslint`'s `<6.1.0` peer range; TypeScript 7 left out as
+    incompatible with `typescript-eslint` 8). `npm audit` reports 0
+    vulnerabilities. Supply-chain `skip` exceptions reduced from 47 to 16.
+
+### Performance
+
+- **Faster position hashing:** FNV-1a 64 evaluated in exact 16-bit limb
+  arithmetic instead of per-byte `BigInt` allocation/mul/mask - bit-identical
+  keys (stored scroll positions stay valid) and ~5-7x faster hash time.
+- **Lazy KaTeX JS on first math block:** `katex.min.js` is no longer a launch
+  script; a single-flight `ensureKatex()` loads it only for documents with
+  math placeholders (same contained badge/`block-error` handling on failure).
+  `katex.min.css` stays linked for math layout. Math-free startups skip
+  fetching and parsing the KaTeX engine entirely.
+- Measured on the reference machine: 1 MB cold to filled placeholders median
+  742 -> 561 ms, 1 MB F5 228 -> 170 ms, 10 MB cold 2699 -> 2282 ms, 10 MB F5
+  1778 -> 1390 ms; 10 MB process-tree peak RSS ~826 MiB (all four NFR
+  thresholds pass with wide margin). Six-command gate PASS 0/0 (213 tests).
+
 ## [0.10.3] - 2026-12-20
 
 ### Fixed

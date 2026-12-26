@@ -1291,11 +1291,12 @@
     </div>
 
     <!-- The bundled render assets expose the globals render-surface resolves
-         against (window.mermaid / window.katex from the vendored UMD builds,
-         window.hljs from FR-023's engine — all pinned offline by the build)
-         before the module entry runs; the module entry then starts the
-         bridge, which subscribes the shell's channel. -->
-    <script src="./assets/katex.min.js"></script>
+         against (all pinned offline by the build): window.hljs loads before
+         the module entry because FR-023's highlight pass runs synchronously
+         in present's post-swap phase, while window.mermaid and window.katex
+         are injected lazily on first diagram / first math block so a plain
+         document never parses engines it does not use. KaTeX's stylesheet
+         stays linked above so math layout never races the engine. -->
     <script src="./assets/highlight.min.js"></script>
     <script type="module" src="./assets/app.js"></script>
   </body>

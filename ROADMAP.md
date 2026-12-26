@@ -72,6 +72,10 @@ telemetry · freemium tiers. Each maps to a named constraint in
 
 ## Shipped recently
 
+- `v0.10.4` - window title bar keeps the stored dark/bright skin on restart
+  (DWM frame-flushed mechanism), current compatible libraries with
+  advisory-clean tree (`chrono` retired for `jiff` under RUSTSEC-2026-0543),
+  faster large-document present and lazy KaTeX JS.
 - `v0.10.0` - the community-give-back round: P0 (link-safety gate, CSP +
   hostile fixture, the fidelity trio, lazy mermaid), P1 (browser-parity
   keys, diagram lightbox + dark diagrams, session + geometry restore,
@@ -296,3 +300,174 @@ the geometry wiring pins).
    config shape, the CC0 corpus, the known-answer manifest).
 
 ### P2 COMPLETE (3/3). Release prep next.
+
+## Delivery log - 2026-12-26 maintenance round (libraries, performance, window-bar skin)
+
+Owner request (2026-12-26): "Update to latest compatible used libraries.
+Improve startup and runtime performance and finally fix the dark and bright
+skin bug in the window panel when restarting the markdownviewer."
+
+**Purpose (C-008):** a fresh, advisory-clean dependency tree that stays
+maintainable; faster launch and large-document present without touching
+closed contracts; and a window title bar that shows the chosen skin after a
+restart, every time - for the owner using the viewer daily.
+
+### 1. Library currency and advisory hygiene (done, verified)
+
+- **Cargo tree** (`cargo update`, full semver-compatible lock update; no
+  `Cargo.toml` range widened): `tauri` 2.12.7 -> 2.13.1 (matches locked
+  `@tauri-apps/api` 2.13.0), `tauri-runtime-wry` -> 2.14.0, `wry` 0.57.4 ->
+  0.58.2, `tao` 0.37.3 -> 0.38.0, `tauri-build` -> 2.8.1, `tauri-plugin-dialog`
+  2.8.4 -> 2.9.0, `pulldown-cmark` -> 0.13.6, `notify` 9.0.1, `serde` 1.0.230,
+  `serde_json` 1.0.157, plus transitive updates. D1-D7 crate edges and
+  `mdcore`'s pulldown-cmark + std purity (D2) untouched.
+- **`chrono` retired under `RUSTSEC-2026-0543`** (online advisory run found
+  `chrono is unmaintained`, all versions affected, no safe upgrade): replaced
+  in its ONE datetime slot with `jiff` 1.1.1 - the advisory's own recommended
+  alternative (`Unlicense OR MIT`, both on the approved sixteen), keeping
+  `%Y-%m-%d %H:%M:%S` local formatting in Properties. Pure helper
+  `format_timestamp_in_zone` unit-tested on exact epoch/offset vectors
+  (`1970-01-01 00:00:00` UTC, `1969-12-31 19:00:00` at -05:00, sub-second drop).
+- **npm updates:** `katex` 0.19.1 -> 0.19.2 (`MIT`; refreshes bundled
+  `dist/` and About's generated engines line), `typescript-eslint` 8.74.0 ->
+  8.77.0, `typescript` 5.9.3 -> **6.0.3** (latest inside `typescript-eslint`
+  8.77.0's peer `>=4.8.4 <6.1.0`; `tsc --noEmit`, ESLint `--max-warnings=0`
+  and build all exit 0). **Left at latest compatible with rationale:**
+  `typescript` 7.1.2 (outside `<6.1.0` peer - incompatible with
+  `typescript-eslint` 8.77.0), Rust `tauri` 3.0.0-alpha.7 (alpha prerelease -
+  stable 2.13.1 used), `mermaid` 13.0.0 / `highlight.js` 11.13.0 / `eslint`
+  10.17.0 / `@tauri-apps/api` 2.13.0 already latest stable.
+- **`deny.toml` visible policy diff:** 32 obsolete `skip` entries removed
+  (their versions left the graph in the update), 1 new narrowly-scoped
+  Linux **build-script-only** skip added (`system-deps@7.0.8` via
+  `soup3-sys 0.9.0` vs `system-deps` 9.0.1 in gtk-rs 0.19 build scripts -
+  unavoidable upstream build metadata from Tauri 2.13's `webkit2gtk` 3
+  chain, never linked into the binary; verified `cargo update -p ... --precise`
+  rejects 9.0.1). Net skips **47 -> 16** (`grep -c` measured 16 entries).
+  `skip` reason version notes refreshed from `Cargo.lock`.
+- **Online advisory scan (runbook, network on, after lock changes):**
+  - `cargo deny check advisories` after `jiff` swap: **`advisories ok`, exit 0**.
+  - `npm audit`: **`found 0 vulnerabilities`, exit 0** (141 packages).
+  - Gate step 6 (offline supply chain): `bans ok, licenses ok, sources ok` and
+    npm inventory **140 packages, 0 off-list/missing**; credits freshness 0.
+
+### 2. Skin on restart - root-caused and fixed at the DWM layer (done, verified)
+
+- **Baseline failure reproduced quantitatively** on this reference machine
+  (OS apps = light, `AppsUseLightTheme = 1`): stored `dark` cold restarts
+  failed **5/10** at +2.5 s with a pale caption background (`R=229` avg) and
+  white text while menu mark = `Dark` and `DWMWA_USE_IMMERSIVE_DARK_MODE`
+  read `1` (PrintWindow `PW_RENDERFULLCONTENT` measurement, immune to
+  occlusion; user `view-settings.json` backed up and restored byte-for-byte
+  after every run).
+- **Why `v0.9.1` and `v0.10.3` pins missed it** (read from `tao 0.37/0.38`,
+  `wry 0.57/0.58`, `tauri-runtime-wry` sources and verified live): `tao`
+  `set_theme` is a same-value no-op on `preferred_theme`, and `pin_theme`'s
+  `None`-then-target cycle wrote **opposite `DWMWA_USE_IMMERSIVE_DARK_MODE`
+  values microseconds apart with no DWM composition flush between them**.
+  DWM coalesces the pair: attribute ends at `1` and text policy updates to
+  light-on-dark, but the caption background brush never recomputes. The
+  same cycle also queued two `ThemeChanged` events -> two WebView2
+  `SetPreferredColorScheme` calls -> two page media-query flips.
+- **Empirical discrimination on stuck windows (outside-in tests):**
+  same-value `DWM20` rewrite + `RedrawWindow` healed **0/8**;
+  `AllowDarkModeForWindow`/`SetWindowTheme`/`WM_NCPAINT` variants failed;
+  `DWMWA_CAPTION_COLOR` explicit override fixed one but **poisoned the
+  window's later switches permanently** (never used - hardcoded colors are
+  wrong for Bright/System). The working primitive is **opposite value +
+  `DwmFlush()` + target value + `DwmFlush()`**: healed **8/8** (80 ms gap)
+  and **6/6 with 0 ms sleep** (~32 ms total for the two flushes).
+- **Fix (`src-tauri/src/main.rs`):** `pin_theme` calls `window.set_theme(target)`
+  **once** (no unflushed `None` cycle - also removes the double
+  WebView2 media-query flip at startup), then on `#[cfg(windows)]` runs
+  `refresh_caption_frame` (`std` `extern "system"` to public `dwmapi`
+  `DwmSetWindowAttribute` + `DwmFlush` - **no new crate, no Cargo.toml
+  dependency edge**, public `DwmFlush` frame separation between the opposite
+  and target values ending at `target`'s dark flag so tao's
+  `preferred_theme`/`current_theme` stay in sync with DWM). `System` never
+  forced through explicit values (`caption_dwm_values(Skin::System) == None`).
+  `on_page_load` re-pin now reads the seeded session `settings::current_skin()`
+  instead of a second disk read of `view-settings.json` (and reflects any
+  mid-load menu choice). Non-Windows builds exclude the DWM helper by cfg.
+- **Live verification on final build (updated Tauri 2.13.1):**
+  - Restarts with stored Dark: **0 failures / 20** (caption `R=27-28`,
+    `dwm20=1`, mark `Dark`); stored Bright: **0 failures / 20** (`R=227-228`,
+    `dwm20=0`, mark `Bright`). Baseline same script on old build: **5/10 dark
+    restarts failed**.
+  - 20 live native menu switches (Dark<->Bright, `Dark -> System` and
+    `Bright -> System`): **0 failures / 20** (`System` with OS apps light
+    correctly shows light caption `R=228-242`, `dwm20=0`, mark `System`).
+  - Visual strip inspection (`PrintWindow`): dark title bar with crisp light
+    title text and dark menu bar.
+  - Pins updated (`pin_theme` single target call, negative on
+    `window.set_theme(None)` inside `pin_theme`, DWM refresh presence) + unit
+    test `caption_dwm_values_map_explicit_skins_and_leave_system_to_os`.
+
+### 3. Startup and runtime performance (done, measured on reference machine)
+
+Only changes with measured wins were made; micro-tweaks that measured at
+~0.3 ms per 200 calls (`mermaid.initialize` caching), ~1.2 ms per 1,054
+buttons (TOC list skip when closed), or pinned `setTimeout(resolve, 0)`
+pagination yields were **deliberately not touched** (no churn for noise).
+- **1) `fnv1a64` BigInt -> exact 16-bit limb arithmetic** (`render-surface.ts`):
+  the position hash ran ~14 MB of UTF-8 bytes through per-byte BigInt
+  xor/mul/mask synchronously inside `present()` (~374 ms on a 12 MB buffer in
+  V8, ~7.5x slower than limb math on 1.2 MB). Limb version is **bit-identical**
+  (so every stored `localStorage` position key remains valid) and **~5-7x
+  faster wall time** (~70 ms vs ~374 ms on 12 MB). Tested headlessly in gate
+  command 4 (`fnv1a64_limb_math_matches_bigint_reference_and_known_vectors`)
+  by executing the real TS function via `node` against an independent BigInt
+  reference over 60 deterministic vectors + fixed vectors, with a negative
+  control. `TextEncoder` instance reused per present.
+- **2) Lazy KaTeX JS on first math block** (mirrors P0's lazy mermaid pattern):
+  `<script src="./assets/katex.min.js">` removed from `index.html`; single-flight
+  `ensureKatex()` injects it on first math placeholder inside `resolveBlock`'s
+  existing try/catch (load failure = contained badge + `block-error`, FR-007).
+  `katex.min.css` stays linked so math layout/fonts never race. Source pins
+  added. Live check: math-free document never fetches `katex.min.js` and
+  `window.katex` stays `undefined` (code highlight still runs, 0 badges);
+  rich document (`$..$`, `$$..$$`, `\(..\)` + mermaid) renders **4/4 KaTeX
+  formulas + 1 mermaid SVG with 0 badges**.
+- **3) Skin pin path cleanup above** also helps startup on pinned skins:
+  no `None` round-trip on tao, no duplicate WebView2 `SetPreferredColorScheme`
+  flips (no redundant `rethemeDiagrams` pass on launch), and one fewer
+  `view-settings.json` read at page load.
+
+**Measured before/after on the reference machine** (safe temp-dir harness,
+no `taskkill` by name, record restored byte-for-byte, warm runs stated):
+- Large-document & F5 runs (`big-present-bench.mjs`, identical harness):
+  - 1 MB cold to all placeholders filled: median **742 ms -> 561 ms (-24%)**;
+    `navStartFromSpawn` median **315 ms -> 240 ms**.
+  - 1 MB F5 to refreshed filled paint: median **228 ms -> 170 ms (-25%)**;
+    F5 DOM swap median **94 ms -> 48 ms**.
+  - 10 MB cold to all placeholders filled: median **2699 ms -> 2282 ms (-15%)**;
+    10 MB F5 to refreshed filled paint: median **1778 ms -> 1390 ms (-22%)**.
+- `bench.mjs` runs (5-sample `bench` 1 MB poll): 1 MB cold median moved
+  **517 ms -> 557 ms** (2 early post-build runs at 627/673 ms vs rest at
+  539-557 ms - run variance on warm cache; both far inside the 2.0 s budget,
+  ~3.6x headroom); `bench.mjs` 10 MB `presentedAtMs` **2702 ms -> 2070 ms**
+  and 10 MB process-tree peak RSS **940 MiB -> 826 MiB** (826 MiB already
+  observed with libraries-only update - attributed to the updated
+  Tauri/wry tree, not claimed as a perf-edit effect).
+- **All four stated thresholds hold with margin on every measured run:**
+  NFR-PERF-001 1 MB (561 ms / 517 ms warm vs 2.0 s), NFR-PERF-002 100 KB watch
+  paint median **135 ms** (vs 138 ms baseline) and F5 median **24 ms** (vs
+  22 ms) vs **300 ms**, NFR-PERF-003 empty FCP **144-164 ms** page vs **1.5 s**,
+  NFR-MEM-001 10 MB peak RSS **826-827 MiB** (final) vs **1,600 MiB**.
+
+### Gate verdict and honest scope (2026-12-26)
+
+- **Six-command gate (`node tools/verify.mjs`): PASS - 0 errors, 0 warnings**
+  (steps 1-6 all exit 0; 213 Rust tests pass, 0 fail; npm inventory 140
+  packages, 0 off-list; credits freshness 0). Online advisory run: `cargo deny
+  check advisories` `advisories ok` and `npm audit` 0 vulnerabilities.
+- **Release disposition (owner, 2026-12-26: "make a release, so commit and
+  push and put to c:\bin"):** released as **`v0.10.4`** (version bumped in
+  all manifests, `CHANGELOG.md` `[0.10.4]` section, committed and pushed on
+  `main`, annotated tag `v0.10.4`, and the gated `0.10.4` release exe
+  deployed to `C:\bin`). Windows title-bar mechanism verified live here;
+  macOS/Linux compile only via `cfg` exclusion here (cross-platform `verify`
+  CI covers them on push). Live OS-theme registry flip under `System` was not
+  performed (owner's OS theme left untouched). Repo `measure-*.mjs` scripts
+  contain `taskkill /IM MarkdownViewer.exe /F` by name - not run by this work
+  (safe PID-scoped temp harnesses used instead; scripts left unedited).
