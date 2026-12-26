@@ -760,9 +760,9 @@ fn pin_theme(app: &tauri::AppHandle, skin: Skin) {
     // `SetPreferredColorScheme` values into WebView2 (flipping the page's
     // media query twice on every pin, re-theming diagrams twice).
     let target = skin.theme_pin();
-    if let Err(error) = window.set_theme(target) {
+    let pinned = window.set_theme(target);
+    if let Err(error) = &pinned {
         eprintln!("shell: set_theme({}) failed: {error}", skin.label());
-        return;
     }
     // Windows caption brush refresh through REAL frame boundaries: write
     // the opposite attribute value, let DWM compose and flush a frame
@@ -773,8 +773,10 @@ fn pin_theme(app: &tauri::AppHandle, skin: Skin) {
     // Tao's `preferred_theme`/`current_theme` stay at `target` - the value
     // written last IS `target`'s dark flag, so tao and DWM never desync.
     #[cfg(windows)]
-    if let Some(values) = caption_dwm_values(skin) {
-        refresh_caption_frame(&window, values);
+    if pinned.is_ok() {
+        if let Some(values) = caption_dwm_values(skin) {
+            refresh_caption_frame(&window, values);
+        }
     }
 }
 
