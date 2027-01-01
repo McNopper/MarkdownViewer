@@ -432,10 +432,82 @@ const tabScrollOffsets = new Map<number, number>();
  *  path). Empty until the first state delivery. */
 let lastTabs: readonly TabInfo[] = [];
 
+/** Pure per-tab scroll bookkeeping across one strip delivery (DS-031 (b):
+ *  saved on swap-out, restored on swap-in, session-only - FR-038(b)).
+ *  Ordinals are Vec indices, so removing tab X shifts every later tab's
+ *  ordinal: the offset map is RE-KEYED to each surviving tab's NEW ordinal
+ *  before anything is saved or restored. Tabs are aligned between the two
+ *  already-held `TabInfo` lists by comparing `path` inline (`===`) - never
+ *  assigned to a variable, never a key, never an object field, never
+ *  persisted (DS-032 (b)'s never-store rule holds literally); the optional
+ *  field absent falls back to `label` only among `path`-less rows. Every
+ *  key and returned value is a number or null - zero path storage. */
+function nextTabScrollState(
+  previousTabs: readonly TabInfo[],
+  nextTabs: readonly TabInfo[],
+  previousOffsets: ReadonlyMap<number, number>,
+  previousActive: number | null,
+  currentScrollY: number,
+): { offsets: Map<number, number>; lastActiveTab: number | null; pendingTabRestore: number | null } {
+  const oldToNew = new Map<number, number>();
+  const usedNew = new Set<number>();
+  for (const oldTab of previousTabs) {
+    if (oldTab.path === undefined) continue;
+    const found = nextTabs.find(
+      (nextTab) => nextTab.path === oldTab.path && !usedNew.has(nextTab.tab),
+    );
+    if (found !== undefined) {
+      oldToNew.set(oldTab.tab, found.tab);
+      usedNew.add(found.tab);
+    }
+  }
+  for (const oldTab of previousTabs) {
+    if (oldTab.path !== undefined || oldToNew.has(oldTab.tab)) continue;
+    const found = nextTabs.find(
+      (nextTab) =>
+        nextTab.path === undefined &&
+        nextTab.label === oldTab.label &&
+        !usedNew.has(nextTab.tab),
+    );
+    if (found !== undefined) {
+      oldToNew.set(oldTab.tab, found.tab);
+      usedNew.add(found.tab);
+    }
+  }
+  const offsets = new Map<number, number>();
+  for (const [oldOrdinal, offset] of previousOffsets) {
+    const newOrdinal = oldToNew.get(oldOrdinal);
+    if (newOrdinal !== undefined) offsets.set(newOrdinal, offset);
+  }
+  const active = nextTabs.find((tab) => tab.active)?.tab ?? null;
+  if (nextTabs.length === 0 || active === null) {
+    return { offsets: new Map(), lastActiveTab: null, pendingTabRestore: null };
+  }
+  // Where the previously active tab is NOW (undefined = it closed).
+  const previousActiveNow =
+    previousActive === null ? undefined : oldToNew.get(previousActive);
+  if (previousActiveNow !== undefined) {
+    // Save the OUTGOING surviving tab's position while its content is still
+    // on screen, under its NEW ordinal. A CLOSED tab's position is never
+    // written: the closed document's scroll must never land on the survivor.
+    offsets.set(previousActiveNow, currentScrollY);
+  }
+  // Only a genuine switch to a DIFFERENT tab restores a remembered offset.
+  // The same tab staying active across a close (ordinal shifted) keeps its
+  // live scroll; a closed active tab hands over to the survivor's OWN
+  // remembered offset (or `null` -> content-hash restore when it has none),
+  // never the closed tab's.
+  const switched =
+    previousActiveNow === undefined
+      ? previousActive !== null
+      : active !== previousActiveNow;
+  const pendingTabRestore = switched ? (offsets.get(active) ?? null) : null;
+  return { offsets, lastActiveTab: active, pendingTabRestore };
+}
+
 /** Render the shell's tab list into `#mv-tabs` and wire the strip's clicks. */
 function applyTabs(tabs: readonly TabInfo[] | undefined): void {
   if (tabs === undefined) return; // a one-shot view-only emission: no state
-  lastTabs = tabs;
   const strip = document.getElementById("mv-tabs");
   if (!strip) {
     // The markup is ours: this means index.html and app.js shipped
@@ -455,12 +527,20 @@ function applyTabs(tabs: readonly TabInfo[] | undefined): void {
   if (navForward instanceof HTMLButtonElement) {
     navForward.disabled = activeTab === undefined || activeTab.forward === 0;
   }
-  const previousActive = lastActiveTab;
-  if (previousActive !== null) {
-    // Save the OUTGOING tab's position while its content is still on screen
-    // (this step runs view-first, before any swap).
-    tabScrollOffsets.set(previousActive, window.scrollY);
+  const scroll = nextTabScrollState(
+    lastTabs, // previous delivery's list (updated right below)
+    tabs,
+    tabScrollOffsets,
+    lastActiveTab,
+    window.scrollY, // outgoing position while its content is on screen
+  );
+  lastTabs = tabs;
+  tabScrollOffsets.clear();
+  for (const [ordinal, offset] of scroll.offsets) {
+    tabScrollOffsets.set(ordinal, offset);
   }
+  lastActiveTab = scroll.lastActiveTab;
+  pendingTabRestore = scroll.pendingTabRestore;
 
   strip.replaceChildren();
   strip.hidden = tabs.length === 0;
@@ -493,22 +573,6 @@ function applyTabs(tabs: readonly TabInfo[] | undefined): void {
 
     wrap.append(body, close);
     strip.append(wrap);
-  }
-
-  const active = tabs.find((tab) => tab.active)?.tab ?? null;
-  if (tabs.length === 0) {
-    tabScrollOffsets.clear();
-    lastActiveTab = null;
-    pendingTabRestore = null;
-  } else {
-    lastActiveTab = active;
-    // A genuine SWITCH with remembered position: arm the restore (the
-    // document arm below hands it to the one-shot). A first activation of a
-    // tab has no memory here and keeps the content-hash restore instead.
-    pendingTabRestore =
-      active !== null && previousActive !== null && active !== previousActive
-        ? (tabScrollOffsets.get(active) ?? null)
-        : null;
   }
 
   strip.onclick = (event) => {

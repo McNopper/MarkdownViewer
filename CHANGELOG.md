@@ -4,6 +4,84 @@ All notable changes to MarkdownViewer, newest first. Versions follow
 [Semantic Versioning](https://semver.org/); each release is a portable
 one-file build per platform (`npx tauri build`, no installer - O32).
 
+## [0.10.5] - 2027-01-01
+
+### Fixed
+
+- **Tabs close on the first click, on every route, in any order** (owner report:
+  "closing some of them does not work properly. i have first to close others
+  until i can close all"). Two compounding defects in `ShellState::close_tab`:
+  (1) for a non-last active close it read `tabs[index].payload` **before**
+  removing the tab - the closed tab's own cached payload - then activated the
+  post-removal neighbour slot with the closed tab's content, leaving the closed
+  document on screen under the survivor's tab and leaving the survivor's cache
+  unfilled; (2) with the survivor's cached payload `None` (unread lazy session
+  tab from FR-048 session restore), `current_payload()` became `None` and
+  `let next = next?` turned subsequent active, background **and** Ctrl+W /
+  File -> Close requests into silent no-ops (Ctrl+W on a last-position tab
+  beside a lazy neighbour also failed on the very first press). Fix: `close_tab`
+  closes **every in-range tab immediately** and returns `CloseOutcome` -
+  `Present(payload)` with the survivor's OWN cached payload read after removal,
+  or `ReadSurvivor(path)` for an unread lazy survivor, read through the ONE open
+  pipeline (dedupes onto the survivor's existing tab - no duplicate tab, one
+  render, no intermediate blank flash, no history pushed onto the survivor).
+  `close_document` returns and forwards `Option<CloseOutcome>` and never
+  swallows it; a shared `finish_close` tail serves all three close routes.
+  Only out-of-range ordinals stay inert, and they are logged.
+- **Per-tab scroll positions stay with their tab across closes.** Closing a
+  background tab before the active tab shifted ordinals without re-keying
+  `tabScrollOffsets`, so `applyTabs` treated the ordinal shift as a tab switch
+  and restored a stale (often the closed tab's) offset onto the active
+  document, and later switches restored stale ordinal slots. New pure
+  `nextTabScrollState` helper re-keys remembered offsets to surviving tabs' new
+  ordinals first, never saves a closed tab's scroll onto a survivor, keeps live
+  scroll when the active tab stays, and restores only a different tab's own
+  remembered offset on a genuine switch. DS-032 (b)'s never-store rule holds
+  literally: `path` is only compared inline (`===`), never assigned to a
+  variable, keyed, stored in an object field or persisted.
+
+### Security / supply chain (pre-release online advisory scan)
+
+- Lockfile-only updates, zero manifest dependency-spec changes, zero new
+  packages:
+  - Cargo: `zbus` 5.19.0 -> 5.19.3 (`RUSTSEC-2026-0724`, `RUSTSEC-2026-0740`,
+    `RUSTSEC-2026-0752`), `zvariant` 5.15.1 -> 5.15.3 (`RUSTSEC-2026-0741`),
+    `zbus_macros` 5.19.0 -> 5.19.3, `zvariant_utils` 4.2.0 -> 4.2.2 (Linux
+    single-instance D-Bus chain, pulled by `tauri-plugin-single-instance`).
+  - npm (dev tooling transitive): `minimatch` 11.0.19 -> 11.0.33 and
+    `@isaacs/nonrecursive-glob-match` 1.1.9 -> 1.1.15 resolve both moderate
+    findings (`GHSA-p9q2-3w37-w9wr` superlinear compile-time CPU DoS,
+    `GHSA-69rp-mmxg-f33g` DFA cache eviction memory retention) - **0 accepted,
+    0 remaining**.
+- Online re-scan results: `cargo deny check advisories` -> **`advisories ok`**
+  (exit 0; one non-vulnerability `warning[yanked]` for transitive
+  `field-offset` remains, exit 0 by policy); `npm audit` -> **0 vulnerabilities**.
+- Bundled-engine freshness SLA (`docs/system.md`): `mermaid` 13.0.0 and
+  `highlight.js` 11.13.0 are at npm current stable. **`katex` per-engine gap
+  rationale:** held at `0.19.2` (npm latest `0.19.8`, same `0.19` line; `npm
+  audit` reports 0 vulnerabilities for `0.19.2`) so this hotfix changes zero
+  math rendering assets or layout versus the verified `0.10.4`; `katex`
+  `0.19.8` is deferred to a maintenance round with math rendering verification.
+
+### Verification
+
+- Six-command gate (`node tools/verify.mjs`): **PASS - 0 errors, 0 warnings**,
+  all six steps exit 0, **217 Rust tests** pass (4 new tests this round: 3
+  `state.rs` close tests and 1 `node`-executed `nextTabScrollState` model test
+  with 20,000 deliveries plus a pre-fix negative control), eslint/clippy/fmt
+  counted-zero, npm license inventory 140 packages all on the approved list.
+- Live on the reference machine (real WebView2, real DOM clicks and chords,
+  safe PID-scoped temp harnesses, user settings record restored byte-for-byte):
+  - Pre-fix `0.10.4` reproduced the owner's report (1/9 close checks passed;
+    `x` left `beta` content under `gamma` and subsequent `x` clicks all
+    refused; Ctrl+W failed 4/4 presses; all-cached close also left the closed
+    document's `<h1>` on screen under the next tab) and the scroll bug
+    (closing background `alpha` at 800 jumped `beta` from 2000 to 800, then
+    `gamma` restored ~1998 instead of 3200).
+  - Fixed build passes **9/9** close checks, all-cached close, `Ctrl+Shift+T`
+    newest-first reopen without duplicates, and both scroll checks (`beta`
+    stays at 2000, `gamma` restores its own ~3200).
+
 ## [0.10.4] - 2026-12-26
 
 ### Fixed

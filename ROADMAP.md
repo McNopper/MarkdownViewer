@@ -72,6 +72,11 @@ telemetry · freemium tiers. Each maps to a named constraint in
 
 ## Shipped recently
 
+- `v0.10.5` - tab close fixed (every tab closes on the first click on strip `x`,
+  Ctrl+W and File -> Close in any order; lazy survivors read through the one
+  open pipeline with their own content) and per-tab scroll memory re-keyed
+  across ordinal shifts so closes never jump your place; release advisory
+  lock updates (`zbus` family, npm `minimatch`).
 - `v0.10.4` - window title bar keeps the stored dark/bright skin on restart
   (DWM frame-flushed mechanism), current compatible libraries with
   advisory-clean tree (`chrono` retired for `jiff` under RUSTSEC-2026-0543),
@@ -471,3 +476,238 @@ no `taskkill` by name, record restored byte-for-byte, warm runs stated):
   performed (owner's OS theme left untouched). Repo `measure-*.mjs` scripts
   contain `taskkill /IM MarkdownViewer.exe /F` by name - not run by this work
   (safe PID-scoped temp harnesses used instead; scripts left unedited).
+
+## Delivery log - 2027-01-01 tab-close defect fix (owner report; gate green, live verified)
+
+**Purpose (C-008):** Every open tab must close on the first click (strip `x`,
+Ctrl+W, or File->Close), in any order, showing the surviving tab's own
+document - so daily-driver session users are never trapped closing or
+activating other tabs to get a stuck tab to close.
+
+**Owner report (2027-01-01):** "i just had several tabs open. however,
+closing some of them does not work properly. i have first to close others
+until i can close all."
+
+### Root cause (two compounding defects in `v0.10.4`'s `ShellState::close_tab`)
+
+Regression window: FR-048 lazy session restore (`v0.10.0`) made
+`TabEntry.payload == None` (unread lazy tab) a normal state, exposing a
+broken survivor lookup in `close_tab`:
+
+1. **Wrong survivor read before removal:** for an active close with
+   `index + 1 < len`, `close_tab` computed `survivor = index` BEFORE
+   `tabs.remove(index)` - `self.tabs[index].payload` is the CLOSED tab's own
+   payload. After removal it activated post-removal slot `index` (the NEXT
+   tab) via `activate_slot(survivor, next)` with the CLOSED tab's payload.
+   Result: the closed tab leaves the strip, the next tab is marked active,
+   **the closed tab's document stays on screen**, and the new active tab's
+   own `TabEntry.payload` is never filled (`None` for an unread lazy session
+   tab). Last-position closes only worked by index coincidence (`len - 2`
+   pre-removal equals the new last index).
+2. **Refusal cascade from `None` payload:** with `self.active` on the next
+   tab whose `payload` is `None` (lazy session tab), `current_payload()`
+   returns `None`, and `let next = next?` in `close_tab` (before any removal)
+   turns closes into inert refusals - background `x` (`current_payload()`
+   `None`), active `x` (neighbour `None`), and Ctrl+W / File->Close
+   (`close_document` did `let _ = self.close_tab(active)`, swallowing
+   `None`, and `pipeline::close_document` then saw `current_payload() == None`).
+   Independently, Ctrl+W on a last-position active tab whose previous
+   neighbour is an unread lazy session tab hit `tabs[len - 2].payload == None`
+   and failed on the very first press. Clicking or closing other tabs refills
+   caches through `run_open` / `activate_tab` - which is why the owner had
+   "to close others until i can close all".
+
+### Fix (at the owning layers; zero contract/wire/dependency changes)
+
+- `src-tauri/src/state.rs`: new `CloseOutcome` enum -
+  `Present(RenderPayload)` for a cached presentation (`Empty` on last close)
+  or `ReadSurvivor(PathBuf)` for an unread lazy survivor whose path must run
+  through the one open pipeline. `close_tab` now mutates on EVERY in-range
+  ordinal: pushes the bounded `closed_tabs` stack, drops the closed tab's
+  `viewer` watch (active close) or parked watch (entry removal), removes the
+  entry, selects `survivor` POST-removal (`index.min(len - 1)` on active
+  close, `self.active` after index adjustment on background close), and
+  either activates with the survivor's OWN cached payload or sets
+  `viewer = Empty` with `active = survivor` and returns `ReadSurvivor(path)`.
+  `None` now means ONLY out-of-range ordinal (checked first, zero mutation).
+  `close_document` returns `Option<CloseOutcome>` and delegates to
+  `close_tab(active)` (never swallows it; `None` only when no tab exists).
+- `src-tauri/src/pipeline.rs`: one `finish_close` tail shared by
+  `close_document` (Ctrl+W + File->Close) and `tab_action`'s `Close` arm:
+  `Present` -> `present` (one `render` with the matching payload and
+  `tab_infos()`); `ReadSurvivor` -> `run_open` (dedupes onto the survivor's
+  existing tab - fills its `payload` and watch, no duplicate tab, ONE render
+  emission, no intermediate `Empty` flash, no departure pushed onto the
+  survivor's history; a failed survivor read presents `Unreadable` with that
+  survivor tab active). Inert `None` ends are logged (`trace` + `eprintln`).
+- Closed `docs/` untouched; message count and wire shapes unchanged
+  (`TabAction` stays ordinal-only, `RenderView` unchanged), capabilities,
+  manifests, `Cargo.lock`, `package-lock.json`, `localStorage` keys all
+  unchanged.
+
+### Tests and gate
+
+- 3 new deterministic unit tests in `state.rs` (active closes through lazy
+  right AND left neighbours across both `close_tab` and `close_document`,
+  `session_snapshot` / strip coherence / `closed_tabs` order / `Empty` end;
+  background lazy closes + out-of-range negative controls that also assert
+  `closed_tabs` got nothing; real watcher proving the closed active tab's
+  watch releases BEFORE the lazy survivor's read lands) + extended wiring
+  source pin in `main.rs` (`CloseOutcome` signatures, no `let _ =` swallow,
+  `finish_close` + `ReadSurvivor -> run_open` routing). Rust tests **216**
+  pass (was 213; shell binary 171, was 168).
+- **Six-command gate (`node tools/verify.mjs`): PASS - 0 errors, 0 warnings**
+  (steps 1-6 all exit 0; 216 Rust tests pass at this step; after the scroll
+  companion below landed, the re-run with BOTH fixes passes 0/0 with **217**
+  Rust tests, shell binary 172; npm inventory 140 packages, 0 off-list;
+  credits freshness 0).
+
+### Live evidence on the reference machine (real WebView2, real DOM clicks + chords)
+
+Safe temp-dir CDP harness (outside the repo): PID-scoped close with path
+check (no `taskkill /IM`, repo `measure-*.mjs` not run), refused to run if
+any `MarkdownViewer` process existed beforehand, user's `view-settings.json`
+backed up as raw bytes and restored byte-for-byte in `finally` (verified
+`Buffer.compare == 0` and original keys intact; 0 leftover processes after
+runs). Four distinct `.md` files with unique `<h1>` markers so the tab strip
+and the displayed document are checked INDEPENDENTLY.
+
+- **Pre-fix `C:\bin\MarkdownViewer.exe` (0.10.4) - FAIL-TO-PASS negative control:**
+  - Lazy session `[alpha, beta, gamma, delta]`, active `beta` (`×` strip
+    close buttons and Ctrl+W dispatched through `render-surface`/`bridge`):
+    **1/9 checks passed, 8 failed** - closing active `beta` dropped `beta`
+    from the strip and marked `gamma` active **while `beta`'s `<h1>` stayed
+    on screen**; subsequent `×` clicks on `alpha` (background lazy), `gamma`
+    (active) and `delta` ALL failed (same 3 tabs stayed open); Ctrl+W with
+    active last tab `delta` failed **4/4 presses** (all 4 tabs stayed open).
+  - All four tabs visited (every payload cached): closing non-last active
+    `gamma` left `active: delta.md` with **`GAMMA` `<h1>` still displayed**
+    instead of `delta` (FAIL).
+- **Fixed `target\release\MarkdownViewer.exe` (built by gate step 3):**
+  - Same two matrices: **9/9 checks passed, 0 failed** (every `×` and Ctrl+W
+    closes the intended tab and renders the survivor's OWN `<h1>` through
+    lazy neighbours to the `Empty` view with the strip hidden) and the
+    all-cached non-last close shows `delta` active with `DELTA` content (PASS).
+  - Extra legs: `Ctrl+Shift+T` after closes reopens the newest closed tab
+    first; 3x `Ctrl+Shift+T` after the Ctrl+W chain reopens
+    `alpha -> beta -> gamma` in newest-first order with no duplicate tabs.
+
+### Companion fix (owner: "fix it", 2027-01-01): per-tab scroll memory survives ordinal shifts
+
+**Purpose (C-008):** Reading or comparing several open documents must not
+lose or jump your place when you close another tab - each tab keeps its OWN
+remembered scroll position for the whole session, regardless of which other
+tabs close around it.
+
+**Defect (found while verifying the close fix):** `render-surface.ts` kept
+`tabScrollOffsets` in a `Map` keyed by ordinal `tab.tab` (the Vec index) and
+compared `active` against the previous ordinal `lastActiveTab`. Closing a
+background tab at ordinal 0 while reading tab 1 at ordinal 1 made the active
+tab's ordinal change from 1 to 0: `applyTabs` treated that pure close as a
+tab SWITCH (`active !== previousActive`) and restored
+`tabScrollOffsets.get(0)` - the CLOSED background tab's scroll offset! On
+later switches, other ordinals still held pre-close numbers, mixing positions
+across tabs.
+
+**Fix (`frontend/render-surface/render-surface.ts`):** new pure helper
+`nextTabScrollState(previousTabs, nextTabs, previousOffsets, previousActive,
+currentScrollY)` called from `applyTabs` before any DOM swap (while outgoing
+`window.scrollY` is still on screen):
+- Aligns old and new `TabInfo` lists and re-keys `tabScrollOffsets` to each
+  SURVIVING tab's new ordinal (closed tabs' entries drop out; nothing keyed
+  by stale ordinals survives).
+- **DS-032 (b) / AR-5 never-store rule held literally:** alignment compares
+  `nextTab.path === oldTab.path` inline ONLY - never assigned to a variable,
+  never a `Map`/`Set` key, never an object field, never `localStorage`
+  (checked by grepping every `path` line in the helper: only `===`/`!==`
+  comparisons). `body.title = tab.path` tooltip write and `lastTabs`
+  handling unchanged. Fallback to `label` runs only for `path`-absent rows.
+- Save/restore rules:
+  - Displayed tab SURVIVES (background close, even before active tab, or
+    re-present): outgoing live `window.scrollY` is saved under its NEW
+    ordinal and `pendingTabRestore` is `null` - **zero scroll jump**.
+  - GENUINE switch to a different tab: restores THAT tab's own remembered
+    offset (`null` -> content-hash restore when none), never a neighbour's.
+  - ACTIVE tab CLOSES: closed tab's `window.scrollY` is NOT written anywhere;
+    survivor takes its OWN remembered offset if it has one (`null` -> hash
+    restore otherwise).
+  - Last tab closes / Empty: map cleared, `lastActiveTab` and
+    `pendingTabRestore` both `null` (unchanged).
+
+**Headless test (`menu_dispatch::tab_scroll_offsets_follow_tabs_across_closes_and_switches`
+in `main.rs`):** extracts the SHIPPED `nextTabScrollState` from
+`render-surface.ts` and runs it in `node` against an independent
+`docId`-keyed model (paths used only in the test oracle, never in page code):
+5 hand-built edge cases (bg close before active, identical `readme.md`
+filenames in two folders with distinct paths, active close to remembered
+survivor, last-tab Empty clear, `path`-absent label fallback) + **400 seeded
+random sequences x 50 deliveries = 20,000 deliveries** every one checked for
+exact `offsets` map equality, `lastActiveTab` and `pendingTabRestore` + a
+negative control running the PRE-FIX logic through the same checker and
+asserting the checker rejects it. Passed.
+
+**Gate and live evidence (both fixes together in one build):**
+- `npm run build` (`tsc --noEmit` clean) + `node tools/verify.mjs`: **PASS -
+  0 errors, 0 warnings**, all six steps exit 0, **217 Rust tests** pass
+  (172 shell binary, was 168 before this round), eslint/clippy/fmt 0/0, npm
+  140 packages 0 off-list, credits 0.
+- Live WebView2 scroll run (safe PID-scoped temp harness, fresh-salted tall
+  documents so `localStorage["positions"]` never collides with or clears the
+  owner's entries, record restored byte-for-byte, 0 leftover processes):
+  tabs scrolled to `alpha = 800`, `beta = 2000`, `gamma = 3200`, switched back
+  to `beta` (both builds restore `beta` at **2000** PASS):
+  - **Pre-fix `C:\bin`:** closing background `alpha` jumped `beta` from
+    **2000 -> 800** (`alpha`'s offset on `beta` - FAIL no-jump); switching
+    next to `gamma` restored **y = 1998** instead of `3200` (FAIL - corrupted
+    ordinal slot).
+  - **Fixed `target\release`:** `beta` stayed at **2000** after closing
+    `alpha` (zero jump, PASS), and switching to `gamma` restored **y = 3198**
+    (~3200, `gamma`'s OWN offset, PASS).
+  - Combined build re-ran the close matrices too: **9/9 close checks PASS**
+    and all-cached non-last close PASS.
+
+### Release disposition `v0.10.5` (2027-01-01, owner: "release")
+
+- **Authorized and cut as `v0.10.5`:** version bumped everywhere it is stated
+  (`Cargo.toml`, `src-tauri/Cargo.toml` package + 3 path dep versions,
+  `Cargo.lock` 4 workspace entries, `package.json`, `package-lock.json` 2
+  entries, `src-tauri/tauri.conf.json`, regenerated `src-tauri/credits.txt`
+  starting `MarkdownViewer 0.10.5`), `CHANGELOG.md` `[0.10.5]` section added
+  above `[0.10.4]`.
+- **Pre-release online advisory scan (T-006 runbook) found new advisories
+  since `0.10.4` - all fixed, none accepted:**
+  - First run: `cargo deny check advisories` failed on 4 `zbus`/`zvariant`
+    advisories (`RUSTSEC-2026-0724`, `RUSTSEC-2026-0740`, `RUSTSEC-2026-0741`,
+    `RUSTSEC-2026-0752` - `zbus` 5.19.0, `zvariant` 5.15.1 via
+    `tauri-plugin-single-instance` Linux D-Bus single-instance chain);
+    `npm audit` failed on 2 moderates (`GHSA-p9q2-3w37-w9wr`,
+    `GHSA-69rp-mmxg-f33g` via dev-transitive `minimatch` 11.0.19 and
+    `@isaacs/nonrecursive-glob-match` 1.1.9). Neither high nor critical, but
+    clean in-range lock fixes existed so they were fixed rather than accepted.
+  - Lockfile-only updates (`cargo update -p zbus` + `npm audit fix`, then
+    `npm ci` and `npm run build`): `zbus` 5.19.3, `zbus_macros` 5.19.3,
+    `zvariant` 5.15.3, `zvariant_utils` 4.2.2; npm `minimatch` 11.0.33 and
+    `@isaacs/nonrecursive-glob-match` 1.1.15. Zero `package.json` dependency
+    spec or Cargo.toml dependency spec changes, zero new packages.
+  - **Re-run online:** `cargo deny check advisories` = **`advisories ok`**
+    (exit 0; one non-vulnerability `warning[yanked]` on transitive
+    `field-offset`, exit unaffected by policy); `npm audit` = **found 0
+    vulnerabilities** (exit 0).
+  - Bundled-engine SLA: `mermaid` 13.0.0 and `highlight.js` 11.13.0 at npm
+    current stable; `katex` held at `0.19.2` with written per-engine
+    rationale in `CHANGELOG.md` `[0.10.5]` (0.19.8 same-line patch deferred
+    to keep math rendering identical in a hotfix; `npm audit` 0 vulns).
+- **Gate and live proof:** six-command gate `node tools/verify.mjs` on
+  `0.10.5` = **PASS - 0 errors, 0 warnings**, **217 Rust tests** pass; live
+  fail-to-pass on reference machine recorded above (pre-fix 1/9 close checks
+  and Ctrl+W 0/4, scroll jump 2000 -> 800 -> fixed 9/9 close checks, scroll
+  stable at 2000 and `gamma` restoring ~3200, both on one combined build).
+- **Release execution order (no GitHub Release object - tags are releases of
+  record):** single release commit on `main` pushed -> cross-platform
+  `verify.yml` CI required green on that commit (ubuntu + windows + macos)
+  BEFORE annotated tag `v0.10.5` is created and pushed -> gated release
+  `target\release\MarkdownViewer.exe` (`FileVersion` `0.10.5`) copied to
+  `C:\bin\MarkdownViewer.exe` only when zero `MarkdownViewer` processes are
+  running (never overwrite a running exe), verified byte-identical by
+  SHA-256. Cross-platform code has no new `cfg` branches; all three OSes
+  compile and test it in CI before the tag exists.

@@ -240,6 +240,25 @@ pub enum RefreshAnswer {
     NoOp,
 }
 
+/// What an IN-RANGE tab close hands the seam (FR-032 as amended by FR-038
+/// and FR-048's lazy session restore). A close removes the named tab in
+/// EVERY in-range case: only an out-of-range ordinal is inert (`None`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CloseOutcome {
+    /// Present this cached payload through the one presentation seam -
+    /// `Empty` on the last tab's close, the neighbour's cached payload on
+    /// an active close, or the unchanged active view on a background close.
+    Present(RenderPayload),
+    /// The close ALREADY mutated state (the closed tab is removed, its
+    /// watch released, its neighbour marked active), and the survivor is
+    /// an unread lazy session tab with no cached payload: the caller runs
+    /// the ONE open pipeline on this path (`run_open` dedupes onto that
+    /// very tab and presents it in one delivery - no duplicate tab and no
+    /// intermediate `Empty` flash). Closing never waits on a neighbour's
+    /// cache and never refuses because a neighbour was not read yet.
+    ReadSurvivor(PathBuf),
+}
+
 impl ShellState {
     /// A successful open lands as a TAB (FR-002 amended / FR-038(c)): the
     /// incoming path DEDUPES onto its existing tab or appends a new one, and
@@ -397,37 +416,25 @@ impl ShellState {
         }
     }
 
-    /// O36 item 23 / DS-028 (4) — the close transition: the state moves to
-    /// `Empty`, which drops the `WatchHandle` with it (the closed file's
-    /// watch is RELEASED — FR-032's strongest observable: a disk edit to it
-    /// cannot resurrect the view) and takes the block-error record with it
-    /// (a presentation's record). **No departure note and no pop** — closing
-    /// is display state, "the history survives" (FR-032), so Back from the
-    /// empty view re-opens the last entry. Nothing else moves: `recent`
-    /// stays as it is and no store key is written (no `closed` flag exists).
-    /// O36 item 23 / DS-028 (4), restated for tabs by O41 — the close
-    /// transition: closing removes the ACTIVE TAB (its `WatchHandle` leaves
-    /// with the state or the entry — FR-032's strongest observable holds per
-    /// tab: a disk edit to a closed path resurrects nothing) and takes the
-    /// presentation's block-error record with it; with siblings remaining
-    /// the survivor is derived instead of blanking (FR-032 as amended).
-    /// **No departure note and no pop** — closing is display state, "the
-    /// history survives" (FR-032), so Back from a later empty view re-opens
-    /// the last entry. Nothing else moves: `recent` stays as it is and no
-    /// store key is written (no `closed` flag exists; the tab SET itself is
-    /// session state and never persists — FR-038(b)).
-    pub fn close_document(&mut self) {
-        // FR-038/FR-032 as amended: closing closes the ACTIVE TAB; the last
-        // one (or a state with no tab at all) leaves `Empty`, exactly the
-        // pre-tab transition this entry has always been. With siblings
-        // remaining, [`Self::close_tab`] hands the survivor's payload to the
-        // seam instead of blanking the view. The history is untouched in
-        // every branch (FR-032: closing is display state).
+    /// O36 item 23 / DS-028 (4), restated for tabs by O41 and FR-048 - the
+    /// close transition for Ctrl+W and File->Close: closing removes the
+    /// ACTIVE TAB (its `WatchHandle` leaves with the state or the entry -
+    /// FR-032's strongest observable holds per tab: a disk edit to a closed
+    /// path resurrects nothing). With siblings remaining the survivor takes
+    /// the slot (or its path answers as a [`CloseOutcome::ReadSurvivor`]
+    /// when the survivor is an unread lazy tab); the LAST tab leaves
+    /// `Empty`. **No departure note and no pop** - closing is display state,
+    /// so the survivor's history is not pushed to. `recent` stays as it is
+    /// and no store key is written here (the tab set is session state the
+    /// seam snapshots, FR-048). Returns `None` only when no tab exists
+    /// (`tabs` empty - the inert end), and NEVER swallows an in-range close.
+    pub fn close_document(&mut self) -> Option<CloseOutcome> {
         if self.tabs.is_empty() {
             self.viewer = ViewerState::Empty;
+            None
         } else {
             let active = self.active;
-            let _ = self.close_tab(active);
+            self.close_tab(active)
         }
     }
 
@@ -443,6 +450,7 @@ impl ShellState {
     }
 
     /// How many tabs are open — `0` ⇔ `ViewerState::Empty`.
+    #[cfg(test)] // unit-test inspection helper (production reads tab_infos / close_*)
     pub fn tab_count(&self) -> usize {
         self.tabs.len()
     }
@@ -602,35 +610,31 @@ impl ShellState {
         }
     }
 
-    /// FR-032 as amended by O41 + AR-4's strip CLOSE — close `index`: the
-    /// closed tab's watch is RELEASED with its entry (FR-038(a)'s strongest
-    /// observable — a later edit of the closed file resurrects nothing,
-    /// while every survivor's watch keeps running), the active tab's
-    /// neighbour takes the slot when the closed one was active, and the LAST
-    /// tab leaves `Empty`. History is untouched. Returns the payload the
-    /// seam must present (the strip changed in every surviving case) or
-    /// `None` when `index` is out of range or no survivor payload exists —
-    /// both checked BEFORE any mutation, so `None` is inert; the caller logs.
-    pub fn close_tab(&mut self, index: usize) -> Option<RenderPayload> {
+    /// FR-032 as amended by O41 + AR-4's strip CLOSE + FR-048's lazy tabs -
+    /// close `index`: the closed tab's watch is RELEASED with its entry
+    /// (FR-038(a)'s strongest observable - a later edit of the closed file
+    /// resurrects nothing, while every survivor's watch keeps running), the
+    /// active tab's neighbour takes the slot when the closed one was active
+    /// (the tab that slides into `index`, else the new last tab), and the
+    /// LAST tab leaves `Empty`. The survivor's history is untouched (a close
+    /// never pushes the closed tab onto it).
+    ///
+    /// EVERY in-range close mutates and answers `Some(...)`: closing tab X
+    /// never depends on whether a neighbour's payload is cached. A cached
+    /// survivor answers `CloseOutcome::Present`; an unread lazy survivor
+    /// (`restore_session` left its `payload` `None`) answers
+    /// `CloseOutcome::ReadSurvivor(path)` with `viewer` already `Empty` and
+    /// `active` already on that survivor so `run_open` dedupes onto it.
+    /// `None` means ONLY `index` out of range - checked BEFORE any mutation,
+    /// so `None` is inert; the caller logs.
+    pub fn close_tab(&mut self, index: usize) -> Option<CloseOutcome> {
         if index >= self.tabs.len() {
             return None;
         }
         let was_active = index == self.active;
-        let len = self.tabs.len();
-        // Pre-compute the post-close presentation BEFORE mutating (so a
-        // `None` answer leaves the state untouched).
-        let next = if len == 1 {
-            Some(RenderPayload::Empty)
-        } else if was_active {
-            let survivor = if index + 1 < len { index } else { len - 2 };
-            self.tabs[survivor].payload.clone()
-        } else {
-            self.current_payload()
-        };
-        let next = next?;
         // AR-10 / P1: note the closed tab's path on the CLOSED-TAB
         // stack BEFORE the entry goes - every close route runs through here
-        // (the primitive's three routes), so reopen memory is route-complete.
+        // (the primitive's routes), so reopen memory is route-complete.
         // Bounded to ten: the oldest drop is the browser's own forgetting.
         self.closed_tabs.push_front(self.tabs[index].path.clone());
         if self.closed_tabs.len() > 10 {
@@ -638,7 +642,8 @@ impl ShellState {
         }
         // Mutate. The active close drops `viewer` - and with it the ACTIVE
         // tab's handle (released here); a background close leaves `viewer`
-        // (and its handle) untouched.
+        // (and its handle) untouched. `remove` drops a background entry's
+        // parked handle (and its own history stacks) with the entry.
         if was_active {
             self.viewer = ViewerState::Empty;
         }
@@ -646,17 +651,37 @@ impl ShellState {
         if self.tabs.is_empty() {
             self.active = 0;
             self.viewer = ViewerState::Empty;
-            return Some(RenderPayload::Empty);
+            return Some(CloseOutcome::Present(RenderPayload::Empty));
         }
-        if was_active {
-            let survivor = index.min(self.tabs.len() - 1);
-            Some(self.activate_slot(survivor, next))
+        let survivor = if was_active {
+            index.min(self.tabs.len() - 1)
         } else {
             if index < self.active {
                 self.active -= 1;
             }
-            Some(next)
+            self.active
+        };
+        self.active = survivor;
+        if was_active {
+            if let Some(payload) = self.tabs[survivor].payload.clone() {
+                return Some(CloseOutcome::Present(self.activate_slot(survivor, payload)));
+            }
+        } else if let Some(payload) = self.current_payload() {
+            // A background close never changes the displayed view (an
+            // `Unreadable` over the active tab stays that error); only the
+            // strip - and the active ordinal if an earlier tab closed -
+            // moves. `Empty` here would only be an unread lazy active tab
+            // mid-restore, which falls through to the read target below.
+            if !matches!(payload, RenderPayload::Empty) {
+                return Some(CloseOutcome::Present(payload));
+            }
         }
+        // The survivor is an unread (lazy) tab: its activation is a READ
+        // target, never an inert end. `viewer` is `Empty` (no watch held, no
+        // departure path noted) so the one open pipeline lands cleanly on
+        // the survivor's existing entry and presents once.
+        self.viewer = ViewerState::Empty;
+        Some(CloseOutcome::ReadSurvivor(self.tabs[survivor].path.clone()))
     }
 
     /// AR-11 / P1 item 3 (FR-048) - the lazy session leg: a lazily restored
@@ -944,6 +969,15 @@ mod tests {
         })
     }
 
+    /// Unwrap a close whose survivor (or unchanged active view) has a cached
+    /// payload - panics loudly if a test expecting `Present` got a lazy read.
+    fn presented(outcome: Option<CloseOutcome>) -> RenderPayload {
+        match outcome {
+            Some(CloseOutcome::Present(payload)) => payload,
+            other => panic!("expected CloseOutcome::Present, got {other:?}"),
+        }
+    }
+
     fn unreadable_payload() -> RenderPayload {
         RenderPayload::Unreadable(ReadError {
             kind: ipc_contract::ReadErrorKind::Missing,
@@ -1019,7 +1053,7 @@ mod tests {
         .expect("the parked watch keeps delivering while its tab is open behind the error");
 
         // Close the tab: the handle leaves with it — no more events, ever.
-        let closed = state.close_tab(0).expect("the last close presents empty");
+        let closed = presented(state.close_tab(0));
         assert_eq!(closed, RenderPayload::Empty, "one tab: close -> empty");
         assert_eq!(state.tab_count(), 0);
         let seen_at_close = events.load(Ordering::SeqCst);
@@ -1079,7 +1113,7 @@ mod tests {
 
         // Closing the FIRST (background) tab releases its watch; the active
         // tab's own display and slot survive (index shifts down by one).
-        let survivor = state.close_tab(0).expect("background close re-presents");
+        let survivor = presented(state.close_tab(0));
         assert_eq!(survivor, document_payload(), "the active view re-presents");
         assert_eq!(state.tab_count(), 1);
         assert_eq!(state.active_index(), 0);
@@ -1167,9 +1201,7 @@ mod tests {
         assert_eq!(state.tab_count(), 2);
 
         // Closing the ACTIVE tab falls back to the survivor (never blank).
-        let closed = state
-            .close_tab(1)
-            .expect("active close presents the survivor");
+        let closed = presented(state.close_tab(1));
         assert_eq!(state.tab_count(), 1);
         assert_eq!(state.current_path().as_deref(), Some(a.as_path()));
         assert_eq!(
@@ -1185,7 +1217,7 @@ mod tests {
         );
 
         // The last tab leaves Empty (FR-032's single-tab case, unchanged).
-        let last = state.close_tab(0).expect("the last close presents empty");
+        let last = presented(state.close_tab(0));
         assert_eq!(last, RenderPayload::Empty);
         assert_eq!(state.tab_count(), 0);
         assert!(state.current_path().is_none());
@@ -1244,6 +1276,295 @@ mod tests {
             None,
             "a filled tab is never a read target",
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// FR-048 x FR-032 regression (the owner's 2027-01-01 report: "closing
+    /// some of them does not work properly. i have first to close others
+    /// until i can close all"): an active tab close used to return `None`
+    /// BEFORE removing anything when its chosen neighbour was an unread
+    /// lazy session tab (`payload: None`), forcing the owner to close other
+    /// tabs first. Every in-range close removes the tab NOW; a lazy
+    /// survivor answers `CloseOutcome::ReadSurvivor` (and `close_document`
+    /// never swallows it).
+    #[test]
+    fn closing_active_tabs_with_lazy_session_survivors_always_closes() {
+        let (dir, a) = temp_doc("close-lazy-active");
+        let b = dir.join("b.md");
+        let c = dir.join("c.md");
+        let d = dir.join("d.md");
+        for (path, body) in [(&b, "# b\n"), (&c, "# c\n"), (&d, "# d\n")] {
+            std::fs::write(path, body).expect("lazy session temp file");
+        }
+        let payload_for = |html: &str| {
+            RenderPayload::Document(ipc_contract::DocumentPayload {
+                html: html.to_string(),
+                diagnostics: Vec::new(),
+                anchor: None,
+            })
+        };
+        // Simulate the `run_open` state half (`present`'s closure) landing
+        // on `path` - what `finish_close`'s `ReadSurvivor` arm triggers.
+        let land_open = |state: &mut ShellState, path: &Path, payload: &RenderPayload| {
+            state.note_departure(Some(path));
+            state.open_succeeded(path.to_path_buf(), None);
+            state.set_tab_payload(path, payload);
+        };
+        let session_paths = || {
+            [&a, &b, &c, &d]
+                .into_iter()
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+        };
+
+        let mut state = ShellState::default();
+        state.restore_session(session_paths(), 1); // b active; a, c, d LAZY
+        land_open(&mut state, &b, &payload_for("<p>b</p>"));
+        assert_eq!(state.tab_count(), 4);
+        assert_eq!(state.active_index(), 1);
+        // Negative-control precondition: the neighbour `c` really is unread
+        // (without this the test would pass on cached tabs even before the fix).
+        assert_eq!(state.tab_read_target(2).as_deref(), Some(c.as_path()));
+
+        // 1. Strip `x` on active `b` whose NEXT neighbour `c` is lazy:
+        //    closes IMMEDIATELY and names `c` as the read target.
+        assert_eq!(
+            state.close_tab(1),
+            Some(CloseOutcome::ReadSurvivor(c.clone())),
+            "closing the active tab must never be refused by a lazy neighbour",
+        );
+        assert_eq!(
+            state.tab_count(),
+            3,
+            "the closed tab left the tab set at once"
+        );
+        assert_eq!(state.tab_index(&b), None, "b is gone before any read runs");
+        assert_eq!(state.active_index(), 1, "survivor c takes slot 1 as active");
+        assert_eq!(
+            state.current_path(),
+            None,
+            "viewer is Empty awaiting the read"
+        );
+        assert_eq!(
+            state.refresh_answer(),
+            RefreshAnswer::NoOp,
+            "no stale document payload is held over the lazy survivor"
+        );
+        let infos = state.tab_infos();
+        assert_eq!(infos.len(), 3);
+        assert_eq!(infos[1].label, "c.md");
+        assert!(
+            infos[1].active && !infos[0].active && !infos[2].active,
+            "the survivor is already marked active on the strip"
+        );
+        // The session snapshot already excludes the closed tab and names
+        // the survivor's active slot (no flag can miss the close).
+        assert_eq!(
+            state.session_snapshot(),
+            (
+                vec![
+                    a.to_string_lossy().into_owned(),
+                    c.to_string_lossy().into_owned(),
+                    d.to_string_lossy().into_owned(),
+                ],
+                1,
+            )
+        );
+        // A stray payload for the closed path cannot resurrect its tab.
+        state.set_tab_payload(&b, &payload_for("<p>late b</p>"));
+        assert_eq!(state.tab_index(&b), None, "closed stays closed");
+
+        // 2. The read target lands through the ONE open state half: it fills
+        //    the SURVIVOR's tab (dedupe - still 3 tabs, never a 4th appended)
+        //    and pushes NO history onto the survivor from the close.
+        land_open(&mut state, &c, &payload_for("<p>c</p>"));
+        assert_eq!(state.tab_count(), 3, "dedupe filled survivor c's own tab");
+        assert_eq!(state.current_path().as_deref(), Some(c.as_path()));
+        assert_eq!(state.active_index(), 1);
+        assert_eq!(
+            state.back_depth(),
+            0,
+            "a close is display state: the closed tab is NOT pushed onto the survivor"
+        );
+        assert_eq!(state.tab_read_target(1), None, "survivor c is now filled");
+
+        // 3. Ctrl+W / File->Close route (`close_document`) on active `c`
+        //    whose next neighbour `d` is STILL lazy: also closes.
+        assert_eq!(state.tab_read_target(2).as_deref(), Some(d.as_path()));
+        assert_eq!(
+            state.close_document(),
+            Some(CloseOutcome::ReadSurvivor(d.clone())),
+            "close_document never swallows an active close into a lazy tab",
+        );
+        assert_eq!(state.tab_count(), 2);
+        assert_eq!(state.tab_index(&c), None, "c is closed");
+        assert_eq!(state.active_index(), 1);
+
+        // 4. Land `d`, then close LAST-POSITION active `d` whose PREVIOUS
+        //    neighbour `a` is still lazy (the `len - 2` neighbour branch).
+        land_open(&mut state, &d, &payload_for("<p>d</p>"));
+        assert_eq!(state.active_index(), 1);
+        assert_eq!(state.tab_read_target(0).as_deref(), Some(a.as_path()));
+        assert_eq!(
+            state.close_tab(1),
+            Some(CloseOutcome::ReadSurvivor(a.clone())),
+            "the last-position active tab closes onto its lazy left neighbour",
+        );
+        assert_eq!(state.tab_count(), 1);
+        assert_eq!(state.tab_index(&d), None);
+        assert_eq!(state.active_index(), 0);
+        assert_eq!(
+            state.tab_infos()[0].label,
+            a.file_name().expect("a has a file name").to_string_lossy()
+        );
+        assert!(state.tab_infos()[0].active);
+
+        // 5. Land `a`, close the LAST tab -> `Empty`; further closes inert.
+        land_open(&mut state, &a, &payload_for("<p>a</p>"));
+        assert_eq!(
+            state.close_tab(0),
+            Some(CloseOutcome::Present(RenderPayload::Empty)),
+            "the last tab closes to Empty"
+        );
+        assert_eq!(state.tab_count(), 0);
+        assert_eq!(state.active_index(), 0);
+        assert_eq!(state.current_path(), None);
+        assert_eq!(
+            state.close_tab(0),
+            None,
+            "out-of-range close on an empty set is inert"
+        );
+        assert_eq!(
+            state.close_document(),
+            None,
+            "close_document with no tab is inert"
+        );
+
+        // Reopen memory recorded EVERY close in order, newest first.
+        assert_eq!(state.reopen_last_closed().as_deref(), Some(a.as_path()));
+        assert_eq!(state.reopen_last_closed().as_deref(), Some(d.as_path()));
+        assert_eq!(state.reopen_last_closed().as_deref(), Some(c.as_path()));
+        assert_eq!(state.reopen_last_closed().as_deref(), Some(b.as_path()));
+        assert_eq!(state.reopen_last_closed(), None);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Companion half of the FR-048 close fix: closing BACKGROUND tabs
+    /// (lazy or cached) around a loaded active tab never blanks the view,
+    /// never activates a lazy neighbour to read, and shifts the active
+    /// ordinal correctly when an earlier tab leaves. Out-of-range closes
+    /// stay completely side-effect-free (including the closed-tab stack).
+    #[test]
+    fn closing_background_tabs_keeps_the_active_view_and_inert_closes_mutate_nothing() {
+        let (dir, a) = temp_doc("close-lazy-bg");
+        let b = dir.join("b.md");
+        let c = dir.join("c.md");
+        for path in [&b, &c] {
+            std::fs::write(path, "# bg\n").expect("bg temp file");
+        }
+        let mut state = ShellState::default();
+        state.restore_session(
+            vec![
+                a.to_string_lossy().into_owned(),
+                b.to_string_lossy().into_owned(),
+                c.to_string_lossy().into_owned(),
+            ],
+            0,
+        );
+        // Activate `b` (index 1) via the lazy read landing; `a` and `c` stay lazy.
+        state.open_succeeded(b.clone(), None);
+        state.set_tab_payload(&b, &document_payload());
+        assert_eq!(state.active_index(), 1);
+
+        // Close lazy background `a` (index 0 < active 1).
+        assert_eq!(
+            state.close_tab(0),
+            Some(CloseOutcome::Present(document_payload())),
+            "a background close re-presents the unchanged active payload"
+        );
+        assert_eq!(state.tab_count(), 2);
+        assert_eq!(
+            state.active_index(),
+            0,
+            "active b shifted down with removal"
+        );
+        assert_eq!(state.current_path().as_deref(), Some(b.as_path()));
+        assert!(state.tab_infos()[0].active);
+
+        // Out-of-range closes are inert BEFORE mutation (nothing removed,
+        // nothing pushed onto `closed_tabs`).
+        let before = state.session_snapshot();
+        assert_eq!(state.close_tab(2), None);
+        assert_eq!(state.close_tab(usize::MAX), None);
+        assert_eq!(state.session_snapshot(), before);
+
+        // Close the last background tab `c` (index 1 > active 0).
+        assert_eq!(
+            state.close_tab(1),
+            Some(CloseOutcome::Present(document_payload())),
+            "closing a background tab never presents Empty while a tab lives"
+        );
+        assert_eq!(state.tab_count(), 1);
+        assert_eq!(state.active_index(), 0);
+        assert_eq!(state.current_path().as_deref(), Some(b.as_path()));
+
+        // Only the two really-closed tabs are on the reopen stack.
+        assert_eq!(state.reopen_last_closed().as_deref(), Some(c.as_path()));
+        assert_eq!(state.reopen_last_closed().as_deref(), Some(a.as_path()));
+        assert_eq!(state.reopen_last_closed(), None);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// FR-038(a)/FR-032's watch observable on the lazy-survivor path: closing
+    /// the active tab releases its live `WatchHandle` IMMEDIATELY - in the
+    /// window BEFORE the lazy survivor's `run_open` lands, a disk edit to
+    /// the closed file delivers nothing.
+    #[test]
+    fn closing_into_a_lazy_survivor_releases_the_closed_watch_before_any_read_lands() {
+        let (dir, file) = temp_doc("close-lazy-watch");
+        let other = dir.join("other.md");
+        std::fs::write(&other, "# other\n").expect("other temp file");
+
+        let events = Arc::new(AtomicUsize::new(0));
+        let sink_events = Arc::clone(&events);
+        let armed = watcher::watch(&file, move |_| {
+            sink_events.fetch_add(1, Ordering::SeqCst);
+        })
+        .expect("register watch");
+
+        let mut state = ShellState::default();
+        state.restore_session(
+            vec![
+                file.to_string_lossy().into_owned(),
+                other.to_string_lossy().into_owned(),
+            ],
+            0,
+        );
+        state.open_succeeded(file.clone(), Some(armed));
+        state.set_tab_payload(&file, &document_payload());
+        thread::sleep(Duration::from_millis(200));
+        std::fs::write(&file, "# live edit\n").expect("write");
+        wait_until(|| events.load(Ordering::SeqCst) > 0, Duration::from_secs(3))
+            .expect("the active tab's watch delivers before close");
+
+        assert_eq!(
+            state.close_tab(0),
+            Some(CloseOutcome::ReadSurvivor(other.clone())),
+            "the lazy neighbour does not block the close"
+        );
+        assert_eq!(state.tab_count(), 1);
+        thread::sleep(Duration::from_millis(300)); // let the dropped handle wind down
+        let seen_at_close = events.load(Ordering::SeqCst);
+        std::fs::write(&file, "# edit after close\n").expect("write");
+        thread::sleep(Duration::from_millis(700));
+        assert_eq!(
+            events.load(Ordering::SeqCst),
+            seen_at_close,
+            "no watch event from the closed file after its close"
+        );
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1880,14 +2201,18 @@ mod tests {
         );
         // stacks (the survivor keeps its own); closing the LAST tab leaves
         // nothing to step to.
-        state.close_document();
+        assert!(state.close_document().is_some(), "the last tab closes");
         assert_eq!(
             state.back_depth(),
             0,
             "the LAST close leaves no history - the stacks die with the tab \
              (FR-032 restated per tab: a tab's history is the tab's own)",
         );
-        state.close_document();
+        assert_eq!(
+            state.close_document(),
+            None,
+            "closing again with no tab open is the inert end"
+        );
         assert_eq!(state.back_depth(), 0, "the last close leaves no history");
         assert_eq!(
             state.step_back(),
@@ -1946,7 +2271,11 @@ mod tests {
             matches!(state.stage(document_payload()), Staged::Held),
             "the document parks in the held slot first",
         );
-        state.close_document();
+        assert_eq!(
+            state.close_document(),
+            Some(CloseOutcome::Present(RenderPayload::Empty)),
+            "the last close returns the Empty presentation"
+        );
         assert!(
             matches!(state.stage(RenderPayload::Empty), Staged::Held),
             "the empty re-present stages through the SAME gate",
@@ -1982,8 +2311,8 @@ mod tests {
         );
 
         // After page load the same payload goes straight out (the gate's
-        // second half — the close after a loaded page).
-        state.close_document();
+        // second half - the close after a loaded page).
+        assert_eq!(state.close_document(), None, "no tab left - close is inert");
         match state.stage(RenderPayload::Empty) {
             Staged::Emit(payload) => assert_eq!(payload, RenderPayload::Empty),
             Staged::Held => panic!("after page load the empty re-present must not hold"),

@@ -2419,6 +2419,218 @@ if (wrong !== right) {{
         );
     }
 
+    /// Per-tab scroll offsets follow TABS, not ordinals (the companion to
+    /// the 2027-01-01 close fix): closing a background tab shifts every
+    /// later tab's Vec-index ordinal, and the page's session-only scroll
+    /// map (`tabScrollOffsets`, DS-031 (b)) must re-key with the survivors -
+    /// never hand a closed or neighbouring tab's offset to the active view.
+    /// Runs the SHIPPED `nextTabScrollState` from `render-surface.ts` in
+    /// `node` against an independent id-keyed model over hand-built edge
+    /// cases and 400 seeded random strip sequences, with negative controls.
+    #[test]
+    fn tab_scroll_offsets_follow_tabs_across_closes_and_switches() {
+        let surface = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../frontend/render-surface/render-surface.ts"),
+        )
+        .expect("render-surface.ts readable")
+        .replace("\r\n", "\n");
+        let start = surface
+            .find("function nextTabScrollState(")
+            .expect("nextTabScrollState defined in render-surface.ts");
+        let tail = &surface[start..];
+        let end = tail
+            .find("\n}\n")
+            .expect("nextTabScrollState ends at top-level brace")
+            + 3;
+        let fn_src = &tail[..end];
+        assert!(
+            !fn_src.contains("localStorage") && !fn_src.contains("setItem("),
+            "the helper never persists anything",
+        );
+        let script = r#"
+const fnSrc = __FN_SRC__;
+const impl = new Function(
+  fnSrc
+    .replace("previousTabs: readonly TabInfo[]", "previousTabs")
+    .replace("nextTabs: readonly TabInfo[]", "nextTabs")
+    .replace("previousOffsets: ReadonlyMap<number, number>", "previousOffsets")
+    .replace("previousActive: number | null", "previousActive")
+    .replace("currentScrollY: number", "currentScrollY")
+    .replace(": { offsets: Map<number, number>; lastActiveTab: number | null; pendingTabRestore: number | null }", "")
+    .replaceAll("new Map<number, number>()", "new Map()")
+    .replaceAll("new Set<number>()", "new Set()") + "\nreturn nextTabScrollState;"
+)();
+
+function makeTab(ordinal, id, active) {
+  return { tab: ordinal, label: id.split("/").pop(), active, back: 0, forward: 0, path: id };
+}
+function assertEq(actual, expected, msg) {
+  const a = JSON.stringify(actual), e = JSON.stringify(expected);
+  if (a !== e) throw new Error(msg + " got=" + a + " want=" + e);
+}
+function sortedEntries(m) {
+  return Array.from(m.entries()).sort((a, b) => a[0] - b[0]);
+}
+
+// Independent oracle model keyed by document id (never by ordinal).
+function modelCreate() {
+  return { activeId: null, saved: new Map() };
+}
+function modelStep(m, ids, activeIdx, scrollY) {
+  const prevId = m.activeId;
+  const activeId = activeIdx === null ? null : ids[activeIdx];
+  for (const k of Array.from(m.saved.keys())) {
+    if (!ids.includes(k)) m.saved.delete(k);
+  }
+  let pending = null;
+  if (activeIdx === null) {
+    m.saved.clear();
+  } else if (prevId !== null && ids.includes(prevId)) {
+    m.saved.set(prevId, scrollY);
+    if (prevId !== activeId) pending = m.saved.get(activeId) ?? null;
+  } else if (prevId !== null) {
+    // prevId closed: survivor keeps its own saved offset, never scrollY.
+    pending = m.saved.get(activeId) ?? null;
+  }
+  m.activeId = activeId;
+  return pending;
+}
+function checkAgainstModel(st, model, ids, activeIdx, expectedPending, label) {
+  assertEq(st.lastActiveTab, activeIdx === null ? null : activeIdx, label + " lastActiveTab");
+  assertEq(st.pendingTabRestore, expectedPending, label + " pendingTabRestore");
+  const want = new Map();
+  for (const [id, off] of model.saved) {
+    const idx = ids.indexOf(id);
+    if (idx >= 0) want.set(idx, off);
+  }
+  assertEq(sortedEntries(st.offsets), sortedEntries(want), label + " offsets map");
+}
+
+function runOne(implFn, st, ids, activeIdx, scrollY, model) {
+  const nextTabs = ids.map((id, i) => makeTab(i, id, i === activeIdx));
+  const r = implFn(st.prevTabs, nextTabs, st.offsets, st.lastActive, scrollY);
+  const expectedPending = modelStep(model, ids, activeIdx, scrollY);
+  checkAgainstModel(r, model, ids, activeIdx, expectedPending, `ids=[${ids.map((s) => s.split("/").pop())}]`);
+  return { prevTabs: nextTabs, offsets: r.offsets, lastActive: r.lastActiveTab };
+}
+
+// 1) Background close before active tab: B keeps its LIVE scroll, never A's stale offset.
+{
+  const prev = [makeTab(0, "/d1/a.md", false), makeTab(1, "/d1/b.md", true), makeTab(2, "/d1/c.md", false)];
+  const offsets = new Map([[0, 111], [1, 222], [2, 333]]);
+  const r = impl(prev, [makeTab(0, "/d1/b.md", true), makeTab(1, "/d1/c.md", false)], offsets, 1, 999);
+  assertEq(r.pendingTabRestore, null, "bg close before active restores nothing");
+  assertEq(r.lastActiveTab, 0, "active B now at ordinal 0");
+  assertEq(sortedEntries(r.offsets), [[0, 999], [1, 333]], "remapped survivor offsets");
+  // Negative control on scenario sensitivity: pre-fix logic produced pending = offsets.get(0) = 111.
+  if (111 === r.pendingTabRestore) throw new Error("scenario no longer distinguishes pre-fix bug");
+}
+
+// 2) Identical file NAME in two folders: label collision never mixes offsets.
+{
+  const prev = [makeTab(0, "/dir1/readme.md", false), makeTab(1, "/dir2/readme.md", true)];
+  const offsets = new Map([[0, 50], [1, 700]]);
+  const r = impl(prev, [makeTab(0, "/dir2/readme.md", true)], offsets, 1, 720);
+  assertEq(r.pendingTabRestore, null, "same-label survivor keeps live scroll");
+  assertEq(sortedEntries(r.offsets), [[0, 720]], "closed same-label tab's offset dropped");
+}
+
+// 3) Active tab closes: survivor's OWN remembered offset applies (or null).
+{
+  const prev = [makeTab(0, "/d/a.md", true), makeTab(1, "/d/b.md", false), makeTab(2, "/d/c.md", false)];
+  const offsets = new Map([[0, 444], [1, 555], [2, 666]]);
+  const r = impl(prev, [makeTab(0, "/d/b.md", true), makeTab(1, "/d/c.md", false)], offsets, 0, 999);
+  assertEq(r.pendingTabRestore, 555, "closing active a restores b's own offset, not a's 999");
+  assertEq(r.lastActiveTab, 0, "b active at ordinal 0");
+}
+
+// 4) Last tab closes -> Empty strip: all memory cleared.
+{
+  const r = impl([makeTab(0, "/d/only.md", true)], [], new Map([[0, 123]]), 0, 456);
+  assertEq(r.offsets.size, 0, "empty strip clears offsets");
+  assertEq(r.lastActiveTab, null, "empty strip lastActive null");
+  assertEq(r.pendingTabRestore, null, "empty strip pending null");
+}
+
+// 5) Optional path field absent: label fallback still re-keys without throwing.
+{
+  const prev = [{ tab: 0, label: "a.md", active: false }, { tab: 1, label: "b.md", active: true }];
+  const next = [{ tab: 0, label: "b.md", active: true }];
+  const r = impl(prev, next, new Map([[0, 11], [1, 22]]), 1, 33);
+  assertEq(r.pendingTabRestore, null, "pathless bg close keeps active scroll");
+  assertEq(sortedEntries(r.offsets), [[0, 33]], "pathless remap by label");
+}
+
+// 6) 400 seeded random sequences (open/dedupe-activate/switch/close/re-present),
+//    every single delivery checked against the independent id-keyed model.
+let seed = 0x5eed1234;
+const next = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed >>> 0; };
+for (let run = 0; run < 400; run++) {
+  let openIds = [];
+  let activeIdx = null;
+  let model = modelCreate();
+  let st = { prevTabs: [], offsets: new Map(), lastActive: null };
+  for (let stepNo = 0; stepNo < 50; stepNo++) {
+    const op = next() % 5;
+    const scrollY = next() % 5000;
+    if (op === 0 || openIds.length === 0) {
+      const id = "/folder" + (next() % 4) + "/same" + (next() % 3) + ".md";
+      const existing = openIds.indexOf(id);
+      if (existing >= 0) activeIdx = existing;
+      else { openIds.push(id); activeIdx = openIds.length - 1; }
+    } else if (op === 1) {
+      activeIdx = next() % openIds.length;
+    } else if (op === 2 || op === 3) {
+      const closeIdx = next() % openIds.length;
+      openIds = openIds.filter((_, i) => i !== closeIdx);
+      if (openIds.length === 0) activeIdx = null;
+      else if (closeIdx < activeIdx) activeIdx -= 1;
+      else if (closeIdx === activeIdx) activeIdx = Math.min(closeIdx, openIds.length - 1);
+    }
+    st = runOne(impl, st, openIds, activeIdx, scrollY, model);
+  }
+}
+
+// 7) Negative control on the oracle: the PRE-FIX logic run through runOne MUST fail.
+{
+  const preFixLogic = (prevTabs, nextTabs, offsets, prevActive, scrollY) => {
+    const m = new Map(offsets);
+    if (prevActive !== null) m.set(prevActive, scrollY);
+    const a = nextTabs.find((t) => t.active)?.tab ?? null;
+    const nextLen = nextTabs.length;
+    if (nextLen === 0) return { offsets: new Map(), lastActiveTab: null, pendingTabRestore: null };
+    return {
+      offsets: m,
+      lastActiveTab: a,
+      pendingTabRestore: a !== null && prevActive !== null && a !== prevActive ? (m.get(a) ?? null) : null,
+    };
+  };
+  let caught = false;
+  try {
+    let st = { prevTabs: [], offsets: new Map(), lastActive: null };
+    let model = modelCreate();
+    st = runOne(preFixLogic, st, ["/d1/a.md", "/d1/b.md"], 0, 100, model);
+    st = runOne(preFixLogic, st, ["/d1/b.md"], 0, 500, model);
+  } catch (e) {
+    caught = true;
+  }
+  if (!caught) { console.error("NEGATIVE CONTROL FAILED: pre-fix logic was NOT rejected by the model"); process.exit(2); }
+}
+console.log("nextTabScrollState: 5 edge cases + 400 random runs (20,000 deliveries) + pre-fix negative control passed");
+"#.replace("__FN_SRC__", &serde_json::to_string(fn_src).expect("fn source JSON string"));
+        let output = std::process::Command::new("node")
+            .args(["-e", &script])
+            .output()
+            .expect("node must be on PATH - a documented gate prerequisite (system.md)");
+        assert!(
+            output.status.success(),
+            "nextTabScrollState model/edge equivalence failed:\nstdout: {}\nstderr: {}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr),
+        );
+    }
+
     #[test]
     fn local_timestamp_formats_at_second_precision_in_the_given_zone() {
         // UNIX_EPOCH exact anchors (zero ambiguity in expected strings).
@@ -4582,6 +4794,33 @@ mod o36_shell_pins {
             pipeline.contains("shell.tab_read_target(index)")
                 && pipeline.contains("run_open(app, &path)"),
             "P1 item 3: the lazy tab activation reads through the ONE open pipeline",
+        );
+        // FR-048 x FR-032 (the owner's 2027-01-01 "have to close others
+        // first" report): closing an in-range tab NEVER depends on a
+        // neighbour's cached payload, `close_document` never swallows a
+        // close outcome, and every close route hands `CloseOutcome` to the
+        // one seam/read tail (`finish_close`).
+        let state_src = read_repo_file("src/state.rs");
+        assert!(
+            state_src.contains("pub fn close_tab(&mut self, index: usize) -> Option<CloseOutcome>")
+                && state_src.contains("pub fn close_document(&mut self) -> Option<CloseOutcome>")
+                && state_src.contains("self.close_tab(active)")
+                && !state_src.contains("let _ = self.close_tab(")
+                && state_src.contains("CloseOutcome::ReadSurvivor("),
+            "a close removes every in-range tab and names an unread lazy survivor \
+             as a ReadSurvivor (never `None` because a neighbour is uncached)",
+        );
+        let close_doc = sibling_region(
+            "src/pipeline.rs",
+            "pub fn close_document(",
+            "/// The state-transition",
+        );
+        assert!(
+            close_doc.contains("shell.close_document()")
+                && close_doc.contains("finish_close(app, outcome)")
+                && pipeline.contains("CloseOutcome::ReadSurvivor(path) => run_open(app, &path)"),
+            "every close route presents cached outcomes and reads lazy survivors \
+             through the ONE open pipeline",
         );
         let settings = read_repo_file("src/settings.rs");
         assert!(

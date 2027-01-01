@@ -22,7 +22,9 @@ use tauri::{AppHandle, DragDropEvent, Emitter, Manager};
 
 use crate::clipboard::{self, PluginClipboard};
 use crate::open::{drop_intake, open_path, to_payload};
-use crate::state::{RefreshAnswer, SharedShellState, ShellState, Staged, UnreadableRetry};
+use crate::state::{
+    CloseOutcome, RefreshAnswer, SharedShellState, ShellState, Staged, UnreadableRetry,
+};
 
 /// Design C4's two event channels, one per direction.
 pub const SHELL_TO_WEBVIEW: &str = "shell-to-webview";
@@ -242,34 +244,47 @@ pub fn open_forward(app: &AppHandle) {
 }
 
 /// O36 item 23 / DS-028 (4) + DS-027's `empty` arm, restated for tabs by
-/// O41 — the ONE close implementation behind all THREE triggers (File→Close,
-/// the granted `WebviewToShell::CloseDocument` arm, and AR-4's strip `×`
-/// through [`tab_action`]: "one primitive, three routes", FR-032 as amended).
-/// Closing closes the ACTIVE TAB: with siblings remaining the survivor's own
-/// payload presents (the strip shrank — the tabs list must follow — and the
-/// view never blanks); with the last tab the settled `{"state":"empty"}`
-/// re-present runs exactly as before. The closed path's watch is RELEASED
-/// with its entry (FR-032's strongest observable, per tab), no departure
-/// note and no pop (the history survives), the title and menu fall out of
-/// the seam's snapshot. No tab at all — including the cold error view — keeps
-/// the old inert end (DS-028 (4)'s defensive row).
+/// The shared presentation tail of EVERY close route (File->Close, Ctrl+W
+/// and `tab_action`'s Close through `present` / `run_open`): a cached
+/// payload presents through the one seam; an unread lazy survivor's path
+/// runs through the ONE open pipeline (`run_open` dedupes onto that
+/// survivor's existing tab, so the close + activation arrives in ONE
+/// delivery with no intermediate `Empty` flash and no duplicate tab).
+fn finish_close(app: &AppHandle, outcome: CloseOutcome) {
+    match outcome {
+        CloseOutcome::Present(payload) => present(app, |_shell| {}, payload),
+        CloseOutcome::ReadSurvivor(path) => run_open(app, &path),
+    }
+}
+
+/// O41 - the ONE close implementation behind File->Close and the granted
+/// `WebviewToShell::CloseDocument` (Ctrl+W) (FR-032 as amended, sharing
+/// [`ShellState::close_tab`] with AR-4's strip `×`: one close primitive).
+/// Closing closes the ACTIVE TAB: with a cached sibling remaining the
+/// survivor's own payload presents (the strip shrank - the tabs list must
+/// follow - and the view never blanks); with an unread lazy sibling
+/// remaining that sibling reads through `run_open`; with the last tab the
+/// settled `{"state":"empty"}` re-present runs exactly as before. The closed
+/// path's watch is RELEASED with its entry (FR-032's strongest observable,
+/// per tab), no departure note and no history push onto the survivor, the
+/// title and menu fall out of the seam's snapshot. No tab at all - including
+/// the cold error view - keeps the inert end, logged here (DS-028 (4)).
 pub fn close_document(app: &AppHandle) {
     let outcome = {
         let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
-        if shell.tab_count() == 0 {
-            None
-        } else {
-            shell.close_document(); // the close transition (state half, FR-032)
-                                    // The last tab's transition leaves the state `RenderPayload::Empty`
-                                    // (DS-027's arm — present() stages it through this same gate); a
-                                    // survivor leaves its own payload, mirrored by `current_payload`
-                                    // from the state the transition just produced.
-            shell.current_payload()
-        }
+        shell.close_document() // the ONE close transition (state half, FR-032)
     };
     match outcome {
-        Some(payload) => present(app, |_shell| {}, payload),
-        None => eprintln!("shell: Close requested with no document presented - inert"),
+        // The last tab's close presents RenderPayload::Empty through the seam
+        // (DS-027's arm - staged through `present` like every payload).
+        Some(CloseOutcome::Present(RenderPayload::Empty)) => {
+            present(app, |_shell| {}, RenderPayload::Empty);
+        }
+        Some(outcome) => finish_close(app, outcome),
+        None => {
+            trace("close_document: no open tab to close - inert");
+            eprintln!("shell: Close requested with no tab open - inert");
+        }
     }
 }
 
@@ -711,44 +726,56 @@ pub fn reopen_closed_tab(app: &AppHandle) {
 }
 
 /// AR-4's eighth message's dispatch (T-095 / DS-031(c)): activate or close
-/// `action.tab`. Inert outcomes — out-of-range ordinals and the
-/// already-displayed active tab — are LOGGED and ignored (the repo's
+/// `action.tab`. Inert outcomes - out-of-range ordinals and the
+/// already-displayed active tab - are LOGGED and ignored (the repo's
 /// non-success rule; never an error surface), and every live outcome rides
 /// the existing presentation seam so the strip, the title and the menu all
-/// follow the same state snapshot.
+/// follow the same state snapshot. CLOSE is never inert for an in-range
+/// ordinal: an unread lazy survivor reads through `finish_close` after the
+/// closed tab has already left the state.
 pub fn tab_action(app: &AppHandle, action: &ipc_contract::TabAction) {
     use ipc_contract::TabActionKind;
     let index = action.tab as usize;
-    let (outcome, read_target) = {
-        let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
-        let outcome = match action.action {
-            TabActionKind::Activate => shell.activate_tab(index),
-            TabActionKind::Close => shell.close_tab(index),
-        };
-        // AR-11 / P1 item 3 (FR-048): a lazily restored session tab has no
-        // payload yet - its activation is a READ target, never an inert
-        // end (the payload never left the disk).
-        let read_target = match action.action {
-            TabActionKind::Activate if outcome.is_none() => shell.tab_read_target(index),
-            TabActionKind::Activate => None,
-            TabActionKind::Close => None,
-        };
-        (outcome, read_target)
-    };
-    match (outcome, read_target) {
-        (Some(payload), _) => present(app, |_shell| {}, payload),
-        // The lazy session leg: the ONE open pipeline reads the file - the
-        // dedupe fills and activates this very tab (never a duplicate).
-        (None, Some(path)) => run_open(app, &path),
-        (None, None) => {
-            trace(&format!(
-                "tab_action: {:?} {index} inert (ignored)",
-                action.action
-            ));
-            eprintln!(
-                "shell: tab_action {:?} for tab {index} out of range or inert - ignored",
-                action.action
-            );
+    match action.action {
+        TabActionKind::Close => {
+            let outcome = {
+                let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
+                shell.close_tab(index)
+            };
+            match outcome {
+                Some(outcome) => finish_close(app, outcome),
+                None => {
+                    trace(&format!("tab_action: Close {index} out of range (ignored)"));
+                    eprintln!("shell: tab_action Close for tab {index} out of range - ignored");
+                }
+            }
+        }
+        TabActionKind::Activate => {
+            let (outcome, read_target) = {
+                let mut shell = shell_state(app).lock().expect("shell state lock poisoned");
+                let outcome = shell.activate_tab(index);
+                // AR-11 / P1 item 3 (FR-048): a lazily restored session tab
+                // has no payload yet - its activation is a READ target,
+                // never an inert end (the payload never left the disk).
+                let read_target = if outcome.is_none() {
+                    shell.tab_read_target(index)
+                } else {
+                    None
+                };
+                (outcome, read_target)
+            };
+            match (outcome, read_target) {
+                (Some(payload), _) => present(app, |_shell| {}, payload),
+                // The lazy session leg: the ONE open pipeline reads the file - the
+                // dedupe fills and activates this very tab (never a duplicate).
+                (None, Some(path)) => run_open(app, &path),
+                (None, None) => {
+                    trace(&format!("tab_action: Activate {index} inert (ignored)"));
+                    eprintln!(
+                        "shell: tab_action Activate for tab {index} out of range or inert - ignored"
+                    );
+                }
+            }
         }
     }
 }
